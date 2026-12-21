@@ -5,28 +5,39 @@
 -- 项目
 -- ---------------------------------------------------------------------------
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'QUANT', 'Quant', NULL,
+SELECT 'QUANT', 'Quant', '量化数据工作台：策略研究、因子分析与数据管道。',
        (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
        datetime('now')
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'QUANT');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'SSO', 'SSO', NULL,
+SELECT 'SSO', 'SSO', '统一身份认证：登录、权限与单点登录管理。',
        (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
        datetime('now')
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'SSO');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'JIRA', 'Jira', NULL,
+SELECT 'JIRA', 'Jira', '问题与项目管理：Jira Lite 自身的迭代与缺陷跟踪。',
        (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
        datetime('now')
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'JIRA');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'WORKSPACE', 'Workspace', NULL,
+SELECT 'WORKSPACE', 'Workspace', '定时任务管理：任务编排、调度与自动化运维。',
        (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
        datetime('now')
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'WORKSPACE');
+
+-- 已存在但描述为空的项目补充默认描述；已有描述（例如 Jira 的 repo 地址）保持不变。
+UPDATE [Projects]
+SET [Description] = CASE [Key]
+    WHEN 'QUANT' THEN '量化数据工作台：策略研究、因子分析与数据管道。'
+    WHEN 'SSO' THEN '统一身份认证：登录、权限与单点登录管理。'
+    WHEN 'JIRA' THEN '问题与项目管理：Jira Lite 自身的迭代与缺陷跟踪。'
+    WHEN 'WORKSPACE' THEN '定时任务管理：任务编排、调度与自动化运维。'
+END
+WHERE [Key] IN ('QUANT', 'SSO', 'JIRA', 'WORKSPACE')
+  AND ([Description] IS NULL OR TRIM([Description]) = '');
 
 -- ---------------------------------------------------------------------------
 -- 成员：覆盖本地演示账号与 SSO 账号，确保当前登录用户能看到这四个项目。
