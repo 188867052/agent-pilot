@@ -16,7 +16,7 @@ describe("SiteSwitcher", () => {
 
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
-    expect(screen.getByRole("menuitem", { name: /收支账簿/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
+    expect(screen.queryByRole("menuitem", { name: /收支账簿/ })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
     expect(screen.getByRole("menuitem", { name: /统一身份认证/ })).toHaveAttribute("href", "http://122.51.32.81:8083");
   });

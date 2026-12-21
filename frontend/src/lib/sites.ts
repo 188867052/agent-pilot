@@ -22,12 +22,6 @@ export const SSO_SITES: SsoSite[] = [
     mark: "QF"
   },
   {
-    label: "收支账簿",
-    description: "日常收支记账",
-    url: "http://122.51.32.81:8081",
-    mark: "账"
-  },
-  {
     label: "Workspace",
     description: "定时任务管理（本机服务）",
     url: "http://localhost:8000",
