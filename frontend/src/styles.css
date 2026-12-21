@@ -202,6 +202,17 @@ textarea {
   color: var(--danger);
 }
 
+.button.danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.button.danger-solid:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
 .button.small {
   height: 30px;
   padding: 0 10px;
@@ -1829,6 +1840,13 @@ tbody tr:last-child td {
 .modal-footer {
   border-top: 1px solid var(--border);
   justify-content: flex-end;
+}
+
+.confirm-message {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.6;
+  font-size: 14px;
 }
 
 /* ---------------- 问题详情页 ---------------- */

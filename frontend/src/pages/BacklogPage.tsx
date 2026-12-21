@@ -8,6 +8,7 @@ import { SPRINT_STATE_LABEL } from "../lib/enums";
 import { daysUntil, formatMonthDay } from "../lib/format";
 import type { IssueSummary, SprintDto } from "../lib/types";
 import { Avatar } from "../components/avatar";
+import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 
 export default function BacklogPage() {
@@ -16,6 +17,7 @@ export default function BacklogPage() {
   const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
   const { data: backlog, isLoading, error } = useBacklog(projectKey);
+  const confirm = useConfirm();
 
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropZone, setDropZone] = useState<string | null>(null);
@@ -208,8 +210,8 @@ export default function BacklogPage() {
                     <button
                       type="button"
                       className="button small"
-                      onClick={() => {
-                        if (window.confirm("结束迭代后，未完成的问题会回到 Backlog，继续？")) {
+                      onClick={async () => {
+                        if (await confirm({ message: "结束迭代后，未完成的问题会回到 Backlog，继续？", confirmLabel: "结束迭代" })) {
                           sprintAction.mutate({ sprintId: sprint.id, action: "complete" });
                         }
                       }}
@@ -221,8 +223,8 @@ export default function BacklogPage() {
                     <button
                       type="button"
                       className="button ghost small danger"
-                      onClick={() => {
-                        if (window.confirm(`删除迭代「${sprint.name}」？其中的问题会回到 Backlog。`)) {
+                      onClick={async () => {
+                        if (await confirm({ message: `删除迭代「${sprint.name}」？其中的问题会回到 Backlog。`, danger: true, confirmLabel: "删除" })) {
                           sprintAction.mutate({ sprintId: sprint.id, action: "delete" });
                         }
                       }}

@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useProject, useRefreshProject } from "../hooks/use-project-data";
 import { CATEGORY_LABEL } from "../lib/enums";
+import { useConfirm } from "../components/confirm-provider";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
 
 const CATEGORIES: ColumnCategory[] = ["Todo", "InProgress", "Done"];
@@ -12,6 +13,7 @@ export default function SettingsPage() {
   const { projectKey = "" } = useParams();
   const { data: project } = useProject(projectKey);
   const refreshProject = useRefreshProject(projectKey);
+  const confirm = useConfirm();
   const isAdmin = project?.myRole === "Admin";
 
   const [name, setName] = useState("");
@@ -156,8 +158,10 @@ export default function SettingsPage() {
               isFirst={index === 0}
               isLast={index === columns.length - 1}
               onMove={(direction) => moveColumn(index, direction)}
-              onRemove={() => {
-                if (window.confirm(`删除列「${column.name}」？该列的问题会移动到第一列。`)) removeColumn.mutate(column.id);
+              onRemove={async () => {
+                if (await confirm({ message: `删除列「${column.name}」？该列的问题会移动到第一列。`, danger: true, confirmLabel: "删除列" })) {
+                  removeColumn.mutate(column.id);
+                }
               }}
               onSaved={refreshProject}
             />

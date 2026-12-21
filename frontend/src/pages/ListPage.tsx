@@ -4,6 +4,7 @@ import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
+import { downloadIssuesExcel } from "../lib/export-excel";
 import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
@@ -68,11 +69,22 @@ export default function ListPage() {
             {activeFilterCount > 0 ? ` · ${activeFilterCount} 个筛选条件` : ""}
           </p>
         </div>
-        {canWrite ? (
-          <button type="button" className="button primary" onClick={() => setCreating(true)}>
-            新建问题
+        <div className="heading-actions">
+          <button
+            type="button"
+            className="button"
+            disabled={isLoading || !issues || issues.length === 0}
+            title="导出当前筛选结果为 Excel 文件"
+            onClick={() => issues && downloadIssuesExcel(issues, projectKey)}
+          >
+            导出 Excel
           </button>
-        ) : null}
+          {canWrite ? (
+            <button type="button" className="button primary" onClick={() => setCreating(true)}>
+              新建问题
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <section className="filter-bar panel">

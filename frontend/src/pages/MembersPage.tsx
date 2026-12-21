@@ -7,6 +7,7 @@ import { ROLE_LABEL, ROLES } from "../lib/enums";
 import { formatRelative } from "../lib/format";
 import type { ProjectRole } from "../lib/types";
 import { Avatar } from "../components/avatar";
+import { useConfirm } from "../components/confirm-provider";
 
 export default function MembersPage() {
   const { projectKey = "" } = useParams();
@@ -14,6 +15,7 @@ export default function MembersPage() {
   const { data: members, isLoading } = useProjectMembers(projectKey);
   const { data: users } = useUsers();
   const refreshProject = useRefreshProject(projectKey);
+  const confirm = useConfirm();
 
   const isAdmin = project?.myRole === "Admin";
   const [email, setEmail] = useState("");
@@ -153,8 +155,8 @@ export default function MembersPage() {
                     <button
                       type="button"
                       className="link-button danger"
-                      onClick={() => {
-                        if (window.confirm(`将 ${member.user.displayName} 移出项目？其名下问题会变为未分配。`)) {
+                      onClick={async () => {
+                        if (await confirm({ message: `将 ${member.user.displayName} 移出项目？其名下问题会变为未分配。`, danger: true, confirmLabel: "移出项目" })) {
                           removeMember.mutate(member.user.id);
                         }
                       }}

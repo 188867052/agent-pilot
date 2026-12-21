@@ -8,6 +8,7 @@ import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../li
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import type { IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
+import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { LinkifiedText } from "../components/linkified-text";
 
@@ -48,6 +49,7 @@ export default function IssuePage() {
   const queryClient = useQueryClient();
   const refreshProject = useRefreshProject(projectKey);
   const { user } = useAuth();
+  const confirm = useConfirm();
 
   const parsedId = Number(issueIdParam);
   const issueId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
@@ -479,8 +481,8 @@ export default function IssuePage() {
                 type="button"
                 className="button danger ghost"
                 disabled={deleteIssue.isPending}
-                onClick={() => {
-                  if (window.confirm(`确定删除 ${issue.key} 吗？该操作不可撤销。`)) deleteIssue.mutate();
+                onClick={async () => {
+                  if (await confirm({ message: `确定删除 ${issue.key} 吗？该操作不可撤销。`, danger: true, confirmLabel: "删除" })) deleteIssue.mutate();
                 }}
               >
                 删除
