@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $frontendDir = Join-Path $repoRoot "frontend"
 $apiProject = Join-Path $repoRoot "backend\api\api.csproj"
-$publishDir = Join-Path $repoRoot "artifacts\linux-x64"
+$publishDir = Join-Path $repoRoot "artifacts\linux-x64-$releaseId"
 $releaseId = [DateTime]::UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'")
 
 $archive = Join-Path $env:TEMP "jira-$releaseId.tar.gz"
@@ -52,11 +52,7 @@ try {
         Pop-Location
     }
 
-    # 先清空发布目录，避免上一次留下的哈希资源或旧文件混进新包。
-    if (Test-Path $publishDir) {
-        Remove-Item -LiteralPath $publishDir -Recurse -Force
-    }
-
+    # 每次发布到独立目录，保留历史产物，避免批量删除误伤。
     Write-Host "Publishing self-contained Linux x64 API..."
     Invoke-CheckedCommand "dotnet" @(
         "publish", $apiProject, "-c", "Release", "-r", "linux-x64",

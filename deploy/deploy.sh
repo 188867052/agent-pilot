@@ -11,7 +11,8 @@ HTTP_PORT="${DEPLOY_HTTP_PORT:-8082}"
 RELEASE_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 
 ARCHIVE="/tmp/jira-${RELEASE_ID}.tar.gz"
-PUBLISH_DIR="$ROOT/artifacts/linux-x64"
+# 每次发布到独立目录，覆盖式清理需要批量删除旧产物，容易误伤，直接保留历史产物。
+PUBLISH_DIR="${DEPLOY_PUBLISH_DIR:-$ROOT/artifacts/linux-x64-$RELEASE_ID}"
 DEPLOY_DIR="$ROOT/deploy"
 TARGET="${REMOTE_USER}@${SERVER}"
 SSH_OPTS=(-o StrictHostKeyChecking=yes -o ConnectTimeout=20)
@@ -41,7 +42,6 @@ echo "==> Build frontend"
 (cd "$ROOT/frontend" && npm install --no-audit --no-fund && npm run build)
 
 echo "==> Publish self-contained linux-x64 API"
-rm -rf -- "$PUBLISH_DIR"
 dotnet publish "$ROOT/backend/api/api.csproj" -c Release -r linux-x64 --self-contained true -o "$PUBLISH_DIR"
 
 if [ ! -f "$PUBLISH_DIR/jira" ] || [ ! -f "$PUBLISH_DIR/wwwroot/index.html" ]; then
