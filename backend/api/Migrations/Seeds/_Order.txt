@@ -3,3 +3,4 @@
 DemoAccounts_seed.sql
 DemoWorkspace_seed.sql
 ExtraProjects_seed.sql
+RemoveDemoProject_seed.sql
