@@ -7,6 +7,7 @@ import { useProjects } from "../hooks/use-project-data";
 import { ROLE_LABEL } from "../lib/enums";
 import type { ProjectDetail } from "../lib/types";
 import { Avatar } from "../components/avatar";
+import { SiteSwitcher } from "../components/site-switcher";
 
 export default function ProjectsPage() {
   const { user, signOut } = useAuth();
@@ -30,10 +31,7 @@ export default function ProjectsPage() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <Link to="/" className="brand">
-          <span className="brand-mark">JL</span>
-          <span className="brand-text">Jira Lite</span>
-        </Link>
+        <SiteSwitcher />
         <div className="app-header-right">
           {user ? (
             <span className="current-user">

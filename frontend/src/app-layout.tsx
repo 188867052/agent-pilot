@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { SiteSwitcher } from "./components/site-switcher";
 import { useAuth } from "./app-context";
 import { useProject } from "./hooks/use-project-data";
 import { ROLE_LABEL } from "./lib/enums";
@@ -22,10 +23,7 @@ export default function ProjectLayout() {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-left">
-          <Link to="/" className="brand" title="返回项目列表">
-            <span className="brand-mark">JL</span>
-            <span className="brand-text">Jira Lite</span>
-          </Link>
+          <SiteSwitcher />
           <span className="crumb-divider">/</span>
           <span className="project-crumb">
             <span className="project-key">{projectKey}</span>

@@ -432,6 +432,126 @@ textarea {
   font-size: 17px;
 }
 
+.site-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.site-switcher-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.site-switcher-toggle:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.site-switcher-toggle svg {
+  transition: transform 0.15s ease;
+}
+
+.site-switcher-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+.site-switcher-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: -8px;
+  z-index: 60;
+  width: 268px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.site-switcher-title {
+  padding: 4px 8px 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.site-switcher-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.site-switcher-item:hover {
+  background: var(--surface-muted);
+}
+
+.site-switcher-item.current {
+  background: var(--primary-soft);
+}
+
+.site-switcher-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  color: var(--text-soft);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.site-switcher-item.current .site-switcher-icon {
+  border-color: transparent;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #fff;
+}
+
+.site-switcher-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.site-switcher-label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.site-switcher-desc {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-switcher-current {
+  flex: none;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 650;
+}
+
 .crumb-divider {
   color: var(--border-strong);
 }

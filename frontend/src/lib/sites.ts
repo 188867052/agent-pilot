@@ -1,0 +1,42 @@
+export interface SsoSite {
+  label: string;
+  description: string;
+  url: string;
+  mark: string;
+  current?: boolean;
+}
+
+/** 共用同一套 SSO 登录的站点。Jira Lite 为当前站点，使用站内路由。 */
+export const SSO_SITES: SsoSite[] = [
+  {
+    label: "Jira Lite",
+    description: "问题与项目管理",
+    url: "/",
+    mark: "JL",
+    current: true
+  },
+  {
+    label: "QuantFold",
+    description: "量化数据工作台",
+    url: "http://122.51.32.81:8080",
+    mark: "QF"
+  },
+  {
+    label: "收支账簿",
+    description: "日常收支记账",
+    url: "http://122.51.32.81:8081",
+    mark: "账"
+  },
+  {
+    label: "Workspace",
+    description: "定时任务管理（本机服务）",
+    url: "http://localhost:8000",
+    mark: "WS"
+  },
+  {
+    label: "统一身份认证",
+    description: "SSO 登录与管理",
+    url: "http://122.51.32.81:8083",
+    mark: "SSO"
+  }
+];
