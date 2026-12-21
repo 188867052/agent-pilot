@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>jira</AssemblyName>
+    <RootNamespace>JiraLite.Api</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>jira.api.tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="15.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Migrations\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <!--
+    前端构建产物复制到输出目录的 wwwroot，生产环境单端口直接托管。
+    这里刻意不用 <Content Include="..\..\frontend\dist\**\*" Link="wwwroot\..." />：
+    那样会触发 ASP.NET Core 静态 Web 资源清单，开发环境没有 wwwroot 时启动直接抛
+    DirectoryNotFoundException。用 Target 复制可以同时覆盖 build 与 publish。
+  -->
+  <ItemGroup>
+    <FrontendDist Include="..\..\frontend\dist\**\*" />
+  </ItemGroup>
+
+  <Target Name="CopyFrontendToOutput" AfterTargets="Build" Condition="Exists('..\..\frontend\dist')">
+    <Copy SourceFiles="@(FrontendDist)"
+          DestinationFiles="@(FrontendDist->'$(OutDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyFrontendToPublish" AfterTargets="ComputeFilesToPublish" Condition="Exists('..\..\frontend\dist')">
+    <ItemGroup>
+      <_FrontendPublishFile Include="..\..\frontend\dist\**\*" />
+      <ResolvedFileToPublish Include="@(_FrontendPublishFile->'%(FullPath)')"
+                             RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

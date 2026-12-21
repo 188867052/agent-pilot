@@ -1,0 +1,105 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest, toQuery } from "../api";
+import type {
+  Backlog,
+  Board,
+  Dashboard,
+  IssueDetail,
+  IssueFilters,
+  IssueSummary,
+  MemberDto,
+  ProjectDetail,
+  ProjectSummary,
+  SprintDto,
+  UserDto
+} from "../lib/types";
+
+/** 查询 key 统一挂在 ["project", key] 下，一次 invalidate 就能刷新整个项目的数据。 */
+export const projectQueryKey = (projectKey: string) => ["project", projectKey] as const;
+
+export function useProjects() {
+  return useQuery({
+    queryKey: ["projects"],
+    queryFn: () => apiRequest<ProjectSummary[]>("/projects")
+  });
+}
+
+export function useProject(projectKey: string) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "detail"],
+    queryFn: () => apiRequest<ProjectDetail>(`/projects/${projectKey}`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useProjectMembers(projectKey: string) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "members"],
+    queryFn: () => apiRequest<MemberDto[]>(`/projects/${projectKey}/members`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useBoard(projectKey: string, sprintId?: number | null) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "board", sprintId ?? "all"],
+    queryFn: () => apiRequest<Board>(`/projects/${projectKey}/board${toQuery({ sprintId })}`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useIssues(projectKey: string, filters: IssueFilters) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "issues", filters],
+    queryFn: () => apiRequest<IssueSummary[]>(`/projects/${projectKey}/issues${toQuery({ ...filters })}`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useBacklog(projectKey: string) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "backlog"],
+    queryFn: () => apiRequest<Backlog>(`/projects/${projectKey}/backlog`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useSprints(projectKey: string) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "sprints"],
+    queryFn: () => apiRequest<SprintDto[]>(`/projects/${projectKey}/sprints`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useDashboard(projectKey: string) {
+  return useQuery({
+    queryKey: [...projectQueryKey(projectKey), "dashboard"],
+    queryFn: () => apiRequest<Dashboard>(`/projects/${projectKey}/dashboard`),
+    enabled: Boolean(projectKey)
+  });
+}
+
+export function useIssue(issueId: number | null) {
+  return useQuery({
+    queryKey: ["issue", issueId],
+    queryFn: () => apiRequest<IssueDetail>(`/issues/${issueId}`),
+    enabled: issueId != null
+  });
+}
+
+export function useUsers() {
+  return useQuery({
+    queryKey: ["users"],
+    queryFn: () => apiRequest<UserDto[]>("/users")
+  });
+}
+
+/** 数据变更后刷新项目内所有查询与项目列表（卡片上的问题数会变）。 */
+export function useRefreshProject(projectKey: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: projectQueryKey(projectKey) });
+    queryClient.invalidateQueries({ queryKey: ["projects"] });
+  };
+}

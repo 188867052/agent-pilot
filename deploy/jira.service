@@ -1,0 +1,22 @@
+[Unit]
+Description=Jira Lite
+After=network.target
+
+[Service]
+Type=simple
+User=jira
+Group=jira
+WorkingDirectory=/opt/jira/current
+EnvironmentFile=/etc/jira/jira.env
+Environment=ASPNETCORE_URLS=http://0.0.0.0:8082
+ExecStart=/opt/jira/current/jira
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/jira
+
+[Install]
+WantedBy=multi-user.target

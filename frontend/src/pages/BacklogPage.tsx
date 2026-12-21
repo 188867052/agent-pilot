@@ -1,0 +1,291 @@
+import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "../api";
+import { useOpenIssue } from "../hooks/use-open-issue";
+import { useBacklog, useProject, useRefreshProject } from "../hooks/use-project-data";
+import { SPRINT_STATE_LABEL } from "../lib/enums";
+import { daysUntil, formatMonthDay } from "../lib/format";
+import type { IssueSummary, SprintDto } from "../lib/types";
+import { Avatar } from "../components/avatar";
+import { PriorityBadge, TypeBadge } from "../components/badges";
+
+export default function BacklogPage() {
+  const { projectKey = "" } = useParams();
+  const openIssue = useOpenIssue(projectKey);
+  const refreshProject = useRefreshProject(projectKey);
+  const { data: project } = useProject(projectKey);
+  const { data: backlog, isLoading, error } = useBacklog(projectKey);
+
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dropZone, setDropZone] = useState<string | null>(null);
+  const [creatingSprint, setCreatingSprint] = useState(false);
+  const [sprintName, setSprintName] = useState("");
+  const [sprintGoal, setSprintGoal] = useState("");
+  const [sprintStart, setSprintStart] = useState("");
+  const [sprintEnd, setSprintEnd] = useState("");
+
+  const canWrite = Boolean(project) && project!.myRole !== "Viewer";
+
+  const assignSprint = useMutation({
+    mutationFn: (payload: { issueId: number; sprintId: number | null }) =>
+      apiRequest(`/issues/${payload.issueId}/sprint`, {
+        method: "POST",
+        body: JSON.stringify({ sprintId: payload.sprintId })
+      }),
+    onSuccess: () => refreshProject(),
+    onSettled: () => {
+      setDraggingId(null);
+      setDropZone(null);
+    }
+  });
+
+  const createSprint = useMutation({
+    mutationFn: () =>
+      apiRequest<SprintDto>(`/projects/${projectKey}/sprints`, {
+        method: "POST",
+        body: JSON.stringify({
+          name: sprintName.trim(),
+          goal: sprintGoal.trim() || null,
+          startDate: sprintStart || null,
+          endDate: sprintEnd || null
+        })
+      }),
+    onSuccess: () => {
+      setSprintName("");
+      setSprintGoal("");
+      setSprintStart("");
+      setSprintEnd("");
+      setCreatingSprint(false);
+      refreshProject();
+    }
+  });
+
+  const sprintAction = useMutation({
+    mutationFn: (payload: { sprintId: number; action: "start" | "complete" | "delete" }) =>
+      payload.action === "delete"
+        ? apiRequest(`/sprints/${payload.sprintId}`, { method: "DELETE" })
+        : apiRequest(`/sprints/${payload.sprintId}/${payload.action}`, { method: "POST" }),
+    onSuccess: () => refreshProject()
+  });
+
+  const dropInto = (sprintId: number | null) => {
+    if (!draggingId) return;
+    assignSprint.mutate({ issueId: draggingId, sprintId });
+  };
+
+  const renderIssueRow = (issue: IssueSummary) => (
+    <li
+      key={issue.id}
+      className={`backlog-row${draggingId === issue.id ? " dragging" : ""}`}
+      draggable={canWrite}
+      onDragStart={(event) => {
+        event.dataTransfer.setData("text/plain", String(issue.id));
+        event.dataTransfer.effectAllowed = "move";
+        setDraggingId(issue.id);
+      }}
+      onDragEnd={() => {
+        setDraggingId(null);
+        setDropZone(null);
+      }}
+      onClick={() => openIssue(issue.id)}
+    >
+      <TypeBadge type={issue.type} compact />
+      <span className="issue-key">{issue.key}</span>
+      <span className="backlog-title">{issue.title}</span>
+      <PriorityBadge priority={issue.priority} compact />
+      {issue.storyPoints != null ? <span className="points-chip">{issue.storyPoints}</span> : null}
+      <Avatar user={issue.assignee} size={22} />
+    </li>
+  );
+
+  const renderSprintIssues = (sprint: SprintDto, issues: IssueSummary[]) => {
+    const zoneKey = `sprint-${sprint.id}`;
+    return (
+      <div
+        className={`drop-zone${dropZone === zoneKey ? " active" : ""}`}
+        onDragOver={(event) => {
+          if (!draggingId) return;
+          event.preventDefault();
+          setDropZone(zoneKey);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget === event.target) setDropZone(null);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          dropInto(sprint.id);
+        }}
+      >
+        {issues.length === 0 ? <p className="column-empty">把 Backlog 里的问题拖进来，加入这个迭代</p> : null}
+        <ul className="backlog-list">{issues.map(renderIssueRow)}</ul>
+      </div>
+    );
+  };
+
+  return (
+    <div className="backlog-page">
+      <section className="page-heading compact">
+        <div>
+          <p className="eyebrow">规划</p>
+          <h1>Backlog 与迭代</h1>
+          <p className="muted">把问题拖进迭代，开始迭代后在看板里推进。</p>
+        </div>
+        {canWrite ? (
+          <button type="button" className="button primary" onClick={() => setCreatingSprint((value) => !value)}>
+            {creatingSprint ? "取消" : "新建迭代"}
+          </button>
+        ) : null}
+      </section>
+
+      {creatingSprint ? (
+        <form
+          className="panel sprint-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (sprintName.trim()) createSprint.mutate();
+          }}
+        >
+          <div className="form-grid">
+            <label className="field">
+              <span>迭代名称</span>
+              <input value={sprintName} placeholder="例如 Sprint 4 · 性能优化" onChange={(event) => setSprintName(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>开始日期</span>
+              <input type="date" value={sprintStart} onChange={(event) => setSprintStart(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>结束日期</span>
+              <input type="date" value={sprintEnd} onChange={(event) => setSprintEnd(event.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>迭代目标</span>
+            <input value={sprintGoal} placeholder="一句话说明这个迭代要达成什么（可选）" onChange={(event) => setSprintGoal(event.target.value)} />
+          </label>
+          {createSprint.isError ? <p className="form-error">{(createSprint.error as Error).message}</p> : null}
+          <div className="form-actions">
+            <button type="submit" className="button primary" disabled={!sprintName.trim() || createSprint.isPending}>
+              {createSprint.isPending ? "创建中…" : "创建迭代"}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {isLoading ? <p className="muted">正在加载 Backlog…</p> : null}
+      {error ? <p className="form-error">{(error as Error).message}</p> : null}
+
+      <div className="sprint-sections">
+        {(backlog?.sprints ?? []).map(({ sprint, issues }) => {
+          const remainingDays = daysUntil(sprint.endDate);
+          const progress = sprint.issueCount === 0 ? 0 : Math.round((sprint.doneCount / sprint.issueCount) * 100);
+
+          return (
+            <section key={sprint.id} className="panel sprint-block">
+              <header className="sprint-header">
+                <div>
+                  <div className="sprint-title-row">
+                    <h2>{sprint.name}</h2>
+                    <span className={`state-chip state-${sprint.state.toLowerCase()}`}>{SPRINT_STATE_LABEL[sprint.state]}</span>
+                    <span className="muted tiny">
+                      {sprint.startDate ? formatMonthDay(sprint.startDate) : "未定"} – {sprint.endDate ? formatMonthDay(sprint.endDate) : "未定"}
+                      {remainingDays != null ? `（剩 ${remainingDays} 天）` : ""}
+                    </span>
+                  </div>
+                  {sprint.goal ? <p className="muted">{sprint.goal}</p> : null}
+                </div>
+                <div className="sprint-actions">
+                  <span className="muted tiny">
+                    {sprint.doneCount}/{sprint.issueCount} 完成 · {sprint.donePoints}/{sprint.totalPoints} 点
+                  </span>
+                  {canWrite && sprint.state === "Future" ? (
+                    <button type="button" className="button small" onClick={() => sprintAction.mutate({ sprintId: sprint.id, action: "start" })}>
+                      开始迭代
+                    </button>
+                  ) : null}
+                  {canWrite && sprint.state === "Active" ? (
+                    <button
+                      type="button"
+                      className="button small"
+                      onClick={() => {
+                        if (window.confirm("结束迭代后，未完成的问题会回到 Backlog，继续？")) {
+                          sprintAction.mutate({ sprintId: sprint.id, action: "complete" });
+                        }
+                      }}
+                    >
+                      结束迭代
+                    </button>
+                  ) : null}
+                  {canWrite && sprint.state !== "Active" ? (
+                    <button
+                      type="button"
+                      className="button ghost small danger"
+                      onClick={() => {
+                        if (window.confirm(`删除迭代「${sprint.name}」？其中的问题会回到 Backlog。`)) {
+                          sprintAction.mutate({ sprintId: sprint.id, action: "delete" });
+                        }
+                      }}
+                    >
+                      删除
+                    </button>
+                  ) : null}
+                </div>
+              </header>
+
+              <div className="progress-track" title={`完成度 ${progress}%`}>
+                <div className="progress-fill" style={{ width: `${progress}%` }} />
+              </div>
+
+              {renderSprintIssues(sprint, issues)}
+            </section>
+          );
+        })}
+
+        <section className="panel sprint-block backlog-block">
+          <header className="sprint-header">
+            <div>
+              <h2>Backlog</h2>
+              <p className="muted">{backlog?.backlogIssues.length ?? 0} 个未规划的问题</p>
+            </div>
+          </header>
+          <div
+            className={`drop-zone${dropZone === "backlog" ? " active" : ""}`}
+            onDragOver={(event) => {
+              if (!draggingId) return;
+              event.preventDefault();
+              setDropZone("backlog");
+            }}
+            onDragLeave={(event) => {
+              if (event.currentTarget === event.target) setDropZone(null);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              dropInto(null);
+            }}
+          >
+            {(backlog?.backlogIssues.length ?? 0) === 0 ? <p className="column-empty">没有待规划的问题</p> : null}
+            <ul className="backlog-list">{(backlog?.backlogIssues ?? []).map(renderIssueRow)}</ul>
+          </div>
+        </section>
+      </div>
+
+      {(backlog?.completedSprints.length ?? 0) > 0 ? (
+        <section className="panel completed-sprints">
+          <h2>已结束的迭代</h2>
+          <ul>
+            {backlog?.completedSprints.map((sprint) => (
+              <li key={sprint.id}>
+                <strong>{sprint.name}</strong>
+                <span className="muted tiny">
+                  {formatMonthDay(sprint.startDate)} – {formatMonthDay(sprint.endDate)} · {sprint.doneCount}/{sprint.issueCount} 完成 ·{" "}
+                  {sprint.donePoints}/{sprint.totalPoints} 点
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

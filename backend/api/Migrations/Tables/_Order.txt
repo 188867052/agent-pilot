@@ -1,0 +1,11 @@
+# 表结构脚本执行顺序：被引用的表必须排在前面（外键约束）。
+# __MigrationLogs 必须放在第一位，以便记录后续脚本执行情况。
+__MigrationLogs.sql
+Users.sql
+Projects.sql
+ProjectMembers.sql
+BoardColumns.sql
+Sprints.sql
+Issues.sql
+Comments.sql
+Attachments.sql

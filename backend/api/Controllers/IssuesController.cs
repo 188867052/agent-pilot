@@ -1,0 +1,107 @@
+using JiraLite.Api.Contracts;
+using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace JiraLite.Api.Controllers;
+
+[ApiController]
+[Authorize]
+public sealed class IssuesController(IssueService issues, CommentService comments) : ControllerBase
+{
+    [HttpGet("api/projects/{projectKey}/issues")]
+    public async Task<ActionResult<IReadOnlyList<IssueSummaryDto>>> List(
+        string projectKey,
+        [FromQuery] IssueQuery query,
+        CancellationToken cancellationToken)
+        => Ok(await issues.QueryAsync(projectKey, User.RequireUserId(), query, cancellationToken));
+
+    [HttpPost("api/projects/{projectKey}/issues")]
+    public async Task<ActionResult<IssueDetailDto>> Create(
+        string projectKey,
+        CreateIssueRequest request,
+        CancellationToken cancellationToken)
+    {
+        var created = await issues.CreateAsync(projectKey, User.RequireUserId(), request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { issueId = created.Id }, created);
+    }
+
+    [HttpGet("api/issues/{issueId:int}")]
+    public async Task<ActionResult<IssueDetailDto>> Get(int issueId, CancellationToken cancellationToken)
+        => Ok(await issues.GetAsync(issueId, User.RequireUserId(), cancellationToken));
+
+    [HttpPut("api/issues/{issueId:int}")]
+    public async Task<ActionResult<IssueDetailDto>> Update(
+        int issueId,
+        UpdateIssueRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await issues.UpdateAsync(issueId, User.RequireUserId(), request, cancellationToken));
+
+    [HttpDelete("api/issues/{issueId:int}")]
+    public async Task<IActionResult> Delete(int issueId, CancellationToken cancellationToken)
+    {
+        await issues.DeleteAsync(issueId, User.RequireUserId(), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>看板拖拽：改列并插入到 beforeIssueId 之前（为空则放到列尾）。</summary>
+    [HttpPost("api/issues/{issueId:int}/move")]
+    public async Task<ActionResult<IssueSummaryDto>> Move(
+        int issueId,
+        MoveIssueRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await issues.MoveAsync(issueId, User.RequireUserId(), request, cancellationToken));
+
+    [HttpPost("api/issues/{issueId:int}/sprint")]
+    public async Task<ActionResult<IssueSummaryDto>> AssignSprint(
+        int issueId,
+        AssignSprintRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await issues.AssignSprintAsync(issueId, User.RequireUserId(), request.SprintId, cancellationToken));
+
+    // ---------------- 评论 ----------------
+    [HttpGet("api/issues/{issueId:int}/comments")]
+    public async Task<ActionResult<IReadOnlyList<CommentDto>>> ListComments(
+        int issueId,
+        CancellationToken cancellationToken)
+        => Ok(await comments.ListAsync(issueId, User.RequireUserId(), cancellationToken));
+
+    [HttpPost("api/issues/{issueId:int}/comments")]
+    public async Task<ActionResult<CommentDto>> AddComment(
+        int issueId,
+        AddCommentRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await comments.AddAsync(issueId, User.RequireUserId(), request, cancellationToken));
+
+    [HttpDelete("api/comments/{commentId:int}")]
+    public async Task<IActionResult> DeleteComment(int commentId, CancellationToken cancellationToken)
+    {
+        await comments.DeleteAsync(commentId, User.RequireUserId(), cancellationToken);
+        return NoContent();
+    }
+
+    // ---------------- 附件 ----------------
+    [HttpPost("api/issues/{issueId:int}/attachments")]
+    [RequestSizeLimit(CommentService.MaxAttachmentBytes + 1024 * 1024)]
+    public async Task<ActionResult<AttachmentDto>> UploadAttachment(
+        int issueId,
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
+        => Ok(await comments.UploadAsync(issueId, User.RequireUserId(), file, cancellationToken));
+
+    [HttpGet("api/attachments/{attachmentId:int}/download")]
+    public async Task<IActionResult> DownloadAttachment(int attachmentId, CancellationToken cancellationToken)
+    {
+        var (content, contentType, fileName) = await comments.DownloadAsync(
+            attachmentId, User.RequireUserId(), cancellationToken);
+        return File(content, contentType, fileName);
+    }
+
+    [HttpDelete("api/attachments/{attachmentId:int}")]
+    public async Task<IActionResult> DeleteAttachment(int attachmentId, CancellationToken cancellationToken)
+    {
+        await comments.DeleteAttachmentAsync(attachmentId, User.RequireUserId(), cancellationToken);
+        return NoContent();
+    }
+}

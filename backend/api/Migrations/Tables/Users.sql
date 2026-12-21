@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS [Users] (
+    [Id] INTEGER NOT NULL CONSTRAINT [PK_Users] PRIMARY KEY AUTOINCREMENT,
+    [Email] TEXT NOT NULL,
+    [DisplayName] TEXT NOT NULL,
+    [PasswordHash] TEXT NOT NULL,
+    [AvatarColor] TEXT NOT NULL DEFAULT '#2563eb',
+    [CreatedAtUtc] TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS [IX_Users_Email] ON [Users] ([Email]);

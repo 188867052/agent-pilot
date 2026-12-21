@@ -1,0 +1,504 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
+import { useAuth } from "../app-context";
+import { useIssue, useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
+import type { IssueDetail, IssuePriority, IssueType } from "../lib/types";
+import { Avatar } from "../components/avatar";
+import { PriorityBadge, TypeBadge } from "../components/badges";
+
+interface FormState {
+  title: string;
+  description: string;
+  type: IssueType;
+  priority: IssuePriority;
+  columnId: number | "";
+  sprintId: number | "";
+  assigneeId: number | "";
+  storyPoints: string;
+  dueDate: string;
+}
+
+function toFormState(issue: IssueDetail): FormState {
+  return {
+    title: issue.title,
+    description: issue.description ?? "",
+    type: issue.type,
+    priority: issue.priority,
+    columnId: issue.column.id,
+    sprintId: issue.sprintId ?? "",
+    assigneeId: issue.assignee?.id ?? "",
+    storyPoints: issue.storyPoints == null ? "" : String(issue.storyPoints),
+    dueDate: formatDateInput(issue.dueDate)
+  };
+}
+
+interface IssueLocationState {
+  from?: string;
+}
+
+export default function IssuePage() {
+  const { projectKey = "", issueId: issueIdParam } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const refreshProject = useRefreshProject(projectKey);
+  const { user } = useAuth();
+
+  const parsedId = Number(issueIdParam);
+  const issueId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+
+  const { data: issue, isLoading, error } = useIssue(issueId);
+  const { data: project } = useProject(projectKey);
+  const { data: sprints } = useSprints(projectKey);
+
+  // 表单值从服务端数据派生：用户没改过时直接跟随最新详情，
+  // 这样首帧就带标题，保存后 invalidate 也会自动回到服务端真实值。
+  const [draft, setDraft] = useState<FormState | null>(null);
+  const form = draft ?? (issue ? toFormState(issue) : null);
+  const [notice, setNotice] = useState("");
+  const [formError, setFormError] = useState("");
+  const [commentBody, setCommentBody] = useState("");
+
+  const canWrite = project ? project.myRole !== "Viewer" : false;
+  const isAdmin = project?.myRole === "Admin";
+
+  useEffect(() => {
+    setDraft(null);
+    setFormError("");
+    setNotice("");
+  }, [issue?.id, issue?.updatedAtUtc]);
+
+  const goBack = () => {
+    const from = (location.state as IssueLocationState | null)?.from;
+    if (from) navigate(-1);
+    else navigate(`/p/${projectKey}/board`, { replace: true });
+  };
+
+  const refreshIssue = () => {
+    queryClient.invalidateQueries({ queryKey: ["issue", issueId] });
+    refreshProject();
+  };
+
+  const saveIssue = useMutation({
+    mutationFn: () => {
+      if (!form) throw new Error("问题还没有加载完成。");
+      return apiRequest(`/issues/${issueId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          title: form.title,
+          description: form.description || null,
+          type: form.type,
+          priority: form.priority,
+          columnId: form.columnId === "" ? null : Number(form.columnId),
+          sprintId: form.sprintId === "" ? null : Number(form.sprintId),
+          assigneeId: form.assigneeId === "" ? null : Number(form.assigneeId),
+          storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),
+          dueDate: form.dueDate || null
+        })
+      });
+    },
+    onSuccess: () => {
+      setFormError("");
+      setNotice("已保存");
+      refreshIssue();
+    },
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  const deleteIssue = useMutation({
+    mutationFn: () => apiRequest(`/issues/${issueId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      refreshProject();
+      goBack();
+    },
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  const addComment = useMutation({
+    mutationFn: () =>
+      apiRequest(`/issues/${issueId}/comments`, { method: "POST", body: JSON.stringify({ body: commentBody }) }),
+    onSuccess: () => {
+      setCommentBody("");
+      setFormError("");
+      refreshIssue();
+    },
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  const deleteComment = useMutation({
+    mutationFn: (commentId: number) => apiRequest(`/comments/${commentId}`, { method: "DELETE" }),
+    onSuccess: refreshIssue,
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  const uploadAttachment = useMutation({
+    mutationFn: (file: File) => {
+      const data = new FormData();
+      data.append("file", file);
+      return apiUpload(`/issues/${issueId}/attachments`, data);
+    },
+    onSuccess: refreshIssue,
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  const deleteAttachment = useMutation({
+    mutationFn: (attachmentId: number) => apiRequest(`/attachments/${attachmentId}`, { method: "DELETE" }),
+    onSuccess: refreshIssue,
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  const downloadAttachment = async (attachmentId: number, fileName: string) => {
+    try {
+      const { blob, fileName: serverName } = await apiDownload(`/attachments/${attachmentId}/download`);
+      saveBlob(blob, serverName || fileName);
+    } catch (downloadError) {
+      setFormError((downloadError as Error).message);
+    }
+  };
+
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setDraft((current) => {
+      const base = current ?? (issue ? toFormState(issue) : null);
+      return base ? { ...base, [key]: value } : base;
+    });
+
+  const deadlineDays = daysUntil(issue?.dueDate);
+  const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
+
+  return (
+    <div className="issue-page">
+      <div className="issue-topbar">
+        <button type="button" className="button ghost small" onClick={goBack}>
+          ← 返回
+        </button>
+        <span className="issue-topbar-key">{issue?.key ?? "问题详情"}</span>
+        {issue ? (
+          <>
+            <span className="muted">·</span>
+            <span className="muted">{issue.projectName}</span>
+          </>
+        ) : null}
+      </div>
+
+      {issueId == null ? (
+        <div className="panel empty-state">
+          <h2>问题不存在</h2>
+          <p className="muted">链接里的问题编号无效。</p>
+        </div>
+      ) : error ? (
+        <div className="panel empty-state">
+          <h2>无法打开问题</h2>
+          <p className="muted">{(error as Error).message}</p>
+        </div>
+      ) : isLoading || !issue || !form ? (
+        <div className="issue-loading">正在加载问题…</div>
+      ) : (
+        <div className="issue-shell">
+          <header className="issue-head">
+            <div className="issue-keyline">
+              <TypeBadge type={issue.type} compact />
+              <span className="issue-key">{issue.key}</span>
+              <span className="muted">·</span>
+              <span className="muted">{issue.projectName}</span>
+            </div>
+
+            <input
+              className="issue-title"
+              aria-label="问题标题"
+              value={form.title}
+              readOnly={!canWrite}
+              onChange={(event) => update("title", event.target.value)}
+            />
+
+            <div className="issue-badges">
+              <TypeBadge type={form.type} />
+              <PriorityBadge priority={form.priority} />
+              <span className={`status-chip status-${issue.column.category.toLowerCase()}`}>{issue.column.name}</span>
+              {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
+              {deadlineDays != null ? (
+                <span className={`due-chip ${deadlineDays < 0 ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
+                  截止 {formatMonthDay(issue.dueDate)}
+                  {deadlineDays < 0 ? "（已逾期）" : ""}
+                </span>
+              ) : null}
+            </div>
+          </header>
+
+          <div className="issue-layout">
+            <div className="issue-main">
+              <section>
+                <h3>描述</h3>
+                <textarea
+                  className="issue-description"
+                  rows={9}
+                  value={form.description}
+                  readOnly={!canWrite}
+                  placeholder="补充背景、验收标准或复现步骤"
+                  onChange={(event) => update("description", event.target.value)}
+                />
+              </section>
+
+              <section>
+                <h3>评论 · {issue.comments.length}</h3>
+                <div className="comment-list">
+                  {issue.comments.length === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
+                  {issue.comments.map((comment) => (
+                    <article key={comment.id} className="comment">
+                      <Avatar user={comment.author} size={26} />
+                      <div className="comment-body">
+                        <header>
+                          <strong>{comment.author.displayName}</strong>
+                          <span className="muted">{formatRelative(comment.createdAtUtc)}</span>
+                          {comment.author.id === user?.id || isAdmin ? (
+                            <button
+                              type="button"
+                              className="link-button danger"
+                              onClick={() => deleteComment.mutate(comment.id)}
+                            >
+                              删除
+                            </button>
+                          ) : null}
+                        </header>
+                        <p>{comment.body}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+
+                {canWrite ? (
+                  <div className="comment-form">
+                    <textarea
+                      rows={3}
+                      value={commentBody}
+                      placeholder="写下你的评论，Ctrl + Enter 发送"
+                      onChange={(event) => setCommentBody(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && commentBody.trim()) {
+                          addComment.mutate();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={!commentBody.trim() || addComment.isPending}
+                      onClick={() => addComment.mutate()}
+                    >
+                      {addComment.isPending ? "发送中…" : "发表评论"}
+                    </button>
+                  </div>
+                ) : null}
+              </section>
+
+              <section>
+                <h3>附件 · {issue.attachments.length}</h3>
+                <ul className="attachment-list">
+                  {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
+                  {issue.attachments.map((attachment) => (
+                    <li key={attachment.id}>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
+                      >
+                        {attachment.fileName}
+                      </button>
+                      <span className="muted">
+                        {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
+                        {formatRelative(attachment.createdAtUtc)}
+                      </span>
+                      {attachment.uploader.id === user?.id || isAdmin ? (
+                        <button
+                          type="button"
+                          className="link-button danger"
+                          onClick={() => deleteAttachment.mutate(attachment.id)}
+                        >
+                          删除
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {canWrite ? (
+                  <label className="upload-button">
+                    <input
+                      type="file"
+                      hidden
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) uploadAttachment.mutate(file);
+                        event.target.value = "";
+                      }}
+                    />
+                    {uploadAttachment.isPending ? "上传中…" : "+ 上传附件（≤ 10 MB）"}
+                  </label>
+                ) : null}
+              </section>
+            </div>
+
+            <aside className="issue-side">
+              <label className="field">
+                <span>状态</span>
+                <select
+                  value={form.columnId}
+                  disabled={!canWrite}
+                  onChange={(event) => update("columnId", Number(event.target.value))}
+                >
+                  {project?.columns.map((column) => (
+                    <option key={column.id} value={column.id}>
+                      {column.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>负责人</span>
+                <select
+                  value={form.assigneeId}
+                  disabled={!canWrite}
+                  onChange={(event) => update("assigneeId", event.target.value === "" ? "" : Number(event.target.value))}
+                >
+                  <option value="">未分配</option>
+                  {project?.members.map((member) => (
+                    <option key={member.user.id} value={member.user.id}>
+                      {member.user.displayName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>迭代</span>
+                <select
+                  value={form.sprintId}
+                  disabled={!canWrite}
+                  onChange={(event) => update("sprintId", event.target.value === "" ? "" : Number(event.target.value))}
+                >
+                  <option value="">Backlog</option>
+                  {sprintOptions.map((sprint) => (
+                    <option key={sprint.id} value={sprint.id}>
+                      {sprint.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>类型</span>
+                <select value={form.type} disabled={!canWrite} onChange={(event) => update("type", event.target.value as IssueType)}>
+                  {ISSUE_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {ISSUE_TYPE_LABEL[type]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>优先级</span>
+                <select
+                  value={form.priority}
+                  disabled={!canWrite}
+                  onChange={(event) => update("priority", event.target.value as IssuePriority)}
+                >
+                  {PRIORITIES.map((priority) => (
+                    <option key={priority} value={priority}>
+                      {PRIORITY_LABEL[priority]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>故事点</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={form.storyPoints}
+                  readOnly={!canWrite}
+                  onChange={(event) => update("storyPoints", event.target.value)}
+                />
+              </label>
+
+              <label className="field">
+                <span>截止日期</span>
+                <input
+                  type="date"
+                  value={form.dueDate}
+                  readOnly={!canWrite}
+                  onChange={(event) => update("dueDate", event.target.value)}
+                />
+              </label>
+
+              <div className="issue-facts">
+                <div>
+                  <span className="muted">问题编号</span>
+                  <span>{issue.key}</span>
+                </div>
+                <div>
+                  <span className="muted">所属项目</span>
+                  <span>{issue.projectName}</span>
+                </div>
+                <div>
+                  <span className="muted">报告人</span>
+                  <span className="fact-value">
+                    <Avatar user={issue.reporter} size={18} /> {issue.reporter.displayName}
+                  </span>
+                </div>
+                <div>
+                  <span className="muted">创建于</span>
+                  <span>{formatDateTime(issue.createdAtUtc)}</span>
+                </div>
+                <div>
+                  <span className="muted">更新于</span>
+                  <span>{formatRelative(issue.updatedAtUtc)}</span>
+                </div>
+                {issue.completedAtUtc ? (
+                  <div>
+                    <span className="muted">完成于</span>
+                    <span>{formatDateTime(issue.completedAtUtc)}</span>
+                  </div>
+                ) : null}
+              </div>
+            </aside>
+          </div>
+
+          {formError ? <p className="form-error">{formError}</p> : null}
+          {notice ? <p className="form-success">{notice}</p> : null}
+
+          <footer className="issue-actions">
+            {canWrite ? (
+              <button
+                type="button"
+                className="button danger ghost"
+                disabled={deleteIssue.isPending}
+                onClick={() => {
+                  if (window.confirm(`确定删除 ${issue.key} 吗？该操作不可撤销。`)) deleteIssue.mutate();
+                }}
+              >
+                删除
+              </button>
+            ) : (
+              <span className="muted">只读成员</span>
+            )}
+            <div className="spacer" />
+            <button type="button" className="button ghost" onClick={goBack}>
+              返回
+            </button>
+            {canWrite ? (
+              <button type="button" className="button primary" onClick={() => saveIssue.mutate()} disabled={saveIssue.isPending}>
+                {saveIssue.isPending ? "保存中…" : "保存修改"}
+              </button>
+            ) : null}
+          </footer>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,256 @@
+using System.Text.RegularExpressions;
+using AutoMapper;
+using JiraLite.Api.Contracts;
+using JiraLite.Api.Data;
+using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace JiraLite.Api.Services;
+
+public sealed partial class ProjectService(AppDbContext db, ProjectAccessService access, IMapper mapper)
+{
+    private static readonly ColumnCategory[] DefaultColumnCategories =
+        [ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.Done];
+
+    private static readonly string[] DefaultColumnNames = ["To Do", "In Progress", "Done"];
+
+    [GeneratedRegex("^[A-Z][A-Z0-9]{0,9}$")]
+    private static partial Regex ProjectKeyPattern();
+
+    public async Task<IReadOnlyList<ProjectSummaryDto>> ListAsync(int userId, CancellationToken cancellationToken)
+    {
+        var rows = await db.ProjectMembers
+            .AsNoTracking()
+            .Where(member => member.UserId == userId)
+            .Select(member => new
+            {
+                member.Project!.Id,
+                member.Project.Key,
+                member.Project.Name,
+                member.Project.Description,
+                Lead = member.Project.Lead == null
+                    ? null
+                    : new UserDto(
+                        member.Project.Lead.Id,
+                        member.Project.Lead.Email,
+                        member.Project.Lead.DisplayName,
+                        member.Project.Lead.AvatarColor),
+                IssueCount = member.Project.Issues.Count,
+                OpenIssueCount = member.Project.Issues.Count(issue => issue.Column!.Category != ColumnCategory.Done),
+                MemberCount = member.Project.Members.Count,
+                member.Role
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row => new ProjectSummaryDto(
+                row.Id,
+                row.Key,
+                row.Name,
+                row.Description,
+                row.Lead,
+                row.IssueCount,
+                row.OpenIssueCount,
+                row.MemberCount,
+                row.Role))
+            .OrderBy(row => row.Name)
+            .ToList();
+    }
+
+    public async Task<ProjectDetailDto> GetAsync(string projectKey, int userId, CancellationToken cancellationToken)
+    {
+        var (project, membership) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
+        return await BuildDetailAsync(project, membership, cancellationToken);
+    }
+
+    public async Task<ProjectDetailDto> CreateAsync(int userId, CreateProjectRequest request, CancellationToken cancellationToken)
+    {
+        var key = (request.Key ?? string.Empty).Trim().ToUpperInvariant();
+        var name = (request.Name ?? string.Empty).Trim();
+
+        if (!ProjectKeyPattern().IsMatch(key))
+            throw new DomainException("项目标识需为 1-10 位大写字母或数字，且以字母开头。");
+        if (name.Length == 0)
+            throw new DomainException("请输入项目名称。");
+        if (await db.Projects.AnyAsync(project => project.Key == key, cancellationToken))
+            throw new DomainException("项目标识已被使用。", StatusCodes.Status409Conflict);
+
+        var now = DateTime.UtcNow;
+        var project = new Project
+        {
+            Key = key,
+            Name = name,
+            Description = TextOrNull(request.Description),
+            LeadUserId = userId,
+            CreatedAtUtc = now
+        };
+
+        for (var index = 0; index < DefaultColumnNames.Length; index++)
+        {
+            project.Columns.Add(new BoardColumn
+            {
+                Name = DefaultColumnNames[index],
+                Category = DefaultColumnCategories[index],
+                SortOrder = index,
+                WipLimit = DefaultColumnCategories[index] == ColumnCategory.InProgress ? 5 : null
+            });
+        }
+
+        var membership = new ProjectMember
+        {
+            UserId = userId,
+            Role = ProjectRole.Admin,
+            JoinedAtUtc = now
+        };
+        project.Members.Add(membership);
+
+        db.Projects.Add(project);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return await GetAsync(project.Key, userId, cancellationToken);
+    }
+
+    public async Task<ProjectDetailDto> UpdateAsync(
+        string projectKey,
+        int userId,
+        UpdateProjectRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (project, membership) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Admin, cancellationToken);
+        var name = (request.Name ?? string.Empty).Trim();
+        if (name.Length == 0)
+            throw new DomainException("请输入项目名称。");
+
+        project.Name = name;
+        project.Description = TextOrNull(request.Description);
+
+        if (request.LeadUserId is int leadUserId)
+        {
+            await access.EnsureMemberAsync(project.Id, leadUserId, cancellationToken);
+            project.LeadUserId = leadUserId;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return await BuildDetailAsync(project, membership, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MemberDto>> ListMembersAsync(string projectKey, int userId, CancellationToken cancellationToken)
+    {
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
+        var members = await db.ProjectMembers
+            .AsNoTracking()
+            .Where(member => member.ProjectId == project.Id)
+            .Include(member => member.User)
+            .OrderBy(member => member.User!.DisplayName)
+            .ToListAsync(cancellationToken);
+
+        return members
+            .Select(member => new MemberDto(mapper.Map<UserDto>(member.User!), member.Role, member.JoinedAtUtc))
+            .ToList();
+    }
+
+    public async Task<MemberDto> AddMemberAsync(
+        string projectKey,
+        int userId,
+        AddMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Admin, cancellationToken);
+        var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
+
+        var user = await db.Users.FirstOrDefaultAsync(item => item.Email == email, cancellationToken)
+            ?? throw new DomainException("该邮箱对应的账号不存在。", StatusCodes.Status404NotFound);
+
+        if (await db.ProjectMembers.AnyAsync(
+                item => item.ProjectId == project.Id && item.UserId == user.Id, cancellationToken))
+            throw new DomainException("该用户已经是项目成员。", StatusCodes.Status409Conflict);
+
+        var role = request.Role ?? ProjectRole.Member;
+        var membership = new ProjectMember
+        {
+            ProjectId = project.Id,
+            UserId = user.Id,
+            Role = role,
+            JoinedAtUtc = DateTime.UtcNow
+        };
+
+        db.ProjectMembers.Add(membership);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new MemberDto(mapper.Map<UserDto>(user), membership.Role, membership.JoinedAtUtc);
+    }
+
+    public async Task UpdateMemberRoleAsync(
+        string projectKey,
+        int userId,
+        int memberUserId,
+        UpdateMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Admin, cancellationToken);
+        var membership = await db.ProjectMembers
+            .FirstOrDefaultAsync(item => item.ProjectId == project.Id && item.UserId == memberUserId, cancellationToken)
+            ?? throw new DomainException("该用户不是项目成员。", StatusCodes.Status404NotFound);
+
+        if (membership.Role == ProjectRole.Admin && request.Role != ProjectRole.Admin)
+            await EnsureAnotherAdminAsync(project.Id, memberUserId, cancellationToken);
+
+        membership.Role = request.Role;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveMemberAsync(string projectKey, int userId, int memberUserId, CancellationToken cancellationToken)
+    {
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Admin, cancellationToken);
+        var membership = await db.ProjectMembers
+            .FirstOrDefaultAsync(item => item.ProjectId == project.Id && item.UserId == memberUserId, cancellationToken)
+            ?? throw new DomainException("该用户不是项目成员。", StatusCodes.Status404NotFound);
+
+        if (membership.Role == ProjectRole.Admin)
+            await EnsureAnotherAdminAsync(project.Id, memberUserId, cancellationToken);
+
+        // 移除成员后其名下问题回到未指派，避免看板出现“幽灵负责人”。
+        await db.Issues
+            .Where(issue => issue.ProjectId == project.Id && issue.AssigneeId == memberUserId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(issue => issue.AssigneeId, (int?)null), cancellationToken);
+
+        db.ProjectMembers.Remove(membership);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnsureAnotherAdminAsync(int projectId, int excludedUserId, CancellationToken cancellationToken)
+    {
+        var admins = await db.ProjectMembers
+            .CountAsync(item => item.ProjectId == projectId && item.UserId != excludedUserId && item.Role == ProjectRole.Admin, cancellationToken);
+
+        if (admins == 0)
+            throw new DomainException("项目至少需要保留一名管理员。");
+    }
+
+    private async Task<ProjectDetailDto> BuildDetailAsync(
+        Project project,
+        ProjectMember membership,
+        CancellationToken cancellationToken)
+    {
+        var members = await db.ProjectMembers
+            .AsNoTracking()
+            .Where(item => item.ProjectId == project.Id)
+            .Include(item => item.User)
+            .OrderBy(item => item.User!.DisplayName)
+            .ToListAsync(cancellationToken);
+
+        return new ProjectDetailDto(
+            project.Id,
+            project.Key,
+            project.Name,
+            project.Description,
+            project.Lead == null ? null : mapper.Map<UserDto>(project.Lead),
+            membership.Role,
+            project.Columns.OrderBy(column => column.SortOrder).Select(column => mapper.Map<ColumnDto>(column)).ToList(),
+            members.Select(item => new MemberDto(mapper.Map<UserDto>(item.User!), item.Role, item.JoinedAtUtc)).ToList());
+    }
+
+    private static string? TextOrNull(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

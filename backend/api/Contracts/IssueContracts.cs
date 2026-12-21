@@ -1,0 +1,85 @@
+using System.ComponentModel.DataAnnotations;
+using JiraLite.Api.Models;
+
+namespace JiraLite.Api.Contracts;
+
+public sealed record IssueSummaryDto(
+    int Id,
+    string Key,
+    string Title,
+    IssueType Type,
+    IssuePriority Priority,
+    int ColumnId,
+    string ColumnName,
+    ColumnCategory ColumnCategory,
+    int? SprintId,
+    UserDto? Assignee,
+    int? StoryPoints,
+    int CommentCount,
+    int AttachmentCount,
+    DateTime UpdatedAtUtc,
+    DateTime? DueDate,
+    double Rank);
+
+public sealed record IssueDetailDto(
+    int Id,
+    string Key,
+    string Title,
+    string? Description,
+    IssueType Type,
+    IssuePriority Priority,
+    int ProjectId,
+    string ProjectKey,
+    string ProjectName,
+    ColumnDto Column,
+    int? SprintId,
+    string? SprintName,
+    UserDto? Assignee,
+    UserDto Reporter,
+    int? StoryPoints,
+    DateTime? DueDate,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc,
+    DateTime? CompletedAtUtc,
+    double Rank,
+    IReadOnlyList<CommentDto> Comments,
+    IReadOnlyList<AttachmentDto> Attachments);
+
+public sealed record CreateIssueRequest(
+    [Required, MaxLength(255)] string Title,
+    [MaxLength(8000)] string? Description,
+    IssueType? Type,
+    IssuePriority? Priority,
+    int? ColumnId,
+    int? SprintId,
+    int? AssigneeId,
+    int? StoryPoints,
+    DateTime? DueDate);
+
+public sealed record UpdateIssueRequest(
+    [MaxLength(255)] string? Title,
+    [MaxLength(8000)] string? Description,
+    IssueType? Type,
+    IssuePriority? Priority,
+    int? ColumnId,
+    int? SprintId,
+    int? AssigneeId,
+    int? StoryPoints,
+    DateTime? DueDate);
+
+/// <summary>拖拽：移动到目标列，落到 BeforeIssueId 之前（为空则落在列尾）。</summary>
+public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId);
+
+public sealed record AssignSprintRequest(int? SprintId);
+
+public sealed record CommentDto(int Id, string Body, UserDto Author, DateTime CreatedAtUtc, DateTime? UpdatedAtUtc);
+
+public sealed record AddCommentRequest([Required, MaxLength(4000)] string Body);
+
+public sealed record AttachmentDto(
+    int Id,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    UserDto Uploader,
+    DateTime CreatedAtUtc);

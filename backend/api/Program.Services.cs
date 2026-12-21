@@ -1,0 +1,136 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using JiraLite.Api.Data;
+using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Mapping;
+using JiraLite.Api.Models;
+using JiraLite.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
+public partial class Program
+{
+    /// <summary>集中注册所有服务，按职责分组，便于维护。</summary>
+    private static void ConfigureServices(WebApplicationBuilder builder)
+    {
+        AddCoreServices(builder);
+        AddRateLimiting(builder);
+        AddAuthentication(builder);
+        AddDomainServices(builder);
+    }
+
+    private static void AddCoreServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddDbContext<AppDbContext>(options =>
+            options.UseSqlite(builder.Configuration.GetConnectionString("Default"))
+                // busy_timeout / synchronous 是连接级设置，靠拦截器在每个新连接上执行。
+                .AddInterceptors(new SqliteConnectionPragmaInterceptor()));
+
+        builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+        builder.Services.AddScoped<TokenService>();
+        builder.Services.AddHttpClient<SsoClient>();
+
+        builder.Services.AddControllers().AddJsonOptions(options =>
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+            .ConfigureApiBehaviorOptions(options =>
+                options.InvalidModelStateResponseFactory = _ =>
+                    new BadRequestObjectResult(new { message = "请求参数有误，请检查后重试。" }));
+
+        builder.Services.AddEndpointsApiExplorer();
+        builder.Services.AddSwaggerGen();
+        // 实体到 DTO 的映射集中配置在 ApiMappingProfile。
+        builder.Services.AddAutoMapper(cfg => cfg.AddProfile<ApiMappingProfile>());
+
+        builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+        builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+            policy.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
+                .AllowAnyHeader()
+                .AllowAnyMethod()));
+    }
+
+    /// <summary>登录按 TCP 对端 IP 限流，避免 PBKDF2 被当成 CPU DoS 反复触发。</summary>
+    private static void AddRateLimiting(WebApplicationBuilder builder)
+    {
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+                await context.HttpContext.Response.WriteAsync(
+                    """{"message":"请求过于频繁，请稍后再试。"}""", cancellationToken);
+            };
+
+            options.AddPolicy(RateLimitPolicies.Login, http => RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = RateLimitPolicies.LoginPermitPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+        });
+    }
+
+    private static void AddAuthentication(WebApplicationBuilder builder)
+    {
+        var jwtKey = builder.Configuration["Jwt:Key"]!;
+
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = builder.Configuration["Jwt:Issuer"],
+                    ValidateAudience = true,
+                    ValidAudience = builder.Configuration["Jwt:Audience"],
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(30)
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    // 改密码后哈希变化，旧 token 立即失效。
+                    OnTokenValidated = async context =>
+                    {
+                        var principal = context.Principal;
+                        var idValue = principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        var stamp = principal?.FindFirst(TokenService.PasswordStampClaim)?.Value;
+                        if (!int.TryParse(idValue, out var userId) || string.IsNullOrEmpty(stamp))
+                        {
+                            context.Fail("Invalid token.");
+                            return;
+                        }
+
+                        var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                        var currentHash = await db.Users.AsNoTracking()
+                            .Where(user => user.Id == userId)
+                            .Select(user => user.PasswordHash)
+                            .SingleOrDefaultAsync();
+                        if (currentHash is null
+                            || !string.Equals(TokenService.PasswordStamp(currentHash), stamp, StringComparison.Ordinal))
+                            context.Fail("Password has changed; please sign in again.");
+                    }
+                };
+            });
+    }
+
+    private static void AddDomainServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddScoped<ProjectAccessService>();
+        builder.Services.AddScoped<ProjectService>();
+        builder.Services.AddScoped<WorkflowService>();
+        builder.Services.AddScoped<IssueService>();
+        builder.Services.AddScoped<CommentService>();
+        builder.Services.AddScoped<SprintService>();
+        builder.Services.AddScoped<BoardService>();
+        builder.Services.AddScoped<DashboardService>();
+    }
+}

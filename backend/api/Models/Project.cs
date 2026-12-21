@@ -1,0 +1,22 @@
+namespace JiraLite.Api.Models;
+
+public sealed class Project
+{
+    public int Id { get; set; }
+
+    /// <summary>项目标识，问题 Key 的前缀，例如 DEMO-12。</summary>
+    public required string Key { get; set; }
+
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+
+    public int? LeadUserId { get; set; }
+    public User? Lead { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public List<ProjectMember> Members { get; set; } = [];
+    public List<BoardColumn> Columns { get; set; } = [];
+    public List<Issue> Issues { get; set; } = [];
+    public List<Sprint> Sprints { get; set; } = [];
+}

@@ -1,0 +1,205 @@
+export type IssueType = "Task" | "Bug" | "Story" | "Epic" | "SubTask";
+export type IssuePriority = "Lowest" | "Low" | "Medium" | "High" | "Highest";
+export type ColumnCategory = "Todo" | "InProgress" | "Done";
+export type SprintState = "Future" | "Active" | "Completed";
+export type ProjectRole = "Viewer" | "Member" | "Admin";
+
+export interface UserDto {
+  id: number;
+  email: string;
+  displayName: string;
+  avatarColor: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  user: UserDto;
+}
+
+export interface ProjectSummary {
+  id: number;
+  key: string;
+  name: string;
+  description: string | null;
+  lead: UserDto | null;
+  issueCount: number;
+  openIssueCount: number;
+  memberCount: number;
+  myRole: ProjectRole;
+}
+
+export interface ColumnDto {
+  id: number;
+  name: string;
+  category: ColumnCategory;
+  sortOrder: number;
+  wipLimit: number | null;
+}
+
+export interface MemberDto {
+  user: UserDto;
+  role: ProjectRole;
+  joinedAtUtc: string;
+}
+
+export interface ProjectDetail {
+  id: number;
+  key: string;
+  name: string;
+  description: string | null;
+  lead: UserDto | null;
+  myRole: ProjectRole;
+  columns: ColumnDto[];
+  members: MemberDto[];
+}
+
+export interface IssueSummary {
+  id: number;
+  key: string;
+  title: string;
+  type: IssueType;
+  priority: IssuePriority;
+  columnId: number;
+  columnName: string;
+  columnCategory: ColumnCategory;
+  sprintId: number | null;
+  assignee: UserDto | null;
+  storyPoints: number | null;
+  commentCount: number;
+  attachmentCount: number;
+  updatedAtUtc: string;
+  dueDate: string | null;
+  rank: number;
+}
+
+export interface CommentDto {
+  id: number;
+  body: string;
+  author: UserDto;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface AttachmentDto {
+  id: number;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploader: UserDto;
+  createdAtUtc: string;
+}
+
+export interface IssueDetail {
+  id: number;
+  key: string;
+  title: string;
+  description: string | null;
+  type: IssueType;
+  priority: IssuePriority;
+  projectId: number;
+  projectKey: string;
+  projectName: string;
+  column: ColumnDto;
+  sprintId: number | null;
+  sprintName: string | null;
+  assignee: UserDto | null;
+  reporter: UserDto;
+  storyPoints: number | null;
+  dueDate: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+  completedAtUtc: string | null;
+  rank: number;
+  comments: CommentDto[];
+  attachments: AttachmentDto[];
+}
+
+export interface SprintDto {
+  id: number;
+  name: string;
+  goal: string | null;
+  state: SprintState;
+  startDate: string | null;
+  endDate: string | null;
+  issueCount: number;
+  doneCount: number;
+  totalPoints: number;
+  donePoints: number;
+}
+
+export interface BoardColumn {
+  column: ColumnDto;
+  issues: IssueSummary[];
+}
+
+export interface Board {
+  columns: BoardColumn[];
+  activeSprint: SprintDto | null;
+  sprints: SprintDto[];
+}
+
+export interface SprintWithIssues {
+  sprint: SprintDto;
+  issues: IssueSummary[];
+}
+
+export interface Backlog {
+  sprints: SprintWithIssues[];
+  backlogIssues: IssueSummary[];
+  completedSprints: SprintDto[];
+}
+
+export interface StatusCount {
+  columnId: number;
+  name: string;
+  category: ColumnCategory;
+  count: number;
+}
+
+export interface SprintProgress {
+  id: number;
+  name: string;
+  total: number;
+  done: number;
+  totalPoints: number;
+  donePoints: number;
+  endDate: string | null;
+}
+
+export interface Dashboard {
+  totalIssues: number;
+  openIssues: number;
+  doneIssues: number;
+  unassignedIssues: number;
+  completionRate: number;
+  byStatus: StatusCount[];
+  byType: { type: IssueType; count: number }[];
+  byPriority: { priority: IssuePriority; count: number }[];
+  byAssignee: { userId: number | null; name: string; avatarColor: string; count: number }[];
+  activeSprint: SprintProgress | null;
+  createdLast14Days: { date: string; count: number }[];
+}
+
+export interface IssueFilters {
+  search?: string;
+  type?: IssueType | "";
+  priority?: IssuePriority | "";
+  columnId?: number | "";
+  sprintId?: number | "";
+  assigneeId?: number | "";
+  unassigned?: boolean;
+  backlog?: boolean;
+  sort?: string;
+}
+
+export interface IssuePayload {
+  title?: string;
+  description?: string | null;
+  type?: IssueType;
+  priority?: IssuePriority;
+  columnId?: number | null;
+  sprintId?: number | null;
+  assigneeId?: number | null;
+  storyPoints?: number | null;
+  dueDate?: string | null;
+}
