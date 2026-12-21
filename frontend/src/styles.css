@@ -1903,6 +1903,13 @@ tbody tr:last-child td {
   color: var(--text-soft);
 }
 
+.comment-body p a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
 .comment-form {
   display: flex;
   flex-direction: column;

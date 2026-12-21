@@ -9,6 +9,7 @@ import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonth
 import type { IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+import { LinkifiedText } from "../components/linkified-text";
 
 interface FormState {
   title: string;
@@ -263,7 +264,7 @@ export default function IssuePage() {
                             </button>
                           ) : null}
                         </header>
-                        <p>{comment.body}</p>
+                        <p><LinkifiedText text={comment.body} /></p>
                       </div>
                     </article>
                   ))}
