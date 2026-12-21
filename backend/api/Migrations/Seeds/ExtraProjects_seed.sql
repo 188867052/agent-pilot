@@ -29,16 +29,28 @@ SELECT 'WORKSPACE', 'Workspace', NULL,
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'WORKSPACE');
 
 -- ---------------------------------------------------------------------------
--- 成员：admin@jira.local 作为管理员，保证登录后能看到这四个项目
+-- 成员：覆盖本地演示账号与 SSO 账号，确保当前登录用户能看到这四个项目。
 -- ---------------------------------------------------------------------------
+DROP TABLE IF EXISTS temp._extra_members;
+CREATE TEMP TABLE _extra_members (Email TEXT, Role TEXT);
+
+INSERT INTO _extra_members VALUES
+    ('admin@jira.local', 'Admin'),
+    ('maya@jira.local', 'Admin'),
+    ('542153354@qq.com', 'Admin'),
+    ('demo@sso.com', 'Member');
+
 INSERT INTO [ProjectMembers] ([ProjectId], [UserId], [Role], [JoinedAtUtc])
-SELECT project.[Id], account.[Id], 'Admin', datetime('now')
+SELECT project.[Id], account.[Id], seed.[Role], datetime('now')
 FROM [Projects] project
-JOIN [Users] account ON account.[Email] = 'admin@jira.local'
+JOIN _extra_members seed ON 1 = 1
+JOIN [Users] account ON account.[Email] = seed.[Email]
 WHERE project.[Key] IN ('QUANT', 'SSO', 'JIRA', 'WORKSPACE')
   AND NOT EXISTS (
       SELECT 1 FROM [ProjectMembers] member
       WHERE member.[ProjectId] = project.[Id] AND member.[UserId] = account.[Id]);
+
+DROP TABLE temp._extra_members;
 
 -- ---------------------------------------------------------------------------
 -- 默认工作流列：To Do / In Progress / Done
