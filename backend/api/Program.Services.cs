@@ -31,7 +31,11 @@ public partial class Program
 
         builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         builder.Services.AddScoped<TokenService>();
+        // SSO 会话校验结果短缓存，避免每个请求都跨服务调用；5 秒后自动失效。
+        builder.Services.AddMemoryCache();
+        builder.Services.AddHttpClient();
         builder.Services.AddHttpClient<SsoClient>();
+        builder.Services.AddScoped<SsoSessionValidator>();
 
         builder.Services.AddControllers().AddJsonOptions(options =>
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -116,7 +120,19 @@ public partial class Program
                             .SingleOrDefaultAsync();
                         if (currentHash is null
                             || !string.Equals(TokenService.PasswordStamp(currentHash), stamp, StringComparison.Ordinal))
+                        {
                             context.Fail("Password has changed; please sign in again.");
+                            return;
+                        }
+
+                        // SSO 签发的 token 还要看会话是否仍有效：任一系统退出都会撤销它。
+                        var ssoSession = principal?.FindFirst(TokenService.SsoSessionClaim)?.Value;
+                        if (!string.IsNullOrWhiteSpace(ssoSession))
+                        {
+                            var validator = context.HttpContext.RequestServices.GetRequiredService<SsoSessionValidator>();
+                            if (!await validator.IsActiveAsync(ssoSession, context.HttpContext.RequestAborted))
+                                context.Fail("SSO session has ended; please sign in again.");
+                        }
                     }
                 };
             });
