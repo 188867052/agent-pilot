@@ -1081,11 +1081,7 @@ textarea {
 }
 
 .project-card-top {
-  justify-content: flex-end;
-}
-
-.project-card h2 {
-  font-size: 18px;
+  justify-content: space-between;
 }
 
 .project-stats {
