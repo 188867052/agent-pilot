@@ -207,6 +207,12 @@ export interface IssueFilters {
   columnId?: number | "";
   sprintId?: number | "";
   assigneeId?: number | "";
+  /** 多选筛选：逗号分隔值，与上面的单值参数可并存。 */
+  types?: string;
+  priorities?: string;
+  columnIds?: string;
+  sprintIds?: string;
+  assigneeIds?: string;
   unassigned?: boolean;
   backlog?: boolean;
   sort?: string;

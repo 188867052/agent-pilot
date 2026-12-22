@@ -52,6 +52,7 @@ function rowTitles() {
 
 describe("ListPage 列排序", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
         return { ok: true, status: 200, json: async () => [] };
@@ -80,5 +81,44 @@ describe("ListPage 列排序", () => {
   it("从 URL 读取排序参数恢复排序状态", async () => {
     renderList("/p/JIRA/list?sortBy=title&sortDir=asc");
     await waitFor(() => expect(rowTitles()[0]).toContain("alpha"));
+  });
+});
+
+describe("ListPage 多选筛选与偏好", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (String(url).includes("/projects/JIRA")) {
+        if (String(url).includes("/issues")) {
+          return { ok: true, status: 200, json: async () => issues };
+        }
+        return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  const requestedUrls = () =>
+    vi.mocked(globalThis.fetch).mock.calls.map((call) => String(call[0]));
+
+  it("类型下拉可以多选并写入 URL 查询", async () => {
+    renderList();
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+
+    fireEvent.click(screen.getByLabelText("任务"));
+    fireEvent.click(screen.getByLabelText("缺陷"));
+
+    await waitFor(() => expect(requestedUrls().some((url) => url.includes("types=Task%2CBug"))).toBe(true));
+    expect(window.localStorage.getItem("jl:list-filters:JIRA")).toContain("Task,Bug");
+  });
+
+  it("下次进入时恢复保存的筛选条件", async () => {
+    window.localStorage.setItem("jl:list-filters:JIRA", JSON.stringify({ types: "Bug", search: "alpha" }));
+    renderList();
+    await waitFor(() => expect(requestedUrls().some((url) => url.includes("types=Bug") && url.includes("search=alpha"))).toBe(true));
+    expect(screen.getByLabelText("缺陷")).toBeChecked();
   });
 });

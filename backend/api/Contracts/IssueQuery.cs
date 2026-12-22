@@ -12,6 +12,13 @@ public sealed class IssueQuery
     public int? SprintId { get; set; }
     public int? AssigneeId { get; set; }
 
+    /// <summary>多选筛选：逗号分隔值（如 Task,Story），与上面的单值参数可并存。</summary>
+    public string? Types { get; set; }
+    public string? Priorities { get; set; }
+    public string? ColumnIds { get; set; }
+    public string? SprintIds { get; set; }
+    public string? AssigneeIds { get; set; }
+
     /// <summary>只看未分配的问题。</summary>
     public bool? Unassigned { get; set; }
 
