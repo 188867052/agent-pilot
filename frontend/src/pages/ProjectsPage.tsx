@@ -8,9 +8,10 @@ import { ROLE_LABEL } from "../lib/enums";
 import type { ProjectDetail } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
+import UserBadge from "../components/user-badge";
 
 export default function ProjectsPage() {
-  const { user, signOut } = useAuth();
+  const { user, accountEmail, signOut } = useAuth();
   const navigate = useNavigate();
   const { data: projects, isLoading, error } = useProjects();
 
@@ -32,17 +33,7 @@ export default function ProjectsPage() {
     <div className="app-shell">
       <header className="app-header">
         <SiteSwitcher />
-        <div className="app-header-right">
-          {user ? (
-            <span className="current-user">
-              <Avatar user={user} size={26} />
-              <span>{user.displayName}</span>
-            </span>
-          ) : null}
-          <button type="button" className="button ghost small" onClick={signOut}>
-            退出
-          </button>
-        </div>
+        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
 
       <main className="page-shell">
