@@ -47,6 +47,40 @@ public sealed class DataFixSeedTests
     }
 
     [Fact]
+    public async Task ReporterSeed_MovesChenReportersToAgent_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            context.Users.Add(new User
+            {
+                Email = "agent@sso.com",
+                DisplayName = "Agent",
+                PasswordHash = "unused",
+                AvatarColor = "#2563eb",
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            var chenId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+            foreach (var issue in await context.Issues.ToListAsync()) issue.ReporterId = chenId;
+            await context.SaveChangesAsync();
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using (var verify = database.CreateContext())
+        {
+            var agentId = await TestSeed.UserIdAsync(verify, "agent@sso.com");
+            var chenId = await TestSeed.UserIdAsync(verify, TestSeed.AdminEmail);
+            Assert.False(await verify.Issues.AnyAsync(issue => issue.ReporterId == chenId));
+            Assert.True(await verify.Issues.AllAsync(issue => issue.ReporterId == agentId));
+
+            await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+            Assert.False(await verify.Issues.AnyAsync(issue => issue.ReporterId == chenId));
+        }
+    }
+
+    [Fact]
     public async Task SsoMemberSeed_RemovesNonAdminSsoMembers_KeepsAdminAndLocalUsers()
     {
         await using var database = await TestDatabase.CreateAsync();

@@ -13,7 +13,14 @@ function safeNext(raw: string | null): string {
 export default function LoginPage() {
   const { isAuthenticated } = useAuth();
   const [params] = useSearchParams();
-  const next = safeNext(params.get("next"));
+  const rawNext = params.get("next");
+  let savedNext = "";
+  try {
+    savedNext = sessionStorage.getItem("jl:login-next") ?? "";
+  } catch {
+    savedNext = "";
+  }
+  const next = safeNext(rawNext && rawNext !== "/" ? rawNext : savedNext || rawNext);
 
   const [config, setConfig] = useState<{ enabled: boolean; loginUrl: string } | null>(null);
   const [configError, setConfigError] = useState("");

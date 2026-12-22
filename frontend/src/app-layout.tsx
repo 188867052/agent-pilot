@@ -3,7 +3,7 @@ import { SiteSwitcher } from "./components/site-switcher";
 import { useAuth } from "./app-context";
 import { useProject } from "./hooks/use-project-data";
 import { ROLE_LABEL } from "./lib/enums";
-import { Avatar } from "./components/avatar";
+import UserBadge from "./components/user-badge";
 
 const NAV_ITEMS = [
   { to: "board", label: "看板" },
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
-  const { user, signOut } = useAuth();
+  const { user, accountEmail, signOut } = useAuth();
   const { data: project, isLoading, error } = useProject(projectKey);
 
   return (
@@ -44,17 +44,7 @@ export default function ProjectLayout() {
           ))}
         </nav>
 
-        <div className="app-header-right">
-          {user ? (
-            <span className="current-user">
-              <Avatar user={user} size={26} />
-              <span>{user.displayName}</span>
-            </span>
-          ) : null}
-          <button type="button" className="button ghost small" onClick={signOut}>
-            退出
-          </button>
-        </div>
+        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
 
       {isLoading ? (

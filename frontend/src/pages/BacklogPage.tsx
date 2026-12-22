@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
@@ -7,10 +7,45 @@ import { useBacklog, useProject, useRefreshProject } from "../hooks/use-project-
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, SPRINT_STATE_LABEL } from "../lib/enums";
 import { sortIssues, type SortField } from "../lib/sort-issues";
 import { daysUntil, formatMonthDay } from "../lib/format";
+import { pageNumbers, paginate, type PagedResult } from "../lib/pagination";
 import type { IssueSummary, SprintDto } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+
+const BACKLOG_PAGE_SIZE = 10;
+
+function BacklogPagination({ result, onPage }: { result: PagedResult<IssueSummary>; onPage: (page: number) => void }) {
+  if (result.total === 0) return null;
+  return (
+    <nav className="backlog-pagination" aria-label="问题分页">
+      <span className="muted tiny">第 {result.start}–{result.end} 条 / 共 {result.total} 条</span>
+      <div className="backlog-pagination-actions">
+        <button type="button" className="button ghost small" disabled={result.page <= 1} onClick={() => onPage(result.page - 1)}>
+          上一页
+        </button>
+        {pageNumbers(result.page, result.totalPages).map((number, index) =>
+          number === null ? (
+            <span key={`gap-${index}`} className="pagination-gap">…</span>
+          ) : (
+            <button
+              key={number}
+              type="button"
+              className={`button small ${number === result.page ? "primary" : "ghost"}`}
+              aria-current={number === result.page ? "page" : undefined}
+              onClick={() => onPage(number)}
+            >
+              {number}
+            </button>
+          )
+        )}
+        <button type="button" className="button ghost small" disabled={result.page >= result.totalPages} onClick={() => onPage(result.page + 1)}>
+          下一页
+        </button>
+      </div>
+    </nav>
+  );
+}
 
 export default function BacklogPage() {
   const { projectKey = "" } = useParams();
@@ -27,10 +62,14 @@ export default function BacklogPage() {
   const [sprintGoal, setSprintGoal] = useState("");
   const [sprintStart, setSprintStart] = useState("");
   const [sprintEnd, setSprintEnd] = useState("");
+  /** 每个迭代和 Backlog 区各自独立分页，拖拽/新建后由 paginate 自动裁剪越界页。 */
+  const [listPages, setListPages] = useState<Record<string, number>>({});
+  const setListPage = (key: string, page: number) =>
+    setListPages((current) => ({ ...current, [key]: page }));
 
   const canWrite = Boolean(project) && project!.myRole !== "Viewer";
 
-  // Backlog 页面的字段筛选与排序：同时作用于每个迭代列表和未规划列表。
+  // 字段筛选与排序同时作用于每个迭代列表和未规划列表。
   const [fieldSearch, setFieldSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
@@ -45,7 +84,11 @@ export default function BacklogPage() {
     );
     return sortIssues(filtered, sortField || null, sortDir);
   };
-  const visibleBacklog = prepareIssues(backlog?.backlogIssues ?? []);
+  const visibleBacklog = useMemo(() => prepareIssues(backlog?.backlogIssues ?? []), [backlog?.backlogIssues, fieldSearch, typeFilter, priorityFilter, sortField, sortDir]);
+  const backlogPaged = useMemo(
+    () => paginate(visibleBacklog, listPages.backlog ?? 1, BACKLOG_PAGE_SIZE),
+    [visibleBacklog, listPages.backlog]
+  );
 
   const assignSprint = useMutation({
     mutationFn: (payload: { issueId: number; sprintId: number | null }) =>
@@ -121,7 +164,7 @@ export default function BacklogPage() {
 
   const renderSprintIssues = (sprint: SprintDto, issues: IssueSummary[]) => {
     const zoneKey = `sprint-${sprint.id}`;
-    const visible = prepareIssues(issues);
+    const paged = paginate(prepareIssues(issues), listPages[zoneKey] ?? 1, BACKLOG_PAGE_SIZE);
     return (
       <div
         className={`drop-zone${dropZone === zoneKey ? " active" : ""}`}
@@ -141,8 +184,9 @@ export default function BacklogPage() {
         <ul className="backlog-field-labels" aria-hidden="true">
           <li>类型</li><li>编号</li><li className="label-title">标题</li><li>优先级</li><li>点</li><li>负责人</li>
         </ul>
-        {visible.length === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
-        <ul className="backlog-list">{visible.map(renderIssueRow)}</ul>
+        {paged.total === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
+        <BacklogPagination result={paged} onPage={(page) => setListPage(zoneKey, page)} />
+        <ul className="backlog-list">{paged.items.map(renderIssueRow)}</ul>
       </div>
     );
   };
@@ -155,11 +199,18 @@ export default function BacklogPage() {
           <h1>Backlog 与迭代</h1>
           <p className="muted">把问题拖进迭代，开始迭代后在看板里推进。</p>
         </div>
-        {canWrite ? (
-          <button type="button" className="button primary" onClick={() => setCreatingSprint((value) => !value)}>
-            {creatingSprint ? "取消" : "新建迭代"}
-          </button>
-        ) : null}
+        <div className="heading-actions">
+          <nav className="quick-links" aria-label="快捷链接">
+            <Link className="button ghost small" to={`/p/${projectKey}/board`}>看板</Link>
+            <Link className="button ghost small" to={`/p/${projectKey}/list`}>问题列表</Link>
+            <Link className="button ghost small" to={`/p/${projectKey}/dashboard`}>报表</Link>
+          </nav>
+          {canWrite ? (
+            <button type="button" className="button primary" onClick={() => setCreatingSprint((value) => !value)}>
+              {creatingSprint ? "取消" : "新建迭代"}
+            </button>
+          ) : null}
+        </div>
       </section>
 
       {creatingSprint ? (
@@ -212,10 +263,7 @@ export default function BacklogPage() {
           <option value="">全部优先级</option>
           {PRIORITIES.map((priority) => <option key={priority} value={priority}>{PRIORITY_LABEL[priority]}</option>)}
         </select>
-        <select
-          value={sortField}
-          onChange={(event) => setSortField(event.target.value as SortField | "")}
-        >
+        <select value={sortField} onChange={(event) => setSortField(event.target.value as SortField | "")}>
           <option value="">按原顺序</option>
           <option value="key">按编号</option>
           <option value="title">按标题</option>
@@ -328,8 +376,9 @@ export default function BacklogPage() {
             <ul className="backlog-field-labels" aria-hidden="true">
               <li>类型</li><li>编号</li><li className="label-title">标题</li><li>优先级</li><li>点</li><li>负责人</li>
             </ul>
-            {visibleBacklog.length === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
-            <ul className="backlog-list">{visibleBacklog.map(renderIssueRow)}</ul>
+            {backlogPaged.total === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
+            <BacklogPagination result={backlogPaged} onPage={(page) => setListPage("backlog", page)} />
+            <ul className="backlog-list">{backlogPaged.items.map(renderIssueRow)}</ul>
           </div>
         </section>
       </div>

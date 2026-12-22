@@ -248,6 +248,9 @@ export default function ListPage() {
           selected={selectedColumns}
           onChange={(values) => setMultiParam("columnIds", "columnId", values)}
         />
+        <span className="filter-pagination-info muted">
+          第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
+        </span>
         <MultiSelect
           label="迭代"
           options={(sprints ?? []).map((sprint) => ({ value: String(sprint.id), label: sprint.name }))}
@@ -378,9 +381,6 @@ export default function ListPage() {
 
       {paged.total > 0 ? (
         <nav className="pagination panel" aria-label="分页">
-          <span className="pagination-info muted">
-            第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
-          </span>
           <div className="pagination-actions">
             <button
               type="button"
