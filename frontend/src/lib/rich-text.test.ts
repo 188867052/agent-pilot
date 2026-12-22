@@ -28,6 +28,15 @@ describe("rich-text", () => {
     expect(html).toContain('href="/p/issues/WORKSPACE-5"');
   });
 
+  it("富文本 URL 后紧跟中文或全角标点时不把后文吞进链接", () => {
+    const html = renderRichText(
+      "<p>看板分页实测截图（http://122.51.32.81:8082/p/JIRA/board）：分页信息已移到列头状态名后。</p>"
+    );
+    expect(html).toContain('href="http://122.51.32.81:8082/p/JIRA/board"');
+    expect(html).not.toContain("board）：分页信息已移到列头状态名后。</a>");
+    expect(html).toContain("）：分页信息已移到列头状态名后。");
+  });
+
   it("富文本图片自动注入 token 并清理危险属性", () => {
     const html = renderRichText(
       '<p onclick="alert(1)"><img src="/api/attachments/9/download" data-attachment-id="9" onerror="bad()"></p><script>evil()</script>'
