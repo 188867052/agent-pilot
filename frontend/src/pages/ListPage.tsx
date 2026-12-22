@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
@@ -22,6 +22,7 @@ import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, StatusChip, TypeBadge } from "../components/badges";
+import MultiSelect from "../components/multi-select";
 
 const SORT_OPTIONS = [
   { value: "", label: "按看板顺序" },
@@ -30,6 +31,48 @@ const SORT_OPTIONS = [
   { value: "priority", label: "优先级从高到低" }
 ];
 
+const PREFERENCE_KEYS = [
+  "search", "types", "priorities", "columnIds", "sprintIds", "assigneeIds",
+  "unassigned", "backlog", "sort", "sortBy", "sortDir", "pageSize"
+] as const;
+
+const preferenceKey = (projectKey: string) => `jl:list-filters:${projectKey}`;
+
+function readPreferences(key: string): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== "object") return {};
+    const result: Record<string, string> = {};
+    Object.entries(parsed).forEach(([name, value]) => {
+      if (typeof value === "string") result[name] = value;
+    });
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writePreferences(key: string, params: URLSearchParams) {
+  const saved: Record<string, string> = {};
+  PREFERENCE_KEYS.forEach((name) => {
+    const value = params.get(name);
+    if (value) saved[name] = value;
+  });
+  try {
+    window.localStorage.setItem(key, JSON.stringify(saved));
+  } catch {
+    // 隐私模式下 localStorage 可能不可用；筛选仍然通过 URL 正常工作。
+  }
+}
+
+function parseValues(params: URLSearchParams, multiKey: string, legacyKey: string): string[] {
+  const raw = params.get(multiKey);
+  if (raw) return raw.split(",").filter(Boolean);
+  const legacy = params.get(legacyKey);
+  return legacy ? [legacy] : [];
+}
+
 export default function ListPage() {
   const { projectKey = "" } = useParams();
   const openIssue = useOpenIssue();
@@ -37,6 +80,7 @@ export default function ListPage() {
   const { data: sprints } = useSprints(projectKey);
 
   const [params, setParams] = useSearchParams();
+  const paramString = params.toString();
   const filters: IssueFilters = {
     search: params.get("search") ?? undefined,
     type: (params.get("type") as IssueType) || undefined,
@@ -44,10 +88,43 @@ export default function ListPage() {
     columnId: params.get("columnId") ? Number(params.get("columnId")) : undefined,
     sprintId: params.get("sprintId") ? Number(params.get("sprintId")) : undefined,
     assigneeId: params.get("assigneeId") ? Number(params.get("assigneeId")) : undefined,
+    types: params.get("types") || undefined,
+    priorities: params.get("priorities") || undefined,
+    columnIds: params.get("columnIds") || undefined,
+    sprintIds: params.get("sprintIds") || undefined,
+    assigneeIds: params.get("assigneeIds") || undefined,
     unassigned: params.get("unassigned") === "1" ? true : undefined,
     backlog: params.get("backlog") === "1" ? true : undefined,
     sort: params.get("sort") ?? undefined
   };
+
+  const selectedTypes = parseValues(params, "types", "type");
+  const selectedPriorities = parseValues(params, "priorities", "priority");
+  const selectedColumns = parseValues(params, "columnIds", "columnId");
+  const selectedSprints = parseValues(params, "sprintIds", "sprintId");
+  const selectedAssignees = parseValues(params, "assigneeIds", "assigneeId");
+
+  // 偏好按项目保存到浏览器：URL 没有筛选参数时恢复，之后每次变化都回写。
+  const prefProjectRef = useRef("");
+  useEffect(() => {
+    if (!projectKey) return;
+    const key = preferenceKey(projectKey);
+    const current = new URLSearchParams(paramString);
+    if (prefProjectRef.current !== projectKey) {
+      prefProjectRef.current = projectKey;
+      if (!PREFERENCE_KEYS.some((name) => current.has(name))) {
+        const saved = readPreferences(key);
+        const names = Object.keys(saved);
+        if (names.length > 0) {
+          const next = new URLSearchParams();
+          names.forEach((name) => next.set(name, saved[name]));
+          setParams(next, { replace: true });
+          return;
+        }
+      }
+    }
+    writePreferences(key, current);
+  }, [paramString, projectKey, setParams]);
 
   const { data: issues, isLoading, error } = useIssues(projectKey, filters);
   const [searchText, setSearchText] = useState(filters.search ?? "");
@@ -75,6 +152,15 @@ export default function ListPage() {
     else next.set(key, String(value));
     // 改动任何筛选条件后回到第一页，避免停在不存在的页码上。
     if (key !== "page" && key !== "pageSize") next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  const setMultiParam = (key: string, legacyKey: string, values: string[]) => {
+    const next = new URLSearchParams(params);
+    next.delete(legacyKey);
+    if (values.length > 0) next.set(key, values.join(","));
+    else next.delete(key);
+    next.delete("page");
     setParams(next, { replace: true });
   };
 
@@ -144,46 +230,36 @@ export default function ListPage() {
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
         />
-        <select value={filters.type ?? ""} onChange={(event) => setParam("type", event.target.value)}>
-          <option value="">全部类型</option>
-          {ISSUE_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {ISSUE_TYPE_LABEL[type]}
-            </option>
-          ))}
-        </select>
-        <select value={filters.priority ?? ""} onChange={(event) => setParam("priority", event.target.value)}>
-          <option value="">全部优先级</option>
-          {PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {PRIORITY_LABEL[priority]}
-            </option>
-          ))}
-        </select>
-        <select value={filters.columnId ?? ""} onChange={(event) => setParam("columnId", event.target.value)}>
-          <option value="">全部状态</option>
-          {project?.columns.map((column) => (
-            <option key={column.id} value={column.id}>
-              {column.name}
-            </option>
-          ))}
-        </select>
-        <select value={filters.sprintId ?? ""} onChange={(event) => setParam("sprintId", event.target.value)}>
-          <option value="">全部迭代</option>
-          {sprints?.map((sprint) => (
-            <option key={sprint.id} value={sprint.id}>
-              {sprint.name}
-            </option>
-          ))}
-        </select>
-        <select value={filters.assigneeId ?? ""} onChange={(event) => setParam("assigneeId", event.target.value)}>
-          <option value="">全部负责人</option>
-          {project?.members.map((member) => (
-            <option key={member.user.id} value={member.user.id}>
-              {member.user.displayName}
-            </option>
-          ))}
-        </select>
+        <MultiSelect
+          label="类型"
+          options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
+          selected={selectedTypes}
+          onChange={(values) => setMultiParam("types", "type", values)}
+        />
+        <MultiSelect
+          label="优先级"
+          options={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
+          selected={selectedPriorities}
+          onChange={(values) => setMultiParam("priorities", "priority", values)}
+        />
+        <MultiSelect
+          label="状态"
+          options={(project?.columns ?? []).map((column) => ({ value: String(column.id), label: column.name }))}
+          selected={selectedColumns}
+          onChange={(values) => setMultiParam("columnIds", "columnId", values)}
+        />
+        <MultiSelect
+          label="迭代"
+          options={(sprints ?? []).map((sprint) => ({ value: String(sprint.id), label: sprint.name }))}
+          selected={selectedSprints}
+          onChange={(values) => setMultiParam("sprintIds", "sprintId", values)}
+        />
+        <MultiSelect
+          label="负责人"
+          options={(project?.members ?? []).map((member) => ({ value: String(member.user.id), label: member.user.displayName }))}
+          selected={selectedAssignees}
+          onChange={(values) => setMultiParam("assigneeIds", "assigneeId", values)}
+        />
         <select
           value={filters.sort ?? ""}
           onChange={(event) => {
