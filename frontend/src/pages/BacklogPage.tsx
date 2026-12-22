@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
@@ -50,23 +50,11 @@ function BacklogPagination({ result, onPage }: { result: PagedResult<IssueSummar
 
 export default function BacklogPage() {
   const { projectKey = "" } = useParams();
-  const navigate = useNavigate();
   const openIssue = useOpenIssue();
   const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
   const { data: backlog, isLoading, error } = useBacklog(projectKey);
   const confirm = useConfirm();
-
-  // 快捷搜索：按标题/编号关键字 + 多选类型，提交后跳转到问题列表并带上 URL 参数。
-  const [quickSearch, setQuickSearch] = useState("");
-  const [quickTypes, setQuickTypes] = useState<string[]>([]);
-  const runQuickSearch = () => {
-    const params = new URLSearchParams();
-    if (quickSearch.trim()) params.set("search", quickSearch.trim());
-    if (quickTypes.length) params.set("types", quickTypes.join(","));
-    const query = params.toString();
-    navigate(`/p/${projectKey}/list${query ? `?${query}` : ""}`);
-  };
 
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropZone, setDropZone] = useState<string | null>(null);
@@ -82,22 +70,42 @@ export default function BacklogPage() {
 
   const canWrite = Boolean(project) && project!.myRole !== "Viewer";
 
-  // 字段筛选与排序同时作用于每个迭代列表和未规划列表。
-  const [fieldSearch, setFieldSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("");
+  // 搜索与筛选与问题列表一致：关键字 + 多选类型/优先级，条件写进 URL（如 ?types=Task,Bug）。
+  const [params, setParams] = useSearchParams();
+  const paramString = params.toString();
+  const fieldSearch = params.get("search") ?? "";
+  const selectedTypes = (params.get("types") ?? "").split(",").filter(Boolean);
+  const selectedPriorities = (params.get("priorities") ?? "").split(",").filter(Boolean);
+  const setParam = (key: string, value?: string | null) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const setMultiParam = (key: string, values: string[]) => setParam(key, values.length ? values.join(",") : null);
+  const [searchText, setSearchText] = useState(fieldSearch);
+  useEffect(() => {
+    if (searchText.trim() === fieldSearch) return undefined;
+    const timer = window.setTimeout(() => setParam("search", searchText.trim() || null), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText, fieldSearch]);
+
+  // 排序与筛选同时作用于每个迭代列表和未规划列表。
   const [sortField, setSortField] = useState<SortField | "">("");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const prepareIssues = (list: IssueSummary[]) => {
     const term = fieldSearch.trim().toLowerCase();
     const filtered = list.filter((issue) =>
       (!term || issue.title.toLowerCase().includes(term) || issue.key.toLowerCase().includes(term)) &&
-      (!typeFilter || issue.type === typeFilter) &&
-      (!priorityFilter || issue.priority === priorityFilter)
+      (selectedTypes.length === 0 || selectedTypes.includes(issue.type)) &&
+      (selectedPriorities.length === 0 || selectedPriorities.includes(issue.priority))
     );
     return sortIssues(filtered, sortField || null, sortDir);
   };
-  const visibleBacklog = useMemo(() => prepareIssues(backlog?.backlogIssues ?? []), [backlog?.backlogIssues, fieldSearch, typeFilter, priorityFilter, sortField, sortDir]);
+  const visibleBacklog = useMemo(
+    () => prepareIssues(backlog?.backlogIssues ?? []),
+    [backlog?.backlogIssues, fieldSearch, paramString, sortField, sortDir]
+  );
   const backlogPaged = useMemo(
     () => paginate(visibleBacklog, listPages.backlog ?? 1, BACKLOG_PAGE_SIZE),
     [visibleBacklog, listPages.backlog]
@@ -256,39 +264,25 @@ export default function BacklogPage() {
         </form>
       ) : null}
 
-      <section className="panel quick-search-bar" aria-label="快捷搜索">
-        <span className="quick-search-label muted">快捷搜索</span>
-        <input
-          className="filter-search"
-          placeholder="搜索标题或编号，回车打开列表…"
-          value={quickSearch}
-          onChange={(event) => setQuickSearch(event.target.value)}
-          onKeyDown={(event) => { if (event.key === "Enter") runQuickSearch(); }}
-        />
-        <MultiSelect
-          label="类型"
-          options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
-          selected={quickTypes}
-          onChange={setQuickTypes}
-        />
-        <button type="button" className="button primary small" onClick={runQuickSearch}>搜索</button>
-      </section>
-
       <section className="panel backlog-filters" aria-label="字段筛选与排序">
         <input
           className="filter-search"
           placeholder="搜索标题或编号…"
-          value={fieldSearch}
-          onChange={(event) => setFieldSearch(event.target.value)}
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
         />
-        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-          <option value="">全部类型</option>
-          {ISSUE_TYPES.map((type) => <option key={type} value={type}>{ISSUE_TYPE_LABEL[type]}</option>)}
-        </select>
-        <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
-          <option value="">全部优先级</option>
-          {PRIORITIES.map((priority) => <option key={priority} value={priority}>{PRIORITY_LABEL[priority]}</option>)}
-        </select>
+        <MultiSelect
+          label="类型"
+          options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
+          selected={selectedTypes}
+          onChange={(values) => setMultiParam("types", values)}
+        />
+        <MultiSelect
+          label="优先级"
+          options={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
+          selected={selectedPriorities}
+          onChange={(values) => setMultiParam("priorities", values)}
+        />
         <select value={sortField} onChange={(event) => setSortField(event.target.value as SortField | "")}>
           <option value="">按原顺序</option>
           <option value="key">按编号</option>
@@ -305,6 +299,9 @@ export default function BacklogPage() {
           onClick={() => setSortDir((current) => (current === "asc" ? "desc" : "asc"))}
         >
           {sortDir === "asc" ? "升序 ↑" : "降序 ↓"}
+        </button>
+        <button type="button" className="button ghost small" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+          清空筛选
         </button>
       </section>
 
