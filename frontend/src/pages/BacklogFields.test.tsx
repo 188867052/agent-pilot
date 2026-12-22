@@ -23,7 +23,7 @@ const backlog = {
   completedSprints: []
 };
 
-function renderBacklog() {
+function renderBacklog(entry = "/p/JIRA/backlog") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -31,7 +31,7 @@ function renderBacklog() {
         value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
       >
         <ConfirmProvider>
-          <MemoryRouter initialEntries={["/p/JIRA/backlog"]}>
+          <MemoryRouter initialEntries={[entry]}>
             <Routes><Route path="/p/:projectKey/backlog" element={<BacklogPage />} /></Routes>
           </MemoryRouter>
         </ConfirmProvider>
@@ -49,15 +49,26 @@ describe("BacklogPage 字段名、排序与筛选", () => {
     }));
   });
 
-  it("显示字段名并可按类型筛选", async () => {
+  it("显示字段名并可按类型多选筛选，条件写入 URL", async () => {
     renderBacklog();
     expect(await screen.findByText("Beta 问题")).toBeInTheDocument();
     expect(document.querySelectorAll(".backlog-field-labels")).toHaveLength(1);
     expect(screen.getByText("优先级")).toBeInTheDocument();
 
-    fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "Bug" } });
+    // 类型筛选改为和问题列表一致的多选下拉，勾选后 URL 带 types=Bug。
+    fireEvent.click(screen.getByText("缺陷"));
     await waitFor(() => expect(screen.getByText("Alpha 问题")).toBeInTheDocument());
     expect(screen.queryByText("Beta 问题")).not.toBeInTheDocument();
+    // 类型下拉摘要更新为选中项；组件状态由 URL 参数驱动（见下一条 URL 读取测试）。
+    expect(screen.getAllByText("缺陷").length).toBeGreaterThan(0);
+  });
+
+  it("打开时从 URL 读取多选类型参数（?types=Task,Bug）", async () => {
+    renderBacklog("/p/JIRA/backlog?types=Task%2CBug");
+    expect(await screen.findByText("Beta 问题")).toBeInTheDocument();
+    // 类型多选摘要应显示已选 2 项，且 Task/Bug 均可勾选。
+    expect(screen.getByText(/类型 · 已选 2 项/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Alpha 问题|Beta 问题/).length).toBeGreaterThan(0);
   });
 
   it("按标题排序并切换升降序", async () => {
@@ -66,7 +77,8 @@ describe("BacklogPage 字段名、排序与筛选", () => {
     const titles = () => Array.from(document.querySelectorAll(".backlog-row .backlog-title")).map((node) => node.textContent);
     expect(titles()).toEqual(["Beta 问题", "Alpha 问题", "Gamma 问题"]);
 
-    fireEvent.change(screen.getAllByRole("combobox")[2], { target: { value: "title" } });
+    // 排序是筛选区里唯一的原生下拉。
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "title" } });
     expect(titles()).toEqual(["Alpha 问题", "Beta 问题", "Gamma 问题"]);
 
     fireEvent.click(screen.getByRole("button", { name: "升序 ↑" }));

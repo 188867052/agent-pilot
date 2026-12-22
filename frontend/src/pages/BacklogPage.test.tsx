@@ -83,12 +83,14 @@ describe("BacklogPage 分页", () => {
     expect(screen.getByText("Backlog 问题 1")).toBeInTheDocument();
   });
 
-  it("不再提供快捷链接，改为快捷搜索", async () => {
+  it("不再提供快捷链接与跳转式快捷搜索，筛选栏与问题列表一致", async () => {
     renderBacklog();
     await screen.findByText("Backlog 问题 1");
     expect(screen.queryByRole("link", { name: "看板" })).toBeNull();
     expect(screen.queryByRole("link", { name: "问题列表" })).toBeNull();
     expect(screen.queryByRole("link", { name: "报表" })).toBeNull();
-    expect(document.querySelector(".quick-search-bar")).not.toBeNull();
+    expect(document.querySelector(".quick-search-bar")).toBeNull();
+    expect(document.querySelector(".backlog-filters .multi-select")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "清空筛选" })).toBeInTheDocument();
   });
 });
