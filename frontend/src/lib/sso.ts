@@ -15,9 +15,18 @@ export function buildSsoLoginUrl(loginUrl: string, state: string, next: string):
   }
 }
 
-/** 退出后回登录页的地址：带上当前项目路径，重新登录后直接回原项目。 */
-export function buildLogoutReturnUrl(origin: string, from: string): string {
-  const base = `${origin}/login`;
-  if (!from || !from.startsWith("/p/")) return base;
-  return `${base}?next=${encodeURIComponent(from)}`;
+/**
+ * 退出后的落点：直接回到 SSO 登录页（站内相对路径，SSO 的登出页接受），
+ * 带上 clientId / redirectUri / state 与当前项目 next。
+ * 这样登录成功后票据直接带 next 回 Jira 原项目，不经过本站 /login，也不出现项目选择页。
+ */
+export function buildLogoutReturnUrl(loginUrl: string, state: string, from: string): string {
+  const next = from.startsWith("/") && !from.startsWith("//") ? from : "/";
+  const full = buildSsoLoginUrl(loginUrl, state, next);
+  try {
+    const url = new URL(full, window.location.origin);
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return full;
+  }
 }
