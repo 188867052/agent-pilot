@@ -145,5 +145,41 @@ public sealed class DataFixSeedTests
         await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
         Assert.False(await verify.Comments.AnyAsync(item => item.AuthorId == qqId));
     }
+
+    [Fact]
+    public async Task AdminDisplayNameSeed_UsesFriendlyNames_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            var admin = await context.Users.FirstOrDefaultAsync(u => u.Email == "admin@sso.com");
+            if (admin is null)
+            {
+                admin = new User { Email = "admin@sso.com", DisplayName = "admin@sso.com", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow };
+                context.Users.Add(admin);
+            }
+            var agent = await context.Users.FirstOrDefaultAsync(u => u.Email == "agent@sso.com");
+            if (agent is null)
+            {
+                agent = new User { Email = "agent@sso.com", DisplayName = "agent@sso.com", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow };
+                context.Users.Add(agent);
+            }
+            // 模拟线上状态：显示名仍是邮箱。
+            admin.DisplayName = "admin@sso.com";
+            agent.DisplayName = "agent@sso.com";
+            await context.SaveChangesAsync();
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        Assert.Equal("Admin", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "admin@sso.com")).DisplayName);
+        Assert.Equal("Agent", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "agent@sso.com")).DisplayName);
+
+        // 重复执行迁移：seed 幂等，显示名不再变化。
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.Equal("Admin", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "admin@sso.com")).DisplayName);
+    }
 }
 

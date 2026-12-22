@@ -69,9 +69,7 @@ public sealed class SsoClient(
             user = new User
             {
                 Email = email,
-                DisplayName = string.IsNullOrWhiteSpace(identity.DisplayName)
-                    ? email.Split('@')[0]
-                    : identity.DisplayName,
+                DisplayName = ResolveDisplayName(email, identity.DisplayName),
                 PasswordHash = string.Empty,
                 AvatarColor = "#2563eb",
                 CreatedAtUtc = DateTime.UtcNow
@@ -109,6 +107,17 @@ public sealed class SsoClient(
             $"next={Uri.EscapeDataString(SafeNext(next))}"
         });
         return SsoResult.Ok($"/sso/callback#{fragment}");
+    }
+
+    /// <summary>
+    /// SSO 影子账号的显示名：管理员与 Agent 用友好名（Admin / Agent），界面上不展示邮箱。
+    /// 其余账号沿用 SSO 返回的显示名，缺失时退回邮箱前缀。
+    /// </summary>
+    public static string ResolveDisplayName(string email, string? fromSso)
+    {
+        if (string.Equals(email, "admin@sso.com", StringComparison.OrdinalIgnoreCase)) return "Admin";
+        if (string.Equals(email, "agent@sso.com", StringComparison.OrdinalIgnoreCase)) return "Agent";
+        return string.IsNullOrWhiteSpace(fromSso) ? email.Split('@')[0] : fromSso;
     }
 
     /// <summary>SSO 自动加项目成员的白名单：配置中的管理员邮箱（含 Agent）。</summary>
