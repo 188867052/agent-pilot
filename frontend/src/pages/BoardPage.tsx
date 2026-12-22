@@ -206,46 +206,45 @@ export default function BoardPage() {
                 })}
               </div>
 
-              {paged.totalPages > 1 ? (
-                <nav className="board-pagination" aria-label={`${column.name} 分页`}>
-                  <span className="muted tiny board-pagination-info">
-                    第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
-                  </span>
-                  <div className="board-pagination-actions">
-                    <button
-                      type="button"
-                      className="button ghost small"
-                      disabled={paged.page <= 1}
-                      onClick={() => setColumnPage(paged.page - 1)}
-                    >
-                      上一页
-                    </button>
-                    {pageNumbers(paged.page, paged.totalPages).map((number, index) =>
-                      number === null ? (
-                        <span key={`gap-${index}`} className="pagination-gap">…</span>
-                      ) : (
-                        <button
-                          key={number}
-                          type="button"
-                          className={`button small ${number === paged.page ? "primary" : "ghost"}`}
-                          aria-current={number === paged.page ? "page" : undefined}
-                          onClick={() => setColumnPage(number)}
-                        >
-                          {number}
-                        </button>
-                      )
-                    )}
-                    <button
-                      type="button"
-                      className="button ghost small"
-                      disabled={paged.page >= paged.totalPages}
-                      onClick={() => setColumnPage(paged.page + 1)}
-                    >
-                      下一页
-                    </button>
-                  </div>
-                </nav>
-              ) : null}
+              {/* 每一列都显示分页条（即使只有一页），不做列内纵向滚动。 */}
+              <nav className="board-pagination" aria-label={`${column.name} 分页`}>
+                <span className="muted tiny board-pagination-info">
+                  第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
+                </span>
+                <div className="board-pagination-actions">
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={paged.page <= 1}
+                    onClick={() => setColumnPage(paged.page - 1)}
+                  >
+                    上一页
+                  </button>
+                  {pageNumbers(paged.page, paged.totalPages).map((number, index) =>
+                    number === null ? (
+                      <span key={`gap-${index}`} className="pagination-gap">…</span>
+                    ) : (
+                      <button
+                        key={number}
+                        type="button"
+                        className={`button small ${number === paged.page ? "primary" : "ghost"}`}
+                        aria-current={number === paged.page ? "page" : undefined}
+                        onClick={() => setColumnPage(number)}
+                      >
+                        {number}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={paged.page >= paged.totalPages}
+                    onClick={() => setColumnPage(paged.page + 1)}
+                  >
+                    下一页
+                  </button>
+                </div>
+              </nav>
             </section>
           );
         })}
