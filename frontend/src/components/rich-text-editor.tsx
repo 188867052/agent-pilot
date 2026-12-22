@@ -17,6 +17,8 @@ interface RichTextEditorProps {
   /** 暴露给附件区，用于把已有图片插入描述。 */
   onReady?: (api: { insertAttachment: (attachment: AttachmentDto) => void }) => void;
   placeholder?: string;
+  /** 无障碍名称，描述与评论编辑器分别标注。 */
+  ariaLabel?: string;
 }
 
 /** 让粘贴/上传的图片以附件 id 存入 HTML，而不是把 token 或 base64 写进描述。 */
@@ -81,7 +83,8 @@ export function RichTextEditor({
   onChange,
   onAttachmentUploaded,
   onReady,
-  placeholder = "补充背景、验收标准或复现步骤；可直接粘贴截图"
+  placeholder = "补充背景、验收标准或复现步骤；可直接粘贴截图",
+  ariaLabel = "描述编辑器"
 }: RichTextEditorProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -96,7 +99,7 @@ export function RichTextEditor({
       Placeholder.configure({ placeholder })
     ],
     content: withAttachmentTokens(value),
-    editorProps: { attributes: { class: "rich-content", "aria-label": "描述编辑器" } },
+    editorProps: { attributes: { class: "rich-content", "aria-label": ariaLabel } },
     onUpdate: ({ editor: current }) => onChangeRef.current(stripAttachmentTokens(current.getHTML()))
   });
 
