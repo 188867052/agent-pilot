@@ -75,6 +75,7 @@ export default function IssuePage() {
   const [formError, setFormError] = useState("");
   const [commentBody, setCommentBody] = useState("");
   const [copiedTitle, setCopiedTitle] = useState(false);
+  const [titleSaved, setTitleSaved] = useState(false);
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
 
   const handleCopyTitle = async () => {
@@ -84,6 +85,22 @@ export default function IssuePage() {
       setCopiedTitle(true);
       window.setTimeout(() => setCopiedTitle(false), 1600);
     }
+  };
+
+  // 标题失焦自动保存：仅在可写、标题非空且确实变更时提交，避免无谓请求。
+  const handleTitleBlur = () => {
+    if (!canWrite || !form || !issue || saveIssue.isPending) return;
+    const nextTitle = form.title.trim();
+    if (!nextTitle || nextTitle === issue.title.trim()) return;
+    saveIssue.mutate(
+      { ...form, title: nextTitle },
+      {
+        onSuccess: () => {
+          setTitleSaved(true);
+          window.setTimeout(() => setTitleSaved(false), 1600);
+        }
+      }
+    );
   };
 
   const canWrite = project ? project.myRole !== "Viewer" : false;
@@ -108,20 +125,22 @@ export default function IssuePage() {
   };
 
   const saveIssue = useMutation({
-    mutationFn: () => {
-      if (!form) throw new Error("问题还没有加载完成。");
+    // 形参 snapshot：标题失焦自动保存时显式传入当前快照，避免依赖闭包里的旧 form。
+    mutationFn: (snapshot?: FormState) => {
+      const values = snapshot ?? form;
+      if (!values) throw new Error("问题还没有加载完成。");
       return apiRequest(`/issues/${issueId}`, {
         method: "PUT",
         body: JSON.stringify({
-          title: form.title,
-          description: form.description || null,
-          type: form.type,
-          priority: form.priority,
-          columnId: form.columnId === "" ? null : Number(form.columnId),
-          sprintId: form.sprintId === "" ? null : Number(form.sprintId),
-          assigneeId: form.assigneeId === "" ? null : Number(form.assigneeId),
-          storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),
-          dueDate: form.dueDate || null
+          title: values.title,
+          description: values.description || null,
+          type: values.type,
+          priority: values.priority,
+          columnId: values.columnId === "" ? null : Number(values.columnId),
+          sprintId: values.sprintId === "" ? null : Number(values.sprintId),
+          assigneeId: values.assigneeId === "" ? null : Number(values.assigneeId),
+          storyPoints: values.storyPoints === "" ? null : Number(values.storyPoints),
+          dueDate: values.dueDate || null
         })
       });
     },
@@ -253,7 +272,10 @@ export default function IssuePage() {
                 value={form.title}
                 readOnly={!canWrite}
                 onChange={(event) => update("title", event.target.value)}
+                onBlur={handleTitleBlur}
               />
+              {copiedTitle ? <span className="title-feedback">已复制</span> : null}
+              {!copiedTitle && titleSaved ? <span className="title-feedback">已自动保存</span> : null}
               <button
                 type="button"
                 className="copy-title-button"
@@ -261,7 +283,7 @@ export default function IssuePage() {
                 aria-label="复制标题"
                 onClick={handleCopyTitle}
               >
-                {copiedTitle ? "已复制" : "复制标题"}
+                复制标题
               </button>
             </div>
 

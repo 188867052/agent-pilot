@@ -1989,6 +1989,14 @@ tbody tr:last-child td {
   background: var(--surface-sunken);
 }
 
+.title-feedback {
+  flex: none;
+  color: var(--success, #2e7d32);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .issue-title:hover:not([readonly]) {
   border-color: var(--border);
 }
