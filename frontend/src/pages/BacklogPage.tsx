@@ -4,7 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
 import { useBacklog, useProject, useRefreshProject } from "../hooks/use-project-data";
-import { SPRINT_STATE_LABEL } from "../lib/enums";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, SPRINT_STATE_LABEL } from "../lib/enums";
+import { sortIssues, type SortField } from "../lib/sort-issues";
 import { daysUntil, formatMonthDay } from "../lib/format";
 import type { IssueSummary, SprintDto } from "../lib/types";
 import { Avatar } from "../components/avatar";
@@ -28,6 +29,23 @@ export default function BacklogPage() {
   const [sprintEnd, setSprintEnd] = useState("");
 
   const canWrite = Boolean(project) && project!.myRole !== "Viewer";
+
+  // Backlog 页面的字段筛选与排序：同时作用于每个迭代列表和未规划列表。
+  const [fieldSearch, setFieldSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [sortField, setSortField] = useState<SortField | "">("");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const prepareIssues = (list: IssueSummary[]) => {
+    const term = fieldSearch.trim().toLowerCase();
+    const filtered = list.filter((issue) =>
+      (!term || issue.title.toLowerCase().includes(term) || issue.key.toLowerCase().includes(term)) &&
+      (!typeFilter || issue.type === typeFilter) &&
+      (!priorityFilter || issue.priority === priorityFilter)
+    );
+    return sortIssues(filtered, sortField || null, sortDir);
+  };
+  const visibleBacklog = prepareIssues(backlog?.backlogIssues ?? []);
 
   const assignSprint = useMutation({
     mutationFn: (payload: { issueId: number; sprintId: number | null }) =>
@@ -103,6 +121,7 @@ export default function BacklogPage() {
 
   const renderSprintIssues = (sprint: SprintDto, issues: IssueSummary[]) => {
     const zoneKey = `sprint-${sprint.id}`;
+    const visible = prepareIssues(issues);
     return (
       <div
         className={`drop-zone${dropZone === zoneKey ? " active" : ""}`}
@@ -119,8 +138,11 @@ export default function BacklogPage() {
           dropInto(sprint.id);
         }}
       >
-        {issues.length === 0 ? <p className="column-empty">把 Backlog 里的问题拖进来，加入这个迭代</p> : null}
-        <ul className="backlog-list">{issues.map(renderIssueRow)}</ul>
+        <ul className="backlog-field-labels" aria-hidden="true">
+          <li>类型</li><li>编号</li><li className="label-title">标题</li><li>优先级</li><li>点</li><li>负责人</li>
+        </ul>
+        {visible.length === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
+        <ul className="backlog-list">{visible.map(renderIssueRow)}</ul>
       </div>
     );
   };
@@ -174,6 +196,43 @@ export default function BacklogPage() {
           </div>
         </form>
       ) : null}
+
+      <section className="panel backlog-filters" aria-label="字段筛选与排序">
+        <input
+          className="filter-search"
+          placeholder="搜索标题或编号…"
+          value={fieldSearch}
+          onChange={(event) => setFieldSearch(event.target.value)}
+        />
+        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+          <option value="">全部类型</option>
+          {ISSUE_TYPES.map((type) => <option key={type} value={type}>{ISSUE_TYPE_LABEL[type]}</option>)}
+        </select>
+        <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
+          <option value="">全部优先级</option>
+          {PRIORITIES.map((priority) => <option key={priority} value={priority}>{PRIORITY_LABEL[priority]}</option>)}
+        </select>
+        <select
+          value={sortField}
+          onChange={(event) => setSortField(event.target.value as SortField | "")}
+        >
+          <option value="">按原顺序</option>
+          <option value="key">按编号</option>
+          <option value="title">按标题</option>
+          <option value="priority">按优先级</option>
+          <option value="points">按点数</option>
+          <option value="updated">按更新时间</option>
+          <option value="assignee">按负责人</option>
+        </select>
+        <button
+          type="button"
+          className="button ghost small"
+          disabled={!sortField}
+          onClick={() => setSortDir((current) => (current === "asc" ? "desc" : "asc"))}
+        >
+          {sortDir === "asc" ? "升序 ↑" : "降序 ↓"}
+        </button>
+      </section>
 
       {isLoading ? <p className="muted">正在加载 Backlog…</p> : null}
       {error ? <p className="form-error">{(error as Error).message}</p> : null}
@@ -266,8 +325,11 @@ export default function BacklogPage() {
               dropInto(null);
             }}
           >
-            {(backlog?.backlogIssues.length ?? 0) === 0 ? <p className="column-empty">没有待规划的问题</p> : null}
-            <ul className="backlog-list">{(backlog?.backlogIssues ?? []).map(renderIssueRow)}</ul>
+            <ul className="backlog-field-labels" aria-hidden="true">
+              <li>类型</li><li>编号</li><li className="label-title">标题</li><li>优先级</li><li>点</li><li>负责人</li>
+            </ul>
+            {visibleBacklog.length === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
+            <ul className="backlog-list">{visibleBacklog.map(renderIssueRow)}</ul>
           </div>
         </section>
       </div>
