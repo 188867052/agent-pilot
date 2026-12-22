@@ -2719,6 +2719,12 @@ a.assignee-name:hover {
   outline: none;
 }
 
+/* JIRA-38: 评论只读内容按实际高度显示，不套用描述框的 min-height，避免评论间留大片空白。 */
+.comment-body .rich-content {
+  min-height: 0;
+  padding: 0;
+}
+
 .rich-content:focus {
   outline: none;
 }
