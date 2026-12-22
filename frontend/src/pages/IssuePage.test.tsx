@@ -131,3 +131,33 @@ describe("IssuePage 标题失焦自动保存", () => {
     expect(puts().length).toBe(0);
   });
 });
+
+describe("IssuePage 复制标题按钮", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detail };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("标题旁只显示图标按钮，点击后复制完整标题", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    const button = screen.getByRole("button", { name: "复制标题" });
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg")).not.toBeNull();
+    fireEvent.click(button);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("每日备份脚本失败告警"));
+    expect(await screen.findByText("已复制")).toBeInTheDocument();
+  });
+});
