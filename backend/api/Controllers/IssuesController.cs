@@ -79,6 +79,15 @@ public sealed class IssuesController(IssueService issues, CommentService comment
         CancellationToken cancellationToken)
         => Ok(await comments.AddAsync(issueId, User.RequireUserId(), request, cancellationToken));
 
+    // ---------------- 字段变更历史 ----------------
+    [HttpGet("api/issues/{issueId:int}/history")]
+    public async Task<ActionResult<PagedResult<IssueHistoryDto>>> ListHistory(
+        int issueId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+        => Ok(await issues.ListHistoryAsync(issueId, User.RequireUserId(), page, pageSize, cancellationToken));
+
     [HttpPut("api/comments/{commentId:int}")]
     public async Task<ActionResult<CommentDto>> UpdateComment(
         int commentId,

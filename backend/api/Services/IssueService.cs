@@ -138,6 +138,14 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
         var project = issue.Project!;
 
+        // 变更历史：在改动前拍一份快照，保存后逐字段 diff 写历史。
+        // 导航属性在改外键后不会自动刷新，因此新值只查显示名、不写回导航，避免 EF 跟踪冲突。
+        var before = SnapshotForHistory(issue, issue.Assignee?.DisplayName, issue.Sprint?.Name, issue.Column?.Name);
+        // 默认沿用原显示名；只有对应外键真的变化时才替换，避免未改字段被记成变更。
+        string? newAssigneeName = issue.Assignee?.DisplayName;
+        string? newSprintName = issue.Sprint?.Name;
+        string? newColumnName = issue.Column?.Name;
+
         if (request.Title is not null)
         {
             var title = request.Title.Trim();
@@ -156,6 +164,12 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         if (request.AssigneeId is int assigneeId)
             await access.EnsureMemberAsync(project.Id, assigneeId, cancellationToken);
         issue.AssigneeId = request.AssigneeId;
+        newAssigneeName = issue.AssigneeId is int resolvedAssigneeId
+            ? await db.Users.AsNoTracking()
+                .Where(item => item.Id == resolvedAssigneeId)
+                .Select(item => item.DisplayName)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
 
         if (request.StoryPoints is < 0)
             throw new DomainException("故事点不能为负数。");
@@ -164,20 +178,132 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         if (request.AutoExecute is bool autoExecute)
             issue.AutoExecute = autoExecute;
         issue.SprintId = await ResolveSprintIdAsync(project.Id, request.SprintId, cancellationToken);
+        newSprintName = issue.SprintId is int resolvedSprintId
+            ? await db.Sprints.AsNoTracking()
+                .Where(item => item.Id == resolvedSprintId)
+                .Select(item => item.Name)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
 
         if (request.ColumnId is int columnId && columnId != issue.ColumnId)
         {
             var column = await ResolveColumnAsync(project, columnId, cancellationToken);
             issue.ColumnId = column.Id;
+            newColumnName = column.Name;
             issue.Rank = await NextRankAsync(column.Id, issue.Id, cancellationToken);
             ApplyCompletion(issue, column, DateTime.UtcNow);
         }
 
-        issue.UpdatedAtUtc = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        issue.UpdatedAtUtc = now;
+        var after = SnapshotForHistory(issue, newAssigneeName, newSprintName, newColumnName);
+        RecordHistory(issue, userId, before, after, now);
         await db.SaveChangesAsync(cancellationToken);
 
         return await GetAsync(issue.Id, userId, cancellationToken);
     }
+
+    /// <summary>分页查询指定问题的字段变更历史（最新在前）。</summary>
+    public async Task<PagedResult<IssueHistoryDto>> ListHistoryAsync(
+        int issueId,
+        int userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken);
+
+        var current = page < 1 ? 1 : page;
+        var size = pageSize < 1 || pageSize > 100 ? 20 : pageSize;
+        var query = db.IssueHistories
+            .AsNoTracking()
+            .Where(item => item.IssueId == issueId)
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ThenByDescending(item => item.Id);
+
+        var total = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        current = Math.Min(current, totalPages);
+
+        var rows = await query
+            .Skip((current - 1) * size)
+            .Take(size)
+            .Select(item => new
+            {
+                item.Id,
+                item.Field,
+                item.FieldLabel,
+                item.OldValue,
+                item.NewValue,
+                item.CreatedAtUtc,
+                item.Actor
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = rows
+            .Select(row => new IssueHistoryDto(
+                row.Id, row.Field, row.FieldLabel, row.OldValue, row.NewValue,
+                mapper.Map<UserDto>(row.Actor!), row.CreatedAtUtc))
+            .ToList();
+
+        return new PagedResult<IssueHistoryDto>(items, current, size, total, totalPages);
+    }
+
+    private static Dictionary<string, string?> SnapshotForHistory(
+        Issue issue, string? assigneeName, string? sprintName, string? columnName) => new()
+    {
+        ["title"] = issue.Title,
+        ["description"] = Truncate(issue.Description),
+        ["type"] = issue.Type.ToString(),
+        ["priority"] = issue.Priority.ToString(),
+        ["columnId"] = columnName,
+        ["sprintId"] = sprintName ?? "Backlog",
+        ["assigneeId"] = assigneeName ?? "未分配",
+        ["storyPoints"] = issue.StoryPoints?.ToString() ?? "—",
+        ["dueDate"] = issue.DueDate?.ToString("yyyy-MM-dd") ?? "—",
+        ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭"
+    };
+
+    /// <summary>对比改动前后的显示值，只把真正变化的字段写成历史。</summary>
+    private static void RecordHistory(
+        Issue issue, int userId, Dictionary<string, string?> before, Dictionary<string, string?> after, DateTime now)
+    {
+        foreach (var (field, label) in HistoryFieldLabels)
+        {
+            var oldValue = before[field];
+            var newValue = after[field];
+            if (string.Equals(oldValue, newValue, StringComparison.Ordinal))
+                continue;
+
+            issue.Histories.Add(new IssueHistory
+            {
+                IssueId = issue.Id,
+                ActorId = userId,
+                Field = field,
+                FieldLabel = label,
+                OldValue = oldValue,
+                NewValue = newValue,
+                CreatedAtUtc = now
+            });
+        }
+    }
+
+    private static readonly (string Field, string Label)[] HistoryFieldLabels =
+    [
+        ("title", "标题"),
+        ("description", "描述"),
+        ("type", "类型"),
+        ("priority", "优先级"),
+        ("columnId", "状态"),
+        ("sprintId", "迭代"),
+        ("assigneeId", "负责人"),
+        ("storyPoints", "故事点"),
+        ("dueDate", "截止日期"),
+        ("autoExecute", "自动执行")
+    ];
+
+    private static string? Truncate(string? value)
+        => string.IsNullOrEmpty(value) ? "（空）" : value.Length > 200 ? value[..200] + "…" : value;
 
     public async Task<IssueSummaryDto> MoveAsync(
         int issueId,

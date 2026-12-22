@@ -94,11 +94,14 @@ EOF
     chmod 0600 /etc/jira/jira.env
 fi
 
-# SSO 首次登录的管理员邮箱：在所有现有项目上授予 Admin。
-if ! grep -q '^Bootstrap__AdminEmail=' /etc/jira/jira.env 2>/dev/null; then
-    printf 'Bootstrap__AdminEmail=%s\n' '542153354@qq.com' >> /etc/jira/jira.env
-    chmod 0600 /etc/jira/jira.env
+# SSO 首次登录的管理员邮箱（逗号分隔）：在所有现有项目上授予 Admin。
+# 每次部署强制同步，避免账号调整后 env 里遗留旧邮箱覆盖 appsettings.json。
+if grep -q '^Bootstrap__AdminEmail=' /etc/jira/jira.env 2>/dev/null; then
+    sed -i 's|^Bootstrap__AdminEmail=.*|Bootstrap__AdminEmail=admin@sso.com,agent@sso.com|' /etc/jira/jira.env
+else
+    printf 'Bootstrap__AdminEmail=%s\n' 'admin@sso.com,agent@sso.com' >> /etc/jira/jira.env
 fi
+chmod 0600 /etc/jira/jira.env
 
 # SSO 配置：幂等追加。共享密钥从 /etc/sso/sso.env 读取（SSO 首次部署时生成），
 # 保证业务系统与 SSO 的 clientSecret 完全一致；SSO 尚未部署时用占位符并告警。

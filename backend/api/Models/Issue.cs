@@ -44,4 +44,5 @@ public sealed class Issue
 
     public List<Comment> Comments { get; set; } = [];
     public List<Attachment> Attachments { get; set; } = [];
+    public List<IssueHistory> Histories { get; set; } = [];
 }

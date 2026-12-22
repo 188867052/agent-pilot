@@ -3,10 +3,17 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
 import { useAuth } from "../app-context";
-import { useIssueByKey, useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
+import {
+  useIssueByKey,
+  useIssueHistory,
+  useProject,
+  useRefreshProject,
+  useSprints
+} from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { parseIssueKey } from "../lib/issue-key";
 import { copyText } from "../lib/clipboard";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
@@ -80,6 +87,12 @@ export default function IssuePage() {
   const [commentOrder, setCommentOrder] = useState<"desc" | "asc">("desc");
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [editingBody, setEditingBody] = useState("");
+  // 评论 / 变更历史双页签，以及各自的客户端分页状态。
+  const [activeTab, setActiveTab] = useState<"comments" | "history">("comments");
+  const [commentPage, setCommentPage] = useState(1);
+  const [commentPageSize, setCommentPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
 
   const handleCopyTitle = async () => {
@@ -125,6 +138,7 @@ export default function IssuePage() {
   const refreshIssue = () => {
     queryClient.invalidateQueries({ queryKey: ["issue", "key", issueKey] });
     queryClient.invalidateQueries({ queryKey: ["issue", issueId] });
+    queryClient.invalidateQueries({ queryKey: ["issue", issueId, "history"] });
     refreshProject();
   };
 
@@ -227,6 +241,15 @@ export default function IssuePage() {
     });
     return list;
   }, [issue?.comments, commentOrder]);
+
+  const pagedComments = useMemo(
+    () => paginate(sortedComments, commentPage, commentPageSize),
+    [sortedComments, commentPage, commentPageSize]
+  );
+
+  // 变更历史走服务端分页；切到该页签才请求，分页参数变化时自动刷新。
+  const historyQuery = useIssueHistory(issueId, historyPage, historyPageSize, activeTab === "history");
+  const historyResult = historyQuery.data;
 
   return (
     <div className="app-shell">
@@ -349,9 +372,32 @@ export default function IssuePage() {
                 )}
               </section>
 
-              <section>
+              <section className="activity-section">
+                <div className="activity-tabs" role="tablist" aria-label="活动页签">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "comments"}
+                    className={`activity-tab ${activeTab === "comments" ? "active" : ""}`}
+                    onClick={() => setActiveTab("comments")}
+                  >
+                    评论 · {issue.comments.length}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "history"}
+                    className={`activity-tab ${activeTab === "history" ? "active" : ""}`}
+                    onClick={() => setActiveTab("history")}
+                  >
+                    变更历史
+                  </button>
+                </div>
+
+                {activeTab === "comments" ? (
+                <div className="activity-panel" role="tabpanel">
                 <div className="section-heading">
-                  <h3>评论 · {issue.comments.length}</h3>
+                  <span className="muted">共 {issue.comments.length} 条</span>
                   <button
                     type="button"
                     className="link-button"
@@ -362,8 +408,8 @@ export default function IssuePage() {
                   </button>
                 </div>
                 <div className="comment-list">
-                  {issue.comments.length === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
-                  {sortedComments.map((comment) => (
+                  {pagedComments.total === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
+                  {pagedComments.items.map((comment) => (
                     <article key={comment.id} className="comment">
                       <Avatar user={comment.author} size={26} />
                       <div className="comment-body">
@@ -464,6 +510,116 @@ export default function IssuePage() {
                     </button>
                   </div>
                 ) : null}
+
+                {pagedComments.totalPages > 1 ? (
+                  <div className="activity-pagination">
+                    <span className="muted">第 {pagedComments.start}–{pagedComments.end} 条 / 共 {pagedComments.total} 条</span>
+                    <div className="pagination-actions">
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        disabled={pagedComments.page <= 1}
+                        onClick={() => setCommentPage((p) => p - 1)}
+                      >
+                        上一页
+                      </button>
+                      <span className="muted">第 {pagedComments.page} / {pagedComments.totalPages} 页</span>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        disabled={pagedComments.page >= pagedComments.totalPages}
+                        onClick={() => setCommentPage((p) => p + 1)}
+                      >
+                        下一页
+                      </button>
+                      <label className="pagination-size">
+                        每页
+                        <select
+                          value={commentPageSize}
+                          onChange={(event) => {
+                            setCommentPageSize(Number(event.target.value));
+                            setCommentPage(1);
+                          }}
+                        >
+                          {PAGE_SIZE_OPTIONS.map((size) => (
+                            <option key={size} value={size}>{size} 条</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                ) : null}
+                </div>
+                ) : (
+                <div className="activity-panel" role="tabpanel">
+                  {historyQuery.isLoading ? (
+                    <p className="muted">正在加载变更历史…</p>
+                  ) : historyQuery.isError ? (
+                    <p className="form-error">{(historyQuery.error as Error).message}</p>
+                  ) : !historyResult || historyResult.total === 0 ? (
+                    <p className="muted">暂无字段变更记录。编辑问题字段后会自动记录在这里。</p>
+                  ) : (
+                    <>
+                      <ul className="history-list">
+                        {historyResult.items.map((item) => (
+                          <li key={item.id} className="history-item">
+                            <Avatar user={item.actor} size={26} />
+                            <div className="history-body">
+                              <header>
+                                <strong>{item.actor.displayName}</strong>
+                                <span className="muted">修改了 {item.fieldLabel}</span>
+                                <span className="muted">{formatDateTime(item.createdAtUtc)}</span>
+                              </header>
+                              <div className="history-change">
+                                <span className="history-old">{item.oldValue ?? "（空）"}</span>
+                                <span className="history-arrow">→</span>
+                                <span className="history-new">{item.newValue ?? "（空）"}</span>
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      {historyResult.totalPages > 1 ? (
+                        <div className="activity-pagination">
+                          <span className="muted">第 {historyResult.page} / {historyResult.totalPages} 页 · 共 {historyResult.total} 条</span>
+                          <div className="pagination-actions">
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              disabled={historyPage <= 1}
+                              onClick={() => setHistoryPage((p) => p - 1)}
+                            >
+                              上一页
+                            </button>
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              disabled={historyPage >= historyResult.totalPages}
+                              onClick={() => setHistoryPage((p) => p + 1)}
+                            >
+                              下一页
+                            </button>
+                            <label className="pagination-size">
+                              每页
+                              <select
+                                value={historyPageSize}
+                                onChange={(event) => {
+                                  setHistoryPageSize(Number(event.target.value));
+                                  setHistoryPage(1);
+                                }}
+                              >
+                                {PAGE_SIZE_OPTIONS.map((size) => (
+                                  <option key={size} value={size}>{size} 条</option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+                )}
               </section>
 
               <section>
