@@ -29,6 +29,7 @@ public sealed class IssueWorkflowTests
             null,
             null,
             3,
+            null,
             null), CancellationToken.None);
 
         Assert.Equal("DEMO-25", created.Key);

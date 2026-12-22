@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS [Issues] (
     [Rank] REAL NOT NULL DEFAULT 0,
     [StoryPoints] INTEGER NULL,
     [DueDate] TEXT NULL,
+    [AutoExecute] INTEGER NOT NULL DEFAULT 1,
     [CreatedAtUtc] TEXT NOT NULL,
     [UpdatedAtUtc] TEXT NOT NULL,
     [CompletedAtUtc] TEXT NULL,

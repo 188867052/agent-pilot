@@ -36,6 +36,7 @@ export default function IssueCreateDialog({
   const [sprintId, setSprintId] = useState<number | "">(defaultSprintId ?? "");
   const [assigneeId, setAssigneeId] = useState<number | "">("");
   const [storyPoints, setStoryPoints] = useState("");
+  const [autoExecute, setAutoExecute] = useState(true);
 
   const createIssue = useMutation({
     mutationFn: () =>
@@ -50,7 +51,8 @@ export default function IssueCreateDialog({
           sprintId: sprintId === "" ? null : Number(sprintId),
           assigneeId: assigneeId === "" ? null : Number(assigneeId),
           storyPoints: storyPoints === "" ? null : Number(storyPoints),
-          dueDate: null
+          dueDate: null,
+          autoExecute
         })
       }),
     onSuccess: (issue) => {
@@ -170,6 +172,17 @@ export default function IssueCreateDialog({
               placeholder="可选"
               onChange={(event) => setStoryPoints(event.target.value)}
             />
+          </label>
+          <label className="field field-checkbox">
+            <span>自动执行</span>
+            <span className="checkbox-line">
+              <input
+                type="checkbox"
+                checked={autoExecute}
+                onChange={(event) => setAutoExecute(event.target.checked)}
+              />
+              <span>自动 merge 代码并部署</span>
+            </span>
           </label>
         </div>
 

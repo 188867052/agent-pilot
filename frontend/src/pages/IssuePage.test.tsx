@@ -27,6 +27,7 @@ const detail = {
   updatedAtUtc: "2026-12-20T00:00:00Z",
   completedAtUtc: null,
   rank: 0,
+  autoExecute: true,
   comments: [],
   attachments: []
 };
@@ -260,5 +261,44 @@ describe("IssuePage 复制标题按钮", () => {
     fireEvent.click(button);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("每日备份脚本失败告警"));
     expect(await screen.findByText("已复制")).toBeInTheDocument();
+  });
+});
+
+describe("IssuePage 自动执行开关", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/issues/25")) {
+        const body = JSON.parse(String(options.body));
+        return { ok: true, status: 200, json: async () => ({ ...detail, autoExecute: body.autoExecute }) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detail };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("默认勾选自动执行，取消勾选后保存会提交 autoExecute=false", async () => {
+    renderIssue();
+    const checkbox = await screen.findByRole("checkbox", { name: /自动 merge 代码并部署/ });
+    expect(checkbox).toBeChecked();
+
+    fireEvent.click(checkbox);
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
+
+    await waitFor(() => {
+      const put = vi.mocked(fetch).mock.calls.find(
+        (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT"
+      );
+      expect(put).toBeDefined();
+      expect(JSON.parse(String(put![1]?.body)).autoExecute).toBe(false);
+    });
   });
 });

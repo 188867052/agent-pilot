@@ -19,7 +19,8 @@ public sealed record IssueSummaryDto(
     int AttachmentCount,
     DateTime UpdatedAtUtc,
     DateTime? DueDate,
-    double Rank);
+    double Rank,
+    bool AutoExecute);
 
 public sealed record IssueDetailDto(
     int Id,
@@ -42,6 +43,7 @@ public sealed record IssueDetailDto(
     DateTime UpdatedAtUtc,
     DateTime? CompletedAtUtc,
     double Rank,
+    bool AutoExecute,
     IReadOnlyList<CommentDto> Comments,
     IReadOnlyList<AttachmentDto> Attachments);
 
@@ -54,7 +56,8 @@ public sealed record CreateIssueRequest(
     int? SprintId,
     int? AssigneeId,
     int? StoryPoints,
-    DateTime? DueDate);
+    DateTime? DueDate,
+    bool? AutoExecute);
 
 public sealed record UpdateIssueRequest(
     [MaxLength(255)] string? Title,
@@ -65,7 +68,8 @@ public sealed record UpdateIssueRequest(
     int? SprintId,
     int? AssigneeId,
     int? StoryPoints,
-    DateTime? DueDate);
+    DateTime? DueDate,
+    bool? AutoExecute);
 
 /// <summary>拖拽：移动到目标列，落到 BeforeIssueId 之前（为空则落在列尾）。</summary>
 public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId);

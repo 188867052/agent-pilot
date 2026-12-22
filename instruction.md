@@ -48,6 +48,12 @@ git branch -d feature/<简短描述> && git push origin --delete feature/<简短
 - 验证：PR 页面显示 `Merged`；本地 `git log` 能看到 merge commit；工作区干净。
 - 配套：merge 后给相关 Jira issue 补 comment，带 PR 链接与 merge commit 链接。
 
+**是否自动 merge / 部署，由 issue 的「自动执行」（`autoExecute`）字段决定**（给 AI agent 用的开关，默认 `true`）：
+
+- 处理某个 issue 前先读取它的 `autoExecute`（`GET /api/issues/key/<KEY>` 返回的 `autoExecute` 字段）。
+- `autoExecute = true`：改完代码走完整流程——建分支 → PR → squash merge → 部署 → 按 0.2 三行格式补 comment。
+- `autoExecute = false`：只建分支 + PR 把代码留在分支上，**不要 merge、不要部署**；comment 注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」。
+
 ### 0.2 每次改动必须同步到 Jira（Track）
 
 **每次有新的改动（代码、配置、部署、文档、界面等任何变更），都必须在 Jira 项目 `JIRA`（或相关项目）的看板中记录，便于 track。**
