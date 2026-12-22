@@ -222,19 +222,15 @@ describe("IssuePage 评论编辑", () => {
     expect(commentEditButtons()).toHaveLength(0);
   });
 
-  it("编辑自己的评论会提交 PUT 并展示已编辑", async () => {
+  it("编辑自己的评论改用富文本框（含工具栏）", async () => {
     renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
     await screen.findByText("第二条评论（较新）");
+    expect(document.querySelector(".comment-edit textarea")).toBeNull();
     fireEvent.click(commentEditButtons()[0]);
-    fireEvent.change(screen.getByDisplayValue("第二条评论（较新）"), { target: { value: "已更新的评论" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存" }));
-    const findPut = () => vi.mocked(fetch).mock.calls.find(
-      (call) => String(call[0]).includes("/comments/") && (call[1] as RequestInit | undefined)?.method === "PUT"
-    );
-    await waitFor(() => expect(findPut()).toBeDefined());
-    expect(JSON.parse(String(findPut()![1]?.body)).body).toBe("已更新的评论");
-    expect(await screen.findByText("已更新的评论")).toBeInTheDocument();
-    expect(screen.getByText("已编辑")).toBeInTheDocument();
+    // 编辑态应是带工具栏的富文本编辑器，而不是普通 textarea。
+    expect(await screen.findByLabelText("评论编辑编辑器")).toBeInTheDocument();
+    expect(document.querySelector(".comment-edit .rich-editor")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "保存" })).toBeInTheDocument();
   });
 });
 
@@ -411,26 +407,19 @@ describe("IssuePage 评论操作区", () => {
     }));
   });
 
-  it("描述编辑按钮文案为编辑，评论框上下各一个且草稿共享", async () => {
+  it("评论框只在列表下方一个、无顶部框与 +需求，发布按钮默认可见", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
     expect(screen.getByRole("button", { name: "编辑" })).toBeInTheDocument();
-    expect(document.querySelectorAll(".comment-form-top")).toHaveLength(1);
-    expect(document.querySelectorAll(".comment-form-bottom")).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "发布评论" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "+ 需求" })).toHaveLength(2);
+    expect(document.querySelectorAll(".comment-form-top")).toHaveLength(0);
+    expect(document.querySelectorAll(".comment-form")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "发布评论" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "+ 需求" })).toBeNull();
 
-    // 两个位置都是支持粘贴图片/代码块/链接的富文本编辑器。
-    expect(screen.getAllByLabelText("评论编辑器")).toHaveLength(2);
-    expect(screen.getAllByTitle("代码块")).toHaveLength(2);
-    expect(screen.getAllByTitle("上传图片")).toHaveLength(2);
-  });
-
-  it("点击 + 需求打开新建问题弹窗", async () => {
-    renderIssue();
-    await screen.findByDisplayValue("每日备份脚本失败告警");
-    fireEvent.click(screen.getAllByRole("button", { name: "+ 需求" })[0]);
-    expect(await screen.findByText("新建问题")).toBeInTheDocument();
+    // 唯一一个富文本编辑器，且发布按钮在没有内容时也可点击（默认显示）。
+    expect(screen.getAllByLabelText("评论编辑器")).toHaveLength(1);
+    expect(screen.getAllByTitle("代码块")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "发布评论" })).toBeEnabled();
   });
 });

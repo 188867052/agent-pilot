@@ -31,16 +31,14 @@ interface CommentComposerProps {
   value: string;
   issueId: number;
   pending: boolean;
-  position: "top" | "bottom";
   onChange: (value: string) => void;
   onSubmit: () => void;
-  onNewRequirement: () => void;
 }
 
-/** 评论输入区在页签上方和下方各显示一份，共享同一份草稿。 */
-function CommentComposer({ value, issueId, pending, position, onChange, onSubmit, onNewRequirement }: CommentComposerProps) {
+/** 评论输入区固定在评论列表下方，富文本框铺满评论区；发布按钮始终可见。 */
+function CommentComposer({ value, issueId, pending, onChange, onSubmit }: CommentComposerProps) {
   return (
-    <div className={`comment-form comment-form-${position}`}>
+    <div className="comment-form">
       <div
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) onSubmit();
@@ -55,13 +53,10 @@ function CommentComposer({ value, issueId, pending, position, onChange, onSubmit
         />
       </div>
       <div className="comment-form-actions">
-        <button type="button" className="button ghost small" onClick={onNewRequirement}>
-          + 需求
-        </button>
         <button
           type="button"
           className="button primary"
-          disabled={!value.trim() || pending}
+          disabled={pending}
           onClick={onSubmit}
         >
           {pending ? "发布中…" : "发布评论"}
@@ -476,18 +471,6 @@ export default function IssuePage() {
                     {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
                   </button>
                 </div>
-                {canWrite ? (
-                  <CommentComposer
-                    value={commentBody}
-                    issueId={issueId}
-                    pending={addComment.isPending}
-                    position="top"
-                    onChange={setCommentBody}
-                    onSubmit={() => addComment.mutate()}
-                    onNewRequirement={() => setCreatingIssue(true)}
-                  />
-                ) : null}
-
                 <div className="comment-list">
                   {pagedComments.total === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
                   {pagedComments.items.map((comment) => (
@@ -521,11 +504,7 @@ export default function IssuePage() {
                         </header>
                         {editingCommentId === comment.id ? (
                           <div className="comment-edit">
-                            <textarea
-                              rows={3}
-                              value={editingBody}
-                              autoFocus
-                              onChange={(event) => setEditingBody(event.target.value)}
+                            <div
                               onKeyDown={(event) => {
                                 if (event.key === "Escape") {
                                   setEditingCommentId(null);
@@ -535,7 +514,15 @@ export default function IssuePage() {
                                   updateComment.mutate({ id: comment.id, body: editingBody });
                                 }
                               }}
-                            />
+                            >
+                              <RichTextEditor
+                                value={editingBody}
+                                issueId={issueId}
+                                onChange={setEditingBody}
+                                placeholder="编辑评论，支持粘贴图片、代码块与链接"
+                                ariaLabel="评论编辑编辑器"
+                              />
+                            </div>
                             <div className="comment-edit-actions">
                               <button
                                 type="button"
@@ -573,10 +560,8 @@ export default function IssuePage() {
                     value={commentBody}
                     issueId={issueId}
                     pending={addComment.isPending}
-                    position="bottom"
                     onChange={setCommentBody}
                     onSubmit={() => addComment.mutate()}
-                    onNewRequirement={() => setCreatingIssue(true)}
                   />
                 ) : null}
 
