@@ -22,6 +22,12 @@ describe("rich-text", () => {
     expect(html).toContain("target=\"_blank\"");
   });
 
+  it("富文本 HTML 文本节点里的 issue key 可点击", () => {
+    const html = renderRichText("<p>关联 JIRA-3 与 WORKSPACE-5，详见文档。</p>");
+    expect(html).toContain('href="/p/issues/JIRA-3"');
+    expect(html).toContain('href="/p/issues/WORKSPACE-5"');
+  });
+
   it("富文本图片自动注入 token 并清理危险属性", () => {
     const html = renderRichText(
       '<p onclick="alert(1)"><img src="/api/attachments/9/download" data-attachment-id="9" onerror="bad()"></p><script>evil()</script>'
