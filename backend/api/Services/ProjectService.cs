@@ -37,7 +37,10 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                         member.Project.Lead.DisplayName,
                         member.Project.Lead.AvatarColor),
                 IssueCount = member.Project.Issues.Count,
-                OpenIssueCount = member.Project.Issues.Count(issue => !issue.Column!.Category.IsDone()),
+                // EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，改成可翻译的枚举比较。
+                OpenIssueCount = member.Project.Issues.Count(issue =>
+                    issue.Column == null ||
+                    (issue.Column.Category != ColumnCategory.Done && issue.Column.Category != ColumnCategory.Closed)),
                 MemberCount = member.Project.Members.Count,
                 member.Role
             })
