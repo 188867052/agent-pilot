@@ -1315,6 +1315,52 @@ tbody tr:last-child td {
   color: var(--muted);
 }
 
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 14px;
+}
+
+.pagination-info {
+  font-size: 13px;
+}
+
+.pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pagination-actions .button {
+  min-width: 32px;
+  padding: 0 9px;
+}
+
+.pagination-gap {
+  min-width: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pagination-size select {
+  width: auto;
+  min-width: 74px;
+  padding: 5px 8px;
+}
+
 /* ---------------- Backlog ---------------- */
 .sprint-sections {
   display: flex;
