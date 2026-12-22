@@ -6,7 +6,8 @@ const ALLOWED_TAGS = new Set([
   "P", "BR", "STRONG", "B", "EM", "I", "U", "S", "H1", "H2", "H3",
   "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "A", "IMG", "HR"
 ]);
-const LINK_PATTERN = /(https?:\/\/[^\s<>"']+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
+// 裸链接只匹配 URL 合法字符，遇到中文/全角标点立即停止，避免把后面的说明文字吞进 href。
+const LINK_PATTERN = /(https?:\/\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%()[\]]+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}，。；！？、）】》]+$/;
 
 export function escapeHtml(value: string): string {
