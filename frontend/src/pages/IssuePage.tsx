@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
@@ -7,11 +7,14 @@ import { useIssueByKey, useProject, useRefreshProject, useSprints } from "../hoo
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { parseIssueKey } from "../lib/issue-key";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
-import type { IssueDetail, IssuePriority, IssueType } from "../lib/types";
+import { withAttachmentTokens } from "../lib/rich-text";
+import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { LinkifiedText } from "../components/linkified-text";
+import { RichText } from "../components/rich-text";
+import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
 
 interface FormState {
@@ -70,6 +73,7 @@ export default function IssuePage() {
   const [notice, setNotice] = useState("");
   const [formError, setFormError] = useState("");
   const [commentBody, setCommentBody] = useState("");
+  const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
 
   const canWrite = project ? project.myRole !== "Viewer" : false;
   const isAdmin = project?.myRole === "Admin";
@@ -257,14 +261,19 @@ export default function IssuePage() {
             <div className="issue-main">
               <section>
                 <h3>描述</h3>
-                <textarea
-                  className="issue-description"
-                  rows={9}
-                  value={form.description}
-                  readOnly={!canWrite}
-                  placeholder="补充背景、验收标准或复现步骤"
-                  onChange={(event) => update("description", event.target.value)}
-                />
+                {canWrite ? (
+                  <RichTextEditor
+                    value={form.description}
+                    issueId={issueId}
+                    onChange={(html) => update("description", html)}
+                    onAttachmentUploaded={refreshIssue}
+                    onReady={(api) => { insertAttachmentRef.current = api.insertAttachment; }}
+                  />
+                ) : (
+                  <div className="issue-description-view">
+                    <RichText value={form.description} />
+                  </div>
+                )}
               </section>
 
               <section>
@@ -323,30 +332,54 @@ export default function IssuePage() {
                 <h3>附件 · {issue.attachments.length}</h3>
                 <ul className="attachment-list">
                   {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
-                  {issue.attachments.map((attachment) => (
-                    <li key={attachment.id}>
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
-                      >
-                        {attachment.fileName}
-                      </button>
-                      <span className="muted">
-                        {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
-                        {formatRelative(attachment.createdAtUtc)}
-                      </span>
-                      {attachment.uploader.id === user?.id || isAdmin ? (
-                        <button
-                          type="button"
-                          className="link-button danger"
-                          onClick={() => deleteAttachment.mutate(attachment.id)}
-                        >
-                          删除
-                        </button>
-                      ) : null}
-                    </li>
-                  ))}
+                  {issue.attachments.map((attachment) => {
+                    const isImage = attachment.contentType.startsWith("image/");
+                    return (
+                      <li key={attachment.id} className="attachment-item">
+                        {isImage ? (
+                          <button
+                            type="button"
+                            className="attachment-thumb"
+                            title="查看图片"
+                            onClick={() => window.open(withAttachmentTokens(`/api/attachments/${attachment.id}/download`), "_blank", "noopener")}
+                          >
+                            <img src={withAttachmentTokens(`/api/attachments/${attachment.id}/download`)} alt={attachment.fileName} />
+                          </button>
+                        ) : null}
+                        <div className="attachment-meta">
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
+                          >
+                            {attachment.fileName}
+                          </button>
+                          <span className="muted">
+                            {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
+                            {formatRelative(attachment.createdAtUtc)}
+                          </span>
+                          {isImage && canWrite ? (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => insertAttachmentRef.current?.(attachment)}
+                            >
+                              插入描述
+                            </button>
+                          ) : null}
+                          {attachment.uploader.id === user?.id || isAdmin ? (
+                            <button
+                              type="button"
+                              className="link-button danger"
+                              onClick={() => deleteAttachment.mutate(attachment.id)}
+                            >
+                              删除
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
                 {canWrite ? (
                   <label className="upload-button">

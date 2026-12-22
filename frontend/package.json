@@ -13,6 +13,12 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-link": "^3.35.3",
+    "@tiptap/extension-placeholder": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "@vitejs/plugin-react": "latest",
     "react": "latest",
     "react-dom": "latest",

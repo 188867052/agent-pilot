@@ -101,6 +101,19 @@ public partial class Program
                 };
                 options.Events = new JwtBearerEvents
                 {
+                    // 富文本里的 <img src> 无法携带 Authorization header，
+                    // 因此仅对附件下载接口放行 query string 中的 token。
+                    OnMessageReceived = context =>
+                    {
+                        var path = context.HttpContext.Request.Path.Value ?? string.Empty;
+                        if (string.IsNullOrEmpty(context.Token)
+                            && path.StartsWith("/api/attachments/", StringComparison.OrdinalIgnoreCase)
+                            && path.EndsWith("/download", StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.Token = context.HttpContext.Request.Query["token"].ToString();
+                        }
+                        return Task.CompletedTask;
+                    },
                     // 改密码后哈希变化，旧 token 立即失效。
                     OnTokenValidated = async context =>
                     {
