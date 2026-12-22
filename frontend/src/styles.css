@@ -1390,6 +1390,22 @@ textarea {
   padding: 0;
 }
 
+/* JIRA-35: 单选下拉（排序）选项按钮样式，复用多选菜单外观。 */
+button.multi-select-option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+button.multi-select-option.active {
+  color: var(--primary);
+  font-weight: 600;
+  background: var(--surface-sunken);
+}
+
 .filter-search {
   flex: 1 1 220px;
   min-width: 180px;

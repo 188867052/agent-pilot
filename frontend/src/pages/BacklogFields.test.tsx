@@ -77,8 +77,12 @@ describe("BacklogPage 字段名、排序与筛选", () => {
     const titles = () => Array.from(document.querySelectorAll(".backlog-row .backlog-title")).map((node) => node.textContent);
     expect(titles()).toEqual(["Beta 问题", "Alpha 问题", "Gamma 问题"]);
 
-    // 排序是筛选区里唯一的原生下拉。
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "title" } });
+    // 排序下拉改为 <details> 单选，点击「按标题」选项。
+    const sortDetails = document.querySelector("details.single-select") as HTMLDetailsElement;
+    expect(sortDetails).not.toBeNull();
+    const titleOption = Array.from(sortDetails.querySelectorAll("button.multi-select-option"))
+      .find((button) => button.textContent === "按标题") as HTMLButtonElement;
+    fireEvent.click(titleOption);
     expect(titles()).toEqual(["Alpha 问题", "Beta 问题", "Gamma 问题"]);
 
     fireEvent.click(screen.getByRole("button", { name: "升序 ↑" }));

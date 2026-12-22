@@ -13,6 +13,7 @@ import { Avatar } from "../components/avatar";
 import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import MultiSelect from "../components/multi-select";
+import SingleSelect from "../components/single-select";
 
 const BACKLOG_PAGE_SIZE = 10;
 
@@ -283,15 +284,20 @@ export default function BacklogPage() {
           selected={selectedPriorities}
           onChange={(values) => setMultiParam("priorities", values)}
         />
-        <select value={sortField} onChange={(event) => setSortField(event.target.value as SortField | "")}>
-          <option value="">按原顺序</option>
-          <option value="key">按编号</option>
-          <option value="title">按标题</option>
-          <option value="priority">按优先级</option>
-          <option value="points">按点数</option>
-          <option value="updated">按更新时间</option>
-          <option value="assignee">按负责人</option>
-        </select>
+        <SingleSelect
+          value={sortField}
+          options={[
+            { value: "", label: "按原顺序" },
+            { value: "key", label: "按编号" },
+            { value: "title", label: "按标题" },
+            { value: "priority", label: "按优先级" },
+            { value: "points", label: "按点数" },
+            { value: "updated", label: "按更新时间" },
+            { value: "assignee", label: "按负责人" }
+          ]}
+          onChange={(value) => setSortField(value as SortField | "")}
+          ariaLabel="排序方式"
+        />
         <button
           type="button"
           className="button ghost small"
