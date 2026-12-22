@@ -23,4 +23,26 @@ describe("LinkifiedText", () => {
     expect(screen.getByText(/代码已提交/)).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("renders issue keys as links to the new detail route", () => {
+    render(<LinkifiedText text={"请见 WORKSPACE-5 和 JIRA-3。"} />);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "/p/issues/WORKSPACE-5");
+    expect(links[0]).toHaveTextContent("WORKSPACE-5");
+    expect(links[1]).toHaveAttribute("href", "/p/issues/JIRA-3");
+    expect(screen.getByText(/。/)).toBeInTheDocument();
+  });
+
+  it("does not linkify issue keys already inside urls or markdown labels", () => {
+    render(
+      <LinkifiedText
+        text={"见 https://example.com/p/issues/WORKSPACE-5 和 [JIRA-3](https://example.com/jira-3)。"}
+      />
+    );
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "https://example.com/p/issues/WORKSPACE-5");
+    expect(links[1]).toHaveAttribute("href", "https://example.com/jira-3");
+  });
 });
