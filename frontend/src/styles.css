@@ -880,6 +880,16 @@ textarea {
   font-weight: 700;
 }
 
+.points-chip:empty {
+  background: transparent;
+}
+
+/* Backlog 用网格列固定宽度，点数无需 auto 外边距。 */
+.backlog-row .points-chip {
+  margin-left: 0;
+  text-align: center;
+}
+
 .due-chip {
   padding: 2px 8px;
   border-radius: 6px;
@@ -1626,18 +1636,20 @@ tbody tr:last-child td {
   padding: 10px 14px;
 }
 
-.backlog-field-labels {
-  display: flex;
+/* 字段名行与问题行共用同一套列宽，保证列严格对齐。 */
+.backlog-field-labels,
+.backlog-row {
+  display: grid;
+  grid-template-columns: 62px 96px minmax(0, 1fr) 62px 40px 34px;
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
+}
+
+.backlog-field-labels {
   padding: 0 10px 6px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
-}
-
-.backlog-field-labels .label-title {
-  flex: 1;
 }
 
 .backlog-pagination {
@@ -1668,9 +1680,6 @@ tbody tr:last-child td {
 }
 
 .backlog-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   border-bottom: 1px solid var(--border);
@@ -2514,27 +2523,23 @@ tbody tr:last-child td {
 .comment-form {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* 富文本评论框铺满评论区宽度。 */
+.comment-form > div:first-child,
+.comment-form .rich-editor,
+.comment-edit .rich-editor {
+  width: 100%;
 }
 
 .comment-form-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-}
-
-/* 上方评论框固定在可视区域，滚动长评论时仍可快速发布/新建需求。 */
-.comment-form-top {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  margin-top: 0;
-  margin-bottom: 14px;
-  padding: 10px 0;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
 }
 
 .attachment-list {
