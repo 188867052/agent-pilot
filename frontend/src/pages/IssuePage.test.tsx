@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,7 +52,11 @@ function renderIssue(path = "/p/issues/WORKSPACE-38") {
 
 describe("IssuePage 扁平 key 路由", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/issues/25")) {
+        const body = JSON.parse(String(options.body));
+        return { ok: true, status: 200, json: async () => ({ ...detail, title: body.title }) };
+      }
       if (url.includes("/issues/key/WORKSPACE-38")) {
         return { ok: true, status: 200, json: async () => detail };
       }
@@ -79,5 +83,51 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(await screen.findByText("问题不存在")).toBeInTheDocument();
     const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.includes("/issues/key/"))).toBe(false);
+  });
+});
+
+describe("IssuePage 标题失焦自动保存", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/issues/25")) {
+        const body = JSON.parse(String(options.body));
+        return { ok: true, status: 200, json: async () => ({ ...detail, title: body.title }) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detail };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  const puts = () =>
+    vi.mocked(fetch).mock.calls.filter(
+      (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT"
+    );
+
+  it("标题变更后失焦会提交保存，并显示已自动保存", async () => {
+    renderIssue();
+    const input = await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.change(input, { target: { value: "新的标题" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(puts().length).toBe(1));
+    const body = JSON.parse(String(puts()[0][1]?.body));
+    expect(body.title).toBe("新的标题");
+    expect(await screen.findByText("已自动保存")).toBeInTheDocument();
+  });
+
+  it("标题未变更时失焦不提交保存", async () => {
+    renderIssue();
+    const input = await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(puts().length).toBe(0);
   });
 });
