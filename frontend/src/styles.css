@@ -2064,6 +2064,15 @@ tbody tr:last-child td {
   gap: 10px;
 }
 
+.issue-title-prefix {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+
 .issue-title {
   flex: 1;
   min-width: 0;
