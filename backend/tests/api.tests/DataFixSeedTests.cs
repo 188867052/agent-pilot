@@ -251,5 +251,31 @@ public sealed class DataFixSeedTests
         await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
         Assert.Equal(agentId, (await verify.Comments.AsNoTracking().SingleAsync(c => c.Id == commentId)).AuthorId);
     }
+
+    [Fact]
+    public async Task ProjectMembersSeed_KeepsOnlyAdmins_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            var leo = new User { Email = "member@example.com", DisplayName = "普通成员", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow };
+            context.Users.Add(leo);
+            await context.SaveChangesAsync();
+            foreach (var id in await context.Projects.Select(p => p.Id).ToListAsync())
+                context.ProjectMembers.Add(new ProjectMember { ProjectId = id, UserId = leo.Id, Role = ProjectRole.Member, JoinedAtUtc = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
+        // Admin 角色（含 Agent/管理员）保留。
+        Assert.True(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Admin));
+
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
+    }
 }
 
