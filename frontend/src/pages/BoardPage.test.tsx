@@ -101,4 +101,34 @@ describe("BoardPage 列内分页", () => {
     fireEvent.click(screen.getByRole("button", { name: "上一页" }));
     expect(await screen.findByText("看板问题 1")).toBeInTheDocument();
   });
+
+  it("每一列即使只有一页也显示分页条，且列内不使用滚动条样式", async () => {
+    const singlePageBoard = {
+      columns: [{ column, issues: issues.slice(0, 3) }],
+      activeSprint: null,
+      sprints: []
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/projects/JIRA/board")) {
+        return { ok: true, status: 200, json: async () => singlePageBoard };
+      }
+      if (url.endsWith("/projects/JIRA")) {
+        return { ok: true, status: 200, json: async () => project };
+      }
+      if (url.includes("/projects")) {
+        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 3, openIssueCount: 3 }] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    renderBoard();
+    await screen.findByText("看板问题 1");
+
+    // 只有 3 条、不足一页时，列底部仍然显示分页条。
+    const pagination = document.querySelector(".board-pagination");
+    expect(pagination).not.toBeNull();
+    expect(pagination!.textContent).toContain("第 1–3 条 / 共 3 条");
+    expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
+  });
 });

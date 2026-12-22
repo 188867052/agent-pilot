@@ -1143,7 +1143,6 @@ textarea {
   flex: 0 0 292px;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - var(--header-height) - 200px);
   border-radius: 12px;
   background: var(--surface-muted);
   border: 1px solid transparent;
@@ -1192,7 +1191,6 @@ textarea {
   flex-direction: column;
   gap: 9px;
   padding: 0 9px 12px;
-  overflow-y: auto;
   min-height: 80px;
 }
 
