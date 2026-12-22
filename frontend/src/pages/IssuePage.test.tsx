@@ -31,12 +31,12 @@ const detail = {
   attachments: []
 };
 
-function renderIssue(path = "/p/issues/WORKSPACE-38") {
+function renderIssue(path = "/p/issues/WORKSPACE-38", user: typeof detail.reporter | null = null) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider
-        value={{ isAuthenticated: true, accountEmail: "admin@jira.local", user: null, signIn: vi.fn(), signOut: vi.fn() }}
+        value={{ isAuthenticated: true, accountEmail: "admin@jira.local", user, signIn: vi.fn(), signOut: vi.fn() }}
       >
         <ConfirmProvider>
           <MemoryRouter initialEntries={[path]}>
@@ -129,6 +129,99 @@ describe("IssuePage 标题失焦自动保存", () => {
     fireEvent.blur(input);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(puts().length).toBe(0);
+  });
+});
+
+const commentAuthor = { id: 1, email: "admin@jira.local", displayName: "陈晓", avatarColor: "#2563eb" };
+const detailWithComments = {
+  ...detail,
+  comments: [
+    { id: 101, body: "第一条评论（较早）", author: commentAuthor, createdAtUtc: "2026-12-20T00:00:00Z", updatedAtUtc: null },
+    { id: 102, body: "第二条评论（较新）", author: commentAuthor, createdAtUtc: "2026-12-21T00:00:00Z", updatedAtUtc: null }
+  ]
+};
+
+describe("IssuePage 评论排序", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detailWithComments };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  const commentBodies = () =>
+    Array.from(document.querySelectorAll(".comment-body p")).map((node) => node.textContent);
+
+  it("默认最新在前，点击按钮切换为最早在前", async () => {
+    renderIssue();
+    await screen.findByText("第二条评论（较新）");
+    expect(commentBodies()).toEqual(["第二条评论（较新）", "第一条评论（较早）"]);
+    fireEvent.click(screen.getByRole("button", { name: "最新在前 ↓" }));
+    expect(commentBodies()).toEqual(["第一条评论（较早）", "第二条评论（较新）"]);
+    expect(screen.getByRole("button", { name: "最早在前 ↑" })).toBeInTheDocument();
+  });
+});
+
+describe("IssuePage 评论编辑", () => {
+  let comments: typeof detailWithComments.comments;
+
+  beforeEach(() => {
+    comments = detailWithComments.comments.map((comment) => ({ ...comment }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/comments/")) {
+        const id = Number(url.split("/").pop());
+        const body = JSON.parse(String(options.body));
+        comments = comments.map((comment) =>
+          comment.id === id ? { ...comment, body: body.body, updatedAtUtc: "2026-12-22T00:00:00Z" } : comment
+        );
+        return { ok: true, status: 200, json: async () => comments.find((comment) => comment.id === id) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => ({ ...detail, comments }) };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("自己的评论显示编辑按钮，他人评论不显示", async () => {
+    renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
+    await screen.findByText("第二条评论（较新）");
+    expect(screen.getAllByRole("button", { name: "编辑" })).toHaveLength(2);
+  });
+
+  it("以其他用户身份查看时不显示编辑按钮", async () => {
+    renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor, id: 999 });
+    await screen.findByText("第二条评论（较新）");
+    expect(screen.queryByRole("button", { name: "编辑" })).toBeNull();
+  });
+
+  it("编辑自己的评论会提交 PUT 并展示已编辑", async () => {
+    renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
+    await screen.findByText("第二条评论（较新）");
+    fireEvent.click(screen.getAllByRole("button", { name: "编辑" })[0]);
+    fireEvent.change(screen.getByDisplayValue("第二条评论（较新）"), { target: { value: "已更新的评论" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    const findPut = () => vi.mocked(fetch).mock.calls.find(
+      (call) => String(call[0]).includes("/comments/") && (call[1] as RequestInit | undefined)?.method === "PUT"
+    );
+    await waitFor(() => expect(findPut()).toBeDefined());
+    expect(JSON.parse(String(findPut()![1]?.body)).body).toBe("已更新的评论");
+    expect(await screen.findByText("已更新的评论")).toBeInTheDocument();
+    expect(screen.getByText("已编辑")).toBeInTheDocument();
   });
 });
 

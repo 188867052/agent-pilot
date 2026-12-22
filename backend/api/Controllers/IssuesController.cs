@@ -79,6 +79,13 @@ public sealed class IssuesController(IssueService issues, CommentService comment
         CancellationToken cancellationToken)
         => Ok(await comments.AddAsync(issueId, User.RequireUserId(), request, cancellationToken));
 
+    [HttpPut("api/comments/{commentId:int}")]
+    public async Task<ActionResult<CommentDto>> UpdateComment(
+        int commentId,
+        UpdateCommentRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await comments.UpdateAsync(commentId, User.RequireUserId(), request, cancellationToken));
+
     [HttpDelete("api/comments/{commentId:int}")]
     public async Task<IActionResult> DeleteComment(int commentId, CancellationToken cancellationToken)
     {

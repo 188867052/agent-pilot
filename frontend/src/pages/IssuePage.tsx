@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
@@ -76,6 +76,10 @@ export default function IssuePage() {
   const [commentBody, setCommentBody] = useState("");
   const [copiedTitle, setCopiedTitle] = useState(false);
   const [titleSaved, setTitleSaved] = useState(false);
+  // 评论默认按时间倒序（最新在前），用户可切换为正序。
+  const [commentOrder, setCommentOrder] = useState<"desc" | "asc">("desc");
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [editingBody, setEditingBody] = useState("");
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
 
   const handleCopyTitle = async () => {
@@ -172,6 +176,18 @@ export default function IssuePage() {
     onError: (mutationError: Error) => setFormError(mutationError.message)
   });
 
+  const updateComment = useMutation({
+    mutationFn: ({ id, body }: { id: number; body: string }) =>
+      apiRequest(`/comments/${id}`, { method: "PUT", body: JSON.stringify({ body }) }),
+    onSuccess: () => {
+      setEditingCommentId(null);
+      setEditingBody("");
+      setFormError("");
+      refreshIssue();
+    },
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
   const deleteComment = useMutation({
     mutationFn: (commentId: number) => apiRequest(`/comments/${commentId}`, { method: "DELETE" }),
     onSuccess: refreshIssue,
@@ -211,6 +227,14 @@ export default function IssuePage() {
 
   const deadlineDays = daysUntil(issue?.dueDate);
   const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
+  const sortedComments = useMemo(() => {
+    const list = [...(issue?.comments ?? [])];
+    list.sort((a, b) => {
+      const byTime = a.createdAtUtc.localeCompare(b.createdAtUtc) || a.id - b.id;
+      return commentOrder === "desc" ? -byTime : byTime;
+    });
+    return list;
+  }, [issue?.comments, commentOrder]);
 
   return (
     <div className="app-shell">
@@ -334,16 +358,38 @@ export default function IssuePage() {
               </section>
 
               <section>
-                <h3>评论 · {issue.comments.length}</h3>
+                <div className="section-heading">
+                  <h3>评论 · {issue.comments.length}</h3>
+                  <button
+                    type="button"
+                    className="link-button"
+                    title="切换评论排序"
+                    onClick={() => setCommentOrder((current) => (current === "desc" ? "asc" : "desc"))}
+                  >
+                    {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
+                  </button>
+                </div>
                 <div className="comment-list">
                   {issue.comments.length === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
-                  {issue.comments.map((comment) => (
+                  {sortedComments.map((comment) => (
                     <article key={comment.id} className="comment">
                       <Avatar user={comment.author} size={26} />
                       <div className="comment-body">
                         <header>
                           <strong>{comment.author.displayName}</strong>
                           <span className="muted">{formatRelative(comment.createdAtUtc)}</span>
+                          {comment.author.id === user?.id && editingCommentId !== comment.id ? (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => {
+                                setEditingCommentId(comment.id);
+                                setEditingBody(comment.body);
+                              }}
+                            >
+                              编辑
+                            </button>
+                          ) : null}
                           {comment.author.id === user?.id || isAdmin ? (
                             <button
                               type="button"
@@ -354,7 +400,50 @@ export default function IssuePage() {
                             </button>
                           ) : null}
                         </header>
-                        <p><LinkifiedText text={comment.body} /></p>
+                        {editingCommentId === comment.id ? (
+                          <div className="comment-edit">
+                            <textarea
+                              rows={3}
+                              value={editingBody}
+                              autoFocus
+                              onChange={(event) => setEditingBody(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Escape") {
+                                  setEditingCommentId(null);
+                                  setEditingBody("");
+                                }
+                                if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && editingBody.trim()) {
+                                  updateComment.mutate({ id: comment.id, body: editingBody });
+                                }
+                              }}
+                            />
+                            <div className="comment-edit-actions">
+                              <button
+                                type="button"
+                                className="button primary small"
+                                disabled={!editingBody.trim() || updateComment.isPending}
+                                onClick={() => updateComment.mutate({ id: comment.id, body: editingBody })}
+                              >
+                                {updateComment.isPending ? "保存中…" : "保存"}
+                              </button>
+                              <button
+                                type="button"
+                                className="button ghost small"
+                                onClick={() => {
+                                  setEditingCommentId(null);
+                                  setEditingBody("");
+                                }}
+                              >
+                                取消
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <p><LinkifiedText text={comment.body} /></p>
+                            {comment.updatedAtUtc ? <span className="muted comment-edited">已编辑</span> : null}
+                          </>
+                        )}
                       </div>
                     </article>
                   ))}
