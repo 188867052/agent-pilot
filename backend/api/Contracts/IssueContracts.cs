@@ -76,6 +76,8 @@ public sealed record CommentDto(int Id, string Body, UserDto Author, DateTime Cr
 
 public sealed record AddCommentRequest([Required, MaxLength(4000)] string Body);
 
+public sealed record UpdateCommentRequest([Required, MaxLength(4000)] string Body);
+
 public sealed record AttachmentDto(
     int Id,
     string FileName,

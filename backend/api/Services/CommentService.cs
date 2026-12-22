@@ -50,6 +50,40 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         return new CommentDto(comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, null);
     }
 
+    /// <summary>编辑评论：严格限定作者本人，管理员也不能改他人的评论。</summary>
+    public async Task<CommentDto> UpdateAsync(
+        int commentId,
+        int userId,
+        UpdateCommentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var comment = await db.Comments
+            .Include(item => item.Issue)
+            .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
+            ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
+
+        if (comment.AuthorId != userId)
+            throw new DomainException("只能编辑自己的评论。", StatusCodes.Status403Forbidden);
+
+        await access.EnsureMemberAsync(comment.Issue!.ProjectId, userId, cancellationToken);
+
+        var body = (request.Body ?? string.Empty).Trim();
+        if (body.Length == 0)
+            throw new DomainException("请输入评论内容。");
+
+        var now = DateTime.UtcNow;
+        comment.Body = body;
+        comment.UpdatedAtUtc = now;
+        comment.Issue!.UpdatedAtUtc = now;
+        await db.SaveChangesAsync(cancellationToken);
+
+        var author = await db.Users.AsNoTracking()
+            .FirstAsync(user => user.Id == userId, cancellationToken);
+
+        return new CommentDto(
+            comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, comment.UpdatedAtUtc);
+    }
+
     public async Task DeleteAsync(int commentId, int userId, CancellationToken cancellationToken)
     {
         var comment = await db.Comments
