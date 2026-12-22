@@ -14,3 +14,10 @@ export function buildSsoLoginUrl(loginUrl: string, state: string, next: string):
     return loginUrl;
   }
 }
+
+/** 退出后回登录页的地址：带上当前项目路径，重新登录后直接回原项目。 */
+export function buildLogoutReturnUrl(origin: string, from: string): string {
+  const base = `${origin}/login`;
+  if (!from || !from.startsWith("/p/")) return base;
+  return `${base}?next=${encodeURIComponent(from)}`;
+}

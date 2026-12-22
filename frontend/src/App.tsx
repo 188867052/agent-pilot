@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
+import { buildLogoutReturnUrl } from "./lib/sso";
 import type { UserDto } from "./lib/types";
 import RequireAuth from "./components/require-auth";
 import SsoLogoutPage from "./pages/SsoLogoutPage";
@@ -32,6 +33,7 @@ function NotFoundPage() {
 }
 
 export default function App() {
+  const location = useLocation();
   const [auth, setAuth] = useState(() => ({
     isAuthenticated: Boolean(authStorage.token()),
     accountEmail: authStorage.email() ?? "",
@@ -50,14 +52,22 @@ export default function App() {
 
   // 退出要走 SSO：撤销全局会话并通知所有接入系统，不能只清本站 token。
   const signOut = async () => {
+    // 记住退出前所在的项目页面，重新登录后直接回这里，不经过项目选择页。
+    const from = `${location.pathname}${location.search}${location.hash}`;
+    try {
+      if (from.startsWith("/p/")) sessionStorage.setItem("jl:login-next", from);
+    } catch {
+      // 隐私模式下忽略。
+    }
     clearLocalSession();
     try {
       const config = await apiRequest<{ enabled: boolean; logoutUrl?: string }>("/auth/sso/config");
       if (!config.enabled || !config.logoutUrl) return;
-      const returnUrl = `${window.location.origin}/login`;
+      // returnUrl 带 next，SSO 登出后回到登录页时会带着原项目地址。
+      const returnUrl = buildLogoutReturnUrl(window.location.origin, from);
       window.location.assign(`${config.logoutUrl}?returnUrl=${encodeURIComponent(returnUrl)}`);
     } catch {
-      window.location.assign("/login");
+      window.location.assign(buildLogoutReturnUrl(window.location.origin, from));
     }
   };
 
