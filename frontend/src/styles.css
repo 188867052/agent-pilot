@@ -2624,6 +2624,26 @@ a.assignee-name:hover {
   gap: 8px;
 }
 
+/* JIRA-39: 附件图片预览舞台与缩放。 */
+.image-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  max-height: 65vh;
+  overflow: auto;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+}
+
+.image-preview-stage img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  transition: transform 0.15s ease;
+}
+
 .attachment-list {
   display: flex;
   flex-direction: column;

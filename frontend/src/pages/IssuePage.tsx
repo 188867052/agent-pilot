@@ -21,6 +21,7 @@ import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../li
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import IssueCreateDialog from "../components/issue-create-dialog";
+import ImagePreview from "../components/image-preview";
 import { RichText } from "../components/rich-text";
 import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
@@ -140,6 +141,7 @@ export default function IssuePage() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
+  const [previewAttachment, setPreviewAttachment] = useState<AttachmentDto | null>(null);
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
   const commentFormRef = useRef<HTMLDivElement>(null);
   const scrollToComments = () => {
@@ -456,8 +458,8 @@ export default function IssuePage() {
                           <button
                             type="button"
                             className="attachment-thumb"
-                            title="查看图片"
-                            onClick={() => window.open(withAttachmentTokens(`/api/attachments/${attachment.id}/download`), "_blank", "noopener")}
+                            title="预览图片"
+                            onClick={() => setPreviewAttachment(attachment)}
                           >
                             <img src={withAttachmentTokens(`/api/attachments/${attachment.id}/download`)} alt={attachment.fileName} />
                           </button>
@@ -933,6 +935,10 @@ export default function IssuePage() {
           onClose={() => setCreatingIssue(false)}
           onCreated={(created) => navigate(issueDetailPath(created.key))}
         />
+      ) : null}
+
+      {previewAttachment ? (
+        <ImagePreview attachment={previewAttachment} onClose={() => setPreviewAttachment(null)} />
       ) : null}
       </div>
       </main>
