@@ -270,6 +270,20 @@ describe("IssuePage 复制标题按钮", () => {
     // KEY-NUMBER 前缀仍由独立 key 元素默认展示。
     expect(screen.getAllByText("WORKSPACE-38").length).toBeGreaterThan(0);
   });
+
+  it("KEY-NUMBER 前缀显示在标题前且只读，keyline 不再重复显示 key", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    const row = document.querySelector(".issue-title-row")!;
+    const prefix = row.querySelector(".issue-title-prefix");
+    expect(prefix).not.toBeNull();
+    expect(prefix!.textContent).toBe("WORKSPACE-38");
+    // 前缀只读：不在可编辑输入框内。
+    expect(row.querySelector("input")!.value.startsWith("WORKSPACE-38")).toBe(false);
+    // keyline 只保留项目名，不再重复显示 key。
+    const keyline = document.querySelector(".issue-keyline")!;
+    expect(keyline.textContent).not.toContain("WORKSPACE-38");
+  });
 });
 
 describe("IssuePage 自动执行开关", () => {

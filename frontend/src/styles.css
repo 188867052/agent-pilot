@@ -867,6 +867,7 @@ textarea {
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.2px;
+  white-space: nowrap;
 }
 
 .points-chip {
@@ -1079,6 +1080,10 @@ textarea {
   gap: 10px;
 }
 
+.project-card-top {
+  justify-content: flex-end;
+}
+
 .project-card h2 {
   font-size: 18px;
 }
@@ -1203,14 +1208,14 @@ textarea {
   text-align: center;
 }
 
-/* 看板列内分页：固定每页条数，只有页码按钮，没有每页条数下拉框。 */
+/* 看板列分页：位于卡片上方，只有页码按钮，没有每页条数下拉框。 */
 .board-pagination {
   display: flex;
   flex-direction: column;
   gap: 5px;
   flex-shrink: 0;
   padding: 8px 9px 10px;
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .board-pagination-info {
@@ -2059,6 +2064,15 @@ tbody tr:last-child td {
   gap: 10px;
 }
 
+.issue-title-prefix {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+
 .issue-title {
   flex: 1;
   min-width: 0;
@@ -2184,6 +2198,9 @@ tbody tr:last-child td {
 }
 
 .issue-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 10px;

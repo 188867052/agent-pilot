@@ -85,6 +85,8 @@ export default function IssuePage() {
   const [commentBody, setCommentBody] = useState("");
   const [copiedTitle, setCopiedTitle] = useState(false);
   const [titleSaved, setTitleSaved] = useState(false);
+  // 描述默认只读展示（issue key 自动链接），可写成员点「编辑描述」才进入编辑器。
+  const [editingDescription, setEditingDescription] = useState(false);
   // 评论默认按时间倒序（最新在前），用户可切换为正序。
   const [commentOrder, setCommentOrder] = useState<"desc" | "asc">("desc");
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
@@ -302,12 +304,12 @@ export default function IssuePage() {
           <header className="issue-head">
             <div className="issue-keyline">
               <TypeBadge type={issue.type} compact />
-              <span className="issue-key">{issue.key}</span>
-              <span className="muted">·</span>
               <span className="muted">{issue.projectName}</span>
             </div>
 
             <div className="issue-title-row">
+              {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
+              <span className="issue-title-prefix">{issue.key}</span>
               <input
                 className="issue-title"
                 aria-label="问题标题"
@@ -359,15 +361,31 @@ export default function IssuePage() {
           <div className="issue-layout">
             <div className="issue-main">
               <section>
-                <h3>描述</h3>
-                {canWrite ? (
-                  <RichTextEditor
-                    value={form.description}
-                    issueId={issueId}
-                    onChange={(html) => update("description", html)}
-                    onAttachmentUploaded={refreshIssue}
-                    onReady={(api) => { insertAttachmentRef.current = api.insertAttachment; }}
-                  />
+                <div className="section-heading">
+                  <h3>描述</h3>
+                  {canWrite && !editingDescription ? (
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => setEditingDescription(true)}
+                    >
+                      编辑描述
+                    </button>
+                  ) : null}
+                </div>
+                {canWrite && editingDescription ? (
+                  <>
+                    <RichTextEditor
+                      value={form.description}
+                      issueId={issueId}
+                      onChange={(html) => update("description", html)}
+                      onAttachmentUploaded={refreshIssue}
+                      onReady={(api) => { insertAttachmentRef.current = api.insertAttachment; }}
+                    />
+                    <button type="button" className="button ghost small" onClick={() => setEditingDescription(false)}>
+                      完成编辑
+                    </button>
+                  </>
                 ) : (
                   <div className="issue-description-view">
                     <RichText value={form.description} />
@@ -431,7 +449,7 @@ export default function IssuePage() {
                               编辑
                             </button>
                           ) : null}
-                          {comment.author.id === user?.id || isAdmin ? (
+                          {comment.author.id === user?.id ? (
                             <button
                               type="button"
                               className="link-button danger"

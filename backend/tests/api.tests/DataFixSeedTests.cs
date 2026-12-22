@@ -253,6 +253,31 @@ public sealed class DataFixSeedTests
     }
 
     [Fact]
+    public async Task ProjectMembersSeed_KeepsOnlyAdmins_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            var leo = new User { Email = "member@example.com", DisplayName = "普通成员", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow };
+            context.Users.Add(leo);
+            await context.SaveChangesAsync();
+            foreach (var id in await context.Projects.Select(p => p.Id).ToListAsync())
+                context.ProjectMembers.Add(new ProjectMember { ProjectId = id, UserId = leo.Id, Role = ProjectRole.Member, JoinedAtUtc = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
+        Assert.True(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Admin));
+
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
+    }
+
+    [Fact]
     public async Task DescriptionSeed_BackupsAndSimplifies_AndIsIdempotent()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -291,4 +316,3 @@ public sealed class DataFixSeedTests
             c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）：")));
     }
 }
-

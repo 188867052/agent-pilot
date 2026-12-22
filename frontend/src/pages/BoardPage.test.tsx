@@ -62,6 +62,8 @@ function renderBoard() {
 
 describe("BoardPage 列内分页", () => {
   beforeEach(() => {
+    // 固定视口高度，使动态每页条数稳定为 20（用例按 20 条断言）。
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 2600 });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/projects/JIRA/board")) {
         return { ok: true, status: 200, json: async () => board };
