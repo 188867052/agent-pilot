@@ -302,12 +302,12 @@ export default function IssuePage() {
           <header className="issue-head">
             <div className="issue-keyline">
               <TypeBadge type={issue.type} compact />
-              <span className="issue-key">{issue.key}</span>
-              <span className="muted">·</span>
               <span className="muted">{issue.projectName}</span>
             </div>
 
             <div className="issue-title-row">
+              {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
+              <span className="issue-title-prefix">{issue.key}</span>
               <input
                 className="issue-title"
                 aria-label="问题标题"
