@@ -1593,6 +1593,28 @@ tbody tr:last-child td {
   background: #eff6ff;
 }
 
+.backlog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+}
+
+.backlog-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.backlog-pagination .button.small {
+  min-width: 26px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
 .backlog-list {
   display: flex;
   flex-direction: column;
