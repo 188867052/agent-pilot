@@ -1,0 +1,45 @@
+using JiraLite.Api.Data;
+using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Models;
+using JiraLite.Api.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace JiraLite.Api.Tests;
+
+/// <summary>评论删除权限：严格限定作者本人，管理员也不能删除他人的评论。</summary>
+public sealed class CommentServiceTests
+{
+    [Fact]
+    public async Task Delete_AllowsAuthor_AndForbidsAdminOnOthersComment()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var comments = new CommentService(context, access, TestDatabase.CreateMapper());
+
+        var authorId = await TestSeed.UserIdAsync(context, TestSeed.MayaEmail);   // 评论作者（项目 Admin）
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);  // 另一位管理员
+        var issueId = await context.Issues.Select(i => i.Id).FirstAsync();
+
+        var comment = new Comment
+        {
+            IssueId = issueId,
+            AuthorId = authorId,
+            Body = "他人的评论",
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        context.Comments.Add(comment);
+        await context.SaveChangesAsync();
+
+        // 管理员删除他人评论 -> 403
+        var others = await Assert.ThrowsAsync<DomainException>(() =>
+            comments.DeleteAsync(comment.Id, adminId, CancellationToken.None));
+        Assert.Equal(StatusCodes.Status403Forbidden, others.StatusCode);
+        Assert.True(await context.Comments.AnyAsync(c => c.Id == comment.Id));
+
+        // 作者本人删除 -> 成功
+        await comments.DeleteAsync(comment.Id, authorId, CancellationToken.None);
+        Assert.False(await context.Comments.AnyAsync(c => c.Id == comment.Id));
+    }
+}
