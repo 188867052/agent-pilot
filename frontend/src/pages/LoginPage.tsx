@@ -1,18 +1,8 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
-import type { AuthResponse } from "../lib/types";
-
-const DEMO_PASSWORD = "Passw0rd!";
-
-const DEMO_ACCOUNTS = [
-  { email: "admin@jira.local", label: "陈晓 · 项目管理员" },
-  { email: "maya@jira.local", label: "Maya Patel · 管理员" },
-  { email: "leo@jira.local", label: "张磊 · 成员" },
-  { email: "sofia@jira.local", label: "Sofia Rossi · 成员" },
-  { email: "kai@jira.local", label: "Kai Nguyen · 成员" }
-];
+import { buildSsoLoginUrl } from "../lib/sso";
 
 /** next 只接受站内绝对路径，避免开放重定向。 */
 function safeNext(raw: string | null): string {
@@ -21,53 +11,28 @@ function safeNext(raw: string | null): string {
 }
 
 export default function LoginPage() {
-  const { isAuthenticated, signIn } = useAuth();
-  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
 
-  const [email, setEmail] = useState("admin@jira.local");
-  const [password, setPassword] = useState(DEMO_PASSWORD);
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  const [ssoLoginUrl, setSsoLoginUrl] = useState("");
+  const [config, setConfig] = useState<{ enabled: boolean; loginUrl: string } | null>(null);
+  const [configError, setConfigError] = useState("");
 
   useEffect(() => {
     let active = true;
     apiRequest<{ enabled: boolean; loginUrl: string }>("/auth/sso/config")
-      .then((config) => { if (active && config.enabled) setSsoLoginUrl(config.loginUrl); })
-      .catch(() => {});
+      .then((value) => { if (active) setConfig(value); })
+      .catch(() => { if (active) setConfigError("无法获取统一身份认证配置，请稍后重试或联系管理员。"); });
     return () => { active = false; };
   }, []);
 
   if (isAuthenticated) return <Navigate to={next} replace />;
 
-  const submit = async (event?: React.FormEvent) => {
-    event?.preventDefault();
-    if (!email.trim() || !password) {
-      setError("请输入邮箱和密码。");
-      return;
-    }
-
-    setPending(true);
-    setError("");
-    try {
-      const response = await apiRequest<AuthResponse>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email: email.trim(), password })
-      });
-      signIn(response.accessToken, response.user.email);
-      navigate(next, { replace: true });
-    } catch (loginError) {
-      setError((loginError as Error).message);
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const useDemoAccount = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
+  const startSsoLogin = () => {
+    if (!config?.enabled || !config.loginUrl) return;
+    const state = Math.random().toString(36).slice(2);
+    sessionStorage.setItem("jl_sso_state", state);
+    window.location.href = buildSsoLoginUrl(config.loginUrl, state, next);
   };
 
   return (
@@ -87,67 +52,21 @@ export default function LoginPage() {
 
       <section className="login-card">
         <h2>登录</h2>
-        <p className="muted">演示账号已准备好，直接登录即可体验。</p>
+        <p className="muted">本站点仅支持统一身份认证（SSO），请使用公司账号登录。</p>
 
-        <form className="form-stack" onSubmit={submit}>
-          <label className="field">
-            <span>邮箱</span>
-            <input
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
-            />
-          </label>
-          <label className="field">
-            <span>密码</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
-            />
-          </label>
-
-          {error ? <p className="form-error">{error}</p> : null}
-
-          <button type="submit" className="button primary block" disabled={pending}>
-            {pending ? "登录中…" : "登录"}
-          </button>
-        </form>
-
-        {ssoLoginUrl ? (
-          <button
-            type="button"
-            className="button primary block sso-entry"
-            onClick={() => {
-              const state = Math.random().toString(36).slice(2);
-              sessionStorage.setItem("jl_sso_state", state);
-              window.location.href = `${ssoLoginUrl}&state=${encodeURIComponent(state)}&next=${encodeURIComponent(next)}`;
-            }}
-          >
-            使用统一身份认证（SSO）登录
-          </button>
+        {configError ? <p className="form-error">{configError}</p> : null}
+        {config && !config.enabled ? (
+          <p className="form-error">统一身份认证当前未启用，请联系管理员。</p>
         ) : null}
 
-        <div className="demo-accounts">
-          <p className="eyebrow">演示账号（密码 {DEMO_PASSWORD}）</p>
-          <div className="demo-account-list">
-            {DEMO_ACCOUNTS.map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                className={`demo-account${email === account.email ? " selected" : ""}`}
-                onClick={() => useDemoAccount(account.email)}
-              >
-                <strong>{account.label}</strong>
-                <span className="muted">{account.email}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <button
+          type="button"
+          className="button primary block sso-entry"
+          disabled={!config?.enabled || !config.loginUrl}
+          onClick={startSsoLogin}
+        >
+          {config ? "使用统一身份认证（SSO）登录" : "正在加载登录方式…"}
+        </button>
       </section>
     </div>
   );
