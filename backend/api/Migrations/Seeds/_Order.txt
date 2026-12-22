@@ -13,3 +13,4 @@ DataFixJira21CommentAuthor_seed.sql
 DataFixProjectMembers_seed.sql
 DataFixDescription_seed.sql
 DataFixReporterAgent_seed.sql
+DataFixOnlySsoProjectMembers_seed.sql

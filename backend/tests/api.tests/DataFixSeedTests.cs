@@ -118,6 +118,50 @@ public sealed class DataFixSeedTests
     }
 
     [Fact]
+    public async Task OnlySsoMembersSeed_KeepsAgentAndAdmin_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            foreach (var email in new[] { "admin@sso.com", "agent@sso.com" })
+            {
+                context.Users.Add(new User
+                {
+                    Email = email, DisplayName = email.Split('@')[0], PasswordHash = "unused",
+                    AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow
+                });
+            }
+            await context.SaveChangesAsync();
+
+            var chenId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+            foreach (var projectId in await context.Projects.Select(project => project.Id).ToListAsync())
+            {
+                if (await context.ProjectMembers.AnyAsync(member => member.ProjectId == projectId && member.UserId == chenId))
+                    continue;
+                context.ProjectMembers.Add(new ProjectMember
+                {
+                    ProjectId = projectId, UserId = chenId, Role = ProjectRole.Admin,
+                    JoinedAtUtc = DateTime.UtcNow
+                });
+            }
+            await context.SaveChangesAsync();
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using (var verify = database.CreateContext())
+        {
+            var allowed = new[] { "admin@sso.com", "agent@sso.com" };
+            Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
+            Assert.True(await verify.ProjectMembers.AnyAsync(member => member.User!.Email == "agent@sso.com"));
+
+            await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+            Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
+        }
+    }
+
+    [Fact]
     public async Task MergeQqUserSeed_MovesAllReferencesToAdmin_AndIsIdempotent()
     {
         await using var database = await TestDatabase.CreateAsync();
