@@ -25,6 +25,7 @@ import { LinkifiedText } from "../components/linkified-text";
 import { RichText } from "../components/rich-text";
 import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
+import UserBadge from "../components/user-badge";
 import { issueDetailPath } from "../hooks/use-open-issue";
 
 interface CommentComposerProps {
@@ -104,7 +105,7 @@ export default function IssuePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, accountEmail, signOut } = useAuth();
 
   // URL 形如 /p/issues/WORKSPACE-38：从中解析出全局唯一的 issue key 与项目 key。
   const parsedKey = parseIssueKey(issueKey);
@@ -313,6 +314,7 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
+        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">
       <div className="issue-page">
