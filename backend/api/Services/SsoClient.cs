@@ -81,22 +81,19 @@ public sealed class SsoClient(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        // 2b. 首次 SSO 登录时把影子账号加入现有项目，否则登录后看不到任何项目。
-        // 管理员邮箱列表（逗号分隔）在所有项目上给 Admin，其余账号给 Member；已有成员关系不覆盖。
-        if (!await db.ProjectMembers.AnyAsync(m => m.UserId == user.Id, cancellationToken))
+        // 2b. 首次 SSO 登录时只把管理员 / Agent 影子账号加入现有项目。
+        // 白名单来自 Bootstrap:AdminEmail（含 agent@sso.com），其他 SSO 账号不自动成为项目成员；
+        // 已有成员关系不覆盖，人工添加的角色保持不变。
+        if (!await db.ProjectMembers.AnyAsync(m => m.UserId == user.Id, cancellationToken)
+            && IsAutoJoinAllowed(email, configuration))
         {
-            var adminEmails = (configuration["Bootstrap:AdminEmail"] ?? string.Empty)
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var role = adminEmails.Any(x => string.Equals(x, email, StringComparison.OrdinalIgnoreCase))
-                ? ProjectRole.Admin
-                : ProjectRole.Member;
             var projectIds = await db.Projects.Select(p => p.Id).ToListAsync(cancellationToken);
             foreach (var projectId in projectIds)
                 db.ProjectMembers.Add(new ProjectMember
                 {
                     ProjectId = projectId,
                     UserId = user.Id,
-                    Role = role,
+                    Role = ProjectRole.Admin,
                     JoinedAtUtc = DateTime.UtcNow
                 });
             await db.SaveChangesAsync(cancellationToken);
@@ -112,6 +109,14 @@ public sealed class SsoClient(
             $"next={Uri.EscapeDataString(SafeNext(next))}"
         });
         return SsoResult.Ok($"/sso/callback#{fragment}");
+    }
+
+    /// <summary>SSO 自动加项目成员的白名单：配置中的管理员邮箱（含 Agent）。</summary>
+    public static bool IsAutoJoinAllowed(string email, IConfiguration configuration)
+    {
+        var allowed = (configuration["Bootstrap:AdminEmail"] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return allowed.Any(item => string.Equals(item, email, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string SafeNext(string? next)
