@@ -82,4 +82,68 @@ public sealed class DataFixSeedTests
         var chenId = await TestSeed.UserIdAsync(verify, TestSeed.AdminEmail);
         Assert.True(await verify.ProjectMembers.AnyAsync(member => member.UserId == chenId && member.Role == ProjectRole.Admin));
     }
+
+    [Fact]
+    public async Task MergeQqUserSeed_MovesAllReferencesToAdmin_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            var qq = new User
+            {
+                Email = "542153354@qq.com",
+                DisplayName = "542153354@qq.com",
+                PasswordHash = "unused",
+                AvatarColor = "#2563eb",
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            var admin = new User
+            {
+                Email = "admin@sso.com",
+                DisplayName = "admin@sso.com",
+                PasswordHash = "unused",
+                AvatarColor = "#2563eb",
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            context.Users.AddRange(qq, admin);
+            await context.SaveChangesAsync();
+
+            var chenId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+            var comment = await context.Comments.FirstAsync();
+            comment.AuthorId = qq.Id;
+            var issue = await context.Issues.FirstAsync();
+            issue.ReporterId = qq.Id;
+            issue.AssigneeId = qq.Id;
+            var project = await context.Projects.FirstAsync();
+            project.LeadUserId = qq.Id;
+            var projectId = project.Id;
+            var projectIds = await context.Projects.Select(item => item.Id).ToListAsync();
+            foreach (var id in projectIds)
+            {
+                context.ProjectMembers.Add(new ProjectMember { ProjectId = id, UserId = qq.Id, Role = ProjectRole.Admin, JoinedAtUtc = DateTime.UtcNow });
+                context.ProjectMembers.Add(new ProjectMember { ProjectId = id, UserId = admin.Id, Role = ProjectRole.Admin, JoinedAtUtc = DateTime.UtcNow });
+            }
+            await context.SaveChangesAsync();
+            _ = chenId;
+            _ = projectId;
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        var qqId = await TestSeed.UserIdAsync(verify, "542153354@qq.com");
+        var adminId = await TestSeed.UserIdAsync(verify, "admin@sso.com");
+        Assert.False(await verify.Comments.AnyAsync(item => item.AuthorId == qqId));
+        Assert.False(await verify.Issues.AnyAsync(item => item.ReporterId == qqId || item.AssigneeId == qqId));
+        Assert.False(await verify.Projects.AnyAsync(item => item.LeadUserId == qqId));
+        Assert.False(await verify.ProjectMembers.AnyAsync(item => item.UserId == qqId));
+        Assert.True(await verify.Comments.AnyAsync(item => item.AuthorId == adminId));
+        Assert.True(await verify.Issues.AnyAsync(item => item.ReporterId == adminId));
+        Assert.True(await verify.Projects.AnyAsync(item => item.LeadUserId == adminId));
+
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.False(await verify.Comments.AnyAsync(item => item.AuthorId == qqId));
+    }
 }
+
