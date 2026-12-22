@@ -84,6 +84,14 @@ describe("IssuePage 扁平 key 路由", () => {
     const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.includes("/issues/key/"))).toBe(false);
   });
+
+  it("详情页底部不显示删除问题按钮", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    const footer = document.querySelector(".issue-actions");
+    expect(footer).not.toBeNull();
+    expect(footer!.textContent).not.toContain("删除");
+  });
 });
 
 describe("IssuePage 标题失焦自动保存", () => {
