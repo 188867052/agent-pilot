@@ -10,3 +10,4 @@ DataFixMergeQqUser_seed.sql
 DataFixAdminDisplayName_seed.sql
 DataFixTitlePrefix_seed.sql
 DataFixJira21CommentAuthor_seed.sql
+DataFixProjectMembers_seed.sql
