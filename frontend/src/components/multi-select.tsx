@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { registerDropdownToggle } from "../lib/dropdown-registry";
 
 export interface MultiSelectOption {
   value: string;
@@ -12,12 +13,7 @@ interface MultiSelectProps {
   onChange: (values: string[]) => void;
 }
 
-/**
- * 轻量多选下拉：<details> 原生展开收起，菜单里是可勾选的选项。
- * JIRA-35：同一时刻只允许一个下拉展开，打开当前会收起其他所有实例。
- */
-let openDetails: HTMLDetailsElement | null = null;
-
+/** 轻量多选下拉：<details> 原生展开收起，菜单里是可勾选的选项。 */
 export default function MultiSelect({ label, options, selected, onChange }: MultiSelectProps) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const toggle = (value: string) =>
@@ -29,20 +25,8 @@ export default function MultiSelect({ label, options, selected, onChange }: Mult
       ? options.find((option) => option.value === selected[0])?.label ?? `已选 1 项`
       : `${label} · 已选 ${selected.length} 项`;
 
-  const handleToggle = () => {
-    const current = detailsRef.current;
-    if (!current) return;
-    if (current.open) {
-      // 当前展开：收起其他已展开的多选下拉。
-      if (openDetails && openDetails !== current) openDetails.open = false;
-      openDetails = current;
-    } else if (openDetails === current) {
-      openDetails = null;
-    }
-  };
-
   return (
-    <details className="multi-select" ref={detailsRef} onToggle={handleToggle}>
+    <details className="multi-select" ref={detailsRef} onToggle={() => registerDropdownToggle(detailsRef.current)}>
       <summary title={summary}>{summary}<span aria-hidden="true">▾</span></summary>
       <div className="multi-select-menu">
         <label className="multi-select-option all">
