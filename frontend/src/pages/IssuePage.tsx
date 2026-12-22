@@ -11,7 +11,6 @@ import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonth
 import { withAttachmentTokens } from "../lib/rich-text";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
-import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { LinkifiedText } from "../components/linkified-text";
 import { RichText } from "../components/rich-text";
@@ -54,7 +53,6 @@ export default function IssuePage() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const confirm = useConfirm();
 
   // URL 形如 /p/issues/WORKSPACE-38：从中解析出全局唯一的 issue key 与项目 key。
   const parsedKey = parseIssueKey(issueKey);
@@ -152,15 +150,6 @@ export default function IssuePage() {
       setFormError("");
       setNotice("已保存");
       refreshIssue();
-    },
-    onError: (mutationError: Error) => setFormError(mutationError.message)
-  });
-
-  const deleteIssue = useMutation({
-    mutationFn: () => apiRequest(`/issues/${issueId}`, { method: "DELETE" }),
-    onSuccess: () => {
-      refreshProject();
-      goBack();
     },
     onError: (mutationError: Error) => setFormError(mutationError.message)
   });
@@ -677,20 +666,7 @@ export default function IssuePage() {
           {notice ? <p className="form-success">{notice}</p> : null}
 
           <footer className="issue-actions">
-            {canWrite ? (
-              <button
-                type="button"
-                className="button danger ghost"
-                disabled={deleteIssue.isPending}
-                onClick={async () => {
-                  if (await confirm({ message: `确定删除 ${issue.key} 吗？该操作不可撤销。`, danger: true, confirmLabel: "删除" })) deleteIssue.mutate();
-                }}
-              >
-                删除
-              </button>
-            ) : (
-              <span className="muted">只读成员</span>
-            )}
+            {!canWrite ? <span className="muted">只读成员</span> : null}
             <div className="spacer" />
             <button type="button" className="button ghost" onClick={goBack}>
               返回

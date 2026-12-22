@@ -54,8 +54,20 @@ git branch -d feature/<简短描述> && git push origin --delete feature/<简短
 
 - **同一需求的后续调整（样式优化、bug 修复、补充验证等）不要再新建 issue**，直接在该需求原 issue 下追加 comment；只有全新的独立需求才创建新 issue。
 - 看板地址：<http://122.51.32.81:8082>
-- 记录内容至少包含：变更时间、影响范围（文件/目录）、具体改动、验证结果、线上地址（如已部署）。
-- **description 只在创建时写一次**：作为本次变更的原始快照。创建后新增的验证结果、PR 链接、merge commit、部署结果、后续决策等，**必须追加 comment**，禁止反复覆盖 description。
+- **description 只写需求**：一句话说清要做什么即可，不要写变更时间、影响范围、验证结果、线上地址等过程信息。
+- **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、merge commit、部署结果、后续决策等，**一律追加 comment**，禁止反复覆盖 description。
+- **自动追加的 comment 统一使用以下三行格式**（每行以 `- ` 开头，不要写多余段落或标题）：
+  ```text
+  - PR：<PR 链接> （状态 Merged）
+  - 部署：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
+  - 线上校验：<校验方式或关键文本>，确认<功能>已上线
+  ```
+  示例：
+  ```text
+  - PR：https://github.com/188867052/jira/pull/4 （状态 Merged）
+  - 部署：2026-12-22 11:08 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
+  - 线上校验：包括“上一页/下一页/每页/分页”文本，确认分页已上线
+  ```
 - 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
 - 本仓库即 Jira Lite 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
 
@@ -69,15 +81,15 @@ TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
   -d '{"email":"admin@jira.local","password":"Passw0rd!"}' \
   "$BASE/api/auth/login" | python -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
 
-# 2) 创建 issue：description 是原始快照，只写这一次
+# 2) 创建 issue：description 只写需求，只写这一次
 #    返回的 id 供下面追加 comment 使用，key（如 JIRA-3）用于详情页 URL
 curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
-  -d '{"title":"改动说明","description":"变更时间/影响范围/具体改动/验证结果/线上地址","type":"Story","priority":"Medium"}' \
+  -d '{"title":"改动说明","description":"一句话需求描述","type":"Story","priority":"Medium"}' \
   "$BASE/api/projects/JIRA/issues"
 
-# 3) 追加 comment：PR 链接、merge commit、部署结果、补充验证都写这里
+# 3) 追加 comment：严格用上面规定的三行格式（- PR / - 部署 / - 线上校验）
 curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
-  -d '{"body":"验证补充：PR <url>；merge <sha>；部署 health ok"}' \
+  -d '{"body":"- PR：<PR 链接> （状态 Merged）\n- 部署：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {\"status\":\"ok\"}\n- 线上校验：<关键文本>，确认<功能>已上线"}' \
   "$BASE/api/issues/<IssueId>/comments"
 ```
 
