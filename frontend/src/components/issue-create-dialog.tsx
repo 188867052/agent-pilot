@@ -5,6 +5,7 @@ import { useRefreshProject } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
 import Modal from "./modal";
+import { RichTextEditor } from "./rich-text-editor";
 
 interface Props {
   projectKey: string;
@@ -97,15 +98,16 @@ export default function IssueCreateDialog({
           />
         </label>
 
-        <label className="field">
+        <div className="field">
           <span>描述</span>
-          <textarea
-            rows={4}
+          <RichTextEditor
             value={description}
+            issueId={null}
+            onChange={setDescription}
             placeholder="补充背景、验收标准或复现步骤（可选）"
-            onChange={(event) => setDescription(event.target.value)}
+            ariaLabel="问题描述编辑器"
           />
-        </label>
+        </div>
 
         <div className="form-grid">
           <label className="field">
