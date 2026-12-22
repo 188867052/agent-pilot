@@ -2362,6 +2362,27 @@ tbody tr:last-child td {
   background: var(--surface-sunken);
 }
 
+/* JIRA-5: 发表评论按钮固定在视口右下角，页面滚动时保持不动。 */
+.float-comment-button {
+  position: fixed;
+  right: 28px;
+  bottom: 84px;
+  z-index: 30;
+  padding: 11px 20px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-lg);
+}
+
+.float-comment-button:hover {
+  filter: brightness(1.06);
+}
+
 .section-heading {
   display: flex;
   align-items: baseline;

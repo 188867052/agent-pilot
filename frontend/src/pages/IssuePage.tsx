@@ -905,11 +905,6 @@ export default function IssuePage() {
           <footer className="issue-actions">
             {!canWrite ? <span className="muted">只读成员</span> : null}
             <div className="spacer" />
-            {canWrite ? (
-              <button type="button" className="button ghost" onClick={scrollToComments}>
-                发表评论
-              </button>
-            ) : null}
             <button type="button" className="button ghost" onClick={goBack}>
               返回
             </button>
@@ -919,6 +914,13 @@ export default function IssuePage() {
               </button>
             ) : null}
           </footer>
+
+          {/* JIRA-5: 发表评论按钮固定在视口右下角，滚动页面时保持不动，点击滚动到评论框。 */}
+          {canWrite ? (
+            <button type="button" className="float-comment-button" onClick={scrollToComments} title="发表评论">
+              发表评论
+            </button>
+          ) : null}
         </div>
       )}
 
