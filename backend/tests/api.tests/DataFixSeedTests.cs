@@ -271,11 +271,48 @@ public sealed class DataFixSeedTests
 
         await using var verify = database.CreateContext();
         Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
-        // Admin 角色（含 Agent/管理员）保留。
         Assert.True(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Admin));
 
         await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
         Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
     }
-}
 
+    [Fact]
+    public async Task DescriptionSeed_BackupsAndSimplifies_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        int issueId;
+        string originalDescription;
+        string expectedTitle;
+        await using (var context = database.CreateContext())
+        {
+            context.Users.Add(new User { Email = "agent@sso.com", DisplayName = "Agent", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+            var quantId = await TestSeed.ProjectIdAsync(context, "QUANT");
+            var issue = await context.Issues.FirstAsync();
+            issue.ProjectId = quantId;
+            originalDescription = "变更时间：2026-12-21\n范围：前端\n内容：改造列表页并补充验证结果。";
+            issue.Description = originalDescription;
+            expectedTitle = issue.Title;
+            await context.SaveChangesAsync();
+            issueId = issue.Id;
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        var simplified = await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId);
+        Assert.Equal(expectedTitle, simplified.Description);
+        var backup = await verify.Comments.AsNoTracking().SingleAsync(c =>
+            c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）："));
+        Assert.Contains(originalDescription, backup.Body);
+
+        var backupCount = await verify.Comments.AsNoTracking().CountAsync(c =>
+            c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）："));
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.Equal(expectedTitle, (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Description);
+        Assert.Equal(backupCount, await verify.Comments.AsNoTracking().CountAsync(c =>
+            c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）：")));
+    }
+}
