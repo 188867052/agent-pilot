@@ -831,13 +831,13 @@ textarea {
 }
 
 .status-done {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--success-soft);
+  color: #15803d;
 }
 
 .status-closed {
-  background: var(--success-soft);
-  color: #15803d;
+  background: #e2e8f0;
+  color: #475569;
 }
 
 .state-chip {
@@ -926,11 +926,11 @@ textarea {
 }
 
 .column-dot.category-done {
-  background: #f59e0b;
+  background: var(--success);
 }
 
 .column-dot.category-closed {
-  background: var(--success);
+  background: #94a3b8;
 }
 
 /* ---------------- 登录页 ---------------- */
@@ -1662,11 +1662,11 @@ tbody tr:last-child td {
 }
 
 .bar-fill.category-done {
-  background: #f59e0b;
+  background: #22c55e;
 }
 
 .bar-fill.category-closed {
-  background: #22c55e;
+  background: #94a3b8;
 }
 
 .bar-fill.priority-highest {

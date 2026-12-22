@@ -114,7 +114,7 @@ describe("buildWorkbook", () => {
     // 第 4 行：Story / Done / Lowest，斑马纹为浅灰
     expect((sheet["B4"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFF8FAFC");
     expect((sheet["C4"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFDCFCE7");
-    expect((sheet["D4"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFFEF3C7");
+    expect((sheet["D4"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFDCFCE7");
     expect((sheet["E4"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFF1F5F9");
 
     // 数字列居中

@@ -64,7 +64,7 @@ WHERE project.[Key] IN ('QUANT', 'SSO', 'JIRA', 'WORKSPACE')
 DROP TABLE temp._extra_members;
 
 -- ---------------------------------------------------------------------------
--- 默认工作流列：Draft / To Do / In Progress / Verify / Close
+-- 默认工作流列：Draft / To Do / In Progress / Done / Close
 -- 幂等按列名跳过：已存在的项目列不会被覆盖；线上老项目由 DATAFIX 补列/改名。
 -- ---------------------------------------------------------------------------
 DROP TABLE IF EXISTS temp._extra_columns;
@@ -74,22 +74,22 @@ INSERT INTO _extra_columns VALUES
     ('QUANT', 'Draft', 'Draft', 0, NULL),
     ('QUANT', 'To Do', 'Todo', 1, NULL),
     ('QUANT', 'In Progress', 'InProgress', 2, 5),
-    ('QUANT', 'Verify', 'Done', 3, NULL),
+    ('QUANT', 'Done', 'Done', 3, NULL),
     ('QUANT', 'Close', 'Closed', 4, NULL),
     ('SSO', 'Draft', 'Draft', 0, NULL),
     ('SSO', 'To Do', 'Todo', 1, NULL),
     ('SSO', 'In Progress', 'InProgress', 2, 5),
-    ('SSO', 'Verify', 'Done', 3, NULL),
+    ('SSO', 'Done', 'Done', 3, NULL),
     ('SSO', 'Close', 'Closed', 4, NULL),
     ('JIRA', 'Draft', 'Draft', 0, NULL),
     ('JIRA', 'To Do', 'Todo', 1, NULL),
     ('JIRA', 'In Progress', 'InProgress', 2, 5),
-    ('JIRA', 'Verify', 'Done', 3, NULL),
+    ('JIRA', 'Done', 'Done', 3, NULL),
     ('JIRA', 'Close', 'Closed', 4, NULL),
     ('WORKSPACE', 'Draft', 'Draft', 0, NULL),
     ('WORKSPACE', 'To Do', 'Todo', 1, NULL),
     ('WORKSPACE', 'In Progress', 'InProgress', 2, 5),
-    ('WORKSPACE', 'Verify', 'Done', 3, NULL),
+    ('WORKSPACE', 'Done', 'Done', 3, NULL),
     ('WORKSPACE', 'Close', 'Closed', 4, NULL);
 
 INSERT INTO [BoardColumns] ([ProjectId], [Name], [Category], [SortOrder], [WipLimit])
