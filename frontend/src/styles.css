@@ -1613,20 +1613,6 @@ tbody tr:last-child td {
   background: #eff6ff;
 }
 
-.quick-search-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-  padding: 10px 14px;
-}
-
-.quick-search-label {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .backlog-filters {
   display: flex;
   align-items: center;

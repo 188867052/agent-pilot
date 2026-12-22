@@ -61,13 +61,17 @@ export default function App() {
     }
     clearLocalSession();
     try {
-      const config = await apiRequest<{ enabled: boolean; logoutUrl?: string }>("/auth/sso/config");
-      if (!config.enabled || !config.logoutUrl) return;
-      // returnUrl 带 next，SSO 登出后回到登录页时会带着原项目地址。
-      const returnUrl = buildLogoutReturnUrl(window.location.origin, from);
+      const config = await apiRequest<{ enabled: boolean; loginUrl?: string; logoutUrl?: string }>("/auth/sso/config");
+      if (!config.enabled || !config.logoutUrl) {
+        window.location.assign("/login");
+        return;
+      }
+      // 直接回到 SSO 登录页（带原项目 next），跳过本站 /login，登录后直达原项目。
+      const state = Math.random().toString(36).slice(2);
+      const returnUrl = buildLogoutReturnUrl(config.loginUrl ?? "", state, from);
       window.location.assign(`${config.logoutUrl}?returnUrl=${encodeURIComponent(returnUrl)}`);
     } catch {
-      window.location.assign(buildLogoutReturnUrl(window.location.origin, from));
+      window.location.assign("/login");
     }
   };
 
