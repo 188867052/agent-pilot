@@ -18,6 +18,7 @@ function renderLogin() {
 
 describe("LoginPage 仅 SSO 登录", () => {
   beforeEach(() => {
+    sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/auth/sso/config")) {
         return {
@@ -31,11 +32,26 @@ describe("LoginPage 仅 SSO 登录", () => {
   });
 
   it("不提供本地账号密码表单和演示账号", async () => {
+    const location = { href: "", origin: "http://localhost" };
+    vi.stubGlobal("location", location);
     renderLogin();
     expect(await screen.findByRole("button", { name: /统一身份认证/ })).toBeEnabled();
     expect(screen.queryByLabelText("邮箱")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("密码")).not.toBeInTheDocument();
     expect(screen.queryByText(/演示账号/)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("配置就绪后自动进入 SSO，无需点击按钮", async () => {
+    const location = { href: "", origin: "http://localhost" };
+    vi.stubGlobal("location", location);
+    renderLogin();
+    await waitFor(() => expect(location.href).not.toBe(""));
+    const url = new URL(location.href);
+    expect(url.searchParams.getAll("state")).toHaveLength(1);
+    expect(url.searchParams.getAll("next")).toEqual(["/p/JIRA/list"]);
+    expect(sessionStorage.getItem("jl_sso_auto")).toBe("1");
+    vi.unstubAllGlobals();
   });
 
   it("点击登录后用唯一 state 与当前 next 跳转到 SSO", async () => {
