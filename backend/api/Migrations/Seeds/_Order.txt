@@ -7,3 +7,4 @@ RemoveDemoProject_seed.sql
 DataFixCommentAuthor_seed.sql
 DataFixSsoMemberSeed.sql
 DataFixMergeQqUser_seed.sql
+DataFixAdminDisplayName_seed.sql

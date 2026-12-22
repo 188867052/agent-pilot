@@ -41,6 +41,17 @@ public sealed class SsoMemberSyncTests
         Assert.False(await db.ProjectMembers.AnyAsync(member => member.User!.Email == "demo@sso.com"));
     }
 
+    [Theory]
+    [InlineData("admin@sso.com", "管理员", "Admin")]
+    [InlineData("ADMIN@SSO.COM", "管理员", "Admin")]
+    [InlineData("agent@sso.com", "Agent", "Agent")]
+    [InlineData("teammate@example.com", "队友", "队友")]
+    [InlineData("teammate@example.com", "", "teammate")]
+    public void ResolveDisplayName_UsesFriendlyNamesForAdmins(string email, string fromSso, string expected)
+    {
+        Assert.Equal(expected, SsoClient.ResolveDisplayName(email, fromSso));
+    }
+
     [Fact]
     public async Task RedeemAsync_AgentJoinsEveryProjectAsAdmin()
     {
