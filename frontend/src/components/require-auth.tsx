@@ -11,6 +11,12 @@ export default function RequireAuth() {
 
   if (!isAuthenticated) {
     const next = `${location.pathname}${location.search}${location.hash}`;
+    // 记录被拦截的项目地址：即使 SSO 入口把 next 写成默认 "/"，登录后仍回到原项目。
+    try {
+      if (next.startsWith("/p/")) sessionStorage.setItem("jl:login-next", next);
+    } catch {
+      // sessionStorage 不可用时维持原有 next 行为。
+    }
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
 
