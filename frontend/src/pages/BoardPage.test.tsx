@@ -62,7 +62,7 @@ function renderBoard() {
 
 describe("BoardPage 列内分页", () => {
   beforeEach(() => {
-    // 固定视口高度，使动态每页条数稳定为 20（用例按 20 条断言）。
+    // JIRA-41: 每列每页固定 5 条，与视口高度无关。
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 2600 });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/projects/JIRA/board")) {
@@ -78,16 +78,16 @@ describe("BoardPage 列内分页", () => {
     }));
   });
 
-  it("每列只渲染第一页卡片，分页控件没有下拉框", async () => {
+  it("每列只渲染第一页 5 条卡片，分页控件没有下拉框", async () => {
     renderBoard();
     expect(await screen.findByText("看板问题 1")).toBeInTheDocument();
-    expect(screen.getAllByText(/^看板问题 \d+$/)).toHaveLength(20);
-    expect(screen.queryByText("看板问题 21")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/^看板问题 \d+$/)).toHaveLength(5);
+    expect(screen.queryByText("看板问题 6")).not.toBeInTheDocument();
 
     const pagination = document.querySelector(".board-pagination");
     expect(pagination).not.toBeNull();
     expect(pagination!.querySelector("select")).toBeNull();
-    expect(pagination!.textContent).toContain("第 1–20 条 / 共 45 条");
+    expect(pagination!.textContent).toContain("第 1–5 条 / 共 45 条");
     expect(document.querySelector(".count-pill")!.textContent).toBe("45");
   });
 
@@ -96,9 +96,9 @@ describe("BoardPage 列内分页", () => {
     await screen.findByText("看板问题 1");
 
     fireEvent.click(screen.getByRole("button", { name: "下一页" }));
-    expect(await screen.findByText("看板问题 21")).toBeInTheDocument();
+    expect(await screen.findByText("看板问题 6")).toBeInTheDocument();
     expect(screen.queryByText("看板问题 1")).not.toBeInTheDocument();
-    expect(screen.getByText("第 21–40 条 / 共 45 条")).toBeInTheDocument();
+    expect(screen.getByText("第 6–10 条 / 共 45 条")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "上一页" }));
     expect(await screen.findByText("看板问题 1")).toBeInTheDocument();
