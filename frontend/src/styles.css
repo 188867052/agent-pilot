@@ -2366,6 +2366,12 @@ tbody tr:last-child td {
   gap: 10px;
 }
 
+/* 上下相邻评论用横线分隔。 */
+.comment-list .comment:not(:last-child) {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
 .comment-body {
   flex: 1;
   min-width: 0;
