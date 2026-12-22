@@ -1194,6 +1194,14 @@ textarea {
   text-overflow: ellipsis;
 }
 
+/* JIRA-41: 分页信息跟在列名后，缩小字体，避免挤占卡片区。 */
+.board-range-info {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wip.over {
   color: var(--danger);
   font-weight: 700;
@@ -1216,32 +1224,35 @@ textarea {
   text-align: center;
 }
 
-/* 看板列分页：位于卡片上方，只有页码按钮，没有每页条数下拉框。 */
+/* JIRA-41: 分页条位于卡片上方，单行不换行，各列等高；页码信息已挪到列头。 */
 .board-pagination {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  padding: 8px 9px 10px;
+  padding: 8px 9px;
   border-bottom: 1px solid var(--border);
-}
-
-.board-pagination-info {
-  text-align: center;
 }
 
 .board-pagination-actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.board-page-indicator {
+  min-width: 38px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .board-pagination .button.small {
-  min-width: 26px;
-  padding: 3px 7px;
+  min-width: 52px;
+  padding: 3px 8px;
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .issue-card {

@@ -6,7 +6,7 @@ import { useOpenIssue } from "../hooks/use-open-issue";
 import { useBoard, useProject, useProjects, useRefreshProject } from "../hooks/use-project-data";
 import { useBoardPageSize } from "../hooks/use-board-page-size";
 import { formatMonthDay, formatRelative } from "../lib/format";
-import { pageNumbers, paginate } from "../lib/pagination";
+import { paginate } from "../lib/pagination";
 import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
@@ -139,6 +139,9 @@ export default function BoardPage() {
                   <span className={`column-dot category-${column.category.toLowerCase()}`} />
                   <strong>{column.name}</strong>
                   <span className="count-pill">{issues.length}</span>
+                  <span className="board-range-info muted tiny">
+                    第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
+                  </span>
                   {column.wipLimit != null ? (
                     <span className={`muted wip${overLimit ? " over" : ""}`} title="WIP 上限">
                       / {column.wipLimit}
@@ -152,11 +155,8 @@ export default function BoardPage() {
                 ) : null}
               </header>
 
-              {/* 分页条放在卡片上方，始终显示（即使只有一页），列内不做纵向滚动。 */}
+              {/* JIRA-41: 分页条只保留上一页/下一页与“当前/总数”，单行不换行，各列等高对齐。 */}
               <nav className="board-pagination" aria-label={`${column.name} 分页`}>
-                <span className="muted tiny board-pagination-info">
-                  第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
-                </span>
                 <div className="board-pagination-actions">
                   <button
                     type="button"
@@ -166,21 +166,9 @@ export default function BoardPage() {
                   >
                     上一页
                   </button>
-                  {pageNumbers(paged.page, paged.totalPages).map((number, index) =>
-                    number === null ? (
-                      <span key={`gap-${index}`} className="pagination-gap">…</span>
-                    ) : (
-                      <button
-                        key={number}
-                        type="button"
-                        className={`button small ${number === paged.page ? "primary" : "ghost"}`}
-                        aria-current={number === paged.page ? "page" : undefined}
-                        onClick={() => setColumnPage(number)}
-                      >
-                        {number}
-                      </button>
-                    )
-                  )}
+                  <span className="board-page-indicator muted tiny">
+                    {paged.page} / {paged.totalPages}
+                  </span>
                   <button
                     type="button"
                     className="button ghost small"
