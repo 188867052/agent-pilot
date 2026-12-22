@@ -31,6 +31,11 @@ public sealed class IssuesController(IssueService issues, CommentService comment
     public async Task<ActionResult<IssueDetailDto>> Get(int issueId, CancellationToken cancellationToken)
         => Ok(await issues.GetAsync(issueId, User.RequireUserId(), cancellationToken));
 
+    /// <summary>按问题 key（如 WORKSPACE-38）查询，供扁平化详情页 URL 使用。</summary>
+    [HttpGet("api/issues/key/{issueKey}")]
+    public async Task<ActionResult<IssueDetailDto>> GetByKey(string issueKey, CancellationToken cancellationToken)
+        => Ok(await issues.GetByKeyAsync(issueKey, User.RequireUserId(), cancellationToken));
+
     [HttpPut("api/issues/{issueId:int}")]
     public async Task<ActionResult<IssueDetailDto>> Update(
         int issueId,

@@ -37,6 +37,9 @@ public sealed class SsoClient(
             $"{Uri.EscapeDataString(item.Key)}={Uri.EscapeDataString(item.Value)}"))}";
     }
 
+    public string BuildLogoutUrl()
+        => $"{ServerUrl}/logout";
+
     public async Task<SsoResult> RedeemAsync(
         string ticket, string state, string next, CancellationToken cancellationToken)
     {
@@ -99,8 +102,8 @@ public sealed class SsoClient(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        // 3. 构造仅供本站使用的 token，再回跳前端完成登录态写入。
-        var token = tokens.Create(user);
+        // 3. 构造仅供本站使用的 token；带上 SSO 会话哈希，退出登录时全局失效。
+        var token = tokens.Create(user, identity.SessionHash);
         var fragment = string.Join('&', new[]
         {
             $"accessToken={Uri.EscapeDataString(token)}",
@@ -118,7 +121,7 @@ public sealed class SsoClient(
         => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }
 
-public sealed record SsoIdentity(string Email, string DisplayName);
+public sealed record SsoIdentity(string Email, string DisplayName, string? SessionHash);
 
 public sealed record SsoResult(bool Success, string ValueOrError)
 {

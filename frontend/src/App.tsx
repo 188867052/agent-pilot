@@ -4,6 +4,7 @@ import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
 import type { UserDto } from "./lib/types";
 import RequireAuth from "./components/require-auth";
+import SsoLogoutPage from "./pages/SsoLogoutPage";
 
 // 页面按路由懒加载：登录页 / 看板等非首屏代码不进入入口包。
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -42,15 +43,36 @@ export default function App() {
     setAuth({ isAuthenticated: true, accountEmail: email, user: null });
   };
 
-  const signOut = () => {
+  const clearLocalSession = () => {
     authStorage.clear();
     setAuth({ isAuthenticated: false, accountEmail: "", user: null });
   };
 
+  // 退出要走 SSO：撤销全局会话并通知所有接入系统，不能只清本站 token。
+  const signOut = async () => {
+    clearLocalSession();
+    try {
+      const config = await apiRequest<{ enabled: boolean; logoutUrl?: string }>("/auth/sso/config");
+      if (!config.enabled || !config.logoutUrl) return;
+      const returnUrl = `${window.location.origin}/login`;
+      window.location.assign(`${config.logoutUrl}?returnUrl=${encodeURIComponent(returnUrl)}`);
+    } catch {
+      window.location.assign("/login");
+    }
+  };
+
   useEffect(() => {
-    const onUnauthorized = () => signOut();
+    const onUnauthorized = () => clearLocalSession();
     window.addEventListener("jl:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("jl:unauthorized", onUnauthorized);
+    // SSO 退出页在 iframe 里清了本站 localStorage，其他已打开的标签页要同步退出。
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "jl_token" && !event.newValue && authStorage.token()) clearLocalSession();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("jl:unauthorized", onUnauthorized);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -61,7 +83,7 @@ export default function App() {
         if (active) setAuth((current) => ({ ...current, accountEmail: profile.email, user: profile }));
       })
       .catch((error) => {
-        if (active && error.status === 401) signOut();
+        if (active && error.status === 401) clearLocalSession();
       });
     return () => {
       active = false;
@@ -74,14 +96,16 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/sso/callback" element={<SsoCallbackPage />} />
+          <Route path="/sso/logout" element={<SsoLogoutPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<ProjectsPage />} />
+            {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
+            <Route path="/p/issues/:issueKey" element={<IssuePage />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>
               <Route index element={<Navigate to="board" replace />} />
               <Route path="board" element={<BoardPage />} />
               <Route path="list" element={<ListPage />} />
               <Route path="backlog" element={<BacklogPage />} />
-              <Route path="issues/:issueId" element={<IssuePage />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="members" element={<MembersPage />} />
               <Route path="settings" element={<SettingsPage />} />

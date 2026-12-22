@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
 import { useAuth } from "../app-context";
-import { useIssue, useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
+import { useIssueByKey, useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { parseIssueKey } from "../lib/issue-key";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import type { IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { LinkifiedText } from "../components/linkified-text";
+import { SiteSwitcher } from "../components/site-switcher";
 
 interface FormState {
   title: string;
@@ -43,18 +45,21 @@ interface IssueLocationState {
 }
 
 export default function IssuePage() {
-  const { projectKey = "", issueId: issueIdParam } = useParams();
+  const { issueKey = "" } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const refreshProject = useRefreshProject(projectKey);
   const { user } = useAuth();
   const confirm = useConfirm();
 
-  const parsedId = Number(issueIdParam);
-  const issueId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+  // URL 形如 /p/issues/WORKSPACE-38：从中解析出全局唯一的 issue key 与项目 key。
+  const parsedKey = parseIssueKey(issueKey);
+  const projectKey = parsedKey?.projectKey ?? "";
 
-  const { data: issue, isLoading, error } = useIssue(issueId);
+  const { data: issue, isLoading, error } = useIssueByKey(parsedKey ? issueKey : null);
+  // 后端写操作仍按数字 id，从查询结果里取。
+  const issueId = issue?.id ?? null;
+  const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
   const { data: sprints } = useSprints(projectKey);
 
@@ -82,6 +87,7 @@ export default function IssuePage() {
   };
 
   const refreshIssue = () => {
+    queryClient.invalidateQueries({ queryKey: ["issue", "key", issueKey] });
     queryClient.invalidateQueries({ queryKey: ["issue", issueId] });
     refreshProject();
   };
@@ -173,7 +179,23 @@ export default function IssuePage() {
   const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
 
   return (
-    <div className="issue-page">
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-header-left">
+          <SiteSwitcher />
+          {projectKey ? (
+            <>
+              <span className="crumb-divider">/</span>
+              <Link className="project-crumb" to={`/p/${projectKey}/board`}>
+                <span className="project-key">{projectKey}</span>
+                <span className="project-name">{project?.name ?? "项目"}</span>
+              </Link>
+            </>
+          ) : null}
+        </div>
+      </header>
+      <main className="page-shell">
+      <div className="issue-page">
       <div className="issue-topbar">
         <button type="button" className="button ghost small" onClick={goBack}>
           ← 返回
@@ -502,6 +524,8 @@ export default function IssuePage() {
           </footer>
         </div>
       )}
+      </div>
+      </main>
     </div>
   );
 }

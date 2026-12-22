@@ -12,7 +12,8 @@ public sealed class SsoController(IConfiguration configuration, SsoClient sso) :
     public IActionResult Config() => Ok(new
     {
         enabled = configuration.GetValue("Sso:Enabled", true),
-        loginUrl = sso.BuildLoginUrl(Guid.NewGuid().ToString("N"), "/")
+        loginUrl = sso.BuildLoginUrl(Guid.NewGuid().ToString("N"), "/"),
+        logoutUrl = sso.BuildLogoutUrl()
     });
 
     /// <summary>浏览器从 SSO 带着一次性 ticket 回到这里；站内跳转由前端 /sso/callback 完成。</summary>
