@@ -39,8 +39,26 @@ export default function LoginPage() {
     if (!config?.enabled || !config.loginUrl) return;
     const state = Math.random().toString(36).slice(2);
     sessionStorage.setItem("jl_sso_state", state);
+    try {
+      sessionStorage.setItem("jl_sso_auto", "1");
+    } catch {
+      // 隐私模式下不可写，兜底按钮仍可使用。
+    }
     window.location.href = buildSsoLoginUrl(config.loginUrl, state, next);
   };
+
+  // 仅 SSO：配置就绪后自动进入统一身份认证，不再停留在本站登录页等待点击。
+  // 回调失败回到本站时标记已存在，停止自动跳转，避免循环并显示兜底按钮。
+  useEffect(() => {
+    if (!config?.enabled || !config.loginUrl || isAuthenticated) return;
+    let auto = false;
+    try {
+      auto = sessionStorage.getItem("jl_sso_auto") !== "1";
+    } catch {
+      auto = false;
+    }
+    if (auto) startSsoLogin();
+  }, [config, isAuthenticated]);
 
   return (
     <div className="login-page">
