@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
-import { useProject, useProjectMembers, useRefreshProject, useUsers } from "../hooks/use-project-data";
+import { useProject, useProjectMembers, useRefreshProject } from "../hooks/use-project-data";
 import { ROLE_LABEL, ROLES } from "../lib/enums";
 import { formatRelative } from "../lib/format";
 import type { ProjectRole } from "../lib/types";
@@ -13,7 +13,6 @@ export default function MembersPage() {
   const { projectKey = "" } = useParams();
   const { data: project } = useProject(projectKey);
   const { data: members, isLoading } = useProjectMembers(projectKey);
-  const { data: users } = useUsers();
   const refreshProject = useRefreshProject(projectKey);
   const confirm = useConfirm();
 
@@ -45,9 +44,6 @@ export default function MembersPage() {
     onSuccess: refreshProject
   });
 
-  const memberIds = new Set((members ?? []).map((member) => member.user.id));
-  const candidates = (users ?? []).filter((user) => !memberIds.has(user.id));
-
   return (
     <div className="members-page">
       <section className="page-heading compact">
@@ -70,18 +66,10 @@ export default function MembersPage() {
             <span>通过邮箱添加成员</span>
             <input
               type="email"
-              list="known-users"
               value={email}
-              placeholder="teammate@jira.local"
+              placeholder="name@example.com"
               onChange={(event) => setEmail(event.target.value)}
             />
-            <datalist id="known-users">
-              {candidates.map((user) => (
-                <option key={user.id} value={user.email}>
-                  {user.displayName}
-                </option>
-              ))}
-            </datalist>
           </label>
           <label className="field">
             <span>角色</span>
@@ -98,17 +86,6 @@ export default function MembersPage() {
           </button>
           {addMember.isError ? <p className="form-error">{(addMember.error as Error).message}</p> : null}
         </form>
-      ) : null}
-
-      {candidates.length > 0 && isAdmin ? (
-        <div className="quick-add">
-          <span className="muted tiny">快速添加：</span>
-          {candidates.map((user) => (
-            <button key={user.id} type="button" className="chip" onClick={() => addMember.mutate({ email: user.email, role: "Member" })}>
-              + {user.displayName}
-            </button>
-          ))}
-        </div>
       ) : null}
 
       <div className="table-wrap panel">
