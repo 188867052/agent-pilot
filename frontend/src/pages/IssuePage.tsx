@@ -442,6 +442,77 @@ export default function IssuePage() {
                 )}
               </section>
 
+              <section className="issue-attachments-section">
+                <div className="section-heading">
+                  <h3>附件 · {issue.attachments.length}</h3>
+                </div>
+                <ul className="attachment-list">
+                  {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
+                  {issue.attachments.map((attachment) => {
+                    const isImage = attachment.contentType.startsWith("image/");
+                    return (
+                      <li key={attachment.id} className="attachment-item">
+                        {isImage ? (
+                          <button
+                            type="button"
+                            className="attachment-thumb"
+                            title="查看图片"
+                            onClick={() => window.open(withAttachmentTokens(`/api/attachments/${attachment.id}/download`), "_blank", "noopener")}
+                          >
+                            <img src={withAttachmentTokens(`/api/attachments/${attachment.id}/download`)} alt={attachment.fileName} />
+                          </button>
+                        ) : null}
+                        <div className="attachment-meta">
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
+                          >
+                            {attachment.fileName}
+                          </button>
+                          <span className="muted">
+                            {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
+                            {formatRelative(attachment.createdAtUtc)}
+                          </span>
+                          {isImage && canWrite ? (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => insertAttachmentRef.current?.(attachment)}
+                            >
+                              插入描述
+                            </button>
+                          ) : null}
+                          {attachment.uploader.id === user?.id || isAdmin ? (
+                            <button
+                              type="button"
+                              className="link-button danger"
+                              onClick={() => deleteAttachment.mutate(attachment.id)}
+                            >
+                              删除
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {canWrite ? (
+                  <label className="upload-button">
+                    <input
+                      type="file"
+                      hidden
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) uploadAttachment.mutate(file);
+                        event.target.value = "";
+                      }}
+                    />
+                    {uploadAttachment.isPending ? "上传中…" : "+ 上传附件（≤ 10 MB）"}
+                  </label>
+                ) : null}
+              </section>
+
               <section className="activity-section">
                 <div className="activity-tabs" role="tablist" aria-label="活动页签">
                   <button
@@ -683,74 +754,6 @@ export default function IssuePage() {
                 )}
               </section>
 
-              <section>
-                <h3>附件 · {issue.attachments.length}</h3>
-                <ul className="attachment-list">
-                  {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
-                  {issue.attachments.map((attachment) => {
-                    const isImage = attachment.contentType.startsWith("image/");
-                    return (
-                      <li key={attachment.id} className="attachment-item">
-                        {isImage ? (
-                          <button
-                            type="button"
-                            className="attachment-thumb"
-                            title="查看图片"
-                            onClick={() => window.open(withAttachmentTokens(`/api/attachments/${attachment.id}/download`), "_blank", "noopener")}
-                          >
-                            <img src={withAttachmentTokens(`/api/attachments/${attachment.id}/download`)} alt={attachment.fileName} />
-                          </button>
-                        ) : null}
-                        <div className="attachment-meta">
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
-                          >
-                            {attachment.fileName}
-                          </button>
-                          <span className="muted">
-                            {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
-                            {formatRelative(attachment.createdAtUtc)}
-                          </span>
-                          {isImage && canWrite ? (
-                            <button
-                              type="button"
-                              className="link-button"
-                              onClick={() => insertAttachmentRef.current?.(attachment)}
-                            >
-                              插入描述
-                            </button>
-                          ) : null}
-                          {attachment.uploader.id === user?.id || isAdmin ? (
-                            <button
-                              type="button"
-                              className="link-button danger"
-                              onClick={() => deleteAttachment.mutate(attachment.id)}
-                            >
-                              删除
-                            </button>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {canWrite ? (
-                  <label className="upload-button">
-                    <input
-                      type="file"
-                      hidden
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) uploadAttachment.mutate(file);
-                        event.target.value = "";
-                      }}
-                    />
-                    {uploadAttachment.isPending ? "上传中…" : "+ 上传附件（≤ 10 MB）"}
-                  </label>
-                ) : null}
-              </section>
             </div>
 
             <aside className="issue-side">
