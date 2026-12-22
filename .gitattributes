@@ -1,0 +1,4 @@
+# Shell 脚本在 Windows 上 checkout 时必须用 LF 行尾：
+# 若被 core.autocrlf 转成 CRLF，服务器 bash 执行会在 `set -Eeuo pipefail` 处报
+# `pipefail\r: invalid option name`，导致部署在远端安装阶段失败。
+*.sh text eol=lf
