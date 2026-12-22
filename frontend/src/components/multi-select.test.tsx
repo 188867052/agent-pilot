@@ -26,4 +26,24 @@ describe("MultiSelect", () => {
     expect(screen.getByLabelText("任务")).toBeChecked();
     expect(screen.getByLabelText("故事")).toBeChecked();
   });
+
+  it("打开一个下拉时收起其他所有下拉（JIRA-35 一次只显示一个）", () => {
+    const view = render(
+      <>
+        <MultiSelect label="类型" options={options} selected={[]} onChange={vi.fn()} />
+        <MultiSelect label="优先级" options={options} selected={[]} onChange={vi.fn()} />
+      </>
+    );
+    const details = view.container.querySelectorAll("details");
+    expect(details).toHaveLength(2);
+
+    // 依次展开两个下拉，后展开的会让前一个收起。
+    (details[0] as HTMLDetailsElement).open = true;
+    details[0].dispatchEvent(new Event("toggle"));
+    (details[1] as HTMLDetailsElement).open = true;
+    details[1].dispatchEvent(new Event("toggle"));
+
+    expect((details[0] as HTMLDetailsElement).open).toBe(false);
+    expect((details[1] as HTMLDetailsElement).open).toBe(true);
+  });
 });
