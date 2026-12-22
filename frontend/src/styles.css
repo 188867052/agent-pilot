@@ -1593,6 +1593,13 @@ tbody tr:last-child td {
   background: #eff6ff;
 }
 
+.quick-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .backlog-list {
   display: flex;
   flex-direction: column;
