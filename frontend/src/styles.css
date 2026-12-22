@@ -1616,10 +1616,29 @@ tbody tr:last-child td {
 .backlog-filters {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
   margin-bottom: 14px;
   padding: 10px 14px;
+}
+
+/* 所有筛选控件放在一排：搜索框定宽不伸展，下拉与按钮按内容宽度。 */
+
+.backlog-filters .filter-search {
+  flex: 0 0 160px;
+  min-width: 0;
+  width: 160px;
+}
+
+.backlog-filters select {
+  width: auto;
+  min-width: 84px;
+  flex: 0 0 auto;
+}
+
+.backlog-filters .multi-select {
+  flex: 0 0 auto;
+  min-width: 84px;
 }
 
 /* 字段名行与问题行共用同一套列宽，保证列严格对齐。 */
