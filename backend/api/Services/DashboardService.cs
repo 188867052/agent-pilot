@@ -23,7 +23,9 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
                 issue.SprintId,
                 Points = issue.StoryPoints ?? 0,
                 issue.CreatedAtUtc,
-                Done = issue.Column!.Category.IsDone()
+                // EF Core 无法翻译自定义扩展方法，改用可翻译的枚举比较。
+                Done = issue.Column != null &&
+                       (issue.Column.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed)
             })
             .ToListAsync(cancellationToken);
 

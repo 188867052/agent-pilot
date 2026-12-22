@@ -140,8 +140,10 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         if (sprint.State != SprintState.Active)
             throw new DomainException("只有进行中的迭代可以结束。");
 
+        // EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，改成可翻译的枚举比较。
         var doneColumnIds = await db.BoardColumns
-            .Where(column => column.ProjectId == sprint.ProjectId && column.Category.IsDone())
+            .Where(column => column.ProjectId == sprint.ProjectId &&
+                             (column.Category == ColumnCategory.Done || column.Category == ColumnCategory.Closed))
             .Select(column => column.Id)
             .ToListAsync(cancellationToken);
 
@@ -194,7 +196,8 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
             .Select(issue => new IssueStat(
                 issue.SprintId,
                 issue.StoryPoints ?? 0,
-                issue.Column!.Category.IsDone()))
+                issue.Column != null &&
+                (issue.Column.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed)))
             .ToListAsync(cancellationToken);
 
     private static SprintDto ToDto(Sprint sprint, IEnumerable<IssueStat> stats)

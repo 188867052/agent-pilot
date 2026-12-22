@@ -10,6 +10,60 @@ namespace JiraLite.Api.Tests;
 public sealed class SprintAndProjectTests
 {
     [Fact]
+    public async Task ListProjects_TranslatesOpenIssueCount()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+
+        var summaries = await projects.ListAsync(adminId, CancellationToken.None);
+
+        var ops = Assert.Single(summaries, item => item.Key == "OPS");
+        var doneCount = await context.Issues.CountAsync(issue =>
+            issue.ProjectId == ops.Id &&
+            (issue.Column!.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed));
+        Assert.True(doneCount > 0);
+        Assert.Equal(doneCount, ops.IssueCount - ops.OpenIssueCount);
+    }
+
+    [Fact]
+    public async Task GetDashboard_TranslatesDoneCounts()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var dashboard = new DashboardService(context, access);
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+
+        var result = await dashboard.GetAsync("OPS", adminId, CancellationToken.None);
+
+        Assert.Equal(result.TotalIssues - result.OpenIssues, result.DoneIssues);
+        Assert.True(result.DoneIssues > 0);
+    }
+
+    [Fact]
+    public async Task SprintStats_TranslateDoneCategory()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var sprints = new SprintService(context, access);
+        var mayaId = await TestSeed.UserIdAsync(context, TestSeed.MayaEmail);
+        var sprintId = await TestSeed.SprintIdAsync(context, "OPS", "运维迭代 1");
+
+        var started = await sprints.StartAsync(sprintId, mayaId, CancellationToken.None);
+        Assert.Equal(2, started.IssueCount);   // LoadStatsAsync 中的 IsDone 需可翻译，否则这里直接抛异常
+        Assert.Equal(0, started.DoneCount);
+
+        var completed = await sprints.CompleteAsync(sprintId, mayaId, CancellationToken.None);
+        Assert.Equal(SprintState.Completed, completed.State);
+        Assert.Equal(0, completed.IssueCount); // 两条都没完成，结束迭代后回 Backlog
+        Assert.Equal(0, completed.DoneCount);
+    }
+
+    [Fact]
     public async Task CompleteSprint_MovesUnfinishedIssuesBackToBacklog()
     {
         await using var database = await TestDatabase.CreateAsync();
