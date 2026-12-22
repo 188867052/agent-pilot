@@ -8,3 +8,4 @@ DataFixCommentAuthor_seed.sql
 DataFixSsoMemberSeed.sql
 DataFixMergeQqUser_seed.sql
 DataFixAdminDisplayName_seed.sql
+DataFixTitlePrefix_seed.sql

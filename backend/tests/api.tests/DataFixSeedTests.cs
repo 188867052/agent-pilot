@@ -181,5 +181,34 @@ public sealed class DataFixSeedTests
         await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
         Assert.Equal("Admin", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "admin@sso.com")).DisplayName);
     }
+
+    [Fact]
+    public async Task TitlePrefixSeed_StripsKeyPrefix_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        int issueId;
+        string keyPrefix;
+        await using (var context = database.CreateContext())
+        {
+            var issue = await context.Issues.Include(i => i.Project).FirstAsync();
+            keyPrefix = $"{issue.Project!.Key}-{issue.Number} ";
+            // 模拟线上 DATAFIX 后的状态：标题带 KEY-NUMBER 前缀。
+            issue.Title = $"{keyPrefix}原始标题不带前缀";
+            await context.SaveChangesAsync();
+            issueId = issue.Id;
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        var title = (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Title;
+        Assert.Equal("原始标题不带前缀", title);
+        Assert.False(title.StartsWith(keyPrefix));
+
+        // 原本就是纯标题的不受影响；重复执行也不再变化。
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.Equal("原始标题不带前缀", (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Title);
+    }
 }
 
