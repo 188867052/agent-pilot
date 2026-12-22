@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useDashboard, useProject } from "../hooks/use-project-data";
 import { CATEGORY_LABEL, ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
 import { daysUntil, formatMonthDay } from "../lib/format";
@@ -6,6 +6,14 @@ import { Avatar } from "../components/avatar";
 
 function percentage(value: number, total: number): number {
   return total === 0 ? 0 : Math.round((value / total) * 100);
+}
+
+/** JIRA-36: 构造跳转到列表页并带上筛选参数的快捷链接。 */
+function listHref(projectKey: string, params: Record<string, string | number> = {}): string {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => search.set(key, String(value)));
+  const query = search.toString();
+  return `/p/${projectKey}/list${query ? `?${query}` : ""}`;
 }
 
 export default function DashboardPage() {
@@ -23,6 +31,16 @@ export default function DashboardPage() {
     ? percentage(dashboard.activeSprint.done, dashboard.activeSprint.total)
     : 0;
 
+  // 按列类别拆分未完成 / 已完成列，供 KPI 卡片跳转携带 columnIds。
+  const openColumnIds = dashboard.byStatus
+    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress")
+    .map((item) => item.columnId)
+    .join(",");
+  const doneColumnIds = dashboard.byStatus
+    .filter((item) => item.category === "Done" || item.category === "Closed")
+    .map((item) => item.columnId)
+    .join(",");
+
   return (
     <div className="dashboard-page">
       <section className="page-heading compact">
@@ -38,22 +56,22 @@ export default function DashboardPage() {
       </section>
 
       <section className="kpi-grid">
-        <article className="kpi-card">
+        <Link className="kpi-card" to={listHref(projectKey)} title="查看全部问题">
           <span className="muted">总问题</span>
           <strong>{dashboard.totalIssues}</strong>
-        </article>
-        <article className="kpi-card">
+        </Link>
+        <Link className="kpi-card" to={listHref(projectKey, { columnIds: openColumnIds })} title="查看未完成问题">
           <span className="muted">未完成</span>
           <strong>{dashboard.openIssues}</strong>
-        </article>
-        <article className="kpi-card">
+        </Link>
+        <Link className="kpi-card" to={listHref(projectKey, { columnIds: doneColumnIds })} title="查看已完成问题">
           <span className="muted">已完成</span>
           <strong>{dashboard.doneIssues}</strong>
-        </article>
-        <article className="kpi-card">
+        </Link>
+        <Link className="kpi-card" to={listHref(projectKey, { unassigned: 1 })} title="查看未分配问题">
           <span className="muted">未分配</span>
           <strong>{dashboard.unassignedIssues}</strong>
-        </article>
+        </Link>
       </section>
 
       <div className="dashboard-grid">
@@ -66,10 +84,10 @@ export default function DashboardPage() {
             {dashboard.byStatus.map((item) => (
               <li key={item.columnId}>
                 <div className="bar-label">
-                  <span>
+                  <Link to={listHref(projectKey, { columnIds: item.columnId })} title={`查看${item.name}的问题`}>
                     <span className={`column-dot category-${item.category.toLowerCase()}`} /> {item.name}
                     <span className="muted tiny"> · {CATEGORY_LABEL[item.category]}</span>
-                  </span>
+                  </Link>
                   <strong>{item.count}</strong>
                 </div>
                 <div className="bar-track">
@@ -91,7 +109,9 @@ export default function DashboardPage() {
             {[...dashboard.byPriority].reverse().map((item) => (
               <li key={item.priority}>
                 <div className="bar-label">
-                  <span>{PRIORITY_LABEL[item.priority]}</span>
+                  <Link to={listHref(projectKey, { priorities: item.priority })} title={`查看${PRIORITY_LABEL[item.priority]}优先级的问题`}>
+                    {PRIORITY_LABEL[item.priority]}
+                  </Link>
                   <strong>{item.count}</strong>
                 </div>
                 <div className="bar-track">
@@ -113,7 +133,9 @@ export default function DashboardPage() {
             {dashboard.byType.map((item) => (
               <li key={item.type}>
                 <div className="bar-label">
-                  <span>{ISSUE_TYPE_LABEL[item.type]}</span>
+                  <Link to={listHref(projectKey, { types: item.type })} title={`查看${ISSUE_TYPE_LABEL[item.type]}类型的问题`}>
+                    {ISSUE_TYPE_LABEL[item.type]}
+                  </Link>
                   <strong>{item.count}</strong>
                 </div>
                 <div className="bar-track">
@@ -135,7 +157,13 @@ export default function DashboardPage() {
             {dashboard.byAssignee.map((item) => (
               <li key={item.userId ?? "unassigned"}>
                 <Avatar user={item.userId == null ? null : { displayName: item.name, avatarColor: item.avatarColor }} size={24} />
-                <span className="assignee-name">{item.name}</span>
+                <Link
+                  className="assignee-name"
+                  to={item.userId == null ? listHref(projectKey, { unassigned: 1 }) : listHref(projectKey, { assigneeIds: item.userId })}
+                  title={`查看${item.name}负责的问题`}
+                >
+                  {item.name}
+                </Link>
                 <div className="bar-track slim">
                   <div
                     className="bar-fill neutral"
@@ -170,7 +198,11 @@ export default function DashboardPage() {
           </header>
           {dashboard.activeSprint ? (
             <div className="sprint-progress">
-              <h3>{dashboard.activeSprint.name}</h3>
+              <h3>
+                <Link to={listHref(projectKey, { sprintIds: dashboard.activeSprint.id })} title="查看该迭代的问题">
+                  {dashboard.activeSprint.name}
+                </Link>
+              </h3>
               <p className="muted tiny">
                 截止 {formatMonthDay(dashboard.activeSprint.endDate)}
                 {sprintRemaining != null ? ` · 剩 ${sprintRemaining} 天` : ""}

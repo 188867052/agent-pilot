@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const source = readFileSync(resolve(process.cwd(), "src/pages/DashboardPage.tsx"), "utf-8");
+
+describe("JIRA-36 Dashboard 数字与图表快捷链接", () => {
+  it("四个 KPI 卡片都是列表页链接，并带对应筛选参数", () => {
+    expect(source).toContain('<Link className="kpi-card" to={listHref(projectKey)}'); // 总问题
+    expect(source).toContain("listHref(projectKey, { columnIds: openColumnIds })"); // 未完成
+    expect(source).toContain("listHref(projectKey, { columnIds: doneColumnIds })"); // 已完成
+    expect(source).toContain("listHref(projectKey, { unassigned: 1 })"); // 未分配
+  });
+
+  it("状态/优先级/类型/负责人/迭代图表都带对应筛选参数", () => {
+    expect(source).toContain("listHref(projectKey, { columnIds: item.columnId })");
+    expect(source).toContain("listHref(projectKey, { priorities: item.priority })");
+    expect(source).toContain("listHref(projectKey, { types: item.type })");
+    expect(source).toContain("listHref(projectKey, { assigneeIds: item.userId })");
+    expect(source).toContain("listHref(projectKey, { sprintIds: dashboard.activeSprint.id })");
+  });
+
+  it("未完成与已完成列按类别拆分（Draft/Todo/InProgress vs Done/Closed）", () => {
+    expect(source).toContain('item.category === "Draft" || item.category === "Todo" || item.category === "InProgress"');
+    expect(source).toContain('item.category === "Done" || item.category === "Closed"');
+  });
+});
