@@ -407,16 +407,18 @@ describe("IssuePage 评论操作区", () => {
     }));
   });
 
-  it("footer 的固定「发表评论」按钮滚动到评论框并聚焦编辑器", async () => {
+  it("悬浮「发表评论」按钮滚动到评论框并聚焦编辑器", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
-    const footerButton = Array.from(document.querySelectorAll(".issue-actions button"))
-      .find((button) => button.textContent === "发表评论");
-    expect(footerButton).toBeDefined();
-    fireEvent.click(footerButton!);
+    const floatButton = document.querySelector(".float-comment-button");
+    expect(floatButton).not.toBeNull();
+    expect(floatButton!.textContent).toBe("发表评论");
+    // 按钮不再放在 footer 内。
+    expect(document.querySelector(".issue-actions .float-comment-button")).toBeNull();
+    fireEvent.click(floatButton!);
     expect(scrollIntoView).toHaveBeenCalled();
     expect(document.querySelector("[contenteditable='true']")).toHaveFocus();
   });
