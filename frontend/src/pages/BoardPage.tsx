@@ -30,7 +30,7 @@ export default function BoardPage() {
   const [creating, setCreating] = useState(false);
   /** 每列独立页码；列内问题变化后由 paginate 自动裁剪越界页码。 */
   const [columnPages, setColumnPages] = useState<Record<number, number>>({});
-  /** 按视口高度估算每页条数，尽量让列内不出现纵向滚动条。 */
+  /** JIRA-41: 每列每页固定 5 条。 */
   const boardPageSize = useBoardPageSize();
 
   const members = project?.members ?? [];
