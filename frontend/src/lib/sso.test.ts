@@ -17,14 +17,20 @@ describe("buildSsoLoginUrl", () => {
 });
 
 describe("buildLogoutReturnUrl", () => {
-  it("退出时带上当前项目地址，登录后可直达原项目", () => {
-    const url = new URL(buildLogoutReturnUrl("http://jira.local", "/p/JIRA/list?search=bug"));
+  const loginUrl = "http://sso.local/login?clientId=jira&redirectUri=http%3A%2F%2Fjira.local%2Fcallback&state=server&next=%2F";
+
+  it("退出后直接回 SSO 登录页，带当前项目 next 与唯一 state", () => {
+    const path = buildLogoutReturnUrl(loginUrl, "client-state", "/p/JIRA/list?search=bug");
+    const url = new URL(path, "http://sso.local");
     expect(url.pathname).toBe("/login");
     expect(url.searchParams.get("next")).toBe("/p/JIRA/list?search=bug");
+    expect(url.searchParams.getAll("state")).toEqual(["client-state"]);
+    expect(url.searchParams.getAll("next")).toHaveLength(1);
+    expect(url.searchParams.get("clientId")).toBe("jira");
   });
 
-  it("非项目路径或外部地址不带 next，回落到项目选择页", () => {
-    expect(buildLogoutReturnUrl("http://jira.local", "/")).toBe("http://jira.local/login");
-    expect(buildLogoutReturnUrl("http://jira.local", "//evil.com")).toBe("http://jira.local/login");
+  it("外部地址或空路径的 next 回落到根路径，避免开放重定向", () => {
+    expect(new URL(buildLogoutReturnUrl(loginUrl, "s", "//evil.com"), "http://sso.local").searchParams.get("next")).toBe("/");
+    expect(new URL(buildLogoutReturnUrl(loginUrl, "s", ""), "http://sso.local").searchParams.get("next")).toBe("/");
   });
 });
