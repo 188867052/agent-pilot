@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { issueDetailPath } from "../hooks/use-open-issue";
 
 // 支持 Markdown 链接 [文字](https://...)、裸链接 https://... 与 issue key（如 WORKSPACE-5、JIRA-3）
-const LINK_PATTERN = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
+// 裸链接只匹配 URL 合法字符，遇到中文/全角标点立即停止，避免把后面的说明文字吞进链接。
+const LINK_PATTERN = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%()[\]]+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
 
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}，。；！？、）】》]+$/;
 

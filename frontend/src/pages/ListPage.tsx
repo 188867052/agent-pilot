@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
@@ -13,6 +13,11 @@ import {
   pageNumbers,
   paginate
 } from "../lib/pagination";
+import {
+  DEFAULT_SORT_DIRECTION,
+  sortIssues,
+  type SortField
+} from "../lib/sort-issues";
 import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
@@ -50,8 +55,19 @@ export default function ListPage() {
 
   const page = normalizePage(params.get("page"));
   const pageSize = normalizePageSize(params.get("pageSize"));
+
+  // 列排序状态写入 URL，可分享/刷新保留；与筛选和分页共存，排序后再切片分页。
+  const rawSortBy = params.get("sortBy");
+  const sortBy: SortField | null =
+    rawSortBy === "key" || rawSortBy === "title" || rawSortBy === "column" ||
+    rawSortBy === "priority" || rawSortBy === "assignee" || rawSortBy === "points" ||
+    rawSortBy === "updated"
+      ? rawSortBy
+      : null;
+  const sortDir: "asc" | "desc" = params.get("sortDir") === "asc" ? "asc" : "desc";
+  const sorted = useMemo(() => sortIssues(issues ?? [], sortBy, sortDir), [issues, sortBy, sortDir]);
   // 客户端分页：接口仍一次返回全部筛选结果，这里只切片展示；导出 Excel 仍用全量 issues。
-  const paged = paginate(issues ?? [], page, pageSize);
+  const paged = paginate(sorted, page, pageSize);
 
   const setParam = (key: string, value?: string | number | null) => {
     const next = new URLSearchParams(params);
@@ -60,6 +76,25 @@ export default function ListPage() {
     // 改动任何筛选条件后回到第一页，避免停在不存在的页码上。
     if (key !== "page" && key !== "pageSize") next.delete("page");
     setParams(next, { replace: true });
+  };
+
+  // 点击表头：同一列切换升/降序，换列则用该列的默认方向；与旧的下拉排序互斥。
+  const toggleSort = (field: SortField) => {
+    const next = new URLSearchParams(params);
+    if (sortBy === field) {
+      next.set("sortDir", sortDir === "asc" ? "desc" : "asc");
+    } else {
+      next.set("sortBy", field);
+      next.set("sortDir", DEFAULT_SORT_DIRECTION[field]);
+    }
+    next.delete("sort");
+    next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  const sortIndicator = (field: SortField): string => {
+    if (sortBy !== field) return "↕";
+    return sortDir === "asc" ? "↑" : "↓";
   };
 
   // 搜索输入做 300ms 防抖后再写回 URL，避免每敲一个字就多一次请求。
@@ -149,7 +184,18 @@ export default function ListPage() {
             </option>
           ))}
         </select>
-        <select value={filters.sort ?? ""} onChange={(event) => setParam("sort", event.target.value)}>
+        <select
+          value={filters.sort ?? ""}
+          onChange={(event) => {
+            const next = new URLSearchParams(params);
+            if (event.target.value) next.set("sort", event.target.value);
+            else next.delete("sort");
+            next.delete("sortBy");
+            next.delete("sortDir");
+            next.delete("page");
+            setParams(next, { replace: true });
+          }}
+        >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -183,13 +229,41 @@ export default function ListPage() {
         <table className="issue-table">
           <thead>
             <tr>
-              <th className="col-key">编号</th>
-              <th>标题</th>
-              <th className="col-status">状态</th>
-              <th className="col-priority">优先级</th>
-              <th className="col-assignee">负责人</th>
-              <th className="col-points">点</th>
-              <th className="col-updated">更新</th>
+              <th className="col-key">
+                <button type="button" className={`th-sort ${sortBy === "key" ? "active" : ""}`} onClick={() => toggleSort("key")}>
+                  编号 <span aria-hidden="true">{sortIndicator("key")}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" className={`th-sort ${sortBy === "title" ? "active" : ""}`} onClick={() => toggleSort("title")}>
+                  标题 <span aria-hidden="true">{sortIndicator("title")}</span>
+                </button>
+              </th>
+              <th className="col-status">
+                <button type="button" className={`th-sort ${sortBy === "column" ? "active" : ""}`} onClick={() => toggleSort("column")}>
+                  状态 <span aria-hidden="true">{sortIndicator("column")}</span>
+                </button>
+              </th>
+              <th className="col-priority">
+                <button type="button" className={`th-sort ${sortBy === "priority" ? "active" : ""}`} onClick={() => toggleSort("priority")}>
+                  优先级 <span aria-hidden="true">{sortIndicator("priority")}</span>
+                </button>
+              </th>
+              <th className="col-assignee">
+                <button type="button" className={`th-sort ${sortBy === "assignee" ? "active" : ""}`} onClick={() => toggleSort("assignee")}>
+                  负责人 <span aria-hidden="true">{sortIndicator("assignee")}</span>
+                </button>
+              </th>
+              <th className="col-points">
+                <button type="button" className={`th-sort ${sortBy === "points" ? "active" : ""}`} onClick={() => toggleSort("points")}>
+                  点 <span aria-hidden="true">{sortIndicator("points")}</span>
+                </button>
+              </th>
+              <th className="col-updated">
+                <button type="button" className={`th-sort ${sortBy === "updated" ? "active" : ""}`} onClick={() => toggleSort("updated")}>
+                  更新 <span aria-hidden="true">{sortIndicator("updated")}</span>
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
