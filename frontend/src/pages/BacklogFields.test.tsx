@@ -72,4 +72,17 @@ describe("BacklogPage 字段名、排序与筛选", () => {
     fireEvent.click(screen.getByRole("button", { name: "升序 ↑" }));
     expect(titles()).toEqual(["Gamma 问题", "Beta 问题", "Alpha 问题"]);
   });
+
+  it("字段名行与问题行列数一致且点数占位（样式不错位）", async () => {
+    renderBacklog();
+    await screen.findByText("Beta 问题");
+    const headerCells = document.querySelectorAll(".backlog-field-labels > li").length;
+    const rowCells = document.querySelectorAll(".backlog-row")[0].children.length;
+    expect(headerCells).toBe(6);
+    expect(rowCells).toBe(headerCells);
+    // 无点数的问题也渲染空占位 span，避免少一列导致错位。
+    const firstRowPoints = document.querySelectorAll(".backlog-row")[0].querySelector(".points-chip");
+    expect(firstRowPoints).not.toBeNull();
+    expect(firstRowPoints!.textContent).toBe("");
+  });
 });

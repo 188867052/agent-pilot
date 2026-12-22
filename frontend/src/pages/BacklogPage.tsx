@@ -170,7 +170,7 @@ export default function BacklogPage() {
       <span className="issue-key">{issue.key}</span>
       <span className="backlog-title">{issue.title}</span>
       <PriorityBadge priority={issue.priority} compact />
-      {issue.storyPoints != null ? <span className="points-chip">{issue.storyPoints}</span> : null}
+      <span className="points-chip">{issue.storyPoints != null ? issue.storyPoints : ""}</span>
       <Avatar user={issue.assignee} size={22} />
     </li>
   );
