@@ -1950,8 +1950,15 @@ tbody tr:last-child td {
   font-weight: 600;
 }
 
+.issue-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .issue-title {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 4px 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -1959,6 +1966,27 @@ tbody tr:last-child td {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.4px;
+}
+
+.copy-title-button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.copy-title-button:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--surface-sunken);
 }
 
 .issue-title:hover:not([readonly]) {
