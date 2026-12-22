@@ -8,6 +8,8 @@
 
 **任何代码改动都不能直接提交到 `main`。必须走完整 PR 流程：建分支 → 提交 → push 分支 → 创建 PR → merge 到 main。**
 
+- **分支名必须使用对应的 Jira issue id**，格式为 `JIRA-<编号>`（例如 `JIRA-14`、`JIRA-16`），不要用 `feature/xxx` 之类的描述性名称。同一个 issue 需要多个分支时，可在 id 后加简短后缀（如 `JIRA-16-doc`）。
+
 - 仓库：`https://github.com/188867052/jira`（私有；匿名 GitHub API 返回 404，需带 token）
 - 认证：本机 git credential manager 已配置，`git push` 可直接用；调 GitHub API 取 token：
 
@@ -22,16 +24,16 @@ TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill | gre
 git checkout main && git pull origin main
 
 # 2) 建分支并提交
-git checkout -b feature/<简短描述>
+git checkout -b JIRA-<编号>
 git add -A && git commit -m "feat: 改动说明"
 
 # 3) push 分支
-git push -u origin feature/<简短描述>
+git push -u origin JIRA-<编号>
 
 # 4) 创建 PR
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   -H "Content-Type: application/json" \
-  -d '{"title":"改动说明","head":"feature/<简短描述>","base":"main","body":"变更内容/验证结果"}' \
+  -d '{"title":"改动说明","head":"JIRA-<编号>","base":"main","body":"变更内容/验证结果"}' \
   https://api.github.com/repos/188867052/jira/pulls
 
 # 5) squash merge（<PR号> 为上一步返回的 number）
@@ -42,7 +44,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github
 
 # 6) 本地同步并清理分支
 git checkout main && git pull origin main
-git branch -d feature/<简短描述> && git push origin --delete feature/<简短描述>
+git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
 ```
 
 - 验证：PR 页面显示 `Merged`；本地 `git log` 能看到 merge commit；工作区干净。
