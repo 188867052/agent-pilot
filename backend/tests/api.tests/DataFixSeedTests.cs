@@ -210,5 +210,46 @@ public sealed class DataFixSeedTests
         await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
         Assert.Equal("原始标题不带前缀", (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Title);
     }
+
+    [Fact]
+    public async Task Jira21CommentSeed_MovesChenCommentToAgent_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        int commentId;
+        await using (var context = database.CreateContext())
+        {
+            var agent = await context.Users.FirstOrDefaultAsync(u => u.Email == "agent@sso.com");
+            if (agent is null)
+            {
+                agent = new User { Email = "agent@sso.com", DisplayName = "Agent", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow };
+                context.Users.Add(agent);
+            }
+            // 模拟 JIRA-21：把首个 issue 移到 JIRA 项目下、编号为 21，
+            // 并把一条评论挂到陈晓名下。
+            var jiraId = await TestSeed.ProjectIdAsync(context, "JIRA");
+            var issue = await context.Issues.FirstAsync();
+            issue.ProjectId = jiraId;
+            issue.Number = 21;
+            var chenAuthorId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+            var comment = new Comment { IssueId = issue.Id, AuthorId = chenAuthorId, Body = "三行收尾 comment", CreatedAtUtc = DateTime.UtcNow };
+            context.Comments.Add(comment);
+            await context.SaveChangesAsync();
+            commentId = comment.Id;
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+
+        await using var verify = database.CreateContext();
+        var agentId = await TestSeed.UserIdAsync(verify, "agent@sso.com");
+        var chenIdVerify = await TestSeed.UserIdAsync(verify, TestSeed.AdminEmail);
+        var moved = await verify.Comments.AsNoTracking().SingleAsync(c => c.Id == commentId);
+        Assert.Equal(agentId, moved.AuthorId);
+        Assert.False(await verify.Comments.AsNoTracking().AnyAsync(c => c.IssueId == moved.IssueId && c.AuthorId == chenIdVerify));
+
+        // 重复执行：幂等，评论仍是 Agent。
+        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        Assert.Equal(agentId, (await verify.Comments.AsNoTracking().SingleAsync(c => c.Id == commentId)).AuthorId);
+    }
 }
 
