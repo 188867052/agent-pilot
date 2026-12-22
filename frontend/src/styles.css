@@ -1079,6 +1079,10 @@ textarea {
   gap: 10px;
 }
 
+.project-card-top {
+  justify-content: flex-end;
+}
+
 .project-card h2 {
   font-size: 18px;
 }
