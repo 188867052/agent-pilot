@@ -20,10 +20,51 @@ import { withAttachmentTokens } from "../lib/rich-text";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+import IssueCreateDialog from "../components/issue-create-dialog";
 import { LinkifiedText } from "../components/linkified-text";
 import { RichText } from "../components/rich-text";
 import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
+import { issueDetailPath } from "../hooks/use-open-issue";
+
+interface CommentComposerProps {
+  value: string;
+  pending: boolean;
+  position: "top" | "bottom";
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  onNewRequirement: () => void;
+}
+
+/** 评论输入区在页签上方和下方各显示一份，共享同一份草稿。 */
+function CommentComposer({ value, pending, position, onChange, onSubmit, onNewRequirement }: CommentComposerProps) {
+  return (
+    <div className={`comment-form comment-form-${position}`}>
+      <textarea
+        rows={3}
+        value={value}
+        placeholder="写下你的评论，Ctrl + Enter 发送"
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) onSubmit();
+        }}
+      />
+      <div className="comment-form-actions">
+        <button type="button" className="button ghost small" onClick={onNewRequirement}>
+          + 需求
+        </button>
+        <button
+          type="button"
+          className="button primary"
+          disabled={!value.trim() || pending}
+          onClick={onSubmit}
+        >
+          {pending ? "发布中…" : "发布评论"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 interface FormState {
   title: string;
@@ -97,6 +138,7 @@ export default function IssuePage() {
   const [commentPageSize, setCommentPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [creatingIssue, setCreatingIssue] = useState(false);
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
 
   const handleCopyTitle = async () => {
@@ -369,7 +411,7 @@ export default function IssuePage() {
                       className="link-button"
                       onClick={() => setEditingDescription(true)}
                     >
-                      编辑描述
+                      编辑
                     </button>
                   ) : null}
                 </div>
@@ -428,6 +470,17 @@ export default function IssuePage() {
                     {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
                   </button>
                 </div>
+                {canWrite ? (
+                  <CommentComposer
+                    value={commentBody}
+                    pending={addComment.isPending}
+                    position="top"
+                    onChange={setCommentBody}
+                    onSubmit={() => addComment.mutate()}
+                    onNewRequirement={() => setCreatingIssue(true)}
+                  />
+                ) : null}
+
                 <div className="comment-list">
                   {pagedComments.total === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
                   {pagedComments.items.map((comment) => (
@@ -509,27 +562,14 @@ export default function IssuePage() {
                 </div>
 
                 {canWrite ? (
-                  <div className="comment-form">
-                    <textarea
-                      rows={3}
-                      value={commentBody}
-                      placeholder="写下你的评论，Ctrl + Enter 发送"
-                      onChange={(event) => setCommentBody(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && commentBody.trim()) {
-                          addComment.mutate();
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="button primary"
-                      disabled={!commentBody.trim() || addComment.isPending}
-                      onClick={() => addComment.mutate()}
-                    >
-                      {addComment.isPending ? "发送中…" : "发表评论"}
-                    </button>
-                  </div>
+                  <CommentComposer
+                    value={commentBody}
+                    pending={addComment.isPending}
+                    position="bottom"
+                    onChange={setCommentBody}
+                    onSubmit={() => addComment.mutate()}
+                    onNewRequirement={() => setCreatingIssue(true)}
+                  />
                 ) : null}
 
                 {pagedComments.totalPages > 1 ? (
@@ -873,6 +913,17 @@ export default function IssuePage() {
           </footer>
         </div>
       )}
+
+      {creatingIssue ? (
+        <IssueCreateDialog
+          projectKey={projectKey}
+          columns={project?.columns ?? []}
+          sprints={sprints ?? []}
+          members={project?.members ?? []}
+          onClose={() => setCreatingIssue(false)}
+          onCreated={(created) => navigate(issueDetailPath(created.key))}
+        />
+      ) : null}
       </div>
       </main>
     </div>
