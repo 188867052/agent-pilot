@@ -82,12 +82,12 @@ public sealed class SsoClient(
         }
 
         // 2b. 首次 SSO 登录时把影子账号加入现有项目，否则登录后看不到任何项目。
-        // 默认管理员在所有项目上给 Admin，其余账号给 Member；已有成员关系不覆盖。
+        // 管理员邮箱列表（逗号分隔）在所有项目上给 Admin，其余账号给 Member；已有成员关系不覆盖。
         if (!await db.ProjectMembers.AnyAsync(m => m.UserId == user.Id, cancellationToken))
         {
-            var bootstrapEmail = configuration["Bootstrap:AdminEmail"];
-            var role = !string.IsNullOrWhiteSpace(bootstrapEmail)
-                && string.Equals(bootstrapEmail.Trim(), email, StringComparison.OrdinalIgnoreCase)
+            var adminEmails = (configuration["Bootstrap:AdminEmail"] ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var role = adminEmails.Any(x => string.Equals(x, email, StringComparison.OrdinalIgnoreCase))
                 ? ProjectRole.Admin
                 : ProjectRole.Member;
             var projectIds = await db.Projects.Select(p => p.Id).ToListAsync(cancellationToken);

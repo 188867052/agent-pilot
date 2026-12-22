@@ -48,8 +48,8 @@ CREATE TEMP TABLE _extra_members (Email TEXT, Role TEXT);
 INSERT INTO _extra_members VALUES
     ('admin@jira.local', 'Admin'),
     ('maya@jira.local', 'Admin'),
-    ('542153354@qq.com', 'Admin'),
-    ('demo@sso.com', 'Member');
+    ('admin@sso.com', 'Admin'),
+    ('agent@sso.com', 'Admin');
 
 INSERT INTO [ProjectMembers] ([ProjectId], [UserId], [Role], [JoinedAtUtc])
 SELECT project.[Id], account.[Id], seed.[Role], datetime('now')
