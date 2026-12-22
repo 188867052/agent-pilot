@@ -1276,6 +1276,33 @@ tbody tr:last-child td {
   border-bottom: none;
 }
 
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.th-sort:hover,
+.th-sort.active {
+  color: var(--primary);
+}
+
+.th-sort span {
+  font-size: 11px;
+  opacity: 0.5;
+}
+
+.th-sort.active span {
+  opacity: 1;
+}
+
 .issue-table .col-key {
   width: 96px;
 }

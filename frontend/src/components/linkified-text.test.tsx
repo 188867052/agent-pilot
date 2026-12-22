@@ -18,6 +18,14 @@ describe("LinkifiedText", () => {
     expect(screen.getByText(/。/)).toBeInTheDocument();
   });
 
+  it("stops bare urls before following Chinese text", () => {
+    render(<LinkifiedText text={"线上地址：http://122.51.32.81:8082（部署结果稍后以 comment 补充）"} />);
+    const link = screen.getByRole("link", { name: "http://122.51.32.81:8082" });
+    expect(link).toHaveAttribute("href", "http://122.51.32.81:8082");
+    expect(screen.getByText(/部署结果稍后以/)).toBeInTheDocument();
+    expect(link).not.toHaveTextContent("部署结果稍后以");
+  });
+
   it("keeps plain text untouched", () => {
     render(<LinkifiedText text={"代码已提交，没有链接。"} />);
     expect(screen.getByText(/代码已提交/)).toBeInTheDocument();
