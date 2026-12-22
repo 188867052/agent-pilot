@@ -1610,6 +1610,29 @@ tbody tr:last-child td {
   flex-wrap: wrap;
 }
 
+.backlog-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+}
+
+.backlog-field-labels {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.backlog-field-labels .label-title {
+  flex: 1;
+}
+
 .backlog-pagination {
   display: flex;
   align-items: center;
