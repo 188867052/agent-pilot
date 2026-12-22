@@ -55,16 +55,33 @@ git branch -d feature/<简短描述> && git push origin --delete feature/<简短
 - 看板地址：<http://122.51.32.81:8082>
 - 记录内容至少包含：变更时间、影响范围（文件/目录）、具体改动、验证结果、线上地址（如已部署）。
 - **description 只在创建时写一次**：作为本次变更的原始快照。创建后新增的验证结果、PR 链接、merge commit、部署结果、后续决策等，**必须追加 comment**，禁止反复覆盖 description。
-- 追加 comment（`IssueId` 用详情页 URL `/p/JIRA/issues/{id}` 里的数字）：
-
-```bash
-curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <token>" \
-  -d '{"body":"2026-12-21 验证补充：npm test passed；PR <url>；部署 health ok"}' \
-  http://122.51.32.81:8082/api/issues/<IssueId>/comments
-```
-
 - 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
 - 本仓库即 Jira Lite 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
+
+完整可执行流程（2026-12-22 已验证）：
+
+```bash
+BASE=http://122.51.32.81:8082
+
+# 1) 登录取 token（演示账号；不要用 GitHub 的 token）
+TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"email":"admin@jira.local","password":"Passw0rd!"}' \
+  "$BASE/api/auth/login" | python -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
+
+# 2) 创建 issue：description 是原始快照，只写这一次
+#    返回的 id 供下面追加 comment 使用，key（如 JIRA-3）用于详情页 URL
+curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
+  -d '{"title":"改动说明","description":"变更时间/影响范围/具体改动/验证结果/线上地址","type":"Story","priority":"Medium"}' \
+  "$BASE/api/projects/JIRA/issues"
+
+# 3) 追加 comment：PR 链接、merge commit、部署结果、补充验证都写这里
+curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
+  -d '{"body":"验证补充：PR <url>；merge <sha>；部署 health ok"}' \
+  "$BASE/api/issues/<IssueId>/comments"
+```
+
+- issue 详情页使用新 URL 格式 `/p/issues/<KEY>-<项目内序号>`（如 `/p/issues/JIRA-3`）；旧格式 `/p/JIRA/issues/<数据库 id>` 已废弃，不要再用它定位 issue。
+- 注意：新 URL 里的序号是**项目内序号**，不是数据库全局 id。例如全局 id 38 对应 `WORKSPACE-5`，不能写成 `WORKSPACE-38`。
 
 ## 1. 项目概览
 

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { issueDetailPath } from "../hooks/use-open-issue";
 
-// 支持 Markdown 链接 [文字](https://...) 与裸链接 https://...
-const LINK_PATTERN = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g;
+// 支持 Markdown 链接 [文字](https://...)、裸链接 https://... 与 issue key（如 WORKSPACE-5、JIRA-3）
+const LINK_PATTERN = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
 
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}，。；！？、）】》]+$/;
 
@@ -9,7 +10,7 @@ function trimTrailingPunctuation(value: string): string {
   return value.replace(TRAILING_PUNCTUATION, "");
 }
 
-/** 把评论正文中的链接渲染成可点击的 <a>，同时保留换行与其余纯文本。 */
+/** 把评论正文中的链接与 issue key 渲染成可点击的 <a>，同时保留换行与其余纯文本。 */
 export function LinkifiedText({ text }: { text: string }) {
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
@@ -21,6 +22,7 @@ export function LinkifiedText({ text }: { text: string }) {
     const label = match[1];
     const markdownUrl = match[2];
     const bareUrl = match[3];
+    const issueKey = match[4];
 
     if (markdownUrl) {
       nodes.push(
@@ -37,6 +39,12 @@ export function LinkifiedText({ text }: { text: string }) {
       );
       const tail = bareUrl.slice(url.length);
       if (tail) nodes.push(tail);
+    } else if (issueKey) {
+      nodes.push(
+        <a key={index} href={issueDetailPath(issueKey)}>
+          {issueKey}
+        </a>
+      );
     }
 
     lastIndex = index + match[0].length;
