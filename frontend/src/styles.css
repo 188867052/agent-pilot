@@ -1603,6 +1603,13 @@ tbody tr:last-child td {
   background: #eff6ff;
 }
 
+.quick-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .backlog-pagination {
   display: flex;
   align-items: center;

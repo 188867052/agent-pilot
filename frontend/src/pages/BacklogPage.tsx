@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
@@ -178,11 +178,18 @@ export default function BacklogPage() {
           <h1>Backlog 与迭代</h1>
           <p className="muted">把问题拖进迭代，开始迭代后在看板里推进。</p>
         </div>
-        {canWrite ? (
-          <button type="button" className="button primary" onClick={() => setCreatingSprint((value) => !value)}>
-            {creatingSprint ? "取消" : "新建迭代"}
-          </button>
-        ) : null}
+        <div className="heading-actions">
+          <nav className="quick-links" aria-label="快捷链接">
+            <Link className="button ghost small" to={`/p/${projectKey}/board`}>看板</Link>
+            <Link className="button ghost small" to={`/p/${projectKey}/list`}>问题列表</Link>
+            <Link className="button ghost small" to={`/p/${projectKey}/dashboard`}>报表</Link>
+          </nav>
+          {canWrite ? (
+            <button type="button" className="button primary" onClick={() => setCreatingSprint((value) => !value)}>
+              {creatingSprint ? "取消" : "新建迭代"}
+            </button>
+          ) : null}
+        </div>
       </section>
 
       {creatingSprint ? (

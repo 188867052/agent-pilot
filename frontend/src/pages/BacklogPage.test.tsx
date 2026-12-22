@@ -82,4 +82,11 @@ describe("BacklogPage 分页", () => {
     await waitFor(() => expect(screen.getByText("未规划 11")).toBeInTheDocument());
     expect(screen.getByText("Backlog 问题 1")).toBeInTheDocument();
   });
+
+  it("提供看板、列表与报表的快捷入口", async () => {
+    renderBacklog();
+    expect(await screen.findByRole("link", { name: "看板" })).toHaveAttribute("href", "/p/JIRA/board");
+    expect(screen.getByRole("link", { name: "问题列表" })).toHaveAttribute("href", "/p/JIRA/list");
+    expect(screen.getByRole("link", { name: "报表" })).toHaveAttribute("href", "/p/JIRA/dashboard");
+  });
 });
