@@ -5,6 +5,14 @@ import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { downloadIssuesExcel } from "../lib/export-excel";
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  normalizePage,
+  normalizePageSize,
+  pageNumbers,
+  paginate
+} from "../lib/pagination";
 import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
@@ -40,10 +48,17 @@ export default function ListPage() {
   const [searchText, setSearchText] = useState(filters.search ?? "");
   const [creating, setCreating] = useState(false);
 
+  const page = normalizePage(params.get("page"));
+  const pageSize = normalizePageSize(params.get("pageSize"));
+  // 客户端分页：接口仍一次返回全部筛选结果，这里只切片展示；导出 Excel 仍用全量 issues。
+  const paged = paginate(issues ?? [], page, pageSize);
+
   const setParam = (key: string, value?: string | number | null) => {
     const next = new URLSearchParams(params);
     if (value === undefined || value === null || value === "") next.delete(key);
     else next.set(key, String(value));
+    // 改动任何筛选条件后回到第一页，避免停在不存在的页码上。
+    if (key !== "page" && key !== "pageSize") next.delete("page");
     setParams(next, { replace: true });
   };
 
@@ -178,7 +193,7 @@ export default function ListPage() {
             </tr>
           </thead>
           <tbody>
-            {(issues ?? []).map((issue) => (
+            {paged.items.map((issue) => (
               <tr key={issue.id} onClick={() => openIssue(issue.key)}>
                 <td className="col-key">
                   <span className="issue-key">{issue.key}</span>
@@ -208,8 +223,67 @@ export default function ListPage() {
             ))}
           </tbody>
         </table>
-        {!isLoading && (issues ?? []).length === 0 ? <p className="empty-row">没有符合条件的问题，试试放宽筛选。</p> : null}
+        {!isLoading && paged.total === 0 ? <p className="empty-row">没有符合条件的问题，试试放宽筛选。</p> : null}
       </div>
+
+      {paged.total > 0 ? (
+        <nav className="pagination panel" aria-label="分页">
+          <span className="pagination-info muted">
+            第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
+          </span>
+          <div className="pagination-actions">
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={paged.page <= 1}
+              onClick={() => setParam("page", paged.page - 1)}
+            >
+              上一页
+            </button>
+            {pageNumbers(paged.page, paged.totalPages).map((number, index) =>
+              number === null ? (
+                <span key={`gap-${index}`} className="pagination-gap">…</span>
+              ) : (
+                <button
+                  key={number}
+                  type="button"
+                  className={`button small ${number === paged.page ? "primary" : "ghost"}`}
+                  aria-current={number === paged.page ? "page" : undefined}
+                  onClick={() => setParam("page", number)}
+                >
+                  {number}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={paged.page >= paged.totalPages}
+              onClick={() => setParam("page", paged.page + 1)}
+            >
+              下一页
+            </button>
+            <label className="pagination-size">
+              每页
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  const next = new URLSearchParams(params);
+                  const size = Number(event.target.value);
+                  if (size === DEFAULT_PAGE_SIZE) next.delete("pageSize");
+                  else next.set("pageSize", String(size));
+                  next.delete("page");
+                  setParams(next, { replace: true });
+                }}
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>{size} 条</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </nav>
+      ) : null}
 
       {creating ? (
         <IssueCreateDialog
