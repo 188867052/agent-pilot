@@ -106,7 +106,6 @@ export default function ProjectsPage() {
           {(projects ?? []).map((project) => (
             <Link key={project.id} to={`/p/${project.key}/board`} className="project-card">
               <div className="project-card-top">
-                <span className="project-key">{project.key}</span>
                 <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span>
               </div>
               <h2>{project.name}</h2>
