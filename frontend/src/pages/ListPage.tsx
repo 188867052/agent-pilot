@@ -19,7 +19,7 @@ const SORT_OPTIONS = [
 
 export default function ListPage() {
   const { projectKey = "" } = useParams();
-  const openIssue = useOpenIssue(projectKey);
+  const openIssue = useOpenIssue();
   const { data: project } = useProject(projectKey);
   const { data: sprints } = useSprints(projectKey);
 
@@ -179,7 +179,7 @@ export default function ListPage() {
           </thead>
           <tbody>
             {(issues ?? []).map((issue) => (
-              <tr key={issue.id} onClick={() => openIssue(issue.id)}>
+              <tr key={issue.id} onClick={() => openIssue(issue.key)}>
                 <td className="col-key">
                   <span className="issue-key">{issue.key}</span>
                 </td>
@@ -218,7 +218,7 @@ export default function ListPage() {
           sprints={sprints ?? []}
           members={project?.members ?? []}
           onClose={() => setCreating(false)}
-          onCreated={(issue) => openIssue(issue.id)}
+          onCreated={(issue) => openIssue(issue.key)}
         />
       ) : null}
     </div>

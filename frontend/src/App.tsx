@@ -99,12 +99,13 @@ export default function App() {
           <Route path="/sso/logout" element={<SsoLogoutPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<ProjectsPage />} />
+            {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
+            <Route path="/p/issues/:issueKey" element={<IssuePage />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>
               <Route index element={<Navigate to="board" replace />} />
               <Route path="board" element={<BoardPage />} />
               <Route path="list" element={<ListPage />} />
               <Route path="backlog" element={<BacklogPage />} />
-              <Route path="issues/:issueId" element={<IssuePage />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="members" element={<MembersPage />} />
               <Route path="settings" element={<SettingsPage />} />

@@ -13,7 +13,7 @@ import { PriorityBadge, TypeBadge } from "../components/badges";
 
 export default function BacklogPage() {
   const { projectKey = "" } = useParams();
-  const openIssue = useOpenIssue(projectKey);
+  const openIssue = useOpenIssue();
   const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
   const { data: backlog, isLoading, error } = useBacklog(projectKey);
@@ -90,7 +90,7 @@ export default function BacklogPage() {
         setDraggingId(null);
         setDropZone(null);
       }}
-      onClick={() => openIssue(issue.id)}
+      onClick={() => openIssue(issue.key)}
     >
       <TypeBadge type={issue.type} compact />
       <span className="issue-key">{issue.key}</span>

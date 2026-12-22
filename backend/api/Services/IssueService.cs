@@ -67,6 +67,15 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         return mapper.Map<IssueDetailDto>(issue);
     }
 
+    /// <summary>按 "PROJECT-123" 形式的问题 key 查询，供扁平化详情页 URL 使用。</summary>
+    public async Task<IssueDetailDto> GetByKeyAsync(string issueKey, int userId, CancellationToken cancellationToken)
+    {
+        var issue = await access.LoadIssueByKeyAsync(issueKey, cancellationToken)
+            ?? throw new DomainException("问题不存在。", StatusCodes.Status404NotFound);
+        await access.RequireProjectAsync(issue.Project!.Key, userId, ProjectRole.Viewer, cancellationToken);
+        return mapper.Map<IssueDetailDto>(issue);
+    }
+
     public async Task<IssueDetailDto> CreateAsync(
         string projectKey,
         int userId,

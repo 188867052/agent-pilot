@@ -88,6 +88,15 @@ export function useIssue(issueId: number | null) {
   });
 }
 
+/** 按 issue key（如 WORKSPACE-38）查询，供扁平化详情页 URL 使用。 */
+export function useIssueByKey(issueKey: string | null) {
+  return useQuery({
+    queryKey: ["issue", "key", issueKey],
+    queryFn: () => apiRequest<IssueDetail>(`/issues/key/${encodeURIComponent(issueKey!)}`),
+    enabled: Boolean(issueKey)
+  });
+}
+
 export function useUsers() {
   return useQuery({
     queryKey: ["users"],

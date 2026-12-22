@@ -11,7 +11,7 @@ import { PriorityBadge, TypeBadge } from "../components/badges";
 
 export default function BoardPage() {
   const { projectKey = "" } = useParams();
-  const openIssue = useOpenIssue(projectKey);
+  const openIssue = useOpenIssue();
   const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
   const { data: projects } = useProjects();
@@ -175,7 +175,7 @@ export default function BoardPage() {
                         event.stopPropagation();
                         dropOnCard(column.id, issue.id);
                       }}
-                      onClick={() => openIssue(issue.id)}
+                      onClick={() => openIssue(issue.key)}
                     >
                       <div className="issue-card-top">
                         <TypeBadge type={issue.type} compact />
@@ -210,7 +210,7 @@ export default function BoardPage() {
           defaultColumnId={createForColumn}
           defaultSprintId={sprintId === "" ? null : Number(sprintId)}
           onClose={() => setCreating(false)}
-          onCreated={(issue) => openIssue(issue.id)}
+          onCreated={(issue) => openIssue(issue.key)}
         />
       ) : null}
     </div>

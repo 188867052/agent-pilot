@@ -66,6 +66,26 @@ public sealed class ProjectAccessService(AppDbContext db)
     }
 
     public Task<Issue?> LoadIssueAsync(int issueId, CancellationToken cancellationToken) =>
+        IssuesWithDetails()
+            .FirstOrDefaultAsync(issue => issue.Id == issueId, cancellationToken);
+
+    /// <summary>按 "PROJECT-123" 形式的问题 key 加载，数字是项目内序号而非全局 Id。</summary>
+    public async Task<Issue?> LoadIssueByKeyAsync(string issueKey, CancellationToken cancellationToken)
+    {
+        var normalized = (issueKey ?? string.Empty).Trim();
+        var separator = normalized.LastIndexOf('-');
+        if (separator <= 0 || separator == normalized.Length - 1) return null;
+
+        var projectKey = normalized[..separator].ToUpperInvariant();
+        if (!int.TryParse(normalized[(separator + 1)..], out var number) || number <= 0) return null;
+
+        return await IssuesWithDetails()
+            .FirstOrDefaultAsync(
+                issue => issue.Project!.Key == projectKey && issue.Number == number,
+                cancellationToken);
+    }
+
+    private IQueryable<Issue> IssuesWithDetails() =>
         db.Issues
             .Include(issue => issue.Project)
             .Include(issue => issue.Column)
@@ -73,8 +93,7 @@ public sealed class ProjectAccessService(AppDbContext db)
             .Include(issue => issue.Assignee)
             .Include(issue => issue.Reporter)
             .Include(issue => issue.Comments).ThenInclude(comment => comment.Author)
-            .Include(issue => issue.Attachments).ThenInclude(attachment => attachment.Uploader)
-            .FirstOrDefaultAsync(issue => issue.Id == issueId, cancellationToken);
+            .Include(issue => issue.Attachments).ThenInclude(attachment => attachment.Uploader);
 
     public async Task EnsureMemberAsync(int projectId, int userId, CancellationToken cancellationToken)
     {
