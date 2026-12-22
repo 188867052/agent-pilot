@@ -11,7 +11,8 @@ import { stripAttachmentTokens, withAttachmentTokens } from "../lib/rich-text";
 
 interface RichTextEditorProps {
   value: string;
-  issueId: number;
+  /** 新建问题时尚无 issueId，图片粘贴上传不可用，但文本富格式可用。 */
+  issueId?: number | null;
   onChange: (html: string) => void;
   onAttachmentUploaded?: () => void;
   /** 暴露给附件区，用于把已有图片插入描述。 */
@@ -124,6 +125,10 @@ export function RichTextEditor({
   const uploadImage = async (file: File) => {
     if (!file.type.startsWith("image/")) return;
     if (!editor) return;
+    if (issueId == null) {
+      setError("请先创建问题，再粘贴图片上传为附件");
+      return;
+    }
     setUploading(true);
     setError("");
     try {
