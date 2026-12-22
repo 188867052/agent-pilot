@@ -40,6 +40,8 @@ export default function DashboardPage() {
     .filter((item) => item.category === "Done" || item.category === "Closed")
     .map((item) => item.columnId)
     .join(",");
+  // 总问题：显式带全部状态列，既覆盖所有状态，也避免列表页恢复上次的筛选偏好。
+  const allColumnIds = dashboard.byStatus.map((item) => item.columnId).join(",");
 
   return (
     <div className="dashboard-page">
@@ -56,7 +58,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="kpi-grid">
-        <Link className="kpi-card" to={listHref(projectKey)} title="查看全部问题">
+        <Link className="kpi-card" to={listHref(projectKey, { columnIds: allColumnIds })} title="查看全部问题">
           <span className="muted">总问题</span>
           <strong>{dashboard.totalIssues}</strong>
         </Link>

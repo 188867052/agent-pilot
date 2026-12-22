@@ -6,7 +6,7 @@ const source = readFileSync(resolve(process.cwd(), "src/pages/DashboardPage.tsx"
 
 describe("JIRA-36 Dashboard 数字与图表快捷链接", () => {
   it("四个 KPI 卡片都是列表页链接，并带对应筛选参数", () => {
-    expect(source).toContain('<Link className="kpi-card" to={listHref(projectKey)}'); // 总问题
+    expect(source).toContain("listHref(projectKey, { columnIds: allColumnIds })"); // 总问题=全部状态列
     expect(source).toContain("listHref(projectKey, { columnIds: openColumnIds })"); // 未完成
     expect(source).toContain("listHref(projectKey, { columnIds: doneColumnIds })"); // 已完成
     expect(source).toContain("listHref(projectKey, { unassigned: 1 })"); // 未分配
