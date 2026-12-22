@@ -21,7 +21,6 @@ import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../li
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import IssueCreateDialog from "../components/issue-create-dialog";
-import { LinkifiedText } from "../components/linkified-text";
 import { RichText } from "../components/rich-text";
 import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
@@ -30,6 +29,7 @@ import { issueDetailPath } from "../hooks/use-open-issue";
 
 interface CommentComposerProps {
   value: string;
+  issueId: number;
   pending: boolean;
   position: "top" | "bottom";
   onChange: (value: string) => void;
@@ -38,18 +38,22 @@ interface CommentComposerProps {
 }
 
 /** 评论输入区在页签上方和下方各显示一份，共享同一份草稿。 */
-function CommentComposer({ value, pending, position, onChange, onSubmit, onNewRequirement }: CommentComposerProps) {
+function CommentComposer({ value, issueId, pending, position, onChange, onSubmit, onNewRequirement }: CommentComposerProps) {
   return (
     <div className={`comment-form comment-form-${position}`}>
-      <textarea
-        rows={3}
-        value={value}
-        placeholder="写下你的评论，Ctrl + Enter 发送"
-        onChange={(event) => onChange(event.target.value)}
+      <div
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) onSubmit();
         }}
-      />
+      >
+        <RichTextEditor
+          value={value}
+          issueId={issueId}
+          onChange={onChange}
+          placeholder="写下你的评论，支持粘贴图片、代码块与链接"
+          ariaLabel="评论编辑器"
+        />
+      </div>
       <div className="comment-form-actions">
         <button type="button" className="button ghost small" onClick={onNewRequirement}>
           + 需求
@@ -475,6 +479,7 @@ export default function IssuePage() {
                 {canWrite ? (
                   <CommentComposer
                     value={commentBody}
+                    issueId={issueId}
                     pending={addComment.isPending}
                     position="top"
                     onChange={setCommentBody}
@@ -554,7 +559,7 @@ export default function IssuePage() {
                           </div>
                         ) : (
                           <>
-                            <p><LinkifiedText text={comment.body} /></p>
+                            <RichText value={comment.body} />
                             {comment.updatedAtUtc ? <span className="muted comment-edited">已编辑</span> : null}
                           </>
                         )}
@@ -566,6 +571,7 @@ export default function IssuePage() {
                 {canWrite ? (
                   <CommentComposer
                     value={commentBody}
+                    issueId={issueId}
                     pending={addComment.isPending}
                     position="bottom"
                     onChange={setCommentBody}

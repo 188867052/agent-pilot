@@ -421,9 +421,10 @@ describe("IssuePage 评论操作区", () => {
     expect(screen.getAllByRole("button", { name: "发布评论" })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "+ 需求" })).toHaveLength(2);
 
-    const boxes = screen.getAllByPlaceholderText("写下你的评论，Ctrl + Enter 发送") as HTMLTextAreaElement[];
-    fireEvent.change(boxes[0], { target: { value: "共享草稿" } });
-    expect(boxes[1].value).toBe("共享草稿");
+    // 两个位置都是支持粘贴图片/代码块/链接的富文本编辑器。
+    expect(screen.getAllByLabelText("评论编辑器")).toHaveLength(2);
+    expect(screen.getAllByTitle("代码块")).toHaveLength(2);
+    expect(screen.getAllByTitle("上传图片")).toHaveLength(2);
   });
 
   it("点击 + 需求打开新建问题弹窗", async () => {
