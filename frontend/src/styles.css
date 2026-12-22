@@ -2644,20 +2644,21 @@ a.assignee-name:hover {
 }
 
 .attachment-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 8px;
 }
 
 .attachment-list li {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
   border-radius: var(--radius-sm);
   background: var(--surface-sunken);
-  font-size: 13px;
+  font-size: 12px;
+  min-width: 0;
 }
 
 .upload-button {
@@ -2828,13 +2829,13 @@ a.assignee-name:hover {
 }
 
 .attachment-item {
-  align-items: flex-start !important;
+  align-items: stretch !important;
 }
 
 .attachment-thumb {
-  flex: 0 0 auto;
-  width: 56px;
-  height: 56px;
+  display: block;
+  width: 100%;
+  height: 72px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -2854,6 +2855,13 @@ a.assignee-name:hover {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+.attachment-meta .link-button,
+.attachment-meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------------- 响应式 ---------------- */

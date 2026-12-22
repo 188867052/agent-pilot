@@ -142,7 +142,6 @@ export default function IssuePage() {
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentDto | null>(null);
-  const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
   const commentFormRef = useRef<HTMLDivElement>(null);
   const scrollToComments = () => {
     commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -431,7 +430,6 @@ export default function IssuePage() {
                       issueId={issueId}
                       onChange={(html) => update("description", html)}
                       onAttachmentUploaded={refreshIssue}
-                      onReady={(api) => { insertAttachmentRef.current = api.insertAttachment; }}
                     />
                     <button type="button" className="button ghost small" onClick={() => setEditingDescription(false)}>
                       完成编辑
@@ -476,15 +474,6 @@ export default function IssuePage() {
                             {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
                             {formatRelative(attachment.createdAtUtc)}
                           </span>
-                          {isImage && canWrite ? (
-                            <button
-                              type="button"
-                              className="link-button"
-                              onClick={() => insertAttachmentRef.current?.(attachment)}
-                            >
-                              插入描述
-                            </button>
-                          ) : null}
                           {attachment.uploader.id === user?.id || isAdmin ? (
                             <button
                               type="button"
