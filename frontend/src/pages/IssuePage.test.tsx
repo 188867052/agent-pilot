@@ -250,7 +250,7 @@ describe("IssuePage 复制标题按钮", () => {
     }));
   });
 
-  it("标题旁只显示图标按钮，点击后复制完整标题", async () => {
+  it("标题旁只显示图标按钮，点击后复制带 KEY-NUMBER 前缀的完整标题", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     renderIssue();
@@ -259,8 +259,16 @@ describe("IssuePage 复制标题按钮", () => {
     expect(button.textContent).toBe("");
     expect(button.querySelector("svg")).not.toBeNull();
     fireEvent.click(button);
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("每日备份脚本失败告警"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("WORKSPACE-38 每日备份脚本失败告警"));
     expect(await screen.findByText("已复制")).toBeInTheDocument();
+  });
+
+  it("详情页标题框只显示纯标题，不显示可编辑的 KEY-NUMBER 前缀", async () => {
+    renderIssue();
+    const input = (await screen.findByDisplayValue("每日备份脚本失败告警")) as HTMLInputElement;
+    expect(input.value.startsWith("WORKSPACE-38")).toBe(false);
+    // KEY-NUMBER 前缀仍由独立 key 元素默认展示。
+    expect(screen.getAllByText("WORKSPACE-38").length).toBeGreaterThan(0);
   });
 });
 

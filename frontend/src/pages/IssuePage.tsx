@@ -12,6 +12,7 @@ import {
 } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { parseIssueKey } from "../lib/issue-key";
+import { fullTitle, stripTitlePrefix } from "../lib/issue-title";
 import { copyText } from "../lib/clipboard";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
@@ -39,7 +40,8 @@ interface FormState {
 
 function toFormState(issue: IssueDetail): FormState {
   return {
-    title: issue.title,
+    // 数据层只存纯标题；防御性去掉可能残留的 KEY-NUMBER 前缀，编辑框只显示可编辑部分。
+    title: stripTitlePrefix(issue.title, issue.key),
     description: issue.description ?? "",
     type: issue.type,
     priority: issue.priority,
@@ -96,8 +98,9 @@ export default function IssuePage() {
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
 
   const handleCopyTitle = async () => {
-    if (!form?.title) return;
-    const ok = await copyText(form.title);
+    if (!form?.title || !issue) return;
+    // 复制带上 KEY-NUMBER 前缀的完整标题。
+    const ok = await copyText(fullTitle(form.title, issue.key));
     if (ok) {
       setCopiedTitle(true);
       window.setTimeout(() => setCopiedTitle(false), 1600);
@@ -108,7 +111,7 @@ export default function IssuePage() {
   const handleTitleBlur = () => {
     if (!canWrite || !form || !issue || saveIssue.isPending) return;
     const nextTitle = form.title.trim();
-    if (!nextTitle || nextTitle === issue.title.trim()) return;
+    if (!nextTitle || nextTitle === stripTitlePrefix(issue.title.trim(), issue.key)) return;
     saveIssue.mutate(
       { ...form, title: nextTitle },
       {
