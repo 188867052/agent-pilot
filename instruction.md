@@ -10,6 +10,8 @@
 
 - **分支名必须使用对应的 Jira issue id**，格式为 `JIRA-<编号>`（例如 `JIRA-14`、`JIRA-16`），不要用 `feature/xxx` 之类的描述性名称。同一个 issue 需要多个分支时，可在 id 后加简短后缀（如 `JIRA-16-doc`）。
 
+- **commit title 必须带 Jira 编号**，统一格式：`<type>: JIRA-<编号> <简短描述>`（例如 `fix: JIRA-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应的 `JIRA` 看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在 `JIRA` 看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
+
 - 仓库：`https://github.com/188867052/jira`（私有；匿名 GitHub API 返回 404，需带 token）
 - 认证：本机 git credential manager 已配置，`git push` 可直接用；调 GitHub API 取 token：
 
@@ -25,7 +27,7 @@ git checkout main && git pull origin main
 
 # 2) 建分支并提交
 git checkout -b JIRA-<编号>
-git add -A && git commit -m "feat: 改动说明"
+git add -A && git commit -m "feat: JIRA-<编号> 改动说明"
 
 # 3) push 分支
 git push -u origin JIRA-<编号>
@@ -33,13 +35,13 @@ git push -u origin JIRA-<编号>
 # 4) 创建 PR
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   -H "Content-Type: application/json" \
-  -d '{"title":"改动说明","head":"JIRA-<编号>","base":"main","body":"变更内容/验证结果"}' \
+  -d '{"title":"feat: JIRA-<编号> 改动说明","head":"JIRA-<编号>","base":"main","body":"变更内容/验证结果"}' \
   https://api.github.com/repos/188867052/jira/pulls
 
 # 5) squash merge（<PR号> 为上一步返回的 number）
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   -H "Content-Type: application/json" \
-  -d '{"commit_title":"改动说明 (#<PR号>)","merge_method":"squash"}' \
+  -d '{"commit_title":"feat: JIRA-<编号> 改动说明 (#<PR号>)","merge_method":"squash"}' \
   https://api.github.com/repos/188867052/jira/pulls/<PR号>/merge
 
 # 6) 本地同步并清理分支
