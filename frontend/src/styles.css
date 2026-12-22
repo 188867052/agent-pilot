@@ -1205,6 +1205,34 @@ textarea {
   text-align: center;
 }
 
+/* 看板列内分页：固定每页条数，只有页码按钮，没有每页条数下拉框。 */
+.board-pagination {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 8px 9px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.board-pagination-info {
+  text-align: center;
+}
+
+.board-pagination-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.board-pagination .button.small {
+  min-width: 26px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
 .issue-card {
   display: flex;
   flex-direction: column;
