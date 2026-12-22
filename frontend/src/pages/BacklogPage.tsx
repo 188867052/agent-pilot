@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
@@ -12,6 +12,7 @@ import type { IssueSummary, SprintDto } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+import MultiSelect from "../components/multi-select";
 
 const BACKLOG_PAGE_SIZE = 10;
 
@@ -49,11 +50,23 @@ function BacklogPagination({ result, onPage }: { result: PagedResult<IssueSummar
 
 export default function BacklogPage() {
   const { projectKey = "" } = useParams();
+  const navigate = useNavigate();
   const openIssue = useOpenIssue();
   const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
   const { data: backlog, isLoading, error } = useBacklog(projectKey);
   const confirm = useConfirm();
+
+  // 快捷搜索：按标题/编号关键字 + 多选类型，提交后跳转到问题列表并带上 URL 参数。
+  const [quickSearch, setQuickSearch] = useState("");
+  const [quickTypes, setQuickTypes] = useState<string[]>([]);
+  const runQuickSearch = () => {
+    const params = new URLSearchParams();
+    if (quickSearch.trim()) params.set("search", quickSearch.trim());
+    if (quickTypes.length) params.set("types", quickTypes.join(","));
+    const query = params.toString();
+    navigate(`/p/${projectKey}/list${query ? `?${query}` : ""}`);
+  };
 
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropZone, setDropZone] = useState<string | null>(null);
@@ -200,11 +213,6 @@ export default function BacklogPage() {
           <p className="muted">把问题拖进迭代，开始迭代后在看板里推进。</p>
         </div>
         <div className="heading-actions">
-          <nav className="quick-links" aria-label="快捷链接">
-            <Link className="button ghost small" to={`/p/${projectKey}/board`}>看板</Link>
-            <Link className="button ghost small" to={`/p/${projectKey}/list`}>问题列表</Link>
-            <Link className="button ghost small" to={`/p/${projectKey}/dashboard`}>报表</Link>
-          </nav>
           {canWrite ? (
             <button type="button" className="button primary" onClick={() => setCreatingSprint((value) => !value)}>
               {creatingSprint ? "取消" : "新建迭代"}
@@ -247,6 +255,24 @@ export default function BacklogPage() {
           </div>
         </form>
       ) : null}
+
+      <section className="panel quick-search-bar" aria-label="快捷搜索">
+        <span className="quick-search-label muted">快捷搜索</span>
+        <input
+          className="filter-search"
+          placeholder="搜索标题或编号，回车打开列表…"
+          value={quickSearch}
+          onChange={(event) => setQuickSearch(event.target.value)}
+          onKeyDown={(event) => { if (event.key === "Enter") runQuickSearch(); }}
+        />
+        <MultiSelect
+          label="类型"
+          options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
+          selected={quickTypes}
+          onChange={setQuickTypes}
+        />
+        <button type="button" className="button primary small" onClick={runQuickSearch}>搜索</button>
+      </section>
 
       <section className="panel backlog-filters" aria-label="字段筛选与排序">
         <input

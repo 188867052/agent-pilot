@@ -83,10 +83,12 @@ describe("BacklogPage 分页", () => {
     expect(screen.getByText("Backlog 问题 1")).toBeInTheDocument();
   });
 
-  it("提供看板、列表与报表的快捷入口", async () => {
+  it("不再提供快捷链接，改为快捷搜索", async () => {
     renderBacklog();
-    expect(await screen.findByRole("link", { name: "看板" })).toHaveAttribute("href", "/p/JIRA/board");
-    expect(screen.getByRole("link", { name: "问题列表" })).toHaveAttribute("href", "/p/JIRA/list");
-    expect(screen.getByRole("link", { name: "报表" })).toHaveAttribute("href", "/p/JIRA/dashboard");
+    await screen.findByText("Backlog 问题 1");
+    expect(screen.queryByRole("link", { name: "看板" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "问题列表" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "报表" })).toBeNull();
+    expect(document.querySelector(".quick-search-bar")).not.toBeNull();
   });
 });
