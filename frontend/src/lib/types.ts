@@ -90,6 +90,24 @@ export interface AttachmentDto {
   createdAtUtc: string;
 }
 
+export interface IssueHistoryDto {
+  id: number;
+  field: string;
+  fieldLabel: string;
+  oldValue: string | null;
+  newValue: string | null;
+  actor: UserDto;
+  createdAtUtc: string;
+}
+
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface IssueDetail {
   id: number;
   key: string;

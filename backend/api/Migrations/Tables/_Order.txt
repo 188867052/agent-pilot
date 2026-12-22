@@ -9,3 +9,4 @@ Sprints.sql
 Issues.sql
 Comments.sql
 Attachments.sql
+IssueHistories.sql

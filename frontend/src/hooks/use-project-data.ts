@@ -6,8 +6,10 @@ import type {
   Dashboard,
   IssueDetail,
   IssueFilters,
+  IssueHistoryDto,
   IssueSummary,
   MemberDto,
+  PagedResult,
   ProjectDetail,
   ProjectSummary,
   SprintDto,
@@ -94,6 +96,18 @@ export function useIssueByKey(issueKey: string | null) {
     queryKey: ["issue", "key", issueKey],
     queryFn: () => apiRequest<IssueDetail>(`/issues/key/${encodeURIComponent(issueKey!)}`),
     enabled: Boolean(issueKey)
+  });
+}
+
+/** 分页查询 issue 的字段变更历史；只在「变更历史」页签激活时启用。 */
+export function useIssueHistory(issueId: number | null, page: number, pageSize: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["issue", issueId, "history", page, pageSize],
+    queryFn: () =>
+      apiRequest<PagedResult<IssueHistoryDto>>(
+        `/issues/${issueId}/history?page=${page}&pageSize=${pageSize}`
+      ),
+    enabled: enabled && issueId != null
   });
 }
 

@@ -302,3 +302,69 @@ describe("IssuePage 自动执行开关", () => {
     });
   });
 });
+
+const historyRows = [
+  {
+    id: 1, field: "priority", fieldLabel: "优先级", oldValue: "Medium", newValue: "High",
+    actor: commentAuthor, createdAtUtc: "2026-12-22T10:00:00Z"
+  },
+  {
+    id: 2, field: "columnId", fieldLabel: "状态", oldValue: "To Do", newValue: "In Progress",
+    actor: commentAuthor, createdAtUtc: "2026-12-22T09:00:00Z"
+  }
+];
+
+describe("IssuePage 评论与变更历史双页签", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/issues/25/history")) {
+        const page = Number(new URL(url, "http://localhost").searchParams.get("page") ?? "1");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: page === 1 ? historyRows : [],
+            page: 1,
+            pageSize: 20,
+            total: 2,
+            totalPages: 1
+          })
+        };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detailWithComments };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("默认显示评论页签，切换到变更历史后请求历史接口并渲染字段变更", async () => {
+    renderIssue();
+    await screen.findByText("第二条评论（较新）");
+    expect(screen.getByRole("tab", { name: /评论/ })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "变更历史" }));
+    expect(await screen.findByText("修改了 优先级")).toBeInTheDocument();
+    expect(screen.getByText("修改了 状态")).toBeInTheDocument();
+    expect(screen.getByText("Medium")).toBeInTheDocument();
+    const changes = Array.from(document.querySelectorAll(".history-change")).map((node) => node.textContent);
+    expect(changes.some((text) => text?.includes("In Progress"))).toBe(true);
+    const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes("/issues/25/history?page=1"))).toBe(true);
+  });
+
+  it("切换回评论页签后仍显示评论内容", async () => {
+    renderIssue();
+    await screen.findByText("第二条评论（较新）");
+    fireEvent.click(screen.getByRole("tab", { name: "变更历史" }));
+    await screen.findByText("修改了 优先级");
+    fireEvent.click(screen.getByRole("tab", { name: /评论/ }));
+    expect(screen.getByText("第一条评论（较早）")).toBeInTheDocument();
+  });
+});

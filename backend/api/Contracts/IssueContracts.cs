@@ -89,3 +89,21 @@ public sealed record AttachmentDto(
     long SizeBytes,
     UserDto Uploader,
     DateTime CreatedAtUtc);
+
+/// <summary>字段变更历史条目。</summary>
+public sealed record IssueHistoryDto(
+    int Id,
+    string Field,
+    string FieldLabel,
+    string? OldValue,
+    string? NewValue,
+    UserDto Actor,
+    DateTime CreatedAtUtc);
+
+/// <summary>服务端分页结果，供评论 / 变更历史等列表使用。</summary>
+public sealed record PagedResult<T>(
+    IReadOnlyList<T> Items,
+    int Page,
+    int PageSize,
+    int Total,
+    int TotalPages);

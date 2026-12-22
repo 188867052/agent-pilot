@@ -2234,6 +2234,102 @@ tbody tr:last-child td {
   margin-top: 6px;
 }
 
+/* ---------------- 详情页：评论 / 变更历史双页签 ---------------- */
+.activity-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.activity-tab {
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.activity-tab:hover {
+  color: var(--text-soft);
+}
+
+.activity-tab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.activity-panel {
+  min-height: 60px;
+}
+
+.activity-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 13px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.history-item {
+  display: flex;
+  gap: 10px;
+}
+
+.history-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-body header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.history-change {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.history-old,
+.history-new {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.history-arrow {
+  color: var(--muted);
+}
+
 
 .comment-form {
   display: flex;

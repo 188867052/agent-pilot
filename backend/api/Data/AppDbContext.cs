@@ -17,6 +17,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Issue> Issues => Set<Issue>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -116,6 +117,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasOne(x => x.Issue).WithMany(x => x.Attachments).HasForeignKey(x => x.IssueId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Uploader).WithMany().HasForeignKey(x => x.UploaderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<IssueHistory>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Field).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FieldLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.OldValue).HasMaxLength(8000);
+            entity.Property(x => x.NewValue).HasMaxLength(8000);
+            entity.HasIndex(x => new { x.IssueId, x.Id });
+            entity.HasOne(x => x.Issue).WithMany(x => x.Histories).HasForeignKey(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }
