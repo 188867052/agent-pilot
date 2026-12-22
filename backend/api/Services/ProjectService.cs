@@ -11,9 +11,9 @@ namespace JiraLite.Api.Services;
 public sealed partial class ProjectService(AppDbContext db, ProjectAccessService access, IMapper mapper)
 {
     private static readonly ColumnCategory[] DefaultColumnCategories =
-        [ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.Done];
+        [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.Done, ColumnCategory.Closed];
 
-    private static readonly string[] DefaultColumnNames = ["To Do", "In Progress", "Done"];
+    private static readonly string[] DefaultColumnNames = ["Draft", "To Do", "In Progress", "Verify", "Close"];
 
     [GeneratedRegex("^[A-Z][A-Z0-9]{0,9}$")]
     private static partial Regex ProjectKeyPattern();
@@ -37,7 +37,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                         member.Project.Lead.DisplayName,
                         member.Project.Lead.AvatarColor),
                 IssueCount = member.Project.Issues.Count,
-                OpenIssueCount = member.Project.Issues.Count(issue => issue.Column!.Category != ColumnCategory.Done),
+                OpenIssueCount = member.Project.Issues.Count(issue => !issue.Column!.Category.IsDone()),
                 MemberCount = member.Project.Members.Count,
                 member.Role
             })

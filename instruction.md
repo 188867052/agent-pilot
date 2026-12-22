@@ -54,6 +54,18 @@ git branch -d feature/<简短描述> && git push origin --delete feature/<简短
 - `autoExecute = true`：改完代码走完整流程——建分支 → PR → squash merge → 部署 → 按 0.2 三行格式补 comment。
 - `autoExecute = false`：只建分支 + PR 把代码留在分支上，**不要 merge、不要部署**；comment 注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」。
 
+**issue 工作流状态（看板列）与 agent 的职责边界**：
+
+工作流共 5 个状态，顺序为 `Draft`（草稿）→ `To Do`（待办）→ `In Progress`（进行中）→ `Verify`（待验收）→ `Close`（关闭）。
+
+- `Draft` 草稿：需求刚记录，尚未开始。
+- `To Do` 待办：已排期，等待处理。
+- `In Progress` 进行中：agent 正在开发。
+- `Verify` 待验收：agent 已 build 完成并部署，等待人工测试验收。
+- `Close` 关闭：验收通过，问题彻底完成、可关闭。
+- agent 完成代码并部署后，把 issue 状态推进到 `Verify`（待验收），**不要自己改成 `Close`**；`Close` 只能由人工验收通过后关闭。
+- `Verify` 与 `Close` 在统计上都算「完成」（计入完成数/完成点数/迭代完成判定），但 `OpenIssueCount` 会把两者都排除。
+
 ### 0.2 每次改动必须同步到 Jira（Track）
 
 **每次有新的改动（代码、配置、部署、文档、界面等任何变更），都必须在 Jira 项目 `JIRA`（或相关项目）的看板中记录，便于 track。**

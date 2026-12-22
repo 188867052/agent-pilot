@@ -27,9 +27,11 @@ type Tint = { fill: string; color: string };
 
 /** 状态按类别着色，对应页面上的 status-chip。 */
 const STATUS_TINT: Record<ColumnCategory, Tint> = {
+  Draft: { fill: "FFF1F5F9", color: "FF94A3B8" },
   Todo: { fill: "FFF1F5F9", color: "FF475569" },
   InProgress: { fill: "FFDBEAFE", color: "FF1D4ED8" },
-  Done: { fill: "FFDCFCE7", color: "FF15803D" }
+  Done: { fill: "FFFEF3C7", color: "FFB45309" },
+  Closed: { fill: "FFDCFCE7", color: "FF15803D" }
 };
 
 /** 优先级着色，对应页面上的 priority-badge。 */

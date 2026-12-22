@@ -1,6 +1,6 @@
 export type IssueType = "Task" | "Bug" | "Story" | "Epic" | "SubTask";
 export type IssuePriority = "Lowest" | "Low" | "Medium" | "High" | "Highest";
-export type ColumnCategory = "Todo" | "InProgress" | "Done";
+export type ColumnCategory = "Draft" | "Todo" | "InProgress" | "Done" | "Closed";
 export type SprintState = "Future" | "Active" | "Completed";
 export type ProjectRole = "Viewer" | "Member" | "Admin";
 
