@@ -39,7 +39,7 @@ export const CATEGORY_LABEL: Record<ColumnCategory, string> = {
   Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
-  Done: "待验收",
+  Done: "已完成",
   Closed: "已关闭"
 };
 

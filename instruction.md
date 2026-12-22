@@ -56,15 +56,21 @@ git branch -d feature/<简短描述> && git push origin --delete feature/<简短
 
 **issue 工作流状态（看板列）与 agent 的职责边界**：
 
-工作流共 5 个状态，顺序为 `Draft`（草稿）→ `To Do`（待办）→ `In Progress`（进行中）→ `Verify`（待验收）→ `Close`（关闭）。
+工作流共 5 个状态，顺序为 `Draft`（草稿）→ `To Do`（待办）→ `In Progress`（进行中）→ `Done`（已完成）→ `Close`（关闭）。
 
 - `Draft` 草稿：需求刚记录，尚未开始。
 - `To Do` 待办：已排期，等待处理。
 - `In Progress` 进行中：agent 正在开发。
-- `Verify` 待验收：agent 已 build 完成并部署，等待人工测试验收。
+- `Done` 已完成：agent 已 build 完成并部署。
 - `Close` 关闭：验收通过，问题彻底完成、可关闭。
-- agent 完成代码并部署后，把 issue 状态推进到 `Verify`（待验收），**不要自己改成 `Close`**；`Close` 只能由人工验收通过后关闭。
-- `Verify` 与 `Close` 在统计上都算「完成」（计入完成数/完成点数/迭代完成判定），但 `OpenIssueCount` 会把两者都排除。
+
+**agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
+
+- **一开始处理这个 issue（动手改代码）就立刻把状态改成 `In Progress`（进行中）**。
+- **部署完成、health ok 后把状态改成 `Done`（已完成）**，并按 0.2 三行格式补 comment。
+- **不要自己改成 `Close`**；`Close` 只能由人工验收通过后关闭。
+- 更新状态用 `PUT /api/issues/<IssueId>`，body 里带 `columnId`（对应目标列的 id，从 `GET /api/projects/<KEY>` 的 `columns` 取）以及其它必填字段的完整快照，避免覆盖丢失其它字段。
+- `Done` 与 `Close` 在统计上都算「完成」（计入完成数/完成点数/迭代完成判定），但 `OpenIssueCount` 会把两者都排除。
 
 ### 0.2 每次改动必须同步到 Jira（Track）
 

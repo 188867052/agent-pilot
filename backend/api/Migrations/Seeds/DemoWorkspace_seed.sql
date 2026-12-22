@@ -58,12 +58,12 @@ INSERT INTO _seed_columns VALUES
     ('DEMO', 'To Do', 'Todo', 1, NULL),
     ('DEMO', 'In Progress', 'InProgress', 2, 3),
     ('DEMO', 'In Review', 'InProgress', 3, 3),
-    ('DEMO', 'Verify', 'Done', 4, NULL),
+    ('DEMO', 'Done', 'Done', 4, NULL),
     ('DEMO', 'Close', 'Closed', 5, NULL),
     ('OPS', 'Draft', 'Draft', 0, NULL),
     ('OPS', 'To Do', 'Todo', 1, NULL),
     ('OPS', 'In Progress', 'InProgress', 2, 2),
-    ('OPS', 'Verify', 'Done', 3, NULL),
+    ('OPS', 'Done', 'Done', 3, NULL),
     ('OPS', 'Close', 'Closed', 4, NULL);
 
 INSERT INTO [BoardColumns] ([ProjectId], [Name], [Category], [SortOrder], [WipLimit])
@@ -123,10 +123,10 @@ CREATE TEMP TABLE _seed_issues (
     DueInDays INTEGER);
 
 INSERT INTO _seed_issues VALUES
-    ('DEMO', 1, '支持邮箱密码登录并签发 JWT', '登录成功后签发 8 小时有效的 token，前端存 localStorage。', 'Task', 'High', 'Verify', 'Sprint 1 · 基础框架', 'admin@jira.local', 'maya@jira.local', 3, 26, 20, 1024, NULL),
-    ('DEMO', 2, '搭建项目 / 成员数据模型', '项目含标识、名称、负责人；成员分 Admin、Member、Viewer 三档。', 'Story', 'Medium', 'Verify', 'Sprint 1 · 基础框架', 'maya@jira.local', 'admin@jira.local', 5, 24, 19, 2048, NULL),
-    ('DEMO', 3, '把看板列定义为状态', '列即状态，用户可增删列来自定义工作流。', 'Story', 'High', 'Verify', 'Sprint 1 · 基础框架', 'admin@jira.local', 'leo@jira.local', 2, 22, 18, 3072, NULL),
-    ('DEMO', 4, '登录页回车提交与错误提示', '邮箱格式错误或密码错误时给出明确提示。', 'Bug', 'Medium', 'Verify', 'Sprint 1 · 基础框架', 'sofia@jira.local', 'sofia@jira.local', 1, 21, 17, 4096, NULL),
+    ('DEMO', 1, '支持邮箱密码登录并签发 JWT', '登录成功后签发 8 小时有效的 token，前端存 localStorage。', 'Task', 'High', 'Done', 'Sprint 1 · 基础框架', 'admin@jira.local', 'maya@jira.local', 3, 26, 20, 1024, NULL),
+    ('DEMO', 2, '搭建项目 / 成员数据模型', '项目含标识、名称、负责人；成员分 Admin、Member、Viewer 三档。', 'Story', 'Medium', 'Done', 'Sprint 1 · 基础框架', 'maya@jira.local', 'admin@jira.local', 5, 24, 19, 2048, NULL),
+    ('DEMO', 3, '把看板列定义为状态', '列即状态，用户可增删列来自定义工作流。', 'Story', 'High', 'Done', 'Sprint 1 · 基础框架', 'admin@jira.local', 'leo@jira.local', 2, 22, 18, 3072, NULL),
+    ('DEMO', 4, '登录页回车提交与错误提示', '邮箱格式错误或密码错误时给出明确提示。', 'Bug', 'Medium', 'Done', 'Sprint 1 · 基础框架', 'sofia@jira.local', 'sofia@jira.local', 1, 21, 17, 4096, NULL),
     ('DEMO', 5, '看板支持拖拽修改状态', '卡片可以拖到任意列，落点决定列内顺序。', 'Story', 'Highest', 'In Progress', 'Sprint 2 · 看板体验', 'leo@jira.local', 'admin@jira.local', 5, 6, 1, 1024, 3),
     ('DEMO', 6, '拖拽后只写 Rank，避免整列重排', '取相邻两条 Rank 的中点，减少并发写冲突。', 'Task', 'High', 'In Progress', 'Sprint 2 · 看板体验', 'leo@jira.local', 'leo@jira.local', 3, 6, 1, 2048, 4),
     ('DEMO', 7, '问题编辑弹窗支持类型与优先级', '类型 Task、Bug、Story、Epic，优先级五档。', 'Story', 'Medium', 'In Progress', 'Sprint 2 · 看板体验', 'sofia@jira.local', 'maya@jira.local', 3, 5, 0, 3072, 2),
@@ -135,7 +135,7 @@ INSERT INTO _seed_issues VALUES
     ('DEMO', 10, '迭代规划支持拖入 / 拖出迭代', 'Backlog 与迭代列表之间可以互相拖拽。', 'Story', 'Highest', 'To Do', 'Sprint 2 · 看板体验', 'maya@jira.local', 'admin@jira.local', 5, 8, 3, 1024, 6),
     ('DEMO', 11, '结束迭代时未完成问题回到 Backlog', '已完成的保留在迭代里作为历史记录。', 'Task', 'High', 'To Do', 'Sprint 2 · 看板体验', 'admin@jira.local', 'maya@jira.local', 2, 8, 4, 2048, NULL),
     ('DEMO', 12, '评论显示相对时间', '刚刚、5 分钟前、昨天、具体日期。', 'Task', 'Low', 'To Do', 'Sprint 2 · 看板体验', 'sofia@jira.local', 'sofia@jira.local', 1, 7, 5, 3072, NULL),
-    ('DEMO', 13, '附件上传限制 10MB 并给出提示', '超过上限时前端先拦截，服务端再兜底校验。', 'Task', 'Medium', 'Verify', 'Sprint 2 · 看板体验', 'kai@jira.local', 'kai@jira.local', 1, 2, 1, 5120, NULL),
+    ('DEMO', 13, '附件上传限制 10MB 并给出提示', '超过上限时前端先拦截，服务端再兜底校验。', 'Task', 'Medium', 'Done', 'Sprint 2 · 看板体验', 'kai@jira.local', 'kai@jira.local', 1, 2, 1, 5120, NULL),
     ('DEMO', 14, '看板卡片显示故事点与评论数', '卡片信息过密会看不清标题，保持三行以内。', 'Task', 'Low', 'In Progress', 'Sprint 2 · 看板体验', 'kai@jira.local', 'leo@jira.local', 2, 1, 0, 4096, NULL),
     ('DEMO', 15, '仪表盘：按类型 / 优先级分布', '用条形图展示，鼠标悬停显示数量。', 'Story', 'High', 'To Do', 'Sprint 3 · 报表与打磨', 'maya@jira.local', 'maya@jira.local', 3, 9, 2, 4096, NULL),
     ('DEMO', 16, '仪表盘：最近 14 天新增趋势', '按天统计新建问题数，突出峰值。', 'Task', 'Medium', 'To Do', 'Sprint 3 · 报表与打磨', 'leo@jira.local', 'leo@jira.local', 2, 9, 3, 5120, NULL),
@@ -150,7 +150,7 @@ INSERT INTO _seed_issues VALUES
     ('OPS', 1, '每日备份脚本失败告警', '备份失败时发邮件并写入告警表。', 'Bug', 'Highest', 'In Progress', '运维迭代 1', 'kai@jira.local', 'maya@jira.local', 2, 5, 0, 1024, 2),
     ('OPS', 2, '日志磁盘占用超过 80% 自动清理', '保留最近 14 天，其余按大小滚动删除。', 'Task', 'High', 'In Progress', '运维迭代 1', 'maya@jira.local', 'maya@jira.local', 3, 4, 1, 2048, NULL),
     ('OPS', 3, '监控面板接入 SQLite WAL 指标', '展示 WAL 大小与 checkpoint 次数。', 'Task', 'Medium', 'To Do', NULL, NULL, 'kai@jira.local', 3, 9, 3, 1024, NULL),
-    ('OPS', 4, '发布脚本支持回滚到上一个版本', '保留最近两个版本的发布包。', 'Story', 'High', 'Verify', NULL, 'maya@jira.local', 'maya@jira.local', 5, 12, 8, 1024, NULL),
+    ('OPS', 4, '发布脚本支持回滚到上一个版本', '保留最近两个版本的发布包。', 'Story', 'High', 'Done', NULL, 'maya@jira.local', 'maya@jira.local', 5, 12, 8, 1024, NULL),
     ('OPS', 5, '整理本地开发环境说明', '一条命令启动 API 与前端。', 'Task', 'Low', 'To Do', NULL, NULL, 'admin@jira.local', 1, 10, 6, 2048, NULL);
 
 INSERT INTO [Issues] (
