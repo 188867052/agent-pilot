@@ -84,6 +84,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, comment.UpdatedAtUtc);
     }
 
+    /// <summary>删除评论：严格限定作者本人，管理员也不能删除他人的评论。</summary>
     public async Task DeleteAsync(int commentId, int userId, CancellationToken cancellationToken)
     {
         var comment = await db.Comments
@@ -91,7 +92,10 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
             ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
 
-        await EnsureAllowedAsync(comment.Issue!.ProjectId, comment.AuthorId, userId, cancellationToken);
+        if (comment.AuthorId != userId)
+            throw new DomainException("只能删除自己的评论。", StatusCodes.Status403Forbidden);
+
+        await access.EnsureMemberAsync(comment.Issue!.ProjectId, userId, cancellationToken);
 
         db.Comments.Remove(comment);
         await db.SaveChangesAsync(cancellationToken);

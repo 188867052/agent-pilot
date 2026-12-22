@@ -431,7 +431,7 @@ export default function IssuePage() {
                               编辑
                             </button>
                           ) : null}
-                          {comment.author.id === user?.id || isAdmin ? (
+                          {comment.author.id === user?.id ? (
                             <button
                               type="button"
                               className="link-button danger"
