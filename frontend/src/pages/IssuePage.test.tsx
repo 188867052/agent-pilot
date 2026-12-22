@@ -407,6 +407,20 @@ describe("IssuePage 评论操作区", () => {
     }));
   });
 
+  it("footer 的固定「发表评论」按钮滚动到评论框并聚焦编辑器", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+
+    const footerButton = Array.from(document.querySelectorAll(".issue-actions button"))
+      .find((button) => button.textContent === "发表评论");
+    expect(footerButton).toBeDefined();
+    fireEvent.click(footerButton!);
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(document.querySelector("[contenteditable='true']")).toHaveFocus();
+  });
+
   it("评论框只在列表下方一个、无顶部框与 +需求，发布按钮默认可见", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");

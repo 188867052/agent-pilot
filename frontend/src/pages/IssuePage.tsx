@@ -33,12 +33,13 @@ interface CommentComposerProps {
   pending: boolean;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  formRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 /** 评论输入区固定在评论列表下方，富文本框铺满评论区；发布按钮始终可见。 */
-function CommentComposer({ value, issueId, pending, onChange, onSubmit }: CommentComposerProps) {
+function CommentComposer({ value, issueId, pending, onChange, onSubmit, formRef }: CommentComposerProps) {
   return (
-    <div className="comment-form">
+    <div className="comment-form" ref={formRef}>
       <div
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) onSubmit();
@@ -140,6 +141,11 @@ export default function IssuePage() {
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
+  const commentFormRef = useRef<HTMLDivElement>(null);
+  const scrollToComments = () => {
+    commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    commentFormRef.current?.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
+  };
 
   const handleCopyTitle = async () => {
     if (!form?.title || !issue) return;
@@ -562,6 +568,7 @@ export default function IssuePage() {
                     pending={addComment.isPending}
                     onChange={setCommentBody}
                     onSubmit={() => addComment.mutate()}
+                    formRef={commentFormRef}
                   />
                 ) : null}
 
@@ -895,6 +902,11 @@ export default function IssuePage() {
           <footer className="issue-actions">
             {!canWrite ? <span className="muted">只读成员</span> : null}
             <div className="spacer" />
+            {canWrite ? (
+              <button type="button" className="button ghost" onClick={scrollToComments}>
+                发表评论
+              </button>
+            ) : null}
             <button type="button" className="button ghost" onClick={goBack}>
               返回
             </button>
