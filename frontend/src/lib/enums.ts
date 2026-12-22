@@ -36,9 +36,11 @@ export const PRIORITY_LABEL: Record<IssuePriority, string> = {
 };
 
 export const CATEGORY_LABEL: Record<ColumnCategory, string> = {
+  Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
-  Done: "已完成"
+  Done: "待验收",
+  Closed: "已关闭"
 };
 
 export const SPRINT_STATE_LABEL: Record<SprintState, string> = {

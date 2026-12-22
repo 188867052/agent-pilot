@@ -119,7 +119,7 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
             AutoExecute = request.AutoExecute ?? true,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
-            CompletedAtUtc = column.Category == ColumnCategory.Done ? now : null
+            CompletedAtUtc = column.Category.IsDone() ? now : null
         };
 
         db.Issues.Add(issue);
@@ -284,7 +284,7 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
 
     private static void ApplyCompletion(Issue issue, BoardColumn column, DateTime now)
     {
-        if (column.Category == ColumnCategory.Done)
+        if (column.Category.IsDone())
             issue.CompletedAtUtc ??= now;
         else
             issue.CompletedAtUtc = null;

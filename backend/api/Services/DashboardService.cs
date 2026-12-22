@@ -23,7 +23,7 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
                 issue.SprintId,
                 Points = issue.StoryPoints ?? 0,
                 issue.CreatedAtUtc,
-                Done = issue.Column!.Category == ColumnCategory.Done
+                Done = issue.Column!.Category.IsDone()
             })
             .ToListAsync(cancellationToken);
 

@@ -7,7 +7,7 @@ import { CATEGORY_LABEL } from "../lib/enums";
 import { useConfirm } from "../components/confirm-provider";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
 
-const CATEGORIES: ColumnCategory[] = ["Todo", "InProgress", "Done"];
+const CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "Done", "Closed"];
 
 export default function SettingsPage() {
   const { projectKey = "" } = useParams();

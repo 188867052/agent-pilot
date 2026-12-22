@@ -128,7 +128,7 @@ public sealed class WorkflowService(AppDbContext db, ProjectAccessService access
             throw new DomainException("项目至少需要保留一列。");
 
         var fallback = columns.First(item => item.Id != columnId);
-        var fallbackIsDone = fallback.Category == ColumnCategory.Done;
+        var fallbackIsDone = fallback.Category.IsDone();
 
         await db.Issues
             .Where(issue => issue.ColumnId == columnId)
@@ -142,7 +142,7 @@ public sealed class WorkflowService(AppDbContext db, ProjectAccessService access
 
     private async Task SyncCompletionAsync(int columnId, ColumnCategory category, CancellationToken cancellationToken)
     {
-        if (category == ColumnCategory.Done)
+        if (category.IsDone())
         {
             var now = DateTime.UtcNow;
             await db.Issues
