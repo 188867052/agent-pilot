@@ -1,0 +1,74 @@
+# Jira Lite 项目指令
+
+> **AI 助手必读**：修改仓库前先阅读本文。主流 AI 编码工具（Cursor / Claude Code / Codex / GitHub Copilot 等）会自动发现并加载仓库根目录指令文件。
+
+## 0. 最高优先级规则
+
+### 0.1 代码提交必须走 Pull Request（提交代码 → 建 PR → merge，禁止直接 push 到 main）
+
+**任何代码改动都不能直接提交到 `main`。必须走完整 PR 流程：建分支 → 提交 → push 分支 → 创建 PR → merge 到 main。**
+
+- 仓库：`https://github.com/188867052/jira`（私有；匿名 GitHub API 返回 404，需带 token）
+- 认证：本机 git credential manager 已配置，`git push` 可直接用；调 GitHub API 取 token：
+
+```bash
+TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill | grep '^password=' | cut -d= -f2-)
+```
+
+- 标准流程（`main` 为基线）：
+
+```bash
+# 1) 同步 main（若有本地未推提交先 git push origin main）
+git checkout main && git pull origin main
+
+# 2) 建分支并提交
+git checkout -b feature/<简短描述>
+git add -A && git commit -m "feat: 改动说明"
+
+# 3) push 分支
+git push -u origin feature/<简短描述>
+
+# 4) 创建 PR
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"改动说明","head":"feature/<简短描述>","base":"main","body":"变更内容/验证结果"}' \
+  https://api.github.com/repos/188867052/jira/pulls
+
+# 5) squash merge（<PR号> 为上一步返回的 number）
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+  -H "Content-Type: application/json" \
+  -d '{"commit_title":"改动说明 (#<PR号>)","merge_method":"squash"}' \
+  https://api.github.com/repos/188867052/jira/pulls/<PR号>/merge
+
+# 6) 本地同步并清理分支
+git checkout main && git pull origin main
+git branch -d feature/<简短描述> && git push origin --delete feature/<简短描述>
+```
+
+- 验证：PR 页面显示 `Merged`；本地 `git log` 能看到 merge commit；工作区干净。
+- 配套：merge 后给相关 Jira issue 补 comment，带 PR 链接与 merge commit 链接。
+
+### 0.2 每次改动必须同步到 Jira（Track）
+
+**每次有新的改动（代码、配置、部署、文档、界面等任何变更），都必须在 Jira 项目 `JIRA`（或相关项目）的看板中创建一条 issue 记录，便于 track。**
+
+- 看板地址：<http://122.51.32.81:8082>
+- 记录内容至少包含：变更时间、影响范围（文件/目录）、具体改动、验证结果、线上地址（如已部署）。
+- **description 只在创建时写一次**：作为本次变更的原始快照。创建后新增的验证结果、PR 链接、merge commit、部署结果、后续决策等，**必须追加 comment**，禁止反复覆盖 description。
+- 追加 comment（`IssueId` 用详情页 URL `/p/JIRA/issues/{id}` 里的数字）：
+
+```bash
+curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <token>" \
+  -d '{"body":"2026-12-21 验证补充：npm test passed；PR <url>；部署 health ok"}' \
+  http://122.51.32.81:8082/api/issues/<IssueId>/comments
+```
+
+- 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
+- 本仓库即 Jira Lite 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
+
+## 1. 项目概览
+
+自建轻量 Jira（Jira Lite）：看板、issue、comment、SSO 登录。后端 .NET 10 + SQLite，前端 React/Vite/TypeScript。
+
+- 本仓库路径：`D:\repos\jira`
+- 关联项目：`D:\repos\sso`（统一身份认证，端口 8083）、`D:\repos\quant`、`D:\repos\workspace`
