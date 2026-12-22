@@ -2450,6 +2450,24 @@ tbody tr:last-child td {
   margin-top: 14px;
 }
 
+.comment-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 上方评论框固定在可视区域，滚动长评论时仍可快速发布/新建需求。 */
+.comment-form-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-top: 0;
+  margin-bottom: 14px;
+  padding: 10px 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
 .attachment-list {
   display: flex;
   flex-direction: column;

@@ -206,22 +206,26 @@ describe("IssuePage 评论编辑", () => {
     }));
   });
 
+  // 描述区也有一个「编辑」按钮，这里只统计评论卡片内的编辑按钮。
+  const commentEditButtons = () =>
+    screen.getAllByRole("button", { name: "编辑" }).filter((button) => button.closest(".comment"));
+
   it("自己的评论显示编辑按钮，他人评论不显示", async () => {
     renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
     await screen.findByText("第二条评论（较新）");
-    expect(screen.getAllByRole("button", { name: "编辑" })).toHaveLength(2);
+    expect(commentEditButtons()).toHaveLength(2);
   });
 
   it("以其他用户身份查看时不显示编辑按钮", async () => {
     renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor, id: 999 });
     await screen.findByText("第二条评论（较新）");
-    expect(screen.queryByRole("button", { name: "编辑" })).toBeNull();
+    expect(commentEditButtons()).toHaveLength(0);
   });
 
   it("编辑自己的评论会提交 PUT 并展示已编辑", async () => {
     renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
     await screen.findByText("第二条评论（较新）");
-    fireEvent.click(screen.getAllByRole("button", { name: "编辑" })[0]);
+    fireEvent.click(commentEditButtons()[0]);
     fireEvent.change(screen.getByDisplayValue("第二条评论（较新）"), { target: { value: "已更新的评论" } });
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     const findPut = () => vi.mocked(fetch).mock.calls.find(
@@ -388,5 +392,44 @@ describe("IssuePage 评论与变更历史双页签", () => {
     await screen.findByText("修改了 优先级");
     fireEvent.click(screen.getByRole("tab", { name: /评论/ }));
     expect(screen.getByText("第一条评论（较早）")).toBeInTheDocument();
+  });
+});
+
+describe("IssuePage 评论操作区", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detail };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("描述编辑按钮文案为编辑，评论框上下各一个且草稿共享", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+
+    expect(screen.getByRole("button", { name: "编辑" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".comment-form-top")).toHaveLength(1);
+    expect(document.querySelectorAll(".comment-form-bottom")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "发布评论" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "+ 需求" })).toHaveLength(2);
+
+    const boxes = screen.getAllByPlaceholderText("写下你的评论，Ctrl + Enter 发送") as HTMLTextAreaElement[];
+    fireEvent.change(boxes[0], { target: { value: "共享草稿" } });
+    expect(boxes[1].value).toBe("共享草稿");
+  });
+
+  it("点击 + 需求打开新建问题弹窗", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.click(screen.getAllByRole("button", { name: "+ 需求" })[0]);
+    expect(await screen.findByText("新建问题")).toBeInTheDocument();
   });
 });
