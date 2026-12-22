@@ -1301,6 +1301,16 @@ textarea {
 }
 
 /* 多选下拉：摘要像普通筛选框，展开后是勾选列表。 */
+.filter-pagination-info {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pagination-actions .button.small {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
 .multi-select {
   position: relative;
   min-width: 120px;

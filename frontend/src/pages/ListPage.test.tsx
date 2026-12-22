@@ -122,3 +122,29 @@ describe("ListPage 多选筛选与偏好", () => {
     expect(screen.getByLabelText("缺陷")).toBeChecked();
   });
 });
+
+describe("ListPage 分页信息位置", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (String(url).includes("/projects/JIRA")) {
+        if (String(url).includes("/issues")) return { ok: true, status: 200, json: async () => issues };
+        return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("分页条数显示在状态筛选之后且不再占据底部分页栏", async () => {
+    renderList();
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    const info = document.querySelector(".filter-pagination-info");
+    expect(info).not.toBeNull();
+    expect(info!.textContent).toContain("第 1–2 条 / 共 2 条");
+    const statusSelect = document.querySelector(".multi-select");
+    expect(statusSelect!.compareDocumentPosition(info!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector(".pagination .pagination-info")).toBeNull();
+  });
+});
