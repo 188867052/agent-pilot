@@ -6,6 +6,7 @@ import { useAuth } from "../app-context";
 import { useIssueByKey, useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { parseIssueKey } from "../lib/issue-key";
+import { copyText } from "../lib/clipboard";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
@@ -73,7 +74,17 @@ export default function IssuePage() {
   const [notice, setNotice] = useState("");
   const [formError, setFormError] = useState("");
   const [commentBody, setCommentBody] = useState("");
+  const [copiedTitle, setCopiedTitle] = useState(false);
   const insertAttachmentRef = useRef<((attachment: AttachmentDto) => void) | null>(null);
+
+  const handleCopyTitle = async () => {
+    if (!form?.title) return;
+    const ok = await copyText(form.title);
+    if (ok) {
+      setCopiedTitle(true);
+      window.setTimeout(() => setCopiedTitle(false), 1600);
+    }
+  };
 
   const canWrite = project ? project.myRole !== "Viewer" : false;
   const isAdmin = project?.myRole === "Admin";
@@ -235,13 +246,24 @@ export default function IssuePage() {
               <span className="muted">{issue.projectName}</span>
             </div>
 
-            <input
-              className="issue-title"
-              aria-label="问题标题"
-              value={form.title}
-              readOnly={!canWrite}
-              onChange={(event) => update("title", event.target.value)}
-            />
+            <div className="issue-title-row">
+              <input
+                className="issue-title"
+                aria-label="问题标题"
+                value={form.title}
+                readOnly={!canWrite}
+                onChange={(event) => update("title", event.target.value)}
+              />
+              <button
+                type="button"
+                className="copy-title-button"
+                title="复制完整标题"
+                aria-label="复制标题"
+                onClick={handleCopyTitle}
+              >
+                {copiedTitle ? "已复制" : "复制标题"}
+              </button>
+            </div>
 
             <div className="issue-badges">
               <TypeBadge type={form.type} />
