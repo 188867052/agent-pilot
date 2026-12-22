@@ -19,6 +19,7 @@ function issue(overrides: Partial<IssueSummary> & { id: number }): IssueSummary 
     updatedAtUtc: "2026-12-20T00:00:00Z",
     dueDate: null,
     rank: overrides.id,
+    autoExecute: true,
     ...overrides
   };
 }

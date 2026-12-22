@@ -22,6 +22,7 @@ function makeIssue(overrides: Partial<IssueSummary> = {}): IssueSummary {
     updatedAtUtc: "2026-12-21T10:30:00Z",
     dueDate: "2026-12-25T00:00:00Z",
     rank: 0,
+    autoExecute: true,
     ...overrides
   };
 }

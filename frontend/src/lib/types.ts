@@ -70,6 +70,7 @@ export interface IssueSummary {
   updatedAtUtc: string;
   dueDate: string | null;
   rank: number;
+  autoExecute: boolean;
 }
 
 export interface CommentDto {
@@ -110,6 +111,7 @@ export interface IssueDetail {
   updatedAtUtc: string;
   completedAtUtc: string | null;
   rank: number;
+  autoExecute: boolean;
   comments: CommentDto[];
   attachments: AttachmentDto[];
 }

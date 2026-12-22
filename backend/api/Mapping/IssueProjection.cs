@@ -32,5 +32,6 @@ public static class IssueProjection
         issue.Attachments.Count,
         issue.UpdatedAtUtc,
         issue.DueDate,
-        issue.Rank);
+        issue.Rank,
+        issue.AutoExecute);
 }

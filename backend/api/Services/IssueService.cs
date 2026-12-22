@@ -116,6 +116,7 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
             Rank = await NextRankAsync(column.Id, null, cancellationToken),
             StoryPoints = request.StoryPoints,
             DueDate = request.DueDate,
+            AutoExecute = request.AutoExecute ?? true,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             CompletedAtUtc = column.Category == ColumnCategory.Done ? now : null
@@ -160,6 +161,8 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
             throw new DomainException("故事点不能为负数。");
         issue.StoryPoints = request.StoryPoints;
         issue.DueDate = request.DueDate;
+        if (request.AutoExecute is bool autoExecute)
+            issue.AutoExecute = autoExecute;
         issue.SprintId = await ResolveSprintIdAsync(project.Id, request.SprintId, cancellationToken);
 
         if (request.ColumnId is int columnId && columnId != issue.ColumnId)

@@ -33,6 +33,9 @@ public sealed class Issue
     public int? StoryPoints { get; set; }
     public DateTime? DueDate { get; set; }
 
+    /// <summary>是否自动部署并合并代码；默认开启。</summary>
+    public bool AutoExecute { get; set; } = true;
+
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 

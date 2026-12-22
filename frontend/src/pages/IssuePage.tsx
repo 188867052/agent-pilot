@@ -27,6 +27,7 @@ interface FormState {
   assigneeId: number | "";
   storyPoints: string;
   dueDate: string;
+  autoExecute: boolean;
 }
 
 function toFormState(issue: IssueDetail): FormState {
@@ -39,7 +40,8 @@ function toFormState(issue: IssueDetail): FormState {
     sprintId: issue.sprintId ?? "",
     assigneeId: issue.assignee?.id ?? "",
     storyPoints: issue.storyPoints == null ? "" : String(issue.storyPoints),
-    dueDate: formatDateInput(issue.dueDate)
+    dueDate: formatDateInput(issue.dueDate),
+    autoExecute: issue.autoExecute
   };
 }
 
@@ -142,7 +144,8 @@ export default function IssuePage() {
           sprintId: values.sprintId === "" ? null : Number(values.sprintId),
           assigneeId: values.assigneeId === "" ? null : Number(values.assigneeId),
           storyPoints: values.storyPoints === "" ? null : Number(values.storyPoints),
-          dueDate: values.dueDate || null
+          dueDate: values.dueDate || null,
+          autoExecute: values.autoExecute
         })
       });
     },
@@ -627,6 +630,20 @@ export default function IssuePage() {
                   readOnly={!canWrite}
                   onChange={(event) => update("dueDate", event.target.value)}
                 />
+              </label>
+
+              <label className="field field-checkbox">
+                <span>自动执行</span>
+                <span className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={form.autoExecute}
+                    disabled={!canWrite}
+                    onChange={(event) => update("autoExecute", event.target.checked)}
+                  />
+                  <span>自动 merge 代码并部署</span>
+                </span>
+                <small className="muted">关闭时，agent 只把代码留在分支上，不自动合并与部署。</small>
               </label>
 
               <div className="issue-facts">
