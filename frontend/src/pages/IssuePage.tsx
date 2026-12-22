@@ -643,7 +643,7 @@ export default function IssuePage() {
                   />
                 ) : null}
 
-                {pagedComments.totalPages > 1 ? (
+                {pagedComments.total > 0 ? (
                   <div className="activity-pagination">
                     <span className="muted">第 {pagedComments.start}–{pagedComments.end} 条 / 共 {pagedComments.total} 条</span>
                     <div className="pagination-actions">
@@ -711,7 +711,7 @@ export default function IssuePage() {
                           </li>
                         ))}
                       </ul>
-                      {historyResult.totalPages > 1 ? (
+                      {historyResult.total > 0 ? (
                         <div className="activity-pagination">
                           <span className="muted">第 {historyResult.page} / {historyResult.totalPages} 页 · 共 {historyResult.total} 条</span>
                           <div className="pagination-actions">
