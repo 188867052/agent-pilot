@@ -87,8 +87,22 @@ describe("BoardPage 列内分页", () => {
     const pagination = document.querySelector(".board-pagination");
     expect(pagination).not.toBeNull();
     expect(pagination!.querySelector("select")).toBeNull();
-    expect(pagination!.textContent).toContain("第 1–5 条 / 共 45 条");
+    expect(pagination!.textContent).toContain("1 / 9");
     expect(document.querySelector(".count-pill")!.textContent).toBe("45");
+  });
+
+  it("JIRA-41: 分页信息在列头且只有上一页/下一页，不显示大量页码按钮", async () => {
+    renderBoard();
+    await screen.findByText("看板问题 1");
+
+    const header = document.querySelector(".board-column-header")!;
+    expect(header.querySelector(".board-range-info")!.textContent).toContain("第 1–5 条 / 共 45 条");
+
+    const actions = document.querySelector(".board-pagination-actions")!;
+    // 只有 3 个元素：上一页、当前/总页数、下一页，不再是一长串页码按钮。
+    expect(actions.children).toHaveLength(3);
+    expect(actions.querySelector(".board-page-indicator")!.textContent).toContain("1 / 9");
+    expect(actions.textContent).not.toContain("…");
   });
 
   it("点击下一页显示后续卡片且可以返回上一页", async () => {
@@ -98,7 +112,8 @@ describe("BoardPage 列内分页", () => {
     fireEvent.click(screen.getByRole("button", { name: "下一页" }));
     expect(await screen.findByText("看板问题 6")).toBeInTheDocument();
     expect(screen.queryByText("看板问题 1")).not.toBeInTheDocument();
-    expect(screen.getByText("第 6–10 条 / 共 45 条")).toBeInTheDocument();
+    expect(document.querySelector(".board-range-info")!.textContent).toContain("第 6–10 条 / 共 45 条");
+    expect(document.querySelector(".board-page-indicator")!.textContent).toContain("2 / 9");
 
     fireEvent.click(screen.getByRole("button", { name: "上一页" }));
     expect(await screen.findByText("看板问题 1")).toBeInTheDocument();
@@ -129,7 +144,7 @@ describe("BoardPage 列内分页", () => {
     // 只有 3 条、不足一页时，列底部仍然显示分页条。
     const pagination = document.querySelector(".board-pagination");
     expect(pagination).not.toBeNull();
-    expect(pagination!.textContent).toContain("第 1–3 条 / 共 3 条");
+    expect(document.querySelector(".board-range-info")!.textContent).toContain("第 1–3 条 / 共 3 条");
     expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
   });
