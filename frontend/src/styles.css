@@ -1301,6 +1301,16 @@ textarea {
 }
 
 /* 多选下拉：摘要像普通筛选框，展开后是勾选列表。 */
+.filter-pagination-info {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pagination-actions .button.small {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
 .multi-select {
   position: relative;
   min-width: 120px;
@@ -1598,6 +1608,28 @@ tbody tr:last-child td {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.backlog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+}
+
+.backlog-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.backlog-pagination .button.small {
+  min-width: 26px;
+  padding: 3px 7px;
+  font-size: 11px;
 }
 
 .backlog-list {

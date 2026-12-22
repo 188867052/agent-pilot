@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
@@ -6,10 +6,45 @@ import { useOpenIssue } from "../hooks/use-open-issue";
 import { useBacklog, useProject, useRefreshProject } from "../hooks/use-project-data";
 import { SPRINT_STATE_LABEL } from "../lib/enums";
 import { daysUntil, formatMonthDay } from "../lib/format";
+import { pageNumbers, paginate, type PagedResult } from "../lib/pagination";
 import type { IssueSummary, SprintDto } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+
+const BACKLOG_PAGE_SIZE = 10;
+
+function BacklogPagination({ result, onPage }: { result: PagedResult<IssueSummary>; onPage: (page: number) => void }) {
+  if (result.total === 0) return null;
+  return (
+    <nav className="backlog-pagination" aria-label="问题分页">
+      <span className="muted tiny">第 {result.start}–{result.end} 条 / 共 {result.total} 条</span>
+      <div className="backlog-pagination-actions">
+        <button type="button" className="button ghost small" disabled={result.page <= 1} onClick={() => onPage(result.page - 1)}>
+          上一页
+        </button>
+        {pageNumbers(result.page, result.totalPages).map((number, index) =>
+          number === null ? (
+            <span key={`gap-${index}`} className="pagination-gap">…</span>
+          ) : (
+            <button
+              key={number}
+              type="button"
+              className={`button small ${number === result.page ? "primary" : "ghost"}`}
+              aria-current={number === result.page ? "page" : undefined}
+              onClick={() => onPage(number)}
+            >
+              {number}
+            </button>
+          )
+        )}
+        <button type="button" className="button ghost small" disabled={result.page >= result.totalPages} onClick={() => onPage(result.page + 1)}>
+          下一页
+        </button>
+      </div>
+    </nav>
+  );
+}
 
 export default function BacklogPage() {
   const { projectKey = "" } = useParams();
@@ -26,8 +61,16 @@ export default function BacklogPage() {
   const [sprintGoal, setSprintGoal] = useState("");
   const [sprintStart, setSprintStart] = useState("");
   const [sprintEnd, setSprintEnd] = useState("");
+  /** 每个迭代和 Backlog 区各自独立分页，拖拽/新建后由 paginate 自动裁剪越界页。 */
+  const [listPages, setListPages] = useState<Record<string, number>>({});
+  const setListPage = (key: string, page: number) =>
+    setListPages((current) => ({ ...current, [key]: page }));
 
   const canWrite = Boolean(project) && project!.myRole !== "Viewer";
+  const backlogPaged = useMemo(
+    () => paginate(backlog?.backlogIssues ?? [], listPages.backlog ?? 1, BACKLOG_PAGE_SIZE),
+    [backlog?.backlogIssues, listPages.backlog]
+  );
 
   const assignSprint = useMutation({
     mutationFn: (payload: { issueId: number; sprintId: number | null }) =>
@@ -103,6 +146,7 @@ export default function BacklogPage() {
 
   const renderSprintIssues = (sprint: SprintDto, issues: IssueSummary[]) => {
     const zoneKey = `sprint-${sprint.id}`;
+    const paged = paginate(issues, listPages[zoneKey] ?? 1, BACKLOG_PAGE_SIZE);
     return (
       <div
         className={`drop-zone${dropZone === zoneKey ? " active" : ""}`}
@@ -120,7 +164,8 @@ export default function BacklogPage() {
         }}
       >
         {issues.length === 0 ? <p className="column-empty">把 Backlog 里的问题拖进来，加入这个迭代</p> : null}
-        <ul className="backlog-list">{issues.map(renderIssueRow)}</ul>
+        <BacklogPagination result={paged} onPage={(page) => setListPage(zoneKey, page)} />
+        <ul className="backlog-list">{paged.items.map(renderIssueRow)}</ul>
       </div>
     );
   };
@@ -274,7 +319,8 @@ export default function BacklogPage() {
             }}
           >
             {(backlog?.backlogIssues.length ?? 0) === 0 ? <p className="column-empty">没有待规划的问题</p> : null}
-            <ul className="backlog-list">{(backlog?.backlogIssues ?? []).map(renderIssueRow)}</ul>
+            <BacklogPagination result={backlogPaged} onPage={(page) => setListPage("backlog", page)} />
+            <ul className="backlog-list">{backlogPaged.items.map(renderIssueRow)}</ul>
           </div>
         </section>
       </div>

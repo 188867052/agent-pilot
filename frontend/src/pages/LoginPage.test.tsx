@@ -51,3 +51,37 @@ describe("LoginPage 仅 SSO 登录", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("LoginPage 回跳项目地址", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/auth/sso/config")) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ enabled: true, loginUrl: "http://sso.local/login?clientId=jira&state=server&next=%2F" })
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("next 为默认根路径时回到之前被拦截的项目页面", async () => {
+    sessionStorage.setItem("jl:login-next", "/p/JIRA/board");
+    const location = { href: "", origin: "http://localhost" };
+    vi.stubGlobal("location", location);
+    render(
+      <AuthContext.Provider
+        value={{ isAuthenticated: false, accountEmail: "", user: null, signIn: vi.fn(), signOut: vi.fn() }}
+      >
+        <MemoryRouter initialEntries={["/login?next=%2F"]}>
+          <LoginPage />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    );
+    (await screen.findByRole("button", { name: /统一身份认证/ })).click();
+    await waitFor(() => expect(location.href).not.toBe(""));
+    expect(new URL(location.href).searchParams.get("next")).toBe("/p/JIRA/board");
+    vi.unstubAllGlobals();
+  });
+});
