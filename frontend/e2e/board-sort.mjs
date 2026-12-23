@@ -66,11 +66,14 @@ class Cdp {
     this.ws = ws;
     this.id = 0;
     this.pending = new Map();
+    this.listeners = new Map();
     ws.addEventListener("message", (event) => {
       const msg = JSON.parse(event.data);
       if (msg.id && this.pending.has(msg.id)) {
         this.pending.get(msg.id)(msg);
         this.pending.delete(msg.id);
+      } else if (msg.method && this.listeners.has(msg.method)) {
+        for (const fn of this.listeners.get(msg.method)) fn(msg.params);
       }
     });
   }
@@ -87,6 +90,13 @@ class Cdp {
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
     return cdp;
+  }
+  on(method, fn) {
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    this.listeners.get(method).push(fn);
+    return () => {
+      this.listeners.set(method, this.listeners.get(method).filter((item) => item !== fn));
+    };
   }
   send(method, params = {}) {
     const id = ++this.id;
@@ -1108,6 +1118,27 @@ async function main() {
       `AP-109 导出按钮未显示「导出 + Excel 图标」：${JSON.stringify(ap109)}`);
     const ap109Shot = await cdp.screenshot("export-excel-button.png", "AP-109");
     record("AP-109 导出显示导出与 Excel 图标", `全局列表导出按钮文案为「${ap109.text}」并附带绿色 Excel SVG 图标（aria-label 仍为「导出 Excel」），截图 ${ap109Shot}`);
+
+    // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
+    const offPause = cdp.on("Fetch.requestPaused", (params) => {
+      setTimeout(() => {
+        void cdp.send("Fetch.continueRequest", { requestId: params.requestId }).catch(() => {});
+      }, 900);
+    });
+    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*api/issues/key/*" }] });
+    try {
+      await cdp.navigate(`${BASE}/p/issues/AP-111`);
+      await cdp.waitFor("document.body.textContent.includes('正在加载问题…')", "AP-111 详情 loading 状态");
+      const ap111Loading = await cdp.eval("({ loading: document.body.textContent.includes('正在加载问题…'), missing: document.body.textContent.includes('问题不存在') })");
+      assert(ap111Loading.loading && !ap111Loading.missing,
+        `AP-111 加载中误显示「问题不存在」：${JSON.stringify(ap111Loading)}`);
+      await cdp.waitFor("!document.body.textContent.includes('正在加载问题…') && document.body.textContent.includes('问题不存在') === false", "AP-111 详情加载完成");
+      const ap111Shot = await cdp.screenshot("issue-loading-no-flash.png", "AP-111");
+      record("AP-111 详情页加载不闪现问题不存在", `延迟详情接口响应期间仅显示「正在加载问题…」且未出现「问题不存在」，加载完成后正常渲染详情，截图 ${ap111Shot}`);
+    } finally {
+      offPause();
+      await cdp.send("Fetch.disable");
+    }
 
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);

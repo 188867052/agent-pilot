@@ -86,6 +86,28 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(urls.some((url) => url.includes("/issues/key/"))).toBe(false);
   });
 
+  it("AP-111: 详情加载中只显示 loading，不闪现「问题不存在」", async () => {
+    let resolveDetail: ((value: Response) => void) | null = null;
+    vi.mocked(fetch).mockImplementation(async (url: string | URL | Request) => {
+      if (String(url).includes("/issues/key/WORKSPACE-38")) {
+        return new Promise<Response>((resolve) => { resolveDetail = resolve; });
+      }
+      if (String(url).includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] } as unknown as Response;
+      }
+      if (String(url).includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) } as unknown as Response;
+      }
+      return { ok: true, status: 200, json: async () => [] } as unknown as Response;
+    });
+    renderIssue();
+    expect(await screen.findByText("正在加载问题…")).toBeInTheDocument();
+    expect(screen.queryByText("问题不存在")).toBeNull();
+    resolveDetail?.({ ok: true, status: 200, json: async () => detail } as unknown as Response);
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(screen.queryByText("问题不存在")).toBeNull();
+  });
+
   it("详情页底部不显示删除问题按钮", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
