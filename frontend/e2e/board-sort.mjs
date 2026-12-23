@@ -210,28 +210,6 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
   record(`${projectKey} 看板按最新修改时间倒序`, `核对 ${dom.columns.length} 列 / ${checkedCards} 张卡片顺序与后端 UpdatedAtUtc 倒序一致，分页条上边距 ${paginationTop}px，截图 ${shot}`);
 }
 
-/** AP-104: 悬停「APP」打开全局二级菜单（兼容页面切换与渲染时序）。 */
-async function openAppMenu(cdp) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const rect = await cdp.eval(`(() => {
-      window.scrollTo(0, 0);
-      const el = document.querySelector('.app-menu-trigger');
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    })()`);
-    if (rect) {
-      // 先移出菜单区域再移入，确保重新触发 React onMouseEnter。
-      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
-      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rect.x, y: rect.y });
-      await sleep(200);
-      if (await cdp.eval("!!document.querySelector('.app-menu-dropdown')")) return;
-    }
-    await sleep(250);
-  }
-  throw new Error("等待超时：APP 二级菜单");
-}
-
 async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9400 + Math.floor(Math.random() * 400);
@@ -844,8 +822,7 @@ async function main() {
     record("AP-93 移除项目页全部项目 issue 入口", `项目页顶部已无「全部项目 issue」按钮与链接，统一由首页全局 Tab 进入，截图 ${ap93Shot}`);
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.global-tabs')", "首页全局导航");
-    await openAppMenu(cdp);
-    await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '列表').click()");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
     await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局 issue 列表");
     const globalIssues = await cdp.eval(`(() => ({
       rows: document.querySelectorAll('.all-issues-table tbody tr').length,
@@ -950,23 +927,20 @@ async function main() {
     const ap77Shot = await cdp.screenshot("all-issues-column-sort.png", "AP-77");
     record("AP-77 全局列表列排序", `点击「按项目排序」切换升/降序，首条由 ${ap77Order[0]} 变为 ${ap77Reversed[0]}，截图 ${ap77Shot}`);
 
-    // 4b15) AP-89 / AP-104: 首页「APP」二级菜单收纳项目/列表/仪表盘/设置
+    // 4b15) AP-89: 首页（未选择项目）顶部全局 Tab 与全局列表筛选/分页能力
     await cdp.navigate(`${BASE}/`);
-    await cdp.waitFor("!!document.querySelector('.app-menu-trigger')", "首页 APP 菜单触发器");
-    await openAppMenu(cdp);
+    await cdp.waitFor("document.querySelectorAll('.global-tabs .tab').length >= 2", "首页全局 Tab");
     const ap89Tabs = await cdp.eval(`(() => ({
-      trigger: document.querySelector('.app-menu-trigger')?.textContent.trim(),
-      tabs: [...document.querySelectorAll('.app-menu-dropdown .tab')].map(el => el.textContent.trim()),
-      active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim()
+      tabs: [...document.querySelectorAll('.global-tabs .tab')].map(el => el.textContent.trim()),
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim()
     }))()`);
-    assert(ap89Tabs.trigger === "APP" && ap89Tabs.tabs.join(",") === "项目,列表,仪表盘,设置" && ap89Tabs.active === "项目",
-      `首页 APP 二级菜单不符合预期：${JSON.stringify(ap89Tabs)}`);
+    assert(ap89Tabs.tabs.join(",") === "项目,列表,仪表盘,设置" && ap89Tabs.active === "项目",
+      `首页全局 Tab 不符合预期：${JSON.stringify(ap89Tabs)}`);
     const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
-    await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '列表').click()");
-    await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局列表页");
-    await openAppMenu(cdp);
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
+    await cdp.waitFor("location.pathname === '/issues' && !!document.querySelector('.global-tabs .tab.active') && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局列表页");
     const ap89List = await cdp.eval(`(() => ({
-      active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim(),
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
       multiSelects: document.querySelectorAll('.filter-bar .multi-select').length,
       pageSize: !!document.querySelector('.pagination-size select'),
       rows: document.querySelectorAll('.all-issues-table tbody tr').length
@@ -974,49 +948,27 @@ async function main() {
     assert(ap89List.active === "列表" && ap89List.multiSelects >= 5 && ap89List.pageSize && ap89List.rows > 0,
       `全局列表页缺少预期筛选/分页能力：${JSON.stringify(ap89List)}`);
     const ap89ListShot = await cdp.screenshot("global-tabs-list.png", "AP-89");
-    await openAppMenu(cdp);
-    await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '仪表盘').click()");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '仪表盘').click()");
     await cdp.waitFor("location.pathname === '/dashboard' && document.querySelectorAll('.dashboard-page .kpi-card').length >= 4", "全局仪表盘");
-    await openAppMenu(cdp);
     const ap89Dashboard = await cdp.eval(`(() => ({
-      active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim(),
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
       kpis: [...document.querySelectorAll('.dashboard-page .kpi-card')].map(el => el.textContent.replace(/\\s+/g, ' ').trim()),
       panels: document.querySelectorAll('.dashboard-page .panel').length
     }))()`);
     assert(ap89Dashboard.active === "仪表盘" && ap89Dashboard.panels >= 5,
       `全局仪表盘不符合预期：${JSON.stringify(ap89Dashboard)}`);
     const ap89DashboardShot = await cdp.screenshot("global-dashboard.png", "AP-89");
-    await openAppMenu(cdp);
-    await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '设置').click()");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
     await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "全局设置");
-    await openAppMenu(cdp);
     const ap89Settings = await cdp.eval(`(() => ({
-      active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim(),
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
       rows: document.querySelectorAll('table[aria-label="全局项目设置"] tbody tr').length,
       toggles: document.querySelectorAll('table[aria-label="全局项目设置"] input[type="checkbox"]').length
     }))()`);
     assert(ap89Settings.active === "设置" && ap89Settings.rows >= 2 && ap89Settings.toggles >= 2,
       `全局设置不符合预期：${JSON.stringify(ap89Settings)}`);
     const ap89SettingsShot = await cdp.screenshot("global-settings.png", "AP-89");
-    record("AP-89 / AP-104 首页 APP 二级菜单与列表/仪表盘/设置", `首页顶部「APP」悬停展开二级菜单「${ap89Tabs.tabs.join(" / ")}」：列表含 ${ap89List.multiSelects} 个多选筛选与每页条数选择（${ap89List.rows} 条记录）；仪表盘含 ${ap89Dashboard.kpis.join("、")} 与 ${ap89Dashboard.panels} 个统计面板；设置含 ${ap89Settings.rows} 个项目与 ${ap89Settings.toggles} 个自动执行开关，截图 ${ap89HomeShot}、${ap89ListShot}、${ap89DashboardShot}、${ap89SettingsShot}`);
-
-    // 4b15a2) AP-104: 悬停 APP 弹出二级菜单，移出或点击外部收起
-    await cdp.navigate(`${BASE}/`);
-    await cdp.waitFor("!!document.querySelector('.app-menu-trigger')", "APP 菜单触发器");
-    await openAppMenu(cdp);
-    const ap104Menu = await cdp.eval(`(() => ({
-      trigger: document.querySelector('.app-menu-trigger')?.textContent.trim(),
-      items: [...document.querySelectorAll('.app-menu-dropdown .app-menu-item')].map(el => el.textContent.trim())
-    }))()`);
-    assert(ap104Menu.trigger === "APP" && ap104Menu.items.join(",") === "项目,列表,仪表盘,设置",
-      `AP-104 二级菜单内容不符：${JSON.stringify(ap104Menu)}`);
-    const ap104Shot = await cdp.screenshot("app-menu.png", "AP-104");
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
-    await cdp.waitFor("!document.querySelector('.app-menu-dropdown')", "APP 菜单移出收起");
-    await openAppMenu(cdp);
-    await cdp.eval("document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))");
-    await cdp.waitFor("!document.querySelector('.app-menu-dropdown')", "APP 菜单点击外部收起");
-    record("AP-104 设置改 APP 并悬停弹出二级菜单", `首页顶部「APP」悬停弹出二级菜单 ${ap104Menu.items.join(" / ")}，鼠标移出或点击外部自动收起，截图 ${ap104Shot}`);
+    record("AP-89 首页全局 Tab 与列表/仪表盘/设置", `首页顶部显示「${ap89Tabs.tabs.join(" / ")}」：列表含 ${ap89List.multiSelects} 个多选筛选与每页条数选择（${ap89List.rows} 条记录）；仪表盘含 ${ap89Dashboard.kpis.join("、")} 与 ${ap89Dashboard.panels} 个统计面板；设置含 ${ap89Settings.rows} 个项目与 ${ap89Settings.toggles} 个自动执行开关，截图 ${ap89HomeShot}、${ap89ListShot}、${ap89DashboardShot}、${ap89SettingsShot}`);
 
     // 4b15b) AP-94: 首页汇总所有项目的 TODO / In Progress / Done 数量与 icon
     await cdp.navigate(`${BASE}/`);
@@ -1030,11 +982,11 @@ async function main() {
         todo: sum('todoCount'), inProgress: sum('inProgressCount'), done: sum('doneCount'),
         text: document.querySelector('.global-tabs .global-stats')?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
         icons: document.querySelectorAll('.global-tabs .global-stats .stat-icon').length,
-        prevTab: document.querySelector('.global-tabs .global-stats')?.previousElementSibling?.querySelector('.app-menu-trigger')?.textContent?.trim() ?? ''
+        prevTab: document.querySelector('.global-tabs .global-stats')?.previousElementSibling?.textContent?.trim() ?? ''
       };
     })()`);
-    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3 && ap94.prevTab === 'APP',
-      `首页全局统计（APP 右侧）与后端不一致：${JSON.stringify(ap94)}`);
+    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3 && ap94.prevTab === '设置',
+      `首页全局统计（设置右侧）与后端不一致：${JSON.stringify(ap94)}`);
     const ap94Shot = await cdp.screenshot("global-stats-next-to-settings.png", "AP-94");
     record("AP-94 全局状态统计置于设置右侧", `首页顶部导航「设置」右侧显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
     const ap94Pages = [];
