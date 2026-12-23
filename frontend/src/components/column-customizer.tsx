@@ -19,17 +19,39 @@ export default function ColumnCustomizer({
 
   useEffect(() => {
     if (!open) return;
+    let closeTimer: number | null = null;
+    const cancelClose = () => {
+      if (closeTimer !== null) {
+        window.clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    };
+    const scheduleClose = () => {
+      cancelClose();
+      closeTimer = window.setTimeout(() => setOpen(false), 180);
+    };
     const handlePointerDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const handleClick = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
+    const root = rootRef.current;
     document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("click", handleClick);
     document.addEventListener("keydown", handleKeyDown);
+    root?.addEventListener("mouseleave", scheduleClose);
+    root?.addEventListener("mouseenter", cancelClose);
     return () => {
+      cancelClose();
       document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("click", handleClick);
       document.removeEventListener("keydown", handleKeyDown);
+      root?.removeEventListener("mouseleave", scheduleClose);
+      root?.removeEventListener("mouseenter", cancelClose);
     };
   }, [open]);
 

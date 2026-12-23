@@ -1061,6 +1061,30 @@ async function main() {
     assert(JSON.stringify(restored108) === JSON.stringify(before108), `AP-108 恢复默认列失败：${JSON.stringify(restored108)}`);
     record("AP-108 自定义字段与顺序并持久化", `开启「故事点」并上移至「负责人」前，刷新后仍保持 ${custom108.join(" / ")}，恢复默认还原 ${before108.join(" / ")}，截图 ${ap108Shot}`);
 
+    // 4b15b2) AP-106: 筛选下拉鼠标移出与点击外部均收起（含其他 filter）
+    await cdp.navigate(`${BASE}/issues`);
+    await cdp.waitFor("document.querySelectorAll('.filter-bar .multi-select').length >= 5", "全局列表筛选栏");
+    const ap106Rect = await cdp.eval(`(() => {
+      const el = document.querySelector('.filter-bar .multi-select summary');
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ap106Rect.x, y: ap106Rect.y });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
+    await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 1", "AP-106 筛选下拉展开");
+    const ap106Shot = await cdp.screenshot("filter-dropdown-open.png", "AP-106");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 500 });
+    await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 0", "AP-106 鼠标移出收起筛选下拉");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ap106Rect.x, y: ap106Rect.y });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
+    await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 1", "AP-106 筛选下拉再次展开");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1200, y: 500, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1200, y: 500, button: "left", clickCount: 1 });
+    await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 0", "AP-106 点击外部收起筛选下拉");
+    record("AP-106 弹出框移出与点击外部收起", `全局列表筛选下拉在鼠标移出或点击其他区域后均自动收起，同步覆盖其他 filter 下拉，截图 ${ap106Shot}`);
+
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "AP 看板卡片");

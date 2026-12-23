@@ -23,9 +23,7 @@ export const projectQueryKey = (projectKey: string) => ["project", projectKey] a
 export function useProjects() {
   return useQuery({
     queryKey: ["projects"],
-    queryFn: () => apiRequest<ProjectSummary[]>("/projects"),
-    // AP-110: 全站顶部统计数据每秒自动刷新一次
-    refetchInterval: 1000
+    queryFn: () => apiRequest<ProjectSummary[]>("/projects")
   });
 }
 

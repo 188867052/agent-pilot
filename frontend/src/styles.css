@@ -666,6 +666,16 @@ textarea {
   box-shadow: var(--shadow-lg);
 }
 
+/* AP-106: 覆盖触发按钮与面板间的缝隙，移出整个组件才收起。 */
+.column-customizer-panel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+}
+
 .column-customizer-head {
   display: flex;
   align-items: center;
@@ -1883,6 +1893,17 @@ textarea {
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
+}
+
+/* AP-106: 覆盖触发器与菜单间的缝隙，鼠标移向菜单时不误触 mouseleave 收起。 */
+.multi-select-menu::before,
+.status-action-menu::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
 }
 
 .multi-select-option {
