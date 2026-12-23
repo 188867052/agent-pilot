@@ -1140,6 +1140,32 @@ async function main() {
       await cdp.send("Fetch.disable");
     }
 
+    // 4b15b5) AP-112: 评论与变更历史均带分页
+    await cdp.navigate(`${BASE}/p/issues/AP-63`);
+    await cdp.waitFor("!!document.querySelector('.activity-pagination') && document.querySelectorAll('.comment-item').length > 0", "AP-112 评论分页");
+    const ap112Comments = await cdp.eval(`(() => {
+      const p = document.querySelector('.activity-pagination');
+      return {
+        text: p?.querySelector('.muted')?.textContent?.trim() ?? '',
+        hasNext: [...p.querySelectorAll('button')].some(b => b.textContent.trim() === '下一页'),
+        hasSize: !!p.querySelector('select')
+      };
+    })()`);
+    assert(ap112Comments.text.includes("共") && ap112Comments.hasNext && ap112Comments.hasSize,
+      `AP-112 评论分页不符合预期：${JSON.stringify(ap112Comments)}`);
+    await cdp.eval("[...document.querySelectorAll('.activity-pagination button')].find(b => b.textContent.trim() === '下一页').click()");
+    await cdp.waitFor("document.querySelector('.activity-pagination')?.textContent.includes('第 2 /')", "AP-112 评论翻到第 2 页");
+    const ap112Shot = await cdp.screenshot("comments-history-pagination.png", "AP-112");
+    await cdp.eval("[...document.querySelectorAll('.activity-tabs button, .activity-tab')].find(b => b.textContent.includes('变更历史'))?.click()");
+    await cdp.waitFor("!!document.querySelector('.history-list') && !!document.querySelector('.activity-pagination')", "AP-112 变更历史分页");
+    const ap112History = await cdp.eval(`(() => {
+      const p = document.querySelector('.activity-pagination');
+      return { text: p?.querySelector('.muted')?.textContent?.trim() ?? '', rows: document.querySelectorAll('.history-item').length };
+    })()`);
+    assert(ap112History.text.includes("共") && ap112History.rows > 0,
+      `AP-112 变更历史分页不符合预期：${JSON.stringify(ap112History)}`);
+    record("AP-112 评论与变更历史分页", `AP-63 评论分页显示「${ap112Comments.text}」，翻页后进入第 2 页；变更历史分页显示「${ap112History.text}」（${ap112History.rows} 条/页），截图 ${ap112Shot}`);
+
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "AP 看板卡片");
