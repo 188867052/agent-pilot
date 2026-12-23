@@ -28,7 +28,7 @@ export default function ProjectReadmePage() {
         </div>
         {data ? (
           <a className="button ghost" href={data.readmeUrl} target="_blank" rel="noopener noreferrer">
-            在 GitHub 打开 README
+            打开 README 原文
           </a>
         ) : (
           <Link className="button ghost" to="board">返回看板</Link>

@@ -13,7 +13,7 @@ describe("ProjectReadmePage", () => {
           status: 200,
           json: async () => ({
             repoUrl: "https://github.com/188867052/agent-pilot",
-            readmeUrl: "https://github.com/188867052/agent-pilot/blob/main/README.md",
+            readmeUrl: "/readme/AP.md",
             markdown: "# Agent Pilot\n\n**Markdown** 格式正常显示。"
           })
         };
@@ -35,7 +35,7 @@ describe("ProjectReadmePage", () => {
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
     expect(screen.getByText("Markdown").tagName).toBe("STRONG");
-    expect(screen.getByRole("link", { name: "在 GitHub 打开 README" })).toHaveAttribute("href", "https://github.com/188867052/agent-pilot/blob/main/README.md");
+    expect(screen.getByRole("link", { name: "打开 README 原文" })).toHaveAttribute("href", "/readme/AP.md");
     expect(container.querySelector(".modal-backdrop")).toBeNull();
   });
 });
