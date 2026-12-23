@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
 import { buildLogoutReturnUrl } from "./lib/sso";
@@ -30,11 +30,6 @@ function NotFoundPage() {
       </Link>
     </main>
   );
-}
-
-function LegacyIssueRedirect() {
-  const { legacyNumber } = useParams();
-  return <Navigate to={`/p/issues/AP-${legacyNumber ?? ""}`} replace />;
 }
 
 export default function App() {
@@ -118,11 +113,6 @@ export default function App() {
           <Route path="/sso/logout" element={<SsoLogoutPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<ProjectsPage />} />
-            {/* JIRA-53 返工：旧 JIRA- 前缀链接自动跳转到 AP- 前缀。 */}
-            <Route
-              path="/p/issues/JIRA-:legacyNumber"
-              element={<LegacyIssueRedirect />}
-            />
             {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
             <Route path="/p/issues/:issueKey" element={<IssuePage />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>
