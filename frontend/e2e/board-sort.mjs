@@ -493,6 +493,37 @@ async function main() {
     const editShot = await cdp.screenshot("backlog-sprint-edit.png", "JIRA-62");
     record("JIRA-62 编辑迭代", `打开「编辑迭代」表单保存目标为「自动 UI 测试编辑目标」并校验后端已持久化，随后还原原目标，截图 ${editShot}`);
 
+    // 4b6) AP-63: 标题上方状态操作下拉 + 必填评论弹窗
+    await cdp.navigate(`${BASE}/p/issues/AP-63`);
+    await cdp.waitFor("!!document.querySelector('.status-action-dropdown')", "状态操作下拉");
+    await cdp.eval("document.querySelector('.status-action-dropdown summary').click()");
+    await cdp.waitFor("document.querySelectorAll('.status-action-option').length > 0", "状态操作菜单");
+    const statusOption = await cdp.eval(`(() => {
+      const btn = document.querySelector('.status-action-option');
+      const label = btn.textContent.trim();
+      btn.click();
+      return label;
+    })()`);
+    await cdp.waitFor("!!document.querySelector('textarea[aria-label=\"状态变更评论\"]')", "状态变更评论弹窗");
+    const disabledBefore = await cdp.eval(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '确认变更').disabled`);
+    assert(disabledBefore === true, "未填写评论时确认变更按钮应禁用");
+    const statusShot = await cdp.screenshot("status-change-comment.png", "AP-63");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('textarea[aria-label="状态变更评论"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(input, '自动 UI 测试：状态变更必填评论校验');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '确认变更').click()");
+    await cdp.waitFor("!document.querySelector('textarea[aria-label=\"状态变更评论\"]')", "状态变更提交完成");
+    const afterStatus = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const d = await (await fetch('/api/issues/key/AP-63', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return { column: d.column.name, hasComment: d.comments.some(c => c.body.includes('状态变更必填评论校验')) };
+    })()`);
+    assert(afterStatus.hasComment, `状态变更评论未写入：${JSON.stringify(afterStatus)}`);
+    record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}，截图 ${statusShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");

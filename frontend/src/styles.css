@@ -2366,6 +2366,58 @@ a.assignee-name:hover {
   font-weight: 600;
 }
 
+/* AP-63: 标题上方状态操作下拉，选择目标状态后弹出必填评论确认框。 */
+.issue-action-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.status-action-dropdown {
+  position: relative;
+}
+
+.status-action-dropdown summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.status-action-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.status-action-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  min-width: 150px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status-action-option {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.status-action-option:hover {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
 .issue-title-row {
   display: flex;
   align-items: center;
