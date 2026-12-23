@@ -26,6 +26,22 @@ describe("SiteSwitcher", () => {
     expect(screen.getByRole("menuitem", { name: /统一身份认证/ })).toHaveAttribute("href", "http://122.51.32.81:8083");
   });
 
+  it("hover 时自动展开站点下拉，移出后收起（JIRA-56）", () => {
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+
+    const root = document.querySelector(".site-switcher") as HTMLElement;
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    fireEvent.mouseEnter(root);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
+    fireEvent.mouseLeave(root);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("closes the menu on Escape", () => {
     render(
       <MemoryRouter>

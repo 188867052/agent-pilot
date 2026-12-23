@@ -48,7 +48,7 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
-  it("JIRA-51 返工：项目卡片统计行去掉 X 问题，Done 与 Close 分开统计并附 icon", async () => {
+  it("JIRA-51 返工 / JIRA-58：项目卡片统计行去掉 X 问题，Done 与 Closed 分开统计并附 icon", async () => {
     const { container } = renderProjects();
     await screen.findByText("JIRA");
     const stats = container.querySelector(".project-stats")?.textContent ?? "";
@@ -57,7 +57,7 @@ describe("ProjectsPage 项目卡片", () => {
     expect(stats).toContain("1 TODO");
     expect(stats).toContain("1 In Progress");
     expect(stats).toContain("3 Done");
-    expect(stats).toContain("5 Close");
+    expect(stats).toContain("5 Closed");
     expect(stats).toContain("2 成员");
     expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(5);
     expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(5);

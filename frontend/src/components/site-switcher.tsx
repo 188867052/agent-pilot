@@ -26,7 +26,12 @@ export function SiteSwitcher() {
   }, [open]);
 
   return (
-    <div className="site-switcher" ref={rootRef}>
+    <div
+      className="site-switcher"
+      ref={rootRef}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
       <Link to="/" className="brand" title="返回 Agent Pilot 项目列表" onClick={() => setOpen(false)}>
         <span className="brand-mark">AP</span>
         <span className="brand-text">Agent Pilot</span>
@@ -37,7 +42,7 @@ export function SiteSwitcher() {
         aria-label="切换站点"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(true)}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

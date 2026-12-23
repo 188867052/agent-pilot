@@ -405,6 +405,37 @@ public sealed class DataFixSeedTests
     }
 
     [Fact]
+    public async Task Jira58And57OnceScripts_RenameCloseColumn_AndSeedActiveSprint_Idempotently()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            var jira = await context.Projects.SingleAsync(p => p.Key == "JIRA");
+            // 模拟线上旧列名 Close（干净基线已包含改名脚本，因此这里先改回旧名）。
+            var closeColumn = await context.BoardColumns.SingleAsync(c => c.ProjectId == jira.Id && c.Name == "Closed");
+            closeColumn.Name = "Close";
+            await context.SaveChangesAsync();
+        }
+
+        await database.ApplyRepairSeedAsync("RenameCloseColumnToClosed_once.sql");
+        await database.ApplyRepairSeedAsync("SeedJiraActiveSprint_once.sql");
+
+        await using (var verify = database.CreateContext())
+        {
+            var jira = await verify.Projects.SingleAsync(p => p.Key == "JIRA");
+            Assert.False(await verify.BoardColumns.AnyAsync(c => c.Name == "Close"));
+            Assert.True(await verify.BoardColumns.AnyAsync(c => c.ProjectId == jira.Id && c.Name == "Closed" && c.Category == ColumnCategory.Closed));
+            Assert.True(await verify.Sprints.AnyAsync(s => s.ProjectId == jira.Id && s.State == SprintState.Active));
+
+            // 重复执行：幂等，不会重复创建迭代或改列名。
+            var sprintCount = await verify.Sprints.CountAsync(s => s.ProjectId == jira.Id);
+            await database.ApplyRepairSeedAsync("RenameCloseColumnToClosed_once.sql");
+            await database.ApplyRepairSeedAsync("SeedJiraActiveSprint_once.sql");
+            Assert.Equal(sprintCount, await verify.Sprints.CountAsync(s => s.ProjectId == jira.Id));
+        }
+    }
+
+    [Fact]
     public async Task DescriptionSeed_IsRetired_NeverOverwritesDescription()
     {
         // JIRA-46：批量精简描述的 DataFixDescription_seed.sql 已停用，不允许恢复覆盖用户描述。

@@ -357,11 +357,11 @@ async function main() {
       && jiraStats.text.includes(`${jiraStats.api.todoCount} TODO`)
       && jiraStats.text.includes(`${jiraStats.api.inProgressCount} In Progress`)
       && jiraStats.text.includes(`${jiraStats.board.done} Done`)
-      && jiraStats.text.includes(`${jiraStats.board.close} Close`),
+      && jiraStats.text.includes(`${jiraStats.board.close} Closed`),
       `项目卡片统计与看板列不一致或缺少 icon：${JSON.stringify(jiraStats)}`
     );
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
-    record("JIRA-51 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个 icon，Done/Close 与看板列分别一致，截图 ${statsShot}`);
+    record("JIRA-51 / JIRA-58 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个 icon，Done/Closed 与看板列分别一致，截图 ${statsShot}`);
 
     // 4b2) JIRA-53: 项目名称与所有对应链接、文字改为 Agent Pilot
     const branding = await cdp.eval(`(() => {
@@ -389,8 +389,9 @@ async function main() {
       && !branding.bodyHasOld,
       `项目名称/品牌文字未全部改为 Agent Pilot：${JSON.stringify(branding)}`
     );
-    await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
-    await cdp.waitFor("!!document.querySelector('.site-switcher-menu')", "站点下拉菜单");
+    // 4b2) JIRA-56: 鼠标悬停品牌区自动展开站点下拉，无需点击
+    await cdp.eval("document.querySelector('.site-switcher').dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))");
+    await cdp.waitFor("!!document.querySelector('.site-switcher-menu')", "站点下拉菜单（悬停展开）");
     const siteMenu = await cdp.eval(`(() => ({
       label: document.querySelector('.site-switcher-item.current .site-switcher-label')?.textContent?.trim() ?? '',
       mark: document.querySelector('.site-switcher-item.current .site-switcher-icon')?.textContent?.trim() ?? '',
@@ -398,8 +399,29 @@ async function main() {
     }))()`);
     assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld, `站点下拉仍含旧名称：${JSON.stringify(siteMenu)}`);
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
-    await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
-    record("JIRA-53 项目名称改为 Agent Pilot", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 仍为 JIRA），截图 ${brandShot}`);
+    await cdp.eval("document.querySelector('.site-switcher').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))");
+    await cdp.waitFor("!document.querySelector('.site-switcher-menu')", "站点下拉菜单（移出收起）");
+    record("JIRA-53 / JIRA-56 品牌与悬停展开", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 仍为 JIRA），悬停自动展开、移出收起，截图 ${brandShot}`);
+
+    // 4b3) JIRA-57: 仪表盘显示进行中的迭代
+    await cdp.navigate(`${BASE}/p/JIRA/dashboard`);
+    await cdp.waitFor("document.querySelectorAll('.stat-card').length > 0", "仪表盘统计卡片");
+    const sprintState = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const dashboard = await (await fetch('/api/projects/JIRA/dashboard', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return {
+        activeSprint: dashboard.activeSprint,
+        hasPanel: [...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('进行中的迭代')),
+        hasSprintName: !!document.querySelector('.sprint-progress h3'),
+        columns: dashboard.byStatus.map(s => s.name)
+      };
+    })()`);
+    assert(sprintState.activeSprint && sprintState.hasPanel && sprintState.hasSprintName,
+      `仪表盘未显示进行中的迭代：${JSON.stringify(sprintState)}`);
+    assert(!sprintState.columns.includes('Close') && sprintState.columns.includes('Closed'),
+      `状态分布列名未按 JIRA-58 改为 Closed：${JSON.stringify(sprintState.columns)}`);
+    const dashShot = await cdp.screenshot("dashboard-active-sprint.png", "JIRA-57");
+    record("JIRA-57 / JIRA-58 仪表盘进行中迭代与 Closed 列名", `仪表盘显示「${sprintState.activeSprint.name}」，状态分布列名含 Closed 不含 Close，截图 ${dashShot}`);
 
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
@@ -442,7 +464,7 @@ async function main() {
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
