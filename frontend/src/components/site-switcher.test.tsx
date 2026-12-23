@@ -28,6 +28,7 @@ describe("SiteSwitcher", () => {
     expect(screen.getByRole("link", { name: /Agent Pilot/ })).toHaveAttribute("title", "返回 Agent Pilot 项目列表");
     expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("menuitem", { name: /Jira Lite/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("SSO 站点")).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
     expect(screen.getByRole("menuitem", { name: /对账项目/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
     expect(screen.queryByRole("menuitem", { name: /收支账簿/ })).not.toBeInTheDocument();

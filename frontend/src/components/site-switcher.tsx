@@ -96,7 +96,6 @@ export function SiteSwitcher() {
 
       {open ? (
         <div className="site-switcher-menu" role="menu">
-          <p className="site-switcher-title">SSO 站点</p>
           {SSO_SITES.filter((site) => !isLocalSiteUrl(site.url) || reachableLocalSites[site.url] === true).map((site) => {
             const content = (
               <>
