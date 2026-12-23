@@ -481,4 +481,36 @@ describe("IssuePage 评论操作区", () => {
       expect(JSON.parse(String(put![1].body)).columnId).toBe(8);
     });
   });
+
+  it("AP-65: 标题上方「复制问题」创建 Draft 状态的新 issue 并跳转", async () => {
+    const columns = [
+      { id: 4, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
+      { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null }
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "POST" && url.includes("/projects/WORKSPACE/issues")) {
+        const body = JSON.parse(String(options.body));
+        return { ok: true, status: 201, json: async () => ({ id: 99, key: "WORKSPACE-39", ...body }) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+
+    fireEvent.click(screen.getByRole("button", { name: /复制问题/ }));
+    await waitFor(() => {
+      const post = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/projects/WORKSPACE/issues") && init?.method === "POST");
+      expect(post).toBeTruthy();
+      const body = JSON.parse(String(post![1].body));
+      expect(body.columnId).toBe(4);
+      expect(body.title).toBe("每日备份脚本失败告警");
+      expect(body.description).toBe("备份失败时发邮件并写入告警表。");
+    });
+  });
 });
