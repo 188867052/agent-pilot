@@ -129,12 +129,16 @@ public sealed class SprintAndProjectTests
         var workflow = new WorkflowService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
         var inReviewId = await TestSeed.ColumnIdAsync(context, "DEMO", "In Review");
-        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "To Do");
+        var fallbackId = await context.BoardColumns
+            .Where(column => column.Project!.Key == "DEMO")
+            .OrderBy(column => column.SortOrder)
+            .Select(column => column.Id)
+            .FirstAsync();
 
         await workflow.DeleteAsync("DEMO", adminId, inReviewId, CancellationToken.None);
 
         Assert.False(await context.BoardColumns.AnyAsync(column => column.Id == inReviewId));
-        Assert.Equal(2, await context.Issues.CountAsync(issue => issue.ColumnId == todoId && issue.Number >= 8 && issue.Number <= 9));
+        Assert.Equal(2, await context.Issues.CountAsync(issue => issue.ColumnId == fallbackId && issue.Number >= 8 && issue.Number <= 9));
     }
 
     [Fact]

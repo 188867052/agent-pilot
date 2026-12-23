@@ -14,15 +14,19 @@ public sealed class TestDatabase : IAsyncDisposable
 {
     private readonly string _directory;
 
-    private TestDatabase(string directory, string databasePath, string migrationsPath)
+    private TestDatabase(string directory, string databasePath, string migrationsPath, string migrationsRoot)
     {
         _directory = directory;
         DatabasePath = databasePath;
         MigrationsPath = migrationsPath;
+        MigrationsRoot = migrationsRoot;
     }
 
     public string DatabasePath { get; }
+    /// <summary>原始生产迁移目录，供 DATAFIX 脚本本身测试使用。</summary>
     public string MigrationsPath { get; }
+    /// <summary>排除线上修复脚本后的干净基线目录。</summary>
+    public string MigrationsRoot { get; }
 
     public static async Task<TestDatabase> CreateAsync()
     {
@@ -31,11 +35,48 @@ public sealed class TestDatabase : IAsyncDisposable
         var databasePath = Path.Combine(directory, "jira.db");
         var migrationsPath = ResolveMigrationsPath();
 
-        var database = new TestDatabase(directory, databasePath, migrationsPath);
+        var testMigrations = Path.Combine(directory, "migrations");
+        var database = new TestDatabase(directory, databasePath, migrationsPath, testMigrations);
+        // 线上 DataFix* / Remove* seed 属于针对既有库的幂等修复（改作者、删演示项目、清理成员等），
+        // 不属于干净库基线；业务单元测试需要完整的演示项目与初始成员，因此在临时副本中排除。
+        // DataFixSeedTests 会通过 ApplyRepairSeedAsync 单独验证这些修复脚本。
+        CopyDirectory(migrationsPath, testMigrations);
+        var seedDirectory = Path.Combine(testMigrations, "Seeds");
+        foreach (var repairScript in Directory.GetFiles(seedDirectory, "*.sql")
+                     .Where(path =>
+                     {
+                         var name = Path.GetFileName(path);
+                         return name.StartsWith("DataFix", StringComparison.OrdinalIgnoreCase)
+                             || name.StartsWith("Remove", StringComparison.OrdinalIgnoreCase);
+                     }))
+            File.Delete(repairScript);
+        var orderPath = Path.Combine(seedDirectory, "_Order.txt");
+        var orderLines = await File.ReadAllLinesAsync(orderPath);
+        await File.WriteAllLinesAsync(orderPath, orderLines.Where(line =>
+        {
+            var name = line.Trim();
+            return !name.StartsWith("DataFix", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("Remove", StringComparison.OrdinalIgnoreCase);
+        }));
+
         await using var context = database.CreateContext();
         await SqlitePragmas.EnableWalAsync(context);
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), migrationsPath);
+        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), testMigrations);
         return database;
+    }
+
+    /// <summary>在干净基线上单独重放一个线上修复 seed，验证其效果与幂等性。</summary>
+    public async Task ApplyRepairSeedAsync(string seedFileName)
+    {
+        var source = Path.Combine(MigrationsPath, "Seeds", seedFileName);
+        var target = Path.Combine(MigrationsRoot, "Seeds", seedFileName);
+        File.Copy(source, target, overwrite: true);
+        var orderPath = Path.Combine(MigrationsRoot, "Seeds", "_Order.txt");
+        var lines = await File.ReadAllLinesAsync(orderPath);
+        if (!lines.Any(line => line.Trim().Equals(seedFileName, StringComparison.OrdinalIgnoreCase)))
+            await File.AppendAllTextAsync(orderPath, Environment.NewLine + seedFileName);
+        await using var context = CreateContext();
+        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), MigrationsRoot);
     }
 
     public AppDbContext CreateContext()

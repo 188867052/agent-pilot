@@ -53,13 +53,13 @@ describe("issuesToRows", () => {
     expect(rows[1][9]).toBe("");
   });
 
-  it("特殊字符与公式前缀保留为普通文本，不产生公式注入", () => {
+  it("特殊字符与公式前缀保留为普通文本，不产生公式注入", async () => {
     const rows = issuesToRows([makeIssue({ title: "=1+1 与 <script> 逗号,引号\"测试" })]);
     const cell = rows[1][1];
     expect(typeof cell).toBe("string");
     expect(cell).toContain("<script>");
     // xlsx 写入时公式前缀需要显式标记为字符串，这里保证数据层不外泄为公式。
-    const workbook = buildWorkbook([makeIssue({ title: "=1+1 危险标题" })]);
+    const workbook = await buildWorkbook([makeIssue({ title: "=1+1 危险标题" })]);
     const sheet = workbook.Sheets["问题列表"];
     expect(sheet["B3"]).toEqual({ t: "s", v: "=1+1 危险标题", s: expect.any(Object) });
   });
@@ -70,8 +70,8 @@ describe("issuesToRows", () => {
 });
 
 describe("buildWorkbook", () => {
-  it("生成标题行、表头与筛选范围", () => {
-    const workbook = buildWorkbook([makeIssue(), makeIssue({ id: 2, key: "QUANT-2" })], "问题列表", {
+  it("生成标题行、表头与筛选范围", async () => {
+    const workbook = await buildWorkbook([makeIssue(), makeIssue({ id: 2, key: "QUANT-2" })], "问题列表", {
       projectKey: "QUANT",
       exportDate: "2026-12-21"
     });
@@ -87,8 +87,8 @@ describe("buildWorkbook", () => {
     expect(back[3][0]).toBe("QUANT-2");
   });
 
-  it("表头为蓝色加粗、标题为深蓝大字", () => {
-    const sheet = buildWorkbook([makeIssue()]).Sheets["问题列表"];
+  it("表头为蓝色加粗、标题为深蓝大字", async () => {
+    const sheet = (await buildWorkbook([makeIssue()])).Sheets["问题列表"];
     const titleStyle = (sheet["A1"] as { s: XLSX.CellStyle }).s;
     expect(titleStyle.font?.bold).toBe(true);
     expect(titleStyle.font?.sz).toBe(15);
@@ -101,8 +101,8 @@ describe("buildWorkbook", () => {
     expect(headerStyle.alignment?.horizontal).toBe("center");
   });
 
-  it("数据行按类型、状态、优先级着色并带斑马纹与边框", () => {
-    const sheet = buildWorkbook([makeIssue(), makeIssue({ id: 2, key: "QUANT-2", type: "Story", priority: "Lowest", columnCategory: "Done" })]).Sheets["问题列表"];
+  it("数据行按类型、状态、优先级着色并带斑马纹与边框", async () => {
+    const sheet = (await buildWorkbook([makeIssue(), makeIssue({ id: 2, key: "QUANT-2", type: "Story", priority: "Lowest", columnCategory: "Done" })])).Sheets["问题列表"];
 
     // 第 3 行：Bug / To Do / High
     expect((sheet["B3"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFFFFFFF");
@@ -121,8 +121,8 @@ describe("buildWorkbook", () => {
     expect((sheet["G3"] as { s: XLSX.CellStyle }).s.alignment?.horizontal).toBe("center");
   });
 
-  it("未分配负责人显示灰色斜体", () => {
-    const sheet = buildWorkbook([makeIssue({ assignee: null })]).Sheets["问题列表"];
+  it("未分配负责人显示灰色斜体", async () => {
+    const sheet = (await buildWorkbook([makeIssue({ assignee: null })])).Sheets["问题列表"];
     const style = (sheet["F3"] as { s: XLSX.CellStyle }).s;
     expect(style.font?.italic).toBe(true);
     expect(style.font?.color?.rgb).toBe("FF94A3B8");

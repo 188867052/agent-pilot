@@ -31,7 +31,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixCommentAuthor_seed.sql");
 
         await using (var verify = database.CreateContext())
         {
@@ -41,7 +41,7 @@ public sealed class DataFixSeedTests
             Assert.True(await verify.Comments.AnyAsync(comment => comment.AuthorId == agentId));
 
             // 再跑一次：幂等，不应产生额外变化。
-            await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixCommentAuthor_seed.sql");
             Assert.False(await verify.Comments.AnyAsync(comment => comment.AuthorId == chenId));
         }
     }
@@ -66,7 +66,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixReporterAgent_seed.sql");
 
         await using (var verify = database.CreateContext())
         {
@@ -75,7 +75,7 @@ public sealed class DataFixSeedTests
             Assert.False(await verify.Issues.AnyAsync(issue => issue.ReporterId == chenId));
             Assert.True(await verify.Issues.AllAsync(issue => issue.ReporterId == agentId));
 
-            await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixReporterAgent_seed.sql");
             Assert.False(await verify.Issues.AnyAsync(issue => issue.ReporterId == chenId));
         }
     }
@@ -109,7 +109,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixSsoMemberSeed.sql");
 
         await using var verify = database.CreateContext();
         Assert.False(await verify.ProjectMembers.AnyAsync(member => member.User!.Email == "demo@sso.com"));
@@ -148,7 +148,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixOnlySsoProjectMembers_seed.sql");
 
         await using (var verify = database.CreateContext())
         {
@@ -156,7 +156,7 @@ public sealed class DataFixSeedTests
             Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
             Assert.True(await verify.ProjectMembers.AnyAsync(member => member.User!.Email == "agent@sso.com"));
 
-            await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixOnlySsoProjectMembers_seed.sql");
             Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
         }
     }
@@ -207,7 +207,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixMergeQqUser_seed.sql");
 
         await using var verify = database.CreateContext();
         var qqId = await TestSeed.UserIdAsync(verify, "542153354@qq.com");
@@ -220,7 +220,7 @@ public sealed class DataFixSeedTests
         Assert.True(await verify.Issues.AnyAsync(item => item.ReporterId == adminId));
         Assert.True(await verify.Projects.AnyAsync(item => item.LeadUserId == adminId));
 
-        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        await database.ApplyRepairSeedAsync("DataFixMergeQqUser_seed.sql");
         Assert.False(await verify.Comments.AnyAsync(item => item.AuthorId == qqId));
     }
 
@@ -249,14 +249,14 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixAdminDisplayName_seed.sql");
 
         await using var verify = database.CreateContext();
         Assert.Equal("Admin", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "admin@sso.com")).DisplayName);
         Assert.Equal("Agent", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "agent@sso.com")).DisplayName);
 
         // 重复执行迁移：seed 幂等，显示名不再变化。
-        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        await database.ApplyRepairSeedAsync("DataFixAdminDisplayName_seed.sql");
         Assert.Equal("Admin", (await verify.Users.AsNoTracking().SingleAsync(u => u.Email == "admin@sso.com")).DisplayName);
     }
 
@@ -277,7 +277,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixTitlePrefix_seed.sql");
 
         await using var verify = database.CreateContext();
         var title = (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Title;
@@ -285,7 +285,7 @@ public sealed class DataFixSeedTests
         Assert.False(title.StartsWith(keyPrefix));
 
         // 原本就是纯标题的不受影响；重复执行也不再变化。
-        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        await database.ApplyRepairSeedAsync("DataFixTitlePrefix_seed.sql");
         Assert.Equal("原始标题不带前缀", (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Title);
     }
 
@@ -316,7 +316,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixJira21CommentAuthor_seed.sql");
 
         await using var verify = database.CreateContext();
         var agentId = await TestSeed.UserIdAsync(verify, "agent@sso.com");
@@ -326,7 +326,7 @@ public sealed class DataFixSeedTests
         Assert.False(await verify.Comments.AsNoTracking().AnyAsync(c => c.IssueId == moved.IssueId && c.AuthorId == chenIdVerify));
 
         // 重复执行：幂等，评论仍是 Agent。
-        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        await database.ApplyRepairSeedAsync("DataFixJira21CommentAuthor_seed.sql");
         Assert.Equal(agentId, (await verify.Comments.AsNoTracking().SingleAsync(c => c.Id == commentId)).AuthorId);
     }
 
@@ -345,13 +345,13 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixProjectMembers_seed.sql");
 
         await using var verify = database.CreateContext();
         Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
         Assert.True(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Admin));
 
-        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        await database.ApplyRepairSeedAsync("DataFixProjectMembers_seed.sql");
         Assert.False(await verify.ProjectMembers.AnyAsync(m => m.Role == ProjectRole.Member));
     }
 
@@ -377,7 +377,7 @@ public sealed class DataFixSeedTests
         }
 
         await using (var connectionContext = database.CreateContext())
-            await MigrationRunner.ApplyAsync(connectionContext.Database.GetDbConnection(), database.MigrationsPath);
+            await database.ApplyRepairSeedAsync("DataFixDescription_seed.sql");
 
         await using var verify = database.CreateContext();
         var simplified = await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId);
@@ -388,7 +388,7 @@ public sealed class DataFixSeedTests
 
         var backupCount = await verify.Comments.AsNoTracking().CountAsync(c =>
             c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）："));
-        await MigrationRunner.ApplyAsync(verify.Database.GetDbConnection(), database.MigrationsPath);
+        await database.ApplyRepairSeedAsync("DataFixDescription_seed.sql");
         Assert.Equal(expectedTitle, (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Description);
         Assert.Equal(backupCount, await verify.Comments.AsNoTracking().CountAsync(c =>
             c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）：")));

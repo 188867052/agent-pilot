@@ -211,7 +211,7 @@ export default function ListPage() {
             className="button"
             disabled={isLoading || !issues || issues.length === 0}
             title="导出当前筛选结果为 Excel 文件"
-            onClick={() => issues && downloadIssuesExcel(issues, projectKey)}
+            onClick={() => issues && void downloadIssuesExcel(issues, projectKey)}
           >
             导出 Excel
           </button>

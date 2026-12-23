@@ -74,6 +74,7 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
 - **部署完成、health ok 后把状态改成 `Done`（已完成）**，并按 0.2 三行格式补 comment。
 - **不要自己改成 `Close`**；`Close` 只能由人工验收通过后关闭。
 - 更新状态用 `PUT /api/issues/<IssueId>`，body 里带 `columnId`（对应目标列的 id，从 `GET /api/projects/<KEY>` 的 `columns` 取）以及其它必填字段的完整快照，避免覆盖丢失其它字段。
+- **每次变更 issue 状态都必须同时追加一条 comment 说明状态变更原因与当前处理策略**（如 `To Do` → `In Progress` 时说明已开始处理、`autoExecute` 取值、是否只建分支不部署），评论作者必须为 Agent（`agent@sso.com`）；不要只改状态不留记录。
 - `Done` 与 `Close` 在统计上都算「完成」（计入完成数/完成点数/迭代完成判定），但 `OpenIssueCount` 会把两者都排除。
 
 ### 0.2 每次改动必须同步到 Jira（Track）
