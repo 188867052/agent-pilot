@@ -150,14 +150,19 @@ export default function SettingsPage() {
           </div>
           <div className="field">
             <span>项目描述</span>
-            <RichTextEditor
-              value={description}
-              onChange={setDescription}
-              placeholder="一句话说明这个项目做什么（可选，支持富文本与截图）"
-              ariaLabel="项目描述编辑器"
-              readOnly={!isAdmin}
-              disableImages
-            />
+            {project ? (
+              <RichTextEditor
+                key={project.id}
+                value={description}
+                onChange={setDescription}
+                placeholder="一句话说明这个项目做什么（可选，支持富文本与截图）"
+                ariaLabel="项目描述编辑器"
+                readOnly={!isAdmin}
+                disableImages
+              />
+            ) : (
+              <div className="rich-editor"><p className="muted rich-hint">正在加载项目描述…</p></div>
+            )}
           </div>
           {saveProject.isError ? <p className="form-error">{(saveProject.error as Error).message}</p> : null}
           {notice ? <p className="form-success">{notice}</p> : null}
