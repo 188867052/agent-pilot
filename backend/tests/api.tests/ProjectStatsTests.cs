@@ -15,7 +15,7 @@ public sealed class ProjectStatsTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
         var access = new ProjectAccessService(context);
-        var service = new ProjectService(context, access, TestDatabase.CreateMapper());
+        var service = new ProjectService(context, access, TestDatabase.CreateMapper(), TestDatabase.CreateHttpClientFactory());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
         var demoId = await TestSeed.ProjectIdAsync(context, "DEMO");
 

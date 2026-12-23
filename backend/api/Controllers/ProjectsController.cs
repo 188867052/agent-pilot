@@ -36,6 +36,14 @@ public sealed class ProjectsController(
     public async Task<ActionResult<ProjectDetailDto>> Get(string projectKey, CancellationToken cancellationToken)
         => Ok(await projects.GetAsync(projectKey, User.RequireUserId(), cancellationToken));
 
+    // AP-95: 读取项目描述中 GitHub 仓库的 README.md 原文。
+    [HttpGet("{projectKey}/readme")]
+    public async Task<ActionResult<ProjectReadmeDto>> Readme(string projectKey, CancellationToken cancellationToken)
+    {
+        var readme = await projects.GetReadmeAsync(projectKey, User.RequireUserId(), cancellationToken);
+        return readme is null ? NotFound(new { message = "该项目未配置 GitHub README 文档。" }) : Ok(readme);
+    }
+
     [HttpPut("{projectKey}")]
     public async Task<ActionResult<ProjectDetailDto>> Update(
         string projectKey,
