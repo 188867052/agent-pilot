@@ -91,7 +91,12 @@ class Cdp {
   send(method, params = {}) {
     const id = ++this.id;
     return new Promise((resolveSend, rejectSend) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        rejectSend(new Error(`${method} 超时（20s）`));
+      }, 20000);
       this.pending.set(id, (msg) => {
+        clearTimeout(timer);
         if (msg.error) rejectSend(new Error(`${method}: ${JSON.stringify(msg.error)}`));
         else resolveSend(msg);
       });
@@ -412,11 +417,16 @@ async function main() {
     record("JIRA-50 新建项目支持上传附件", `新建项目表单与项目设置页均出现多选附件上传控件，截图 ${createShot}、${settingsShot}`);
 
     // 5) 退出登录回归
-    await cdp.eval(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '退出');
-      if (!btn) throw new Error('未找到退出按钮');
-      btn.click();
-    })()`);
+    try {
+      await cdp.eval(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '退出');
+        if (!btn) throw new Error('未找到退出按钮');
+        btn.click();
+      })()`);
+    } catch (error) {
+      // 点击退出会立即触发 SSO 跳转，CDP 的 Runtime.evaluate 回包可能丢失；以登录态清除为准。
+      console.log("logout click ignored:", error.message);
+    }
     // SSO /logout 会立即跳转到 8083 登录页，因此以「本站 token 已清除且离开原站点」为完成条件。
     await cdp.waitFor(
       `(!localStorage.getItem('jl_token') && (location.origin !== '${new URL(BASE).origin}' || location.pathname === '/login'))`,
