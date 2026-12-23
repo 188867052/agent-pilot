@@ -1,24 +1,3 @@
-/** 本机服务地址（仅当用户浏览器所在机器可访问时才展示入口）。 */
-const LOCAL_SITE_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i;
-
-export function isLocalSiteUrl(url: string): boolean {
-  return LOCAL_SITE_PATTERN.test(url);
-}
-
-/** AP-76: 轻量探测本机服务是否在线，超时或连接拒绝视为不可达。 */
-export async function isSiteReachable(url: string, timeoutMs = 1000): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { method: "GET", mode: "no-cors", signal: controller.signal });
-    return response.ok || response.type === "opaque";
-  } catch {
-    return false;
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 export interface SsoSite {
   label: string;
   description: string;

@@ -447,21 +447,12 @@ async function main() {
       hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('对账项目') && a.getAttribute('href') === 'http://122.51.32.81:8081')
     }))()`);
     assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && siteMenu.hasLedger, `站点下拉仍含旧名称/SSO 站点标题或缺少对账项目：${JSON.stringify(siteMenu)}`);
-    // AP-76: 本机 Workspace 服务 ping 不通时隐藏入口，通时显示。
-    await new Promise((resolveSleep) => setTimeout(resolveSleep, 1200));
-    const ap76 = await cdp.eval(`(async () => {
-      let reachable = false;
-      try {
-        const r = await fetch('http://localhost:8000', { method: 'GET', mode: 'no-cors' });
-        reachable = r.ok || r.type === 'opaque';
-      } catch { reachable = false; }
-      return {
-        reachable,
-        shown: [...document.querySelectorAll('.site-switcher-item')].some(a => a.getAttribute('href') === 'http://localhost:8000')
-      };
-    })()`);
-    assert(ap76.shown === ap76.reachable, `AP-76 Workspace 入口可见性与本机服务状态不一致：${JSON.stringify(ap76)}`);
-    record("AP-76 本机 Workspace 按可达性显隐", `本机服务探测 ${ap76.reachable ? '可达' : '不可达'}，站点下拉${ap76.shown ? '显示' : '隐藏'} Workspace 入口`);
+    // AP-76 返工: 按 Admin 要求撤回探测，Workspace 入口默认显示。
+    const ap76 = await cdp.eval(`(() => ({
+      shown: [...document.querySelectorAll('.site-switcher-item')].some(a => a.getAttribute('href') === 'http://localhost:8000')
+    }))()`);
+    assert(ap76.shown, `AP-76 Workspace 入口未默认显示：${JSON.stringify(ap76)}`);
+    record("AP-76 Workspace 入口默认显示", "站点下拉默认展示 Workspace（http://localhost:8000），不再做浏览器端探测");
     // AP-98: 网站图标替换为机器人 SVG。
     const ap98 = await cdp.eval(`(async () => {
       const href = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
