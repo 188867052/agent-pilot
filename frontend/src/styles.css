@@ -1344,6 +1344,38 @@ textarea {
   color: var(--success);
 }
 
+/* AP-94: 首页汇总所有项目的 TODO / In Progress / Done 统计行 */
+.global-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.global-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.global-stats .stat-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.global-stats .stat-in-progress .stat-icon {
+  color: var(--primary);
+}
+
+.global-stats .stat-done .stat-icon {
+  color: var(--success);
+}
+
 .project-stats strong {
   color: var(--text);
   font-size: 14px;
