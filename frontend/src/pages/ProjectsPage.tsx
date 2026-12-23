@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
@@ -140,7 +140,23 @@ export default function ProjectsPage() {
 
         <div className="project-grid">
           {(projects ?? []).map((project) => (
-            <Link key={project.id} to={`/p/${project.key}/board`} className="project-card">
+            <div
+              key={project.id}
+              className="project-card"
+              role="link"
+              tabIndex={0}
+              onClick={(event) => {
+                // AP-86: 描述中的 git / URL 链接可独立点击，不触发卡片跳转。
+                if ((event.target as HTMLElement).closest("a")) return;
+                navigate(`/p/${project.key}/board`);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  navigate(`/p/${project.key}/board`);
+                }
+              }}
+            >
               <div className="project-card-top">
                 <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
                 <span className="project-member-count">
@@ -182,7 +198,7 @@ export default function ProjectsPage() {
                 )}
                 <span className="muted">打开看板 →</span>
               </div>
-            </Link>
+            </div>
           ))}
         </div>
 
