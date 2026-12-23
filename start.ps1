@@ -1,4 +1,4 @@
-﻿# Jira Lite · 本地开发一键启动
+﻿# Agent Pilot · 本地开发一键启动
 #
 # 用法：  .\start.ps1            （或双击 start.cmd）
 # 作用：  首次运行自动安装前端依赖；随后同时启动 API（5082）与 Vite（5174）。
@@ -17,7 +17,7 @@ $webUrl = "http://localhost:5174"
 $env:DOTNET_EnableWriteXorExecute = "0"
 
 Write-Host ""
-Write-Host "  Jira Lite" -ForegroundColor Cyan
+Write-Host "  Agent Pilot" -ForegroundColor Cyan
 Write-Host "  ------------------------------------------------" -ForegroundColor DarkGray
 Write-Host "  API    $apiUrl" -ForegroundColor Gray
 Write-Host "  Web    $webUrl" -ForegroundColor Gray

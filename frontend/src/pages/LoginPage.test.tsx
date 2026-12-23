@@ -35,6 +35,9 @@ describe("LoginPage 仅 SSO 登录", () => {
     const location = { href: "", origin: "http://localhost" };
     vi.stubGlobal("location", location);
     renderLogin();
+    expect(await screen.findByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
+    expect(screen.getByText("AP")).toBeInTheDocument();
+    expect(screen.queryByText("Jira Lite")).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /统一身份认证/ })).toBeEnabled();
     expect(screen.queryByLabelText("邮箱")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("密码")).not.toBeInTheDocument();

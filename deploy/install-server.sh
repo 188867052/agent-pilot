@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Jira Lite 远端安装脚本。
+# Agent Pilot 远端安装脚本。
 # 与同机上的 quant 完全隔离：本脚本只碰 jira / /opt/jira / /etc/jira / /var/lib/jira，
 # 不会 load/restart/stop qdcdata.service，也不会读写 /var/lib/qdcdata 下的库。
 set -Eeuo pipefail

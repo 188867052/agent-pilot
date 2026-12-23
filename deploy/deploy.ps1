@@ -6,7 +6,7 @@
     [int]$KeepReleases = 3
 )
 
-# Jira Lite 部署脚本（与同机的 quant 完全隔离：独立端口 / 独立服务 / 独立数据目录）。
+# Agent Pilot 部署脚本（与同机的 quant 完全隔离：独立端口 / 独立服务 / 独立数据目录）。
 # 服务器上 quant 使用 qdcdata.service、8080、/var/lib/qdcdata，本脚本不会碰它。
 
 $ErrorActionPreference = "Stop"

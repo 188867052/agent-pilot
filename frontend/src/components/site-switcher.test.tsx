@@ -12,9 +12,14 @@ describe("SiteSwitcher", () => {
     );
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByText("Agent Pilot")).toBeInTheDocument();
+    expect(screen.queryByText("Jira Lite")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
 
     expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Agent Pilot/ })).toHaveAttribute("title", "返回 Agent Pilot 项目列表");
+    expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("menuitem", { name: /Jira Lite/ })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
     expect(screen.queryByRole("menuitem", { name: /收支账簿/ })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");

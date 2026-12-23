@@ -63,8 +63,8 @@ export default function LoginPage() {
   return (
     <div className="login-page">
       <section className="login-hero">
-        <span className="brand-mark large">JL</span>
-        <h1>Jira Lite</h1>
+        <span className="brand-mark large">AP</span>
+        <h1>Agent Pilot</h1>
         <p className="muted">
           一个可以真正点开用的项目管理看板：问题跟踪、拖拽工作流、迭代规划与数据报表。
         </p>

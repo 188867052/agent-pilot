@@ -358,6 +358,44 @@ async function main() {
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
     record("JIRA-51 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个 icon，Done/Close 与看板列分别一致，截图 ${statsShot}`);
 
+    // 4b2) JIRA-53: 项目名称与所有对应链接、文字改为 Agent Pilot
+    const branding = await cdp.eval(`(() => {
+      const token = localStorage.getItem('jl_token');
+      return (async () => {
+        const project = await (await fetch('/api/projects/JIRA', { headers: { Authorization: 'Bearer ' + token } })).json();
+        return {
+          title: document.title,
+          brand: document.querySelector('.brand-text')?.textContent?.trim() ?? '',
+          mark: document.querySelector('.brand-mark')?.textContent?.trim() ?? '',
+          brandTitle: document.querySelector('.brand')?.getAttribute('title') ?? '',
+          projectName: project.name,
+          projectKey: project.key,
+          bodyHasOld: document.body.textContent.includes('Jira Lite')
+        };
+      })();
+    })()`);
+    assert(
+      branding.title.includes('Agent Pilot')
+      && branding.brand === 'Agent Pilot'
+      && branding.mark === 'AP'
+      && branding.brandTitle === '返回 Agent Pilot 项目列表'
+      && branding.projectName === 'Agent Pilot'
+      && branding.projectKey === 'JIRA'
+      && !branding.bodyHasOld,
+      `项目名称/品牌文字未全部改为 Agent Pilot：${JSON.stringify(branding)}`
+    );
+    await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
+    await cdp.waitFor("!!document.querySelector('.site-switcher-menu')", "站点下拉菜单");
+    const siteMenu = await cdp.eval(`(() => ({
+      label: document.querySelector('.site-switcher-item.current .site-switcher-label')?.textContent?.trim() ?? '',
+      mark: document.querySelector('.site-switcher-item.current .site-switcher-icon')?.textContent?.trim() ?? '',
+      hasOld: document.querySelector('.site-switcher-menu').textContent.includes('Jira Lite')
+    }))()`);
+    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld, `站点下拉仍含旧名称：${JSON.stringify(siteMenu)}`);
+    const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
+    await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
+    record("JIRA-53 项目名称改为 Agent Pilot", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 仍为 JIRA），截图 ${brandShot}`);
+
     // 4c) JIRA-50: 新建项目表单与项目设置均支持附件上传
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建项目').click()");
@@ -389,7 +427,7 @@ async function main() {
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

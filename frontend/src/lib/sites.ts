@@ -6,13 +6,13 @@ export interface SsoSite {
   current?: boolean;
 }
 
-/** 共用同一套 SSO 登录的站点。Jira Lite 为当前站点，使用站内路由。 */
+/** 共用同一套 SSO 登录的站点。Agent Pilot 为当前站点，使用站内路由。 */
 export const SSO_SITES: SsoSite[] = [
   {
-    label: "Jira Lite",
+    label: "Agent Pilot",
     description: "问题与项目管理",
     url: "/",
-    mark: "JL",
+    mark: "AP",
     current: true
   },
   {

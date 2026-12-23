@@ -27,9 +27,9 @@ export function SiteSwitcher() {
 
   return (
     <div className="site-switcher" ref={rootRef}>
-      <Link to="/" className="brand" title="返回 Jira Lite 项目列表" onClick={() => setOpen(false)}>
-        <span className="brand-mark">JL</span>
-        <span className="brand-text">Jira Lite</span>
+      <Link to="/" className="brand" title="返回 Agent Pilot 项目列表" onClick={() => setOpen(false)}>
+        <span className="brand-mark">AP</span>
+        <span className="brand-text">Agent Pilot</span>
       </Link>
       <button
         type="button"
