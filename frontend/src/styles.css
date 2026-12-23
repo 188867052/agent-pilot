@@ -2971,11 +2971,31 @@ a.assignee-name:hover {
   cursor: default;
 }
 
+/* AP-70: 富文本底部操作区，提示在左、完成编辑按钮固定在右下角。 */
+.rich-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 6px 10px;
+}
+
 .rich-hint {
   margin: 0;
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
   font-size: 12px;
+  flex: 1 1 auto;
+}
+
+.rich-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.finish-description-button {
+  box-shadow: var(--shadow-sm);
 }
 
 .rich-content {
