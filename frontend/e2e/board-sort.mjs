@@ -1140,31 +1140,52 @@ async function main() {
       await cdp.send("Fetch.disable");
     }
 
-    // 4b15b5) AP-112: 评论与变更历史均带分页
+    // 4b15b5) AP-112: 评论与变更历史均带分页（默认每页 10 条，可设置每页条数）
     await cdp.navigate(`${BASE}/p/issues/AP-63`);
-    await cdp.waitFor("!!document.querySelector('.activity-pagination') && document.querySelectorAll('.comment-list .comment').length > 0", "AP-112 评论分页");
+    await cdp.waitFor("!!document.querySelector('.activity-pagination') && document.querySelectorAll('.comment-list .comment').length === 10", "AP-112 评论默认每页 10 条");
     const ap112Comments = await cdp.eval(`(() => {
       const p = document.querySelector('.activity-pagination');
       return {
         text: p?.querySelector('.muted')?.textContent?.trim() ?? '',
+        rows: document.querySelectorAll('.comment-list .comment').length,
+        pageSize: p?.querySelector('select')?.value ?? '',
         hasNext: [...p.querySelectorAll('button')].some(b => b.textContent.trim() === '下一页'),
-        hasSize: !!p.querySelector('select')
+        options: [...(p?.querySelectorAll('select option') ?? [])].map(o => o.value)
       };
     })()`);
-    assert(ap112Comments.text.includes("共") && ap112Comments.hasNext && ap112Comments.hasSize,
+    assert(ap112Comments.text.includes("共") && ap112Comments.hasNext && ap112Comments.rows === 10
+      && ap112Comments.pageSize === "10" && ap112Comments.options.includes("20"),
       `AP-112 评论分页不符合预期：${JSON.stringify(ap112Comments)}`);
     await cdp.eval("[...document.querySelectorAll('.activity-pagination button')].find(b => b.textContent.trim() === '下一页').click()");
     await cdp.waitFor("document.querySelector('.activity-pagination')?.textContent.includes('第 2 /')", "AP-112 评论翻到第 2 页");
+    await cdp.eval(`(() => {
+      const s = document.querySelector('.activity-pagination select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '20');
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await cdp.waitFor("document.querySelectorAll('.comment-list .comment').length === 20 && document.querySelector('.activity-pagination select')?.value === '20'", "AP-112 评论每页条数可设为 20");
+    await cdp.eval(`(() => {
+      const s = document.querySelector('.activity-pagination select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '10');
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await cdp.waitFor("document.querySelectorAll('.comment-list .comment').length === 10", "AP-112 评论恢复默认每页 10 条");
     const ap112Shot = await cdp.screenshot("comments-history-pagination.png", "AP-112");
     await cdp.eval("[...document.querySelectorAll('.activity-tabs button, .activity-tab')].find(b => b.textContent.includes('变更历史'))?.click()");
-    await cdp.waitFor("!!document.querySelector('.history-list') && !!document.querySelector('.activity-pagination')", "AP-112 变更历史分页");
+    await cdp.waitFor("!!document.querySelector('.history-list') && !!document.querySelector('.activity-pagination') && document.querySelectorAll('.history-item').length === 10", "AP-112 变更历史默认每页 10 条");
     const ap112History = await cdp.eval(`(() => {
       const p = document.querySelector('.activity-pagination');
-      return { text: p?.querySelector('.muted')?.textContent?.trim() ?? '', rows: document.querySelectorAll('.history-item').length };
+      return { text: p?.querySelector('.muted')?.textContent?.trim() ?? '', rows: document.querySelectorAll('.history-item').length, pageSize: p?.querySelector('select')?.value ?? '' };
     })()`);
-    assert(ap112History.text.includes("共") && ap112History.rows > 0,
+    assert(ap112History.text.includes("共") && ap112History.rows === 10 && ap112History.pageSize === "10",
       `AP-112 变更历史分页不符合预期：${JSON.stringify(ap112History)}`);
-    record("AP-112 评论与变更历史分页", `AP-63 评论分页显示「${ap112Comments.text}」，翻页后进入第 2 页；变更历史分页显示「${ap112History.text}」（${ap112History.rows} 条/页），截图 ${ap112Shot}`);
+    await cdp.eval(`(() => {
+      const s = document.querySelector('.activity-pagination select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '20');
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await cdp.waitFor("document.querySelectorAll('.history-item').length === 20 && document.querySelector('.activity-pagination select')?.value === '20'", "AP-112 变更历史每页条数可设为 20");
+    record("AP-112 评论与变更历史分页", `AP-63 评论默认「${ap112Comments.text}」（10 条/页，可选 10/20/50/100 并成功切换为 20 条/页），变更历史默认「${ap112History.text}」（10 条/页，可切换为 20 条/页），截图 ${ap112Shot}`);
 
     // 4b15b6) AP-113: 全局列表更新时间精确到分钟
     // 更新时间列默认隐藏，先通过自定义列开启；且已完成 issue 位于 Closed 列，故使用无状态筛选的全局列表。
