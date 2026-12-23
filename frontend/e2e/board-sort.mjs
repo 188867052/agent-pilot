@@ -351,12 +351,17 @@ async function main() {
         api: summary,
         board: { todo: count('Todo'), inProgress: count('InProgress'), done: count('Done'), close: count('Closed') },
         text: card?.querySelector('.project-stats')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
-        icons: card?.querySelectorAll('.project-stats .stat-icon').length ?? 0
+        topText: card?.querySelector('.project-card-top')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        icons: card?.querySelectorAll('.project-stats .stat-icon').length ?? 0,
+        topMemberIcons: card?.querySelectorAll('.project-member-count .stat-icon').length ?? 0
       };
     })()`);
     assert(
       !jiraStats.text.includes("问题")
-      && jiraStats.icons === 5
+      && !jiraStats.text.includes("成员")
+      && jiraStats.topText.includes(`${jiraStats.api.memberCount} 成员`)
+      && jiraStats.topMemberIcons === 1
+      && jiraStats.icons === 4
       && jiraStats.api.doneCount === jiraStats.board.done
       && jiraStats.api.closeCount === jiraStats.board.close
       && jiraStats.text.includes(`${jiraStats.api.todoCount} TODO`)
@@ -366,7 +371,7 @@ async function main() {
       `项目卡片统计与看板列不一致或缺少 icon：${JSON.stringify(jiraStats)}`
     );
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
-    record("JIRA-51 / JIRA-58 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个 icon，Done/Closed 与看板列分别一致，截图 ${statsShot}`);
+    record("JIRA-51 / JIRA-58 / AP-73 项目卡片状态统计", `AP 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个统计 icon，顶部行含「${jiraStats.topText}」，Done/Closed 与看板列分别一致，截图 ${statsShot}`);
 
     // AP-68: 各项目徽章按 Key 字母计算颜色，不应全部同色
     const badgeColors = await cdp.eval(`(() => {
@@ -558,23 +563,30 @@ async function main() {
     await cdp.eval("localStorage.removeItem('jl:board-sort:AP')");
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "看板卡片");
-    // 选择 rank 排序下末尾卡片拖到首位卡片之前，确保中点 Rank 一定改变顺序。
+    // 在当前可见卡片中取 Rank 最大者拖到最小者前，确保中点 Rank 一定改变顺序且元素都在 DOM 中。
     const dragSetup = await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
       const board = await (await fetch('/api/projects/AP/board?sort=rank', { headers: { Authorization: 'Bearer ' + token } })).json();
-      const col = board.columns.find(c => c.issues.length >= 2);
-      if (!col) return null;
-      const keys = col.issues.map(i => i.key);
-      const draggedKey = keys[keys.length - 1];
-      const beforeKey = keys[0];
-      const findCard = (key) => [...document.querySelectorAll('.issue-card')]
-        .find(el => el.querySelector('.issue-key')?.textContent?.trim() === key);
-      const draggedEl = findCard(draggedKey);
-      const beforeEl = findCard(beforeKey);
-      if (!draggedEl || !beforeEl) return { missingDom: true, draggedKey, beforeKey };
+      const ranks = new Map();
+      for (const col of board.columns) for (const item of col.issues) ranks.set(item.key, item.rank);
+      let chosen = null;
+      for (const col of document.querySelectorAll('.board-column')) {
+        const cards = [...col.querySelectorAll('.issue-card')];
+        if (cards.length < 2) continue;
+        const withRank = cards.map(card => ({ card, key: card.querySelector('.issue-key')?.textContent?.trim(), rank: ranks.get(card.querySelector('.issue-key')?.textContent?.trim()) }))
+          .filter(item => item.key && item.rank != null);
+        if (withRank.length < 2) continue;
+        const sorted = [...withRank].sort((a, b) => a.rank - b.rank);
+        const before = sorted[0];
+        const dragged = sorted[sorted.length - 1];
+        if (dragged.rank <= before.rank) continue;
+        chosen = { column: col.querySelector('.board-column-title strong')?.textContent?.trim(), dragged, before };
+        break;
+      }
+      if (!chosen) return null;
       window.__e2eDt = new DataTransfer();
-      window.__e2eDragCards = [draggedEl, beforeEl, draggedEl];
-      return { draggedKey, beforeKey, column: col.column.name };
+      window.__e2eDragCards = [chosen.dragged.card, chosen.before.card, chosen.dragged.card];
+      return { draggedKey: chosen.dragged.key, beforeKey: chosen.before.key, column: chosen.column };
     })()`);
     assert(dragSetup && !dragSetup.missingDom, `无法准备拖拽排序用例：${JSON.stringify(dragSetup)}`);
     await cdp.eval("window.__e2eDragCards[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__e2eDt }))");
@@ -591,10 +603,12 @@ async function main() {
       const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === ${JSON.stringify(dragSetup.column)});
       return [...col.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim());
     })()`);
-    assert(persistedOrder[0] === dragSetup.draggedKey,
-      `拖拽排序未持久化：期望首位 ${dragSetup.draggedKey}，实际 ${JSON.stringify(persistedOrder)}`);
+    const draggedIndex = persistedOrder.indexOf(dragSetup.draggedKey);
+    const beforeIndex = persistedOrder.indexOf(dragSetup.beforeKey);
+    assert(draggedIndex >= 0 && beforeIndex >= 0 && draggedIndex < beforeIndex,
+      `拖拽排序未持久化：期望 ${dragSetup.draggedKey} 排在 ${dragSetup.beforeKey} 前，实际 ${JSON.stringify(persistedOrder)}`);
     const dragShot = await cdp.screenshot("board-drag-order.png", "AP-64");
-    record("AP-64 拖动卡片排序并记住", `将 ${dragSetup.draggedKey} 拖到 ${dragSetup.beforeKey} 前，刷新后「${dragSetup.column}」列手动排序仍保持该顺序，截图 ${dragShot}`);
+    record("AP-64 拖动卡片排序并记住", `将 ${dragSetup.draggedKey} 拖到 ${dragSetup.beforeKey} 前，刷新后「${dragSetup.column}」列手动排序仍保持该相对顺序，截图 ${dragShot}`);
 
     // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
