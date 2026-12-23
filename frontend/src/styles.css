@@ -1561,6 +1561,16 @@ textarea {
   gap: 7px;
 }
 
+/* AP-87: 自动提交代码并部署的 issue 在卡片右上角显示机器人图标。 */
+.issue-card-top .auto-execute-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  opacity: 0.85;
+}
+
 .issue-card h3 {
   font-size: 13.5px;
   font-weight: 600;
