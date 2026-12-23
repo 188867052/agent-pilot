@@ -1,46 +1,120 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { useProjects } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { downloadIssuesExcel } from "../lib/export-excel";
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  normalizePage,
+  normalizePageSize,
+  pageNumbers,
+  paginate
+} from "../lib/pagination";
 import { DEFAULT_SORT_DIRECTION, sortIssues, type SortField } from "../lib/sort-issues";
-import { pageNumbers, paginate } from "../lib/pagination";
 import { projectAccentStyle } from "../lib/project-color";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import { SiteSwitcher } from "../components/site-switcher";
+import GlobalTabs from "../components/global-tabs";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
+import MultiSelect from "../components/multi-select";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import type { IssueSummary } from "../lib/types";
 
-const PAGE_SIZE = 20;
 type GlobalIssue = IssueSummary & { projectKey: string };
 
-/** AP-69: 汇总所有项目的 issue 列表，参考项目列表页筛选与分页样式。 */
+const PREFERENCE_KEYS = [
+  "search", "projects", "types", "priorities", "statuses", "assignees",
+  "unassigned", "sortBy", "sortDir", "pageSize"
+] as const;
+const PREFERENCE_KEY = "jl:global-list-filters";
+
+function readPreferences(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(PREFERENCE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== "object") return {};
+    const result: Record<string, string> = {};
+    Object.entries(parsed).forEach(([name, value]) => {
+      if (typeof value === "string") result[name] = value;
+    });
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writePreferences(params: URLSearchParams) {
+  const saved: Record<string, string> = {};
+  PREFERENCE_KEYS.forEach((name) => {
+    const value = params.get(name);
+    if (value) saved[name] = value;
+  });
+  try {
+    window.localStorage.setItem(PREFERENCE_KEY, JSON.stringify(saved));
+  } catch {
+    // 隐私模式下 localStorage 可能不可用；筛选仍然通过 URL 正常工作。
+  }
+}
+
+function parseValues(params: URLSearchParams, key: string, legacyKey: string): string[] {
+  const raw = params.get(key);
+  if (raw) return raw.split(",").filter(Boolean);
+  const legacy = params.get(legacyKey);
+  return legacy ? [legacy] : [];
+}
+
+/** AP-89: 首页（未选择项目）的全局 Tab 与全局列表，与项目内列表页能力对齐。 */
 export default function AllIssuesPage() {
   const { user, accountEmail, signOut } = useAuth();
   const { data: projects } = useProjects();
-  const [projectFilter, setProjectFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  // AP-77: 默认按最近更新倒序；点击表头切换列排序与升降序。
-  const [sortField, setSortField] = useState<SortField | null>(null);
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [params, setParams] = useSearchParams();
+  const paramString = params.toString();
 
-  const toggleSort = (field: SortField) => {
-    if (sortField !== field) {
-      setSortField(field);
-      setSortDirection(DEFAULT_SORT_DIRECTION[field]);
-    } else {
-      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"));
+  // 偏好保存到浏览器：URL 没有筛选参数时恢复，之后每次变化都回写。
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    const current = new URLSearchParams(paramString);
+    if (!restoredRef.current) {
+      restoredRef.current = true;
+      if (!PREFERENCE_KEYS.some((name) => current.has(name)) && !current.has("page")) {
+        const saved = readPreferences();
+        const names = Object.keys(saved);
+        if (names.length > 0) {
+          const next = new URLSearchParams();
+          names.forEach((name) => next.set(name, saved[name]));
+          setParams(next, { replace: true });
+          return;
+        }
+      }
     }
-    setPage(1);
-  };
+    writePreferences(current);
+  }, [paramString, setParams]);
+
+  const selectedProjects = parseValues(params, "projects", "project");
+  const selectedTypes = parseValues(params, "types", "type");
+  const selectedPriorities = parseValues(params, "priorities", "priority");
+  const selectedStatuses = parseValues(params, "statuses", "status");
+  const selectedAssignees = parseValues(params, "assignees", "assignee");
+  const unassignedOnly = params.get("unassigned") === "1";
+  const searchParam = params.get("search") ?? "";
+  const [searchText, setSearchText] = useState(searchParam);
+
+  const rawSortBy = params.get("sortBy");
+  const sortBy: SortField | null =
+    rawSortBy === "project" || rawSortBy === "key" || rawSortBy === "title" ||
+    rawSortBy === "type" || rawSortBy === "priority" || rawSortBy === "column" ||
+    rawSortBy === "assignee" || rawSortBy === "points" || rawSortBy === "updated"
+      ? rawSortBy
+      : null;
+  const sortDir: "asc" | "desc" = params.get("sortDir") === "asc" ? "asc" : "desc";
+  const page = normalizePage(params.get("page"));
+  const pageSize = normalizePageSize(params.get("pageSize"));
 
   const projectKeys = useMemo(() => (projects ?? []).map((item) => item.key), [projects]);
   const results = useQueries({
@@ -57,35 +131,91 @@ export default function AllIssuesPage() {
     const rows: GlobalIssue[] = [];
     results.forEach((result, index) => {
       if (!result.data) return;
-      for (const issue of result.data) {
-        const projectKey = projectKeys[index];
-        if (projectFilter && projectKey !== projectFilter) continue;
-        if (typeFilter && issue.type !== typeFilter) continue;
-        if (priorityFilter && issue.priority !== priorityFilter) continue;
-        const term = search.trim().toLowerCase();
-        if (term && !`${issue.key} ${issue.title}`.toLowerCase().includes(term)) continue;
-        rows.push({ ...issue, projectKey });
-      }
+      const projectKey = projectKeys[index];
+      for (const issue of result.data) rows.push({ ...issue, projectKey });
     });
     return rows.sort((a, b) => String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc)));
-  }, [results, projectKeys, projectFilter, typeFilter, priorityFilter, search]);
+  }, [results, projectKeys]);
+
+  const statusOptions = useMemo(
+    () => [...new Set(allIssues.map((issue) => issue.columnName))].sort((a, b) => a.localeCompare(b, "zh-CN")),
+    [allIssues]
+  );
+  const assigneeOptions = useMemo(
+    () => [...new Set(allIssues.map((issue) => issue.assignee?.displayName).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b, "zh-CN")),
+    [allIssues]
+  );
+
+  const filteredIssues = useMemo(() => {
+    const term = searchText.trim().toLowerCase();
+    return allIssues.filter((issue) => {
+      if (selectedProjects.length > 0 && !selectedProjects.includes(issue.projectKey)) return false;
+      if (selectedTypes.length > 0 && !selectedTypes.includes(issue.type)) return false;
+      if (selectedPriorities.length > 0 && !selectedPriorities.includes(issue.priority)) return false;
+      if (selectedStatuses.length > 0 && !selectedStatuses.includes(issue.columnName)) return false;
+      if (selectedAssignees.length > 0 && !(issue.assignee?.displayName && selectedAssignees.includes(issue.assignee.displayName))) return false;
+      if (unassignedOnly && issue.assignee) return false;
+      if (term && !`${issue.key} ${issue.title} ${issue.projectKey}`.toLowerCase().includes(term)) return false;
+      return true;
+    });
+  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, searchText]);
 
   const sortedIssues = useMemo(
-    () => (sortField ? sortIssues(allIssues, sortField, sortDirection) : allIssues),
-    [allIssues, sortField, sortDirection]
+    () => (sortBy ? sortIssues(filteredIssues, sortBy, sortDir) : filteredIssues),
+    [filteredIssues, sortBy, sortDir]
   );
-  const paged = paginate(sortedIssues, page, PAGE_SIZE);
+  const paged = paginate(sortedIssues, page, pageSize);
+
+  const setParam = (key: string, value?: string | number | null) => {
+    const next = new URLSearchParams(params);
+    if (value === undefined || value === null || value === "") next.delete(key);
+    else next.set(key, String(value));
+    if (key !== "page" && key !== "pageSize") next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  const setMultiParam = (key: string, legacyKey: string, values: string[]) => {
+    const next = new URLSearchParams(params);
+    next.delete(legacyKey);
+    if (values.length > 0) next.set(key, values.join(","));
+    else next.delete(key);
+    next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  const toggleSort = (field: SortField) => {
+    const next = new URLSearchParams(params);
+    if (sortBy === field) next.set("sortDir", sortDir === "asc" ? "desc" : "asc");
+    else {
+      next.set("sortBy", field);
+      next.set("sortDir", DEFAULT_SORT_DIRECTION[field]);
+    }
+    next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  const sortIndicator = (field: SortField): string =>
+    sortBy !== field ? "↕" : sortDir === "asc" ? "↑" : "↓";
+
+  // 搜索输入做 300ms 防抖后再写回 URL，避免每敲一个字就多一次状态更新。
+  useEffect(() => {
+    if (searchText.trim() === searchParam) return undefined;
+    const timer = window.setTimeout(() => setParam("search", searchText.trim() || null), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText, searchParam]);
+
+  const activeFilterCount = [
+    selectedProjects.length, selectedTypes.length, selectedPriorities.length,
+    selectedStatuses.length, selectedAssignees.length,
+    unassignedOnly ? 1 : 0, searchParam ? 1 : 0
+  ].reduce((sum, count) => sum + count, 0);
 
   return (
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-left">
           <SiteSwitcher />
-          <span className="crumb-divider">/</span>
-          <span className="project-crumb">
-            <span className="project-key accent" style={projectAccentStyle("ALL")}>ALL</span>
-            <span className="project-name">所有项目的 issue</span>
-          </span>
+          <GlobalTabs />
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
@@ -94,9 +224,21 @@ export default function AllIssuesPage() {
           <div>
             <p className="eyebrow">全局视图</p>
             <h1>所有项目的 issue</h1>
-            <p className="muted">按最近更新查看全部项目的 issue，可筛选项目、类型与优先级。</p>
+            <p className="muted">
+              {loading ? "查询中…" : `${filteredIssues.length} 条结果`}
+              {activeFilterCount > 0 ? ` · ${activeFilterCount} 个筛选条件` : ""}
+            </p>
           </div>
           <div className="heading-actions">
+            <button
+              type="button"
+              className="button"
+              disabled={filteredIssues.length === 0}
+              title="导出当前筛选结果为 Excel 文件"
+              onClick={() => void downloadIssuesExcel(sortedIssues, "ALL")}
+            >
+              导出 Excel
+            </button>
             <Link className="button ghost small" to="/">返回项目列表</Link>
           </div>
         </section>
@@ -106,33 +248,57 @@ export default function AllIssuesPage() {
             className="filter-search"
             aria-label="搜索所有项目 issue"
             placeholder="搜索标题或编号…"
-            value={search}
-            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
           />
-          <select
-            aria-label="按项目筛选"
-            value={projectFilter}
-            onChange={(event) => { setProjectFilter(event.target.value); setPage(1); }}
+          <MultiSelect
+            label="项目"
+            options={projectKeys.map((key) => ({ value: key, label: key }))}
+            selected={selectedProjects}
+            onChange={(values) => setMultiParam("projects", "project", values)}
+          />
+          <MultiSelect
+            label="类型"
+            options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
+            selected={selectedTypes}
+            onChange={(values) => setMultiParam("types", "type", values)}
+          />
+          <MultiSelect
+            label="优先级"
+            options={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
+            selected={selectedPriorities}
+            onChange={(values) => setMultiParam("priorities", "priority", values)}
+          />
+          <MultiSelect
+            label="状态"
+            options={statusOptions.map((name) => ({ value: name, label: name }))}
+            selected={selectedStatuses}
+            onChange={(values) => setMultiParam("statuses", "status", values)}
+          />
+          <MultiSelect
+            label="负责人"
+            options={assigneeOptions.map((name) => ({ value: name, label: name }))}
+            selected={selectedAssignees}
+            onChange={(values) => setMultiParam("assignees", "assignee", values)}
+          />
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={unassignedOnly}
+              onChange={(event) => setParam("unassigned", event.target.checked ? "1" : null)}
+            />
+            仅看未分配
+          </label>
+          <button
+            type="button"
+            className="button ghost small"
+            onClick={() => {
+              setSearchText("");
+              setParams(new URLSearchParams(), { replace: true });
+            }}
           >
-            <option value="">全部项目</option>
-            {projectKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-          </select>
-          <select
-            aria-label="按类型筛选"
-            value={typeFilter}
-            onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }}
-          >
-            <option value="">全部类型</option>
-            {ISSUE_TYPES.map((type) => <option key={type} value={type}>{ISSUE_TYPE_LABEL[type]}</option>)}
-          </select>
-          <select
-            aria-label="按优先级筛选"
-            value={priorityFilter}
-            onChange={(event) => { setPriorityFilter(event.target.value); setPage(1); }}
-          >
-            <option value="">全部优先级</option>
-            {PRIORITIES.map((priority) => <option key={priority} value={priority}>{PRIORITY_LABEL[priority]}</option>)}
-          </select>
+            清空筛选
+          </button>
         </section>
 
         {loading ? <p className="muted">正在加载所有项目的 issue…</p> : null}
@@ -143,13 +309,13 @@ export default function AllIssuesPage() {
           <table className="all-issues-table">
             <thead>
               <tr>
-                <th><button type="button" className={`th-sort${sortField === "project" ? " active" : ""}`} aria-label="按项目排序" onClick={() => toggleSort("project")}>项目<span className="sort-indicator">{sortField === "project" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
-                <th><button type="button" className={`th-sort${sortField === "key" ? " active" : ""}`} aria-label="按编号排序" onClick={() => toggleSort("key")}>编号<span className="sort-indicator">{sortField === "key" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
-                <th><button type="button" className={`th-sort${sortField === "title" ? " active" : ""}`} aria-label="按标题排序" onClick={() => toggleSort("title")}>标题<span className="sort-indicator">{sortField === "title" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
-                <th><button type="button" className={`th-sort${sortField === "type" ? " active" : ""}`} aria-label="按类型排序" onClick={() => toggleSort("type")}>类型<span className="sort-indicator">{sortField === "type" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
-                <th><button type="button" className={`th-sort${sortField === "priority" ? " active" : ""}`} aria-label="按优先级排序" onClick={() => toggleSort("priority")}>优先级<span className="sort-indicator">{sortField === "priority" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
-                <th><button type="button" className={`th-sort${sortField === "column" ? " active" : ""}`} aria-label="按状态排序" onClick={() => toggleSort("column")}>状态<span className="sort-indicator">{sortField === "column" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
-                <th><button type="button" className={`th-sort${sortField === "assignee" ? " active" : ""}`} aria-label="按负责人排序" onClick={() => toggleSort("assignee")}>负责人<span className="sort-indicator">{sortField === "assignee" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "project" ? " active" : ""}`} aria-label="按项目排序" onClick={() => toggleSort("project")}>项目<span className="sort-indicator">{sortIndicator("project")}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "key" ? " active" : ""}`} aria-label="按编号排序" onClick={() => toggleSort("key")}>编号<span className="sort-indicator">{sortIndicator("key")}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "title" ? " active" : ""}`} aria-label="按标题排序" onClick={() => toggleSort("title")}>标题<span className="sort-indicator">{sortIndicator("title")}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "type" ? " active" : ""}`} aria-label="按类型排序" onClick={() => toggleSort("type")}>类型<span className="sort-indicator">{sortIndicator("type")}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "priority" ? " active" : ""}`} aria-label="按优先级排序" onClick={() => toggleSort("priority")}>优先级<span className="sort-indicator">{sortIndicator("priority")}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "column" ? " active" : ""}`} aria-label="按状态排序" onClick={() => toggleSort("column")}>状态<span className="sort-indicator">{sortIndicator("column")}</span></button></th>
+                <th><button type="button" className={`th-sort${sortBy === "assignee" ? " active" : ""}`} aria-label="按负责人排序" onClick={() => toggleSort("assignee")}>负责人<span className="sort-indicator">{sortIndicator("assignee")}</span></button></th>
               </tr>
             </thead>
             <tbody>
@@ -167,22 +333,42 @@ export default function AllIssuesPage() {
             </tbody>
           </table>
           {paged.total === 0 && !loading ? <p className="column-empty">没有符合条件的 issue</p> : null}
-          {paged.total > PAGE_SIZE ? (
+          {paged.total > 0 ? (
             <nav className="pagination" aria-label="全局 issue 分页">
               <span className="pagination-info muted tiny">第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条</span>
               <div className="pagination-actions">
-                <button type="button" className="button ghost small" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>上一页</button>
-                {pageNumbers(page, paged.totalPages).map((number, index) =>
+                <button type="button" className="button ghost small" disabled={paged.page <= 1} onClick={() => setParam("page", paged.page - 1)}>上一页</button>
+                {pageNumbers(paged.page, paged.totalPages).map((number, index) =>
                   number === null ? <span key={`gap-${index}`} className="pagination-gap">…</span> : (
                     <button
                       key={number}
                       type="button"
-                      className={`button small ${number === page ? "primary" : "ghost"}`}
-                      onClick={() => setPage(number)}
+                      className={`button small ${number === paged.page ? "primary" : "ghost"}`}
+                      aria-current={number === paged.page ? "page" : undefined}
+                      onClick={() => setParam("page", number)}
                     >{number}</button>
                   )
                 )}
-                <button type="button" className="button ghost small" disabled={page >= paged.totalPages} onClick={() => setPage((n) => n + 1)}>下一页</button>
+                <button type="button" className="button ghost small" disabled={paged.page >= paged.totalPages} onClick={() => setParam("page", paged.page + 1)}>下一页</button>
+                <label className="pagination-size">
+                  每页
+                  <select
+                    aria-label="每页条数"
+                    value={pageSize}
+                    onChange={(event) => {
+                      const next = new URLSearchParams(params);
+                      const size = Number(event.target.value);
+                      if (size === DEFAULT_PAGE_SIZE) next.delete("pageSize");
+                      else next.set("pageSize", String(size));
+                      next.delete("page");
+                      setParams(next, { replace: true });
+                    }}
+                  >
+                    {PAGE_SIZE_OPTIONS.map((size) => (
+                      <option key={size} value={size}>{size} 条</option>
+                    ))}
+                  </select>
+                </label>
               </div>
             </nav>
           ) : null}

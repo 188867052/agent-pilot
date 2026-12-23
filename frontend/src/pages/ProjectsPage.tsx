@@ -12,6 +12,7 @@ import { projectAccentStyle } from "../lib/project-color";
 import { renderRichText } from "../lib/rich-text";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
+import GlobalTabs from "../components/global-tabs";
 
 type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
 
@@ -122,7 +123,10 @@ export default function ProjectsPage() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <SiteSwitcher />
+        <div className="app-header-left">
+          <SiteSwitcher />
+          <GlobalTabs />
+        </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
 

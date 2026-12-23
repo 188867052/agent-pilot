@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AllIssuesPage from "./AllIssuesPage";
 import { AuthContext } from "../app-context";
 
-const issue = (key: string, title: string) => ({
+const issue = (key: string, title: string, overrides: Record<string, unknown> = {}) => ({
   id: Number(key.split("-")[1]),
   key,
   title,
@@ -22,17 +22,18 @@ const issue = (key: string, title: string) => ({
   updatedAtUtc: "2026-12-23T00:00:00Z",
   dueDate: null,
   rank: 0,
-  autoExecute: true
+  autoExecute: true,
+  ...overrides
 });
 
-function renderPage() {
+function renderPage(initialEntries: string[] = ["/issues"]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider
         value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
       >
-        <MemoryRouter initialEntries={["/issues"]}>
+        <MemoryRouter initialEntries={initialEntries}>
           <AllIssuesPage />
         </MemoryRouter>
       </AuthContext.Provider>
@@ -42,6 +43,7 @@ function renderPage() {
 
 describe("AllIssuesPage", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.endsWith("/api/projects")) {
         return { ok: true, status: 200, json: async () => [{ key: "AP", name: "Agent Pilot" }, { key: "QUANT", name: "QuantFold" }] };
@@ -50,19 +52,21 @@ describe("AllIssuesPage", () => {
         return { ok: true, status: 200, json: async () => [issue("AP-1", "Agent Pilot 问题")] };
       }
       if (url.includes("/projects/QUANT/issues")) {
-        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题")] };
+        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题", { columnName: "Done", columnCategory: "Done", priority: "High", type: "Bug" })] };
       }
       return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
     }));
   });
 
-  it("汇总展示多个项目的 issue 并支持按项目筛选", async () => {
-    renderPage();
+  it("汇总展示多个项目的 issue 并支持按项目多选筛选", async () => {
+    const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
     expect(screen.getByText("量化问题")).toBeInTheDocument();
     expect(screen.getByText("共 2 条")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("按项目筛选"), { target: { value: "QUANT" } });
+    const projectFilter = container.querySelectorAll(".multi-select")[0];
+    fireEvent.click(projectFilter.querySelector("summary")!);
+    fireEvent.click(screen.getByLabelText("QUANT"));
     await waitFor(() => expect(screen.getByText("共 1 条")).toBeInTheDocument());
     expect(screen.queryByText("Agent Pilot 问题")).toBeNull();
     expect(screen.getByText("量化问题")).toBeInTheDocument();
@@ -86,5 +90,27 @@ describe("AllIssuesPage", () => {
     expect(rows()).toEqual(["QUANT-2", "AP-1"]);
     fireEvent.click(screen.getByRole("button", { name: "按标题排序" }));
     expect(rows()).toEqual(["AP-1", "QUANT-2"]);
+  });
+
+  it("AP-89: 顶部展示全局 Tab，并支持按类型/状态/优先级多选筛选与每页条数", async () => {
+    const { container } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+
+    const tabs = [...container.querySelectorAll(".global-tabs .tab")].map((node) => node.textContent);
+    expect(tabs).toEqual(["项目", "列表"]);
+    expect(container.querySelector('.global-tabs .tab.active')?.textContent).toBe("列表");
+
+    const typeFilter = container.querySelectorAll(".multi-select")[1];
+    fireEvent.click(typeFilter.querySelector("summary")!);
+    fireEvent.click(screen.getByLabelText("缺陷"));
+    await waitFor(() => expect(screen.getByText("共 1 条")).toBeInTheDocument());
+    expect(screen.getByText("量化问题")).toBeInTheDocument();
+    expect(screen.queryByText("Agent Pilot 问题")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "清空筛选" }));
+    await waitFor(() => expect(screen.getByText("共 2 条")).toBeInTheDocument());
+
+    expect(screen.getByLabelText("每页条数")).toBeInTheDocument();
+    expect(container.querySelectorAll('.pagination-size option').length).toBe(4);
   });
 });
