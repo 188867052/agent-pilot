@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AutoMapper;
 using JiraLite.Api.Contracts;
@@ -8,8 +10,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JiraLite.Api.Services;
 
-public sealed partial class ProjectService(AppDbContext db, ProjectAccessService access, IMapper mapper)
+public sealed partial class ProjectService(AppDbContext db, ProjectAccessService access, IMapper mapper, IHttpClientFactory httpFactory)
 {
+    [GeneratedRegex(@"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\s|/|<|""|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex GitHubRepoPattern();
+
     private static readonly ColumnCategory[] DefaultColumnCategories =
         [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.Done, ColumnCategory.Closed];
 
@@ -303,6 +308,66 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             project.Columns.OrderBy(column => column.SortOrder).Select(column => mapper.Map<ColumnDto>(column)).ToList(),
             members.Select(item => new MemberDto(mapper.Map<UserDto>(item.User!), item.Role, item.JoinedAtUtc)).ToList(),
             project.AutoMergeAndDeploy);
+    }
+
+    /// <summary>AP-95: 从项目描述的 GitHub 仓库地址读取 README.md 原文，由前端按 Markdown 渲染。</summary>
+    public async Task<ProjectReadmeDto?> GetReadmeAsync(
+        string projectKey,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
+        var match = GitHubRepoPattern().Match(project.Description ?? string.Empty);
+        if (!match.Success) return null;
+
+        var owner = match.Groups[1].Value;
+        var repo = match.Groups[2].Value;
+        var repoUrl = $"https://github.com/{owner}/{repo}";
+        using var http = httpFactory.CreateClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("JiraLite-README/1.0");
+
+        // 优先使用 GitHub Contents API（raw.githubusercontent 在部分网络下较慢或超时）。
+        foreach (var branch in new[] { "main", "master" })
+        {
+            foreach (var name in new[] { "README.md", "readme.md", "README.MD" })
+            {
+                var apiUrl = $"https://api.github.com/repos/{owner}/{repo}/contents/{name}?ref={branch}";
+                try
+                {
+                    using var response = await http.GetAsync(apiUrl, cancellationToken);
+                    if (!response.IsSuccessStatusCode) continue;
+                    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+                    if (!doc.RootElement.TryGetProperty("content", out var content)) continue;
+                    var encoded = content.GetString()?.Replace("\n", "", StringComparison.Ordinal);
+                    if (string.IsNullOrWhiteSpace(encoded)) continue;
+                    var markdown = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
+                    if (string.IsNullOrWhiteSpace(markdown)) continue;
+                    return new ProjectReadmeDto(repoUrl, $"{repoUrl}/blob/{branch}/{name}", markdown);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or JsonException or FormatException)
+                {
+                    // 继续尝试其它分支/文件名或 raw 地址。
+                }
+            }
+        }
+
+        foreach (var branch in new[] { "main", "master" })
+        {
+            var url = $"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/README.md";
+            try
+            {
+                using var response = await http.GetAsync(url, cancellationToken);
+                if (!response.IsSuccessStatusCode) continue;
+                var markdown = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (string.IsNullOrWhiteSpace(markdown)) continue;
+                return new ProjectReadmeDto(repoUrl, $"{repoUrl}/blob/{branch}/README.md", markdown);
+            }
+            catch (HttpRequestException)
+            {
+                // 网络不可达时继续尝试下一个分支，最终返回 null。
+            }
+        }
+        return null;
     }
 
     private static string? TextOrNull(string? value)

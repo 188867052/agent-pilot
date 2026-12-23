@@ -676,6 +676,99 @@ textarea {
   color: var(--text);
 }
 
+/* AP-95: 项目设置旁的 README 文档入口与 Markdown 渲染样式 */
+.readme-tab {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--primary);
+}
+
+.readme-tab:hover {
+  color: var(--primary-dark);
+  background: var(--surface);
+}
+
+.readme-content {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.readme-content h1,
+.readme-content h2,
+.readme-content h3,
+.readme-content h4 {
+  margin: 18px 0 8px;
+  line-height: 1.3;
+}
+
+.readme-content h1:first-child,
+.readme-content h2:first-child {
+  margin-top: 0;
+}
+
+.readme-content p {
+  margin: 8px 0;
+}
+
+.readme-content ul,
+.readme-content ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.readme-content li {
+  margin: 3px 0;
+}
+
+.readme-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.readme-content code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.readme-content pre {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  overflow-x: auto;
+}
+
+.readme-content pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.readme-content blockquote {
+  margin: 10px 0;
+  padding: 2px 12px;
+  border-left: 3px solid var(--primary);
+  color: var(--muted);
+}
+
+.readme-content img {
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+.readme-content hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
 .tab.active {
   background: var(--surface);
   color: var(--primary-dark);

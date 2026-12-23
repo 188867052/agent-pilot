@@ -1043,6 +1043,39 @@ async function main() {
       })()`);
     }
 
+    // 4b15e) AP-95: 项目设置旁 README 按钮与 Markdown 格式渲染
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.project-tabs .tab').length >= 6", "项目顶部导航");
+    const ap95Nav = await cdp.eval(`(() => {
+      const tabs = [...document.querySelectorAll('.project-tabs .tab')].map(el => el.textContent.trim());
+      const readme = document.querySelector('.project-tabs .readme-tab');
+      return { tabs, readmeText: readme?.textContent?.trim() ?? '', lastIsReadme: tabs[tabs.length - 1] === 'README' };
+    })()`);
+    assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 按钮未在设置旁：${JSON.stringify(ap95Nav)}`);
+    await cdp.eval("document.querySelector('.project-tabs .readme-tab').click()");
+    await cdp.waitFor("!!document.querySelector('.readme-content h1')", "README Markdown 内容");
+    const ap95Readme = await cdp.eval(`(() => {
+      const box = document.querySelector('.readme-content');
+      return {
+        title: document.querySelector('.modal-header h2')?.textContent?.trim() ?? '',
+        hasH1: !!box.querySelector('h1'),
+        hasStrong: !!box.querySelector('strong'),
+        hasInlineCode: !!box.querySelector('code'),
+        hasList: !!box.querySelectorAll('ul li').length,
+        hasQuote: !!box.querySelector('blockquote'),
+        hasCodeBlock: !!box.querySelector('pre code'),
+        hasLink: !!box.querySelector('a[target="_blank"]'),
+        text: (box.textContent || '').slice(0, 300)
+      };
+    })()`);
+    assert(ap95Readme.hasH1 && ap95Readme.hasStrong && ap95Readme.hasInlineCode && ap95Readme.hasList
+      && ap95Readme.hasQuote && ap95Readme.hasCodeBlock && ap95Readme.hasLink
+      && ap95Readme.text.includes('Agent Pilot'), `README Markdown 渲染不完整：${JSON.stringify(ap95Readme)}`);
+    const ap95Shot = await cdp.screenshot("project-readme.png", "AP-95");
+    await cdp.eval("document.querySelector('.modal-header [aria-label=\"关闭\"]').click()");
+    await cdp.waitFor("!document.querySelector('.modal-backdrop')", "README 弹窗关闭");
+    record("AP-95 项目 README 按钮与 Markdown 渲染", `项目导航「${ap95Nav.tabs.join(' / ')}」，点击 README 后 Markdown 标题/加粗/行内代码/列表/引用/代码块/链接均正确渲染，截图 ${ap95Shot}`);
+
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP 看板列");
@@ -1124,7 +1157,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

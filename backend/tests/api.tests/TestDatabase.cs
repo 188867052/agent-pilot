@@ -122,6 +122,14 @@ public sealed class TestDatabase : IAsyncDisposable
         throw new DirectoryNotFoundException("Could not locate backend/api/Migrations from the test output directory.");
     }
 
+    /// <summary>AP-95: 供 ProjectService.Readme 使用的空 HttpClientFactory 测试桩。</summary>
+    public static IHttpClientFactory CreateHttpClientFactory() => new StubHttpClientFactory();
+
+    private sealed class StubHttpClientFactory : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new HttpClient();
+    }
+
     /// <summary>复制一份 Migrations，供需要改动脚本的迁移测试使用。</summary>
     public string CopyMigrations()
     {
