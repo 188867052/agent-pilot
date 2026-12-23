@@ -31,6 +31,10 @@ interface RichTextEditorProps {
   ariaLabel?: string;
   /** AP-70: 编辑器底部右侧操作区（如「完成编辑」）。 */
   actions?: ReactNode;
+  /** AP-72: 只读视图（如非管理员查看项目描述）。 */
+  readOnly?: boolean;
+  /** AP-72: 无附件目标时禁用图片上传与粘贴。 */
+  disableImages?: boolean;
 }
 
 /** 让粘贴/上传的图片以附件 id 存入 HTML，而不是把 token 或 base64 写进描述。 */
@@ -97,7 +101,9 @@ export function RichTextEditor({
   onReady,
   placeholder = "补充背景、验收标准或复现步骤；可直接粘贴截图",
   ariaLabel = "描述编辑器",
-  actions
+  actions,
+  readOnly = false,
+  disableImages = false
 }: RichTextEditorProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -114,6 +120,7 @@ export function RichTextEditor({
       Placeholder.configure({ placeholder })
     ],
     content: withAttachmentTokens(value),
+    editable: !readOnly,
     editorProps: { attributes: { class: "rich-content", "aria-label": ariaLabel } },
     onUpdate: ({ editor: current }) => onChangeRef.current(stripAttachmentTokens(current.getHTML()))
   });
@@ -124,6 +131,10 @@ export function RichTextEditor({
     const incoming = withAttachmentTokens(value);
     if (editor.getHTML() !== incoming) editor.commands.setContent(incoming, { emitUpdate: false });
   }, [editor, value]);
+
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.setEditable(!readOnly);
+  }, [editor, readOnly]);
 
   const insertAttachment = (attachment: AttachmentDto) => {
     if (!editor || !attachment.contentType.startsWith("image/")) return;
@@ -183,6 +194,7 @@ export function RichTextEditor({
   };
 
   const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    if (disableImages || readOnly) return;
     const files = Array.from(event.clipboardData?.items ?? [])
       .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
       .map((item) => item.getAsFile())
@@ -206,31 +218,33 @@ export function RichTextEditor({
 
   return (
     <div className="rich-editor" onPaste={handlePaste}>
-      <div className="rich-toolbar">
+      {!readOnly ? <div className="rich-toolbar">
         <ToolButton label="B" title="加粗" active={editor?.isActive("bold")} onClick={() => editor?.chain().focus().toggleBold().run()} />
         <ToolButton label="I" title="斜体" active={editor?.isActive("italic")} onClick={() => editor?.chain().focus().toggleItalic().run()} />
         <ToolButton label="H2" title="标题" active={editor?.isActive("heading", { level: 2 })} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} />
         <ToolButton label="• 列表" title="无序列表" active={editor?.isActive("bulletList")} onClick={() => editor?.chain().focus().toggleBulletList().run()} />
         <ToolButton label="<> 代码" title="代码块" active={editor?.isActive("codeBlock")} onClick={() => editor?.chain().focus().toggleCodeBlock().run()} />
         <ToolButton label="🔗 链接" title="插入链接" active={editor?.isActive("link")} onClick={setLink} />
-        <label className={`rich-tool${uploading ? " disabled" : ""}`} title="上传图片">
-          {uploading ? "上传中…" : "🖼 图片"}
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            disabled={uploading}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) uploadImage(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
+        {!disableImages ? (
+          <label className={`rich-tool${uploading ? " disabled" : ""}`} title="上传图片">
+            {uploading ? "上传中…" : "🖼 图片"}
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) uploadImage(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+        ) : null}
         <span className="spacer" />
         <ToolButton label="撤销" title="撤销" disabled={!editor?.can().undo()} onClick={() => editor?.chain().focus().undo().run()} />
         <ToolButton label="重做" title="重做" disabled={!editor?.can().redo()} onClick={() => editor?.chain().focus().redo().run()} />
-      </div>
+      </div> : null}
       <EditorContent editor={editor} />
       {error ? <p className="form-error">{error}</p> : null}
       <div className="rich-footer">
