@@ -1167,17 +1167,23 @@ async function main() {
     record("AP-112 评论与变更历史分页", `AP-63 评论分页显示「${ap112Comments.text}」，翻页后进入第 2 页；变更历史分页显示「${ap112History.text}」（${ap112History.rows} 条/页），截图 ${ap112Shot}`);
 
     // 4b15b6) AP-113: 全局列表更新时间精确到分钟
-    await cdp.navigate(`${BASE}/issues?status=Done`);
-    await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "AP-113 全局列表 Done 筛选");
-    const ap113Times = await cdp.eval(`(() => {
-      const th = [...document.querySelectorAll('.all-issues-table thead th')].find(x => x.textContent.includes('更新时间'));
-      const idx = th ? [...th.parentElement.children].indexOf(th) + 1 : 0;
-      return [...document.querySelectorAll('.all-issues-table tbody tr')]
-        .map(tr => tr.querySelector('td:nth-child(' + idx + ')')?.textContent?.trim() ?? '')
-        .filter(Boolean);
+    await cdp.navigate(`${BASE}/issues`);
+    await cdp.waitFor("location.pathname === '/issues' && !!document.querySelector('.all-issues-table')", "AP-113 全局列表", 8000);
+    await cdp.eval("[...document.querySelectorAll('.heading-actions button')].find(b => b.textContent.trim() === '自定义列').click()");
+    await cdp.waitFor("!!document.querySelector('.column-customizer-panel')", "AP-113 自定义列面板");
+    await cdp.eval("document.querySelector('.column-customizer-row[data-column=\"updated\"] input[type=\"checkbox\"]').click()");
+    await cdp.waitFor("[...document.querySelectorAll('.all-issues-table thead th')].some(x => x.textContent.includes('更新时间'))", "AP-113 更新时间列显示");
+    await cdp.eval("[...document.querySelectorAll('.heading-actions button')].find(b => b.textContent.trim() === '自定义列').click()");
+    await cdp.waitFor("!document.querySelector('.column-customizer-panel') && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "AP-113 自定义列面板关闭且列表有数据", 8000);
+    const ap113Diag = await cdp.eval(`(() => {
+      const headers = [...document.querySelectorAll('.all-issues-table thead th')].map(x => x.textContent.trim());
+      const idx = headers.findIndex(x => x.includes('更新时间')) + 1;
+      const rows = [...document.querySelectorAll('.all-issues-table tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()));
+      return { path: location.pathname + location.search, headers, idx, rows, times: rows.map(r => r[idx - 1] || '').filter(Boolean) };
     })()`);
-    assert(ap113Times.length > 0 && ap113Times.every(t => /^\d{1,2} 月 \d{1,2} 日 \d{2}:\d{2}$/.test(t)),
-      `AP-113 更新时间未精确到分钟：${JSON.stringify(ap113Times)}`);
+    assert(ap113Diag.times.length > 0 && ap113Diag.times.every(t => /^\d{1,2} 月 \d{1,2} 日 \d{2}:\d{2}$/.test(t)),
+      `AP-113 更新时间未精确到分钟：${JSON.stringify(ap113Diag)}`);
+    const ap113Times = ap113Diag.times;
     const ap113Shot = await cdp.screenshot("updated-at-minute.png", "AP-113");
     record("AP-113 更新时间精确到分钟", `全局 issue 列表「更新时间」列展示 ${ap113Times.slice(0, 3).join(' / ')}，精确到分钟，截图 ${ap113Shot}`);
 
