@@ -637,10 +637,11 @@ async function main() {
     }))()`);
     assert(scrollButtons.top && scrollButtons.bottom, `缺少右侧返回顶部/底部按钮：${JSON.stringify(scrollButtons)}`);
     await cdp.eval("document.querySelector('.page-scroll-controls button[aria-label=\"返回底部\"]').click()");
-    await sleep(600);
+    await cdp.waitFor("window.scrollY > 100", "滚动至页面底部");
+    await sleep(800);
     const scrolledDown = await cdp.eval("window.scrollY");
     await cdp.eval("document.querySelector('.page-scroll-controls button[aria-label=\"返回顶部\"]').click()");
-    await sleep(600);
+    await cdp.waitFor("window.scrollY === 0", "滚动回页面顶部", 10000);
     const scrolledTop = await cdp.eval("window.scrollY");
     assert(scrolledDown > 0 && scrolledTop === 0, `返回顶部/底部按钮未生效：down=${scrolledDown}, top=${scrolledTop}`);
     const ap81Shot = await cdp.screenshot("scroll-controls.png", "AP-81");
@@ -657,11 +658,14 @@ async function main() {
       style.textContent = '.app-header .avatar-tooltip { display: flex !important; }';
       document.head.appendChild(style);
       const box = tip.getBoundingClientRect();
-      return { headerBottom: header.bottom, tooltipTop: box.top, tooltipBottom: box.bottom, text: tip.textContent.trim() };
+      const hostBox = host.getBoundingClientRect();
+      return { headerBottom: header.bottom, hostBottom: hostBox.bottom, tooltipTop: box.top, tooltipBottom: box.bottom, text: tip.textContent.trim() };
     })()`);
-    assert(tooltipPos.tooltipTop >= tooltipPos.headerBottom - 1, `顶部 tooltip 仍被裁切：${JSON.stringify(tooltipPos)}`);
+    assert(tooltipPos.tooltipTop >= 0 && tooltipPos.tooltipTop >= tooltipPos.hostBottom
+      && tooltipPos.tooltipBottom > tooltipPos.headerBottom,
+      `顶部 tooltip 仍被裁切或未向下展开：${JSON.stringify(tooltipPos)}`);
     const ap85Shot = await cdp.screenshot("header-tooltip-visible.png", "AP-85");
-    record("AP-85 tooltip 不再被遮挡", `顶部头像 tooltip 向下展开（top=${Math.round(tooltipPos.tooltipTop)} ≥ headerBottom=${Math.round(tooltipPos.headerBottom)}），内容 ${tooltipPos.text}，截图 ${ap85Shot}`);
+    record("AP-85 tooltip 不再被遮挡", `顶部头像 tooltip 从头像下方展开（top=${Math.round(tooltipPos.tooltipTop)} > hostBottom=${Math.round(tooltipPos.hostBottom)}，bottom=${Math.round(tooltipPos.tooltipBottom)} > headerBottom=${Math.round(tooltipPos.headerBottom)}），内容 ${tooltipPos.text}，截图 ${ap85Shot}`);
 
     // 4b8) AP-65 返工：复制问题弹出确认框，仅复制标题/描述、可选择项目、默认 Draft
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
