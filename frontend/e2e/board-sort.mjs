@@ -1081,7 +1081,7 @@ async function main() {
     await cdp.waitFor("document.querySelectorAll('.project-tabs .tab').length >= 6", "项目顶部导航");
     const ap95Nav = await cdp.eval(`(() => {
       const tabs = [...document.querySelectorAll('.project-tabs .tab')].map(el => el.textContent.trim());
-      const readme = [...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === 'README');
+      const readme = document.querySelector('.project-tabs .readme-tab');
       return { tabs, readmeText: readme?.textContent?.trim() ?? '', lastIsReadme: tabs[tabs.length - 1] === 'README' };
     })()`);
     assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 导航未位于设置旁：${JSON.stringify(ap95Nav)}`);
