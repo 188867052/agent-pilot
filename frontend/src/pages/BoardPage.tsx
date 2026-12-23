@@ -295,6 +295,17 @@ export default function BoardPage() {
                         <TypeBadge type={issue.type} compact />
                         <span className="issue-key">{issue.key}</span>
                         {issue.storyPoints != null ? <span className="points-chip">{issue.storyPoints}</span> : null}
+                        {issue.autoExecute ? (
+                          <span className="auto-execute-badge" title="自动提交代码并部署" aria-label="自动部署机器人">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <rect x="4" y="8" width="16" height="12" rx="3" />
+                              <path d="M12 8V4M9 4h6M2 13h2M20 13h2" />
+                              <circle cx="9" cy="14" r="1" fill="currentColor" stroke="none" />
+                              <circle cx="15" cy="14" r="1" fill="currentColor" stroke="none" />
+                              <path d="M9.5 17h5" />
+                            </svg>
+                          </span>
+                        ) : null}
                       </div>
                       <h3>{issue.title}</h3>
                       <div className="issue-card-foot">

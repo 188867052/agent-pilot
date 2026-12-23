@@ -180,6 +180,13 @@ describe("BoardPage 列内分页", () => {
     expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
   });
 
+  it("AP-87: autoExecute=true 的卡片右上角显示机器人图标", async () => {
+    const { container } = renderBoard();
+    await screen.findByText("看板问题 1");
+    expect(container.querySelectorAll(".issue-card .auto-execute-badge")).toHaveLength(5);
+    expect(container.querySelector(".issue-card-top .auto-execute-badge")).toHaveAttribute("aria-label", "自动部署机器人");
+  });
+
   it("AP-80: 看板不提供手动排序，始终请求最近更新排序", async () => {
     renderBoard();
     await screen.findByText("看板问题 1");
