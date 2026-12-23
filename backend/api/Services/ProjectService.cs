@@ -52,6 +52,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                     issue.Column != null && issue.Column.Category == ColumnCategory.Closed),
                 MemberCount = member.Project.Members.Count,
                 member.Project.AutoMergeAndDeploy,
+                member.Project.SortOrder,
                 member.Role
             })
             .ToListAsync(cancellationToken);
@@ -71,9 +72,39 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 row.CloseCount,
                 row.MemberCount,
                 row.Role,
-                row.AutoMergeAndDeploy))
-            .OrderBy(row => row.Name)
+                row.AutoMergeAndDeploy,
+                row.SortOrder))
+            .OrderBy(row => row.SortOrder)
+            .ThenBy(row => row.Name)
             .ToList();
+    }
+
+    /// <summary>AP-64: 按用户拖拽结果持久化首页项目卡片顺序。</summary>
+    public async Task<IReadOnlyList<ProjectSummaryDto>> ReorderAsync(
+        int userId,
+        ReorderProjectsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var allowed = await db.ProjectMembers
+            .AsNoTracking()
+            .Where(member => member.UserId == userId)
+            .Select(member => member.ProjectId)
+            .ToListAsync(cancellationToken);
+        var allowedSet = allowed.ToHashSet();
+        var ids = request.OrderedIds ?? [];
+        if (ids.Count == 0 || ids.Count != allowedSet.Count || ids.Distinct().Count() != ids.Count
+            || !ids.All(allowedSet.Contains))
+            throw new DomainException("项目排序列表必须包含当前用户可见的全部项目。");
+
+        var projects = await db.Projects
+            .Where(project => ids.Contains(project.Id))
+            .ToListAsync(cancellationToken);
+        var byId = projects.ToDictionary(project => project.Id);
+        for (var index = 0; index < ids.Count; index++)
+            byId[ids[index]].SortOrder = index * 10;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return await ListAsync(userId, cancellationToken);
     }
 
     public async Task<ProjectDetailDto> GetAsync(string projectKey, int userId, CancellationToken cancellationToken)
@@ -102,6 +133,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             Description = TextOrNull(request.Description),
             LeadUserId = userId,
             AutoMergeAndDeploy = request.AutoMergeAndDeploy ?? true,
+            SortOrder = (await db.Projects.MaxAsync(project => (int?)project.SortOrder, cancellationToken) ?? 0) + 10,
             CreatedAtUtc = now
         };
 

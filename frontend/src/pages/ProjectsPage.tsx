@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { useProjects } from "../hooks/use-project-data";
 import { ROLE_LABEL } from "../lib/enums";
-import type { ProjectDetail } from "../lib/types";
+import type { ProjectDetail, ProjectSummary } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
@@ -60,6 +60,51 @@ export default function ProjectsPage() {
   const { user, accountEmail, signOut } = useAuth();
   const navigate = useNavigate();
   const { data: projects, isLoading, error } = useProjects();
+  const queryClient = useQueryClient();
+
+  /** AP-64: 首页项目卡片拖拽排序并持久化到后端。 */
+  const [orderedProjects, setOrderedProjects] = useState<ProjectSummary[] | null>(null);
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const dragJustEndedRef = useRef(false);
+  useEffect(() => {
+    if (projects && !orderedProjects) setOrderedProjects(projects);
+  }, [projects, orderedProjects]);
+  const displayProjects = orderedProjects ?? projects ?? [];
+
+  const reorderProjects = useMutation({
+    mutationFn: (orderedIds: number[]) =>
+      apiRequest<ProjectSummary[]>("/projects/reorder", {
+        method: "POST",
+        body: JSON.stringify({ orderedIds })
+      }),
+    onSuccess: (updated) => {
+      setOrderedProjects(updated);
+      queryClient.setQueryData(["projects"], updated);
+    },
+    onError: () => setOrderedProjects(projects ?? null)
+  });
+
+  const dropOnCard = (targetId: number) => {
+    if (draggingId == null || draggingId === targetId) {
+      setDraggingId(null);
+      setDragOverId(null);
+      return;
+    }
+    const list = [...displayProjects];
+    const from = list.findIndex((item) => item.id === draggingId);
+    const to = list.findIndex((item) => item.id === targetId);
+    if (from >= 0 && to >= 0) {
+      const [moved] = list.splice(from, 1);
+      list.splice(to, 0, moved);
+      setOrderedProjects(list);
+      reorderProjects.mutate(list.map((item) => item.id));
+    }
+    setDraggingId(null);
+    setDragOverId(null);
+    dragJustEndedRef.current = true;
+    window.setTimeout(() => { dragJustEndedRef.current = false; }, 150);
+  };
 
   const [creating, setCreating] = useState(false);
   const [key, setKey] = useState("");
@@ -139,15 +184,39 @@ export default function ProjectsPage() {
         {error ? <p className="form-error">{(error as Error).message}</p> : null}
 
         <div className="project-grid">
-          {(projects ?? []).map((project) => (
+          {displayProjects.map((project) => (
             <div
               key={project.id}
-              className="project-card"
+              className={`project-card${draggingId === project.id ? " is-dragging" : ""}${dragOverId === project.id ? " is-drag-over" : ""}`}
               role="link"
               tabIndex={0}
+              draggable
+              onDragStart={(event) => {
+                setDraggingId(project.id);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", String(project.id));
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (dragOverId !== project.id) setDragOverId(project.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverId === project.id) setDragOverId(null);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                dropOnCard(project.id);
+              }}
+              onDragEnd={() => {
+                setDraggingId(null);
+                setDragOverId(null);
+                dragJustEndedRef.current = true;
+                window.setTimeout(() => { dragJustEndedRef.current = false; }, 150);
+              }}
               onClick={(event) => {
                 // AP-86: 描述中的 git / URL 链接可独立点击，不触发卡片跳转。
-                if ((event.target as HTMLElement).closest("a")) return;
+                if ((event.target as HTMLElement).closest("a") || dragJustEndedRef.current) return;
                 navigate(`/p/${project.key}/board`);
               }}
               onKeyDown={(event) => {
@@ -202,7 +271,7 @@ export default function ProjectsPage() {
           ))}
         </div>
 
-        {!isLoading && (projects ?? []).length === 0 ? (
+        {!isLoading && displayProjects.length === 0 ? (
           <div className="empty-state">
             <h2>还没有项目</h2>
             <p className="muted">点击右上角「新建项目」开始；或换用演示账号查看预置的示例项目。</p>
