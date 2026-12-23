@@ -671,6 +671,76 @@ async function main() {
     await cdp.eval("document.querySelector('.finish-description-button').click()");
     record("AP-70 完成编辑按钮右下角", `编辑描述时「完成编辑」位于富文本右下角（距右边 ${finishLayout.rightGap}px，距底部 ${finishLayout.bottomGap}px），截图 ${finishShot}`);
 
+    // 4b11) AP-72: 项目设置描述使用富文本编辑框
+    await cdp.navigate(`${BASE}/p/AP/settings`);
+    await cdp.waitFor("!!document.querySelector('.settings-page .rich-editor')", "项目描述富文本编辑器");
+    const ap72 = await cdp.eval(`(() => ({
+      hasEditor: !!document.querySelector('[aria-label="项目描述编辑器"]'),
+      hasPlainTextarea: [...document.querySelectorAll('.settings-page textarea')].length > 0
+    }))()`);
+    assert(ap72.hasEditor && !ap72.hasPlainTextarea, `项目描述未改用富文本编辑器：${JSON.stringify(ap72)}`);
+    const ap72Shot = await cdp.screenshot("project-description-rich.png", "AP-72");
+    record("AP-72 项目描述富文本编辑框", "项目设置描述区渲染 TipTap 富文本编辑器，无旧多行文本框，截图 " + ap72Shot);
+
+    // 4b12) AP-75: 自动执行 checkbox 默认勾选
+    await cdp.waitFor("!!document.querySelector('.checkbox-field input[type=\"checkbox\"]')", "自动执行复选框");
+    const ap75Before = await cdp.eval(`(() => {
+      const input = document.querySelector('.checkbox-field input[type="checkbox"]');
+      return { label: document.querySelector('.checkbox-field').textContent.trim(), checked: input.checked };
+    })()`);
+    assert(ap75Before.label.includes("自动 merge 代码并部署") && ap75Before.checked === true,
+      `自动执行开关未默认勾选：${JSON.stringify(ap75Before)}`);
+    await cdp.eval("document.querySelector('.checkbox-field').scrollIntoView({ block: 'center' })");
+    const ap75Shot = await cdp.screenshot("auto-merge-checkbox.png", "AP-75");
+    await cdp.eval("document.querySelector('.checkbox-field input[type=\"checkbox\"]').click()");
+    await sleep(100);
+    const ap75Toggled = await cdp.eval("document.querySelector('.checkbox-field input[type=\"checkbox\"]').checked");
+    assert(ap75Toggled === false, "自动执行复选框未能取消勾选（仅界面检查，未保存）");
+    await cdp.eval("document.querySelector('.checkbox-field input[type=\"checkbox\"]').click()");
+    record("AP-75 自动 merge 部署开关", `项目设置「自动执行」含「自动 merge 代码并部署」复选框且默认勾选，可切换（测试未保存），截图 ${ap75Shot}`);
+
+    // 4b13) AP-73 / AP-74: 首页卡片成员数同排与底部贴底等高
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length >= 2", "首页项目卡片");
+    const cardLayout = await cdp.eval(`(() => {
+      const cards = [...document.querySelectorAll('.project-card')];
+      const firstRowTop = cards[0].getBoundingClientRect().top;
+      const row = cards.filter(c => Math.abs(c.getBoundingClientRect().top - firstRowTop) < 4);
+      const topText = cards[0].querySelector('.project-card-top')?.textContent ?? '';
+      const statsText = cards[0].querySelector('.project-stats')?.textContent ?? '';
+      return {
+        count: cards.length,
+        heights: row.map(c => Math.round(c.getBoundingClientRect().height)),
+        footGaps: row.map(c => Math.round(c.getBoundingClientRect().bottom - c.querySelector('.project-card-foot').getBoundingClientRect().bottom)),
+        descMinHeight: Math.round(cards[0].querySelector('.project-description').getBoundingClientRect().height),
+        topText, statsText
+      };
+    })()`);
+    assert(cardLayout.topText.includes("成员") && !cardLayout.statsText.includes("成员"),
+      `成员数未放到顶部同一排：${JSON.stringify(cardLayout)}`);
+    assert(Math.max(...cardLayout.heights) - Math.min(...cardLayout.heights) <= 2,
+      `同排项目卡片高度不一致：${JSON.stringify(cardLayout.heights)}`);
+    assert(cardLayout.footGaps.every(gap => gap >= 0 && gap <= 30),
+      `项目卡片底部未贴下边框：${JSON.stringify(cardLayout.footGaps)}`);
+    const ap73Shot = await cdp.screenshot("project-card-member-top.png", "AP-73");
+    const ap74Shot = await cdp.screenshot("project-card-footer-bottom.png", "AP-74");
+    record("AP-73 成员数与 Key/管理员同排", `卡片顶部行含「${cardLayout.topText.replace(/\s+/g, " ").trim()}」，统计行不再显示成员，截图 ${ap73Shot}`);
+    record("AP-74 卡片底部贴底等高", `同排卡片高度 ${cardLayout.heights.join("/")}，底部距下边框 ${cardLayout.footGaps.join("/")}px，截图 ${ap74Shot}`);
+
+    // 4b14) AP-77: 全局 issue 列表表头列排序
+    await cdp.navigate(`${BASE}/issues`);
+    await cdp.waitFor("document.querySelectorAll('.all-issues-table th .th-sort').length >= 7", "全局列表排序表头");
+    const ap77Order = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr .issue-key')].map(el => el.textContent.trim()))()`);
+    await cdp.eval("document.querySelector('[aria-label=\"按项目排序\"]').click()");
+    await sleep(100);
+    await cdp.eval("document.querySelector('[aria-label=\"按项目排序\"]').click()");
+    await sleep(100);
+    const ap77Reversed = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr .issue-key')].map(el => el.textContent.trim()))()`);
+    assert(ap77Reversed.length > 0 && ap77Reversed[0] !== ap77Order[0],
+      `点击表头未改变排序：${JSON.stringify(ap77Order)} vs ${JSON.stringify(ap77Reversed)}`);
+    const ap77Shot = await cdp.screenshot("all-issues-column-sort.png", "AP-77");
+    record("AP-77 全局列表列排序", `点击「按项目排序」切换升/降序，首条由 ${ap77Order[0]} 变为 ${ap77Reversed[0]}，截图 ${ap77Shot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
@@ -737,7 +807,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
