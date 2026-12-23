@@ -686,18 +686,10 @@ textarea {
   color: var(--text);
 }
 
-/* AP-95: 项目设置旁的 README 文档入口与 Markdown 渲染样式 */
-.readme-tab {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--primary);
-}
-
-.readme-tab:hover {
-  color: var(--primary-dark);
-  background: var(--surface);
+/* AP-95 返工: 独立 README 页面与 Markdown 渲染样式 */
+.readme-page-body {
+  padding: 24px 28px;
+  max-width: 900px;
 }
 
 .readme-content {

@@ -866,9 +866,12 @@ export default function IssuePage() {
                     <button
                       type="button"
                       className="link-button tiny"
-                      disabled={form.assigneeId === user.id || saveIssue.isPending}
+                      disabled={!form || form.assigneeId === user.id || saveIssue.isPending}
                       onClick={() => {
-                        const next = { ...form, assigneeId: user.id };
+                        // AP-96 打回：分配给我后立即保存完整表单快照，不依赖再点「保存」。
+                        const base = form ?? (issue ? toFormState(issue) : null);
+                        if (!base) return;
+                        const next = { ...base, assigneeId: user.id };
                         update("assigneeId", user.id);
                         saveIssue.mutate(next);
                       }}

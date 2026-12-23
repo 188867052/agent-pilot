@@ -1084,13 +1084,13 @@ async function main() {
       const readme = document.querySelector('.project-tabs .readme-tab');
       return { tabs, readmeText: readme?.textContent?.trim() ?? '', lastIsReadme: tabs[tabs.length - 1] === 'README' };
     })()`);
-    assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 按钮未在设置旁：${JSON.stringify(ap95Nav)}`);
-    await cdp.eval("document.querySelector('.project-tabs .readme-tab').click()");
-    await cdp.waitFor("!!document.querySelector('.readme-content h1')", "README Markdown 内容");
+    assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 导航未位于设置旁：${JSON.stringify(ap95Nav)}`);
+    await cdp.eval("[...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === 'README').click()");
+    await cdp.waitFor("location.pathname === '/p/AP/readme' && !!document.querySelector('.readme-content h1')", "独立 README 页面与 Markdown 内容");
     const ap95Readme = await cdp.eval(`(() => {
       const box = document.querySelector('.readme-content');
       return {
-        title: document.querySelector('.modal-header h2')?.textContent?.trim() ?? '',
+        title: document.querySelector('.page-heading h1')?.textContent?.trim() ?? '',
         hasH1: !!box.querySelector('h1'),
         hasStrong: !!box.querySelector('strong'),
         hasInlineCode: !!box.querySelector('code'),
@@ -1098,16 +1098,16 @@ async function main() {
         hasQuote: !!box.querySelector('blockquote'),
         hasCodeBlock: !!box.querySelector('pre code'),
         hasLink: !!box.querySelector('a[target="_blank"]'),
+        hasModal: !!document.querySelector('.modal-backdrop'),
         text: (box.textContent || '').slice(0, 300)
       };
     })()`);
-    assert(ap95Readme.hasH1 && ap95Readme.hasStrong && ap95Readme.hasInlineCode && ap95Readme.hasList
+    assert(!ap95Readme.hasModal && ap95Readme.title === 'AP · README'
+      && ap95Readme.hasH1 && ap95Readme.hasStrong && ap95Readme.hasInlineCode && ap95Readme.hasList
       && ap95Readme.hasQuote && ap95Readme.hasCodeBlock && ap95Readme.hasLink
-      && ap95Readme.text.includes('Agent Pilot'), `README Markdown 渲染不完整：${JSON.stringify(ap95Readme)}`);
-    const ap95Shot = await cdp.screenshot("project-readme.png", "AP-95");
-    await cdp.eval("document.querySelector('.modal-header [aria-label=\"关闭\"]').click()");
-    await cdp.waitFor("!document.querySelector('.modal-backdrop')", "README 弹窗关闭");
-    record("AP-95 项目 README 按钮与 Markdown 渲染", `项目导航「${ap95Nav.tabs.join(' / ')}」，点击 README 后 Markdown 标题/加粗/行内代码/列表/引用/代码块/链接均正确渲染，截图 ${ap95Shot}`);
+      && ap95Readme.text.includes('Agent Pilot'), `README 独立页面或 Markdown 渲染不完整：${JSON.stringify(ap95Readme)}`);
+    const ap95Shot = await cdp.screenshot("project-readme-page.png", "AP-95");
+    record("AP-95 独立 README 页面与 Markdown 渲染", `项目导航「${ap95Nav.tabs.join(' / ')}」，点击 README 进入 /p/AP/readme 独立页面（无弹出框），Markdown 标题/加粗/行内代码/列表/引用/代码块/链接均正确渲染，截图 ${ap95Shot}`);
 
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
