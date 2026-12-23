@@ -555,41 +555,46 @@ async function main() {
     record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}（随后还原为 ${ap63Before.column}），截图 ${statusShot}`);
 
     // 4b7) AP-64: 看板卡片拖动排序并持久化
+    await cdp.eval("localStorage.removeItem('jl:board-sort:AP')");
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "看板卡片");
-    const dragResult = await cdp.eval(`(() => {
-      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelectorAll('.issue-card').length >= 2);
+    // 选择 rank 排序下末尾卡片拖到首位卡片之前，确保中点 Rank 一定改变顺序。
+    const dragSetup = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const board = await (await fetch('/api/projects/AP/board?sort=rank', { headers: { Authorization: 'Bearer ' + token } })).json();
+      const col = board.columns.find(c => c.issues.length >= 2);
       if (!col) return null;
-      const cards = [...col.querySelectorAll('.issue-card')];
+      const keys = col.issues.map(i => i.key);
+      const draggedKey = keys[keys.length - 1];
+      const beforeKey = keys[0];
+      const findCard = (key) => [...document.querySelectorAll('.issue-card')]
+        .find(el => el.querySelector('.issue-key')?.textContent?.trim() === key);
+      const draggedEl = findCard(draggedKey);
+      const beforeEl = findCard(beforeKey);
+      if (!draggedEl || !beforeEl) return { missingDom: true, draggedKey, beforeKey };
       window.__e2eDt = new DataTransfer();
-      window.__e2eDragCards = [cards[1], cards[0]];
-      return {
-        firstKey: cards[0].querySelector('.issue-key').textContent.trim(),
-        draggedKey: cards[1].querySelector('.issue-key').textContent.trim(),
-        column: col.querySelector('.board-column-title strong').textContent.trim()
-      };
+      window.__e2eDragCards = [draggedEl, beforeEl, draggedEl];
+      return { draggedKey, beforeKey, column: col.column.name };
     })()`);
-    assert(dragResult, "没有可用于拖拽排序的列");
+    assert(dragSetup && !dragSetup.missingDom, `无法准备拖拽排序用例：${JSON.stringify(dragSetup)}`);
     await cdp.eval("window.__e2eDragCards[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__e2eDt }))");
     await sleep(200);
     await cdp.eval("window.__e2eDragCards[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: window.__e2eDt }))");
     await sleep(100);
     await cdp.eval("window.__e2eDragCards[1].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: window.__e2eDt }))");
     await sleep(100);
-    await cdp.eval("window.__e2eDragCards[0].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__e2eDt }))");
+    await cdp.eval("window.__e2eDragCards[2].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__e2eDt }))");
     await cdp.waitFor(`localStorage.getItem('jl:board-sort:AP') === 'rank'`, "切换为手动排序");
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "刷新后看板卡片");
     const persistedOrder = await cdp.eval(`(() => {
-      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === ${JSON.stringify(dragResult.column)});
+      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === ${JSON.stringify(dragSetup.column)});
       return [...col.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim());
     })()`);
-    const draggedIndex = persistedOrder.indexOf(dragResult.draggedKey);
-    const targetIndex = persistedOrder.indexOf(dragResult.firstKey);
-    assert(draggedIndex >= 0 && targetIndex >= 0 && draggedIndex < targetIndex,
-      `拖拽排序未持久化：期望 ${dragResult.draggedKey} 排在 ${dragResult.firstKey} 前，实际 ${JSON.stringify(persistedOrder)}`);
+    assert(persistedOrder[0] === dragSetup.draggedKey,
+      `拖拽排序未持久化：期望首位 ${dragSetup.draggedKey}，实际 ${JSON.stringify(persistedOrder)}`);
     const dragShot = await cdp.screenshot("board-drag-order.png", "AP-64");
-    record("AP-64 拖动卡片排序并记住", `将 ${dragResult.draggedKey} 拖到 ${dragResult.firstKey} 前，刷新后「${dragResult.column}」列手动排序仍保持该相对顺序，截图 ${dragShot}`);
+    record("AP-64 拖动卡片排序并记住", `将 ${dragSetup.draggedKey} 拖到 ${dragSetup.beforeKey} 前，刷新后「${dragSetup.column}」列手动排序仍保持该顺序，截图 ${dragShot}`);
 
     // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
