@@ -963,6 +963,52 @@ async function main() {
     const ap94Shot = await cdp.screenshot("global-stats.png", "AP-94");
     record("AP-94 首页全局状态统计", `首页显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
 
+    // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "AP 看板卡片");
+    const ap97 = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+      const board = await (await fetch('/'+'api/projects/AP/board', { headers })).json();
+      const issue = board.columns.flatMap(c => c.issues).find(i => i && i.key);
+      const needle = 'AP97_E2E_UNIQUE_NEEDLE';
+      const res = await fetch('/'+'api/issues/' + issue.id + '/comments', {
+        method: 'POST', headers,
+        body: JSON.stringify({ issueId: issue.id, body: needle })
+      });
+      if (!res.ok) throw new Error('comment create ' + res.status);
+      const comment = await res.json();
+      return { commentId: comment.id, issueKey: issue.key, needle };
+    })()`);
+    try {
+      await cdp.eval(`(() => {
+        const input = document.querySelector('input[aria-label="看板快捷搜索"]');
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(input, ${JSON.stringify(ap97.needle)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await cdp.waitFor(`document.querySelectorAll('.issue-card').length === 1`, "评论搜索命中单张卡片", 10000);
+      const ap97Matched = await cdp.eval(`(() => ({
+        keys: [...document.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim()),
+        placeholder: document.querySelector('input[aria-label="看板快捷搜索"]').placeholder
+      }))()`);
+      assert(ap97Matched.keys[0] === ap97.issueKey && ap97Matched.placeholder.includes("评论"),
+        `评论搜索未命中预期卡片：${JSON.stringify(ap97Matched)} vs ${ap97.issueKey}`);
+      const ap97Shot = await cdp.screenshot("search-comment-body.png", "AP-97");
+      record("AP-97 搜索评论与描述", `搜索仅存在于评论的唯一词「${ap97.needle}」命中 ${ap97.issueKey}（1 张卡片），搜索框占位提示含「描述或评论」，截图 ${ap97Shot}`);
+    } finally {
+      await cdp.eval(`(() => {
+        const token = localStorage.getItem('jl_token');
+        fetch('/'+'api/comments/${ap97.commentId}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+        const input = document.querySelector('input[aria-label="看板快捷搜索"]');
+        if (input) {
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(input, '');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      })()`);
+    }
+
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP 看板列");

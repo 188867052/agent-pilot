@@ -279,6 +279,20 @@ textarea {
   font-weight: 600;
 }
 
+/* AP-96: 负责人标签行右侧的「分配给我」快捷按钮 */
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-label-row > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .field.grow {
   flex: 1;
 }

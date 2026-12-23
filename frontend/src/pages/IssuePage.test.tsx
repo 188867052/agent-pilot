@@ -550,3 +550,40 @@ describe("IssuePage 评论操作区", () => {
     });
   });
 });
+
+describe("IssuePage AP-96 分配给我", () => {
+  const currentUser = { id: 42, email: "agent@sso.com", displayName: "Agent", avatarColor: "#2563eb" };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/issues/25")) {
+        return { ok: true, status: 200, json: async () => ({ ...detail, title: "每日备份脚本失败告警" }) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detail };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [{ user: currentUser, role: "Admin" }], columns: [] })
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("负责人右侧提供「分配给我」快捷按钮并立即保存", async () => {
+    renderIssue("/p/issues/WORKSPACE-38", currentUser);
+    const button = await screen.findByRole("button", { name: "分配给我" });
+    fireEvent.click(button);
+    await waitFor(() => {
+      const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).includes("/issues/25") && init?.method === "PUT");
+      expect(put).toBeTruthy();
+      expect(JSON.parse(String(put![1].body)).assigneeId).toBe(42);
+    });
+  });
+});
