@@ -1186,6 +1186,9 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* AP-74: 卡片撑满网格行高，底部统计与操作区始终贴下边框，不随描述长度变化。 */
+  height: 100%;
+  min-height: 260px;
   padding: 18px;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -1258,6 +1261,8 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  /* AP-74: 把下半部分整体推到卡片底部，描述变短时底部区域位置不变。 */
+  margin-top: auto;
   gap: 6px 14px;
   padding: 10px 0;
   border-top: 1px dashed var(--border);
