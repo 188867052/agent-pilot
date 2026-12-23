@@ -67,8 +67,9 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-tabs .tab")].map((el) => el.textContent)).toEqual(["项目", "列表", "仪表盘", "设置"]);
-    expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("仪表盘");
+    fireEvent.mouseEnter(container.querySelector(".app-menu")!);
+    expect([...container.querySelectorAll(".app-menu-dropdown .tab")].map((el) => el.textContent)).toEqual(["项目", "列表", "仪表盘", "设置"]);
+    expect(container.querySelector(".app-menu-dropdown .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
     const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
     expect(labels.some((text) => /总问题\s*15/.test(text ?? ""))).toBe(true);
@@ -80,7 +81,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
     expect(screen.getByText("项目设置总览")).toBeInTheDocument();
-    expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
+    fireEvent.mouseEnter(container.querySelector(".app-menu")!);
+    expect(container.querySelector(".app-menu-dropdown .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
     const apToggle = screen.getByRole("checkbox", { name: "AP 自动执行" });
