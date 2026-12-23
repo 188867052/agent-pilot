@@ -531,7 +531,7 @@ function IssuePageContent() {
                     onAttachmentUploaded={refreshIssue}
                     actions={
                       <button type="button" className="button primary small finish-description-button" onClick={() => setEditingDescription(false)}>
-                        完成编辑
+                        保存
                       </button>
                     }
                   />
