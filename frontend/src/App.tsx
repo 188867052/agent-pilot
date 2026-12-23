@@ -2,13 +2,12 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
-import { buildLogoutReturnUrl } from "./lib/sso";
+import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
 import type { UserDto } from "./lib/types";
 import RequireAuth from "./components/require-auth";
 import SsoLogoutPage from "./pages/SsoLogoutPage";
 
 // 页面按路由懒加载：登录页 / 看板等非首屏代码不进入入口包。
-const LoginPage = lazy(() => import("./pages/LoginPage"));
 const SsoCallbackPage = lazy(() => import("./pages/SsoCallbackPage"));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 const ProjectLayout = lazy(() => import("./app-layout"));
@@ -31,6 +30,16 @@ function NotFoundPage() {
       </Link>
     </main>
   );
+}
+
+/** AP-71: 兼容历史 /login 链接，直接跳转统一身份认证。 */
+function SsoLoginRedirect() {
+  const location = useLocation();
+  useEffect(() => {
+    const next = new URLSearchParams(location.search).get("next") || "/";
+    void redirectToSso(next);
+  }, [location.search]);
+  return <div className="page-shell route-loading">正在跳转统一身份认证…</div>;
 }
 
 export default function App() {
@@ -64,7 +73,7 @@ export default function App() {
     try {
       const config = await apiRequest<{ enabled: boolean; loginUrl?: string; logoutUrl?: string }>("/auth/sso/config");
       if (!config.enabled || !config.logoutUrl) {
-        window.location.assign("/login");
+        void redirectToSso(from);
         return;
       }
       // 直接回到 SSO 登录页（带原项目 next），跳过本站 /login，登录后直达原项目。
@@ -72,7 +81,7 @@ export default function App() {
       const returnUrl = buildLogoutReturnUrl(config.loginUrl ?? "", state, from);
       window.location.assign(`${config.logoutUrl}?returnUrl=${encodeURIComponent(returnUrl)}`);
     } catch {
-      window.location.assign("/login");
+      void redirectToSso(from);
     }
   };
 
@@ -109,7 +118,7 @@ export default function App() {
     <AuthContext.Provider value={{ ...auth, signIn, signOut }}>
       <Suspense fallback={<div className="page-shell route-loading">页面加载中…</div>}>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login" element={<SsoLoginRedirect />} />
           <Route path="/sso/callback" element={<SsoCallbackPage />} />
           <Route path="/sso/logout" element={<SsoLogoutPage />} />
           <Route element={<RequireAuth />}>

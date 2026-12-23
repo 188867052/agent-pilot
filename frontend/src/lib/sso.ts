@@ -16,6 +16,27 @@ export function buildSsoLoginUrl(loginUrl: string, state: string, next: string):
 }
 
 /**
+ * AP-71: 不再展示站内登录页；未登录或访问 /login 时直接跳转到统一身份认证（SSO）。
+ */
+export async function redirectToSso(next = "/"): Promise<void> {
+  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  try {
+    const config = await (await fetch("/api/auth/sso/config")).json() as {
+      enabled?: boolean;
+      loginUrl?: string;
+    };
+    if (config.enabled && config.loginUrl) {
+      const state = Math.random().toString(36).slice(2);
+      window.location.assign(buildSsoLoginUrl(config.loginUrl, state, safeNext));
+      return;
+    }
+    window.location.assign("/");
+  } catch {
+    window.location.assign("/");
+  }
+}
+
+/**
  * 退出后的落点：直接回到 SSO 登录页（站内相对路径，SSO 的登出页接受），
  * 带上 clientId / redirectUri / state 与当前项目 next。
  * 这样登录成功后票据直接带 next 回 Jira 原项目，不经过本站 /login，也不出现项目选择页。
