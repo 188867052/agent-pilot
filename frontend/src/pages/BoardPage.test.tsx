@@ -105,6 +105,37 @@ describe("BoardPage 列内分页", () => {
     expect(actions.textContent).not.toContain("…");
   });
 
+  it("JIRA-61: 列头分页信息与 WIP 上限位于同一标题行且 WIP 文本完整", async () => {
+    const wipBoard = {
+      columns: [{ column: { ...column, wipLimit: 5 }, issues: issues.slice(0, 3) }],
+      activeSprint: null,
+      sprints: []
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/projects/JIRA/board")) {
+        return { ok: true, status: 200, json: async () => wipBoard };
+      }
+      if (url.endsWith("/projects/JIRA")) {
+        return { ok: true, status: 200, json: async () => project };
+      }
+      if (url.includes("/projects")) {
+        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 3, openIssueCount: 3 }] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    renderBoard();
+    await screen.findByText("看板问题 1");
+
+    const title = document.querySelector(".board-column-title")!;
+    const range = title.querySelector(".board-range-info")!;
+    const wip = title.querySelector(".wip")!;
+    expect(range.textContent).toContain("第 1–3 条 / 共 3 条");
+    expect(wip.textContent.trim()).toBe("/ 5");
+    expect(range.parentElement).toBe(title);
+    expect(wip.parentElement).toBe(title);
+  });
+
   it("点击下一页显示后续卡片且可以返回上一页", async () => {
     renderBoard();
     await screen.findByText("看板问题 1");
