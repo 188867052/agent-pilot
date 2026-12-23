@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 // AP-93: 项目页顶部移除「全部项目 issue」按钮与链接，统一从首页全局 Tab 进入全局视图。
 import { SiteSwitcher } from "./components/site-switcher";
@@ -7,6 +8,7 @@ import { ROLE_LABEL } from "./lib/enums";
 import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
+import ProjectReadmeDialog from "./components/project-readme-dialog";
 
 const NAV_ITEMS = [
   { to: "board", label: "看板" },
@@ -21,6 +23,7 @@ export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
   const { user, accountEmail, signOut } = useAuth();
   const { data: project, isLoading, error } = useProject(projectKey);
+  const [readmeOpen, setReadmeOpen] = useState(false);
 
   return (
     <div className="app-shell">
@@ -45,6 +48,10 @@ export default function ProjectLayout() {
               {item.label}
             </NavLink>
           ))}
+          {/* AP-95: 设置旁查看项目 GitHub README 文档 */}
+          <button type="button" className="tab readme-tab" onClick={() => setReadmeOpen(true)} title="查看项目 GitHub README 文档">
+            README
+          </button>
         </nav>
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
@@ -66,6 +73,7 @@ export default function ProjectLayout() {
         </main>
       )}
       <ScrollControls />
+      {readmeOpen ? <ProjectReadmeDialog projectKey={projectKey} onClose={() => setReadmeOpen(false)} /> : null}
     </div>
   );
 }

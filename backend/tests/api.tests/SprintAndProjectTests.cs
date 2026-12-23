@@ -15,7 +15,7 @@ public sealed class SprintAndProjectTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
         var access = new ProjectAccessService(context);
-        var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
+        var projects = new ProjectService(context, access, TestDatabase.CreateMapper(), TestDatabase.CreateHttpClientFactory());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
 
         var summaries = await projects.ListAsync(adminId, CancellationToken.None);
@@ -166,7 +166,7 @@ public sealed class SprintAndProjectTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
         var access = new ProjectAccessService(context);
-        var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
+        var projects = new ProjectService(context, access, TestDatabase.CreateMapper(), TestDatabase.CreateHttpClientFactory());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
         var mayaId = await TestSeed.UserIdAsync(context, TestSeed.MayaEmail);
 

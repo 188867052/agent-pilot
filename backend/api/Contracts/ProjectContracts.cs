@@ -64,3 +64,6 @@ public sealed record ReorderColumnsRequest([Required] IReadOnlyList<int> Ordered
 
 /// <summary>AP-64: 首页项目卡片拖拽排序，按传入的项目 Id 顺序持久化。</summary>
 public sealed record ReorderProjectsRequest([Required] IReadOnlyList<int> OrderedIds);
+
+/// <summary>AP-95: 项目 GitHub README 文档内容。</summary>
+public sealed record ProjectReadmeDto(string RepoUrl, string ReadmeUrl, string Markdown);
