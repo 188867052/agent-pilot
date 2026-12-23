@@ -1000,6 +1000,17 @@ async function main() {
       ap94Pages.push(path);
     }
     record("AP-94 所有页面显示全局统计", `全局列表、项目看板与 issue 详情页均显示与后端一致的 TODO/In Progress/Done 统计与 icon：${ap94Pages.join('、')}`);
+    // 4b15b2) AP-103: 点击 TODO / In Progress / Done 统计跳转到按状态筛选的全局列表
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.global-stats a').length === 3", "状态统计链接");
+    const ap103Links = await cdp.eval(`[...document.querySelectorAll('.global-stats a')].map(a => a.getAttribute('href'))`);
+    assert(ap103Links.includes('/issues?status=To%20Do') && ap103Links.includes('/issues?status=In%20Progress') && ap103Links.includes('/issues?status=Done'),
+      `状态统计链接缺失：${JSON.stringify(ap103Links)}`);
+    await cdp.eval("document.querySelector('.global-stats a[href*=\"To%20Do\"]').click()");
+    await cdp.waitFor("location.pathname === '/issues' && location.search.includes('status=To%20Do')", "TODO 统计跳转筛选列表");
+    const ap103Rows = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr')].map(tr => tr.querySelector('td:nth-child(6)')?.textContent?.trim() ?? ''))()`);
+    assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
+    record("AP-103 状态统计加链接", `TODO / In Progress / Done 统计链接为 ${ap103Links.join('、')}，点击 TODO 跳转全局列表筛选后 ${ap103Rows.length} 行均为 To Do`);
 
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);

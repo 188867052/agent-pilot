@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useProjects } from "../hooks/use-project-data";
 
 export type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
@@ -58,9 +59,16 @@ export default function GlobalStatusStats() {
 
   return (
     <div className="global-stats" aria-label="全局状态统计">
-      <span className="stat-todo"><StatIcon kind="todo" /> {totals.todo} TODO</span>
-      <span className="stat-in-progress"><StatIcon kind="progress" /> {totals.inProgress} In Progress</span>
-      <span className="stat-done"><StatIcon kind="done" /> {totals.done} Done</span>
+      {/* AP-103: 点击各状态统计跳转全局列表并按该状态筛选 */}
+      <Link className="stat-todo" to={`/issues?status=${encodeURIComponent("To Do")}`} title="查看所有 To Do 问题">
+        <StatIcon kind="todo" /> {totals.todo} TODO
+      </Link>
+      <Link className="stat-in-progress" to={`/issues?status=${encodeURIComponent("In Progress")}`} title="查看所有 In Progress 问题">
+        <StatIcon kind="progress" /> {totals.inProgress} In Progress
+      </Link>
+      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Done")}`} title="查看所有 Done 问题">
+        <StatIcon kind="done" /> {totals.done} Done
+      </Link>
     </div>
   );
 }
