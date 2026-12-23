@@ -356,22 +356,24 @@ public sealed class DataFixSeedTests
     }
 
     [Fact]
-    public async Task DescriptionSeed_BackupsAndSimplifies_AndIsIdempotent()
+    public async Task DescriptionSeed_IsRetired_NeverOverwritesDescription()
     {
+        // JIRA-46：批量精简描述的 DataFixDescription_seed.sql 已停用，不允许恢复覆盖用户描述。
         await using var database = await TestDatabase.CreateAsync();
+        var order = await File.ReadAllTextAsync(Path.Combine(database.MigrationsPath, "Seeds", "_Order.txt"));
+        Assert.DoesNotContain("DataFixDescription_seed.sql", order);
+
+        var script = await File.ReadAllTextAsync(Path.Combine(database.MigrationsPath, "Seeds", "DataFixDescription_seed.sql"));
+        var statements = string.Join("\n", script.Split('\n').Where(line => !line.TrimStart().StartsWith("--")));
+        Assert.DoesNotContain("UPDATE", statements, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("INSERT", statements, StringComparison.OrdinalIgnoreCase);
+
+        const string userDescription = "变更时间：2026-12-21\n范围：前端\n内容：改造列表页并补充验证结果。";
         int issueId;
-        string originalDescription;
-        string expectedTitle;
         await using (var context = database.CreateContext())
         {
-            context.Users.Add(new User { Email = "agent@sso.com", DisplayName = "Agent", PasswordHash = "unused", AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow });
-            await context.SaveChangesAsync();
-            var quantId = await TestSeed.ProjectIdAsync(context, "QUANT");
             var issue = await context.Issues.FirstAsync();
-            issue.ProjectId = quantId;
-            originalDescription = "变更时间：2026-12-21\n范围：前端\n内容：改造列表页并补充验证结果。";
-            issue.Description = originalDescription;
-            expectedTitle = issue.Title;
+            issue.Description = userDescription;
             await context.SaveChangesAsync();
             issueId = issue.Id;
         }
@@ -380,17 +382,6 @@ public sealed class DataFixSeedTests
             await database.ApplyRepairSeedAsync("DataFixDescription_seed.sql");
 
         await using var verify = database.CreateContext();
-        var simplified = await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId);
-        Assert.Equal(expectedTitle, simplified.Description);
-        var backup = await verify.Comments.AsNoTracking().SingleAsync(c =>
-            c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）："));
-        Assert.Contains(originalDescription, backup.Body);
-
-        var backupCount = await verify.Comments.AsNoTracking().CountAsync(c =>
-            c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）："));
-        await database.ApplyRepairSeedAsync("DataFixDescription_seed.sql");
-        Assert.Equal(expectedTitle, (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Description);
-        Assert.Equal(backupCount, await verify.Comments.AsNoTracking().CountAsync(c =>
-            c.IssueId == issueId && c.Body.StartsWith("原描述备份（JIRA-13）：")));
+        Assert.Equal(userDescription, (await verify.Issues.AsNoTracking().SingleAsync(i => i.Id == issueId)).Description);
     }
 }

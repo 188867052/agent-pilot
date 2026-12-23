@@ -122,9 +122,11 @@ class Cdp {
     await this.send("Page.navigate", { url });
     await sleep(600);
   }
-  async screenshot(name) {
+  async screenshot(name, folder) {
+    const dir = folder ? join(REPO_ROOT, "artifacts/ui-evidence", folder) : EVIDENCE_DIR;
+    mkdirSync(dir, { recursive: true });
     const shot = await this.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
-    const path = join(EVIDENCE_DIR, name);
+    const path = join(dir, name);
     writeFileSync(path, Buffer.from(shot.result.data, "base64"));
     return path;
   }
@@ -184,8 +186,14 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
     checkedCards += col.keys.length;
   }
 
-  const shot = await cdp.screenshot(screenshotName);
-  record(`${projectKey} 看板按最新修改时间倒序`, `核对 ${dom.columns.length} 列 / ${checkedCards} 张卡片顺序与后端 UpdatedAtUtc 倒序一致，截图 ${shot}`);
+  // JIRA-48: 上一页/下一页分页条上边距收紧
+  const paginationTop = await cdp.eval(
+    "parseFloat(getComputedStyle(document.querySelector('.board-pagination')).paddingTop)"
+  );
+  assert(paginationTop <= 2, `${projectKey} 分页条上边距未收紧：${paginationTop}px`);
+
+  const shot = await cdp.screenshot(screenshotName, "JIRA-48");
+  record(`${projectKey} 看板按最新修改时间倒序`, `核对 ${dom.columns.length} 列 / ${checkedCards} 张卡片顺序与后端 UpdatedAtUtc 倒序一致，分页条上边距 ${paginationTop}px，截图 ${shot}`);
 }
 
 async function main() {
@@ -235,6 +243,42 @@ async function main() {
     const detailShot = await cdp.screenshot("issue-detail.png");
     record("issue 详情回归", `点击卡片进入 ${detailPath}，详情页正常渲染，截图 ${detailShot}`);
 
+    // 4a) JIRA-49: 右上角用户徽章（AG）悬停 tooltip
+    await cdp.waitFor("document.querySelector('.app-header-right .avatar-tooltip-host') !== null", "用户徽章头像");
+    const badgeRect = await cdp.eval(`(() => {
+      const host = document.querySelector('.app-header-right .avatar-tooltip-host');
+      const r = host.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: badgeRect.x, y: badgeRect.y });
+    await sleep(200);
+    const tooltip = await cdp.eval(`(() => {
+      const host = document.querySelector('.app-header-right .avatar-tooltip-host');
+      const tip = host.querySelector('.avatar-tooltip');
+      return { display: getComputedStyle(tip).display, text: tip.textContent.trim(), label: host.getAttribute('aria-label') };
+    })()`);
+    assert(tooltip.display !== "none", "用户徽章悬停 tooltip 未显示");
+    assert(tooltip.text.includes("agent@sso.com") && tooltip.label.includes("Agent"),
+      `用户徽章 tooltip 信息不完整：${JSON.stringify(tooltip)}`);
+    const tooltipShot = await cdp.screenshot("user-badge-tooltip.png", "JIRA-49");
+    record("JIRA-49 用户徽章 tooltip", `悬停 AG 头像显示「${tooltip.label}」，截图 ${tooltipShot}`);
+
+    // 4b) JIRA-50: 新建项目表单与项目设置均支持附件上传
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建项目').click()");
+    await cdp.waitFor("!!document.querySelector('input[aria-label=\"选择项目附件\"]')", "新建项目附件选择框");
+    const createAttachmentInput = await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="选择项目附件"]');
+      return { type: input.type, multiple: input.multiple };
+    })()`);
+    assert(createAttachmentInput.type === "file" && createAttachmentInput.multiple, "新建项目附件控件不支持多选文件");
+    const createShot = await cdp.screenshot("create-project-attachments.png", "JIRA-50");
+    await cdp.navigate(`${BASE}/p/JIRA/settings`);
+    await cdp.waitFor("[...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('项目附件'))", "设置页项目附件区块");
+    const settingsShot = await cdp.screenshot("settings-project-attachments.png", "JIRA-50");
+    record("JIRA-50 新建项目支持上传附件", `新建项目表单与项目设置页均出现多选附件上传控件，截图 ${createShot}、${settingsShot}`);
+
     // 5) 退出登录回归
     await cdp.eval(`(() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '退出');
@@ -251,7 +295,7 @@ async function main() {
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
-      `JIRA-45 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

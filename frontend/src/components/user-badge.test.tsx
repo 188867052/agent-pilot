@@ -19,6 +19,7 @@ describe("UserBadge", () => {
         onSignOut={vi.fn()}
       />
     );
-    expect(screen.getByText("Agent")).toBeInTheDocument();
+    expect(screen.getAllByText("Agent").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("agent@sso.com");
   });
 });

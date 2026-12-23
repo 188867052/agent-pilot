@@ -742,6 +742,55 @@ textarea {
   color: #94a3b8;
 }
 
+/* JIRA-49: 用户徽章悬停 tooltip，展示姓名 + 邮箱 + 角色。 */
+.avatar-tooltip-host {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.avatar-tooltip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  transform: translateX(-50%);
+  z-index: 1000;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+  pointer-events: none;
+}
+
+.avatar-tooltip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #0f172a;
+}
+
+.avatar-tooltip > span {
+  color: #cbd5e1;
+}
+
+.avatar-tooltip-host:hover .avatar-tooltip,
+.avatar-tooltip-host:focus-visible .avatar-tooltip,
+.avatar-tooltip-host:focus-within .avatar-tooltip {
+  display: flex;
+}
+
 .type-badge,
 .priority-badge {
   display: inline-flex;
@@ -1176,7 +1225,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 10px 12px 6px;
 }
 
 .board-column-title {
@@ -1224,13 +1273,13 @@ textarea {
   text-align: center;
 }
 
-/* JIRA-41: 分页条位于卡片上方，单行不换行，各列等高；页码信息已挪到列头。 */
+/* JIRA-41 / JIRA-48: 分页条位于卡片上方，单行不换行，各列等高；页码信息已挪到列头，上下边距收紧。 */
 .board-pagination {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: 8px 9px;
+  padding: 2px 9px 6px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1250,7 +1299,7 @@ textarea {
 
 .board-pagination .button.small {
   min-width: 52px;
-  padding: 3px 8px;
+  padding: 1px 8px;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -2949,3 +2998,38 @@ a.assignee-name:hover {
 
 /* SSO 单点登录入口 */
 .login-card .sso-entry { margin-top: 14px; }
+
+/* JIRA-50: 新建项目 / 项目设置中的附件列表 */
+.project-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-file-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.project-file-list li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-attachment-list li .project-attachment-name {
+  flex: 0 1 auto;
+  max-width: 40%;
+  font-weight: 600;
+}

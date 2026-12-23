@@ -9,7 +9,10 @@ namespace JiraLite.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/projects")]
-public sealed class ProjectsController(ProjectService projects, WorkflowService workflow) : ControllerBase
+public sealed class ProjectsController(
+    ProjectService projects,
+    WorkflowService workflow,
+    ProjectAttachmentService attachments) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> List(CancellationToken cancellationToken)
@@ -34,6 +37,21 @@ public sealed class ProjectsController(ProjectService projects, WorkflowService 
         UpdateProjectRequest request,
         CancellationToken cancellationToken)
         => Ok(await projects.UpdateAsync(projectKey, User.RequireUserId(), request, cancellationToken));
+
+    // ---------------- 项目附件 ----------------
+    [HttpGet("{projectKey}/attachments")]
+    public async Task<ActionResult<IReadOnlyList<AttachmentDto>>> ListAttachments(
+        string projectKey,
+        CancellationToken cancellationToken)
+        => Ok(await attachments.ListAsync(projectKey, User.RequireUserId(), cancellationToken));
+
+    [HttpPost("{projectKey}/attachments")]
+    [RequestSizeLimit(ProjectAttachmentService.MaxAttachmentBytes + 1024 * 1024)]
+    public async Task<ActionResult<AttachmentDto>> UploadAttachment(
+        string projectKey,
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
+        => Ok(await attachments.UploadAsync(projectKey, User.RequireUserId(), file, cancellationToken));
 
     // ---------------- 成员 ----------------
     [HttpGet("{projectKey}/members")]

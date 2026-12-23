@@ -104,7 +104,7 @@ export default function MembersPage() {
               <tr key={member.user.id}>
                 <td>
                   <span className="current-user">
-                    <Avatar user={member.user} size={28} />
+                    <Avatar user={member.user} size={28} role={ROLE_LABEL[member.role]} />
                     <strong>{member.user.displayName}</strong>
                     {project?.lead?.id === member.user.id ? <span className="leader-chip">负责人</span> : null}
                   </span>

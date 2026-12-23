@@ -43,4 +43,39 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
     expect(screen.getByText("问题跟踪看板")).toBeInTheDocument();
   });
+
+  it("JIRA-50: 新建项目时选择的附件会随项目创建一并上传", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      calls.push(`${options?.method ?? "GET"} ${url}`);
+      if (options?.method === "POST" && String(url).endsWith("/api/projects")) {
+        return {
+          ok: true, status: 201,
+          json: async () => ({ id: 99, key: "NEW", name: "新项目", description: null, myRole: "Admin", columns: [], members: [] })
+        };
+      }
+      if (options?.method === "POST" && String(url).includes("/api/projects/NEW/attachments")) {
+        return { ok: true, status: 200, json: async () => ({ id: 1, fileName: "brief.txt" }) };
+      }
+      if (String(url).includes("/api/projects")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    const { fireEvent } = await import("@testing-library/react");
+    renderProjects();
+    fireEvent.click(screen.getByRole("button", { name: "新建项目" }));
+    fireEvent.change(screen.getByPlaceholderText("例如 MOBILE"), { target: { value: "NEW" } });
+    fireEvent.change(screen.getByPlaceholderText("例如 移动端 App"), { target: { value: "新项目" } });
+    const file = new File(["hello"], "brief.txt", { type: "text/plain" });
+    fireEvent.change(screen.getByLabelText("选择项目附件"), { target: { files: [file] } });
+    expect(screen.getByText("brief.txt")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "创建并打开" }));
+
+    await vi.waitFor(() => {
+      expect(calls).toContain("POST /api/projects");
+      expect(calls.some((call) => call.includes("POST") && call.includes("/api/projects/NEW/attachments"))).toBe(true);
+    });
+  });
 });

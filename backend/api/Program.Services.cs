@@ -125,7 +125,8 @@ public partial class Program
                     {
                         var path = context.HttpContext.Request.Path.Value ?? string.Empty;
                         if (string.IsNullOrEmpty(context.Token)
-                            && path.StartsWith("/api/attachments/", StringComparison.OrdinalIgnoreCase)
+                            && (path.StartsWith("/api/attachments/", StringComparison.OrdinalIgnoreCase)
+                                || path.StartsWith("/api/project-attachments/", StringComparison.OrdinalIgnoreCase))
                             && path.EndsWith("/download", StringComparison.OrdinalIgnoreCase))
                         {
                             context.Token = context.HttpContext.Request.Query["token"].ToString();
@@ -176,6 +177,7 @@ public partial class Program
         builder.Services.AddScoped<WorkflowService>();
         builder.Services.AddScoped<IssueService>();
         builder.Services.AddScoped<CommentService>();
+        builder.Services.AddScoped<ProjectAttachmentService>();
         builder.Services.AddScoped<SprintService>();
         builder.Services.AddScoped<BoardService>();
         builder.Services.AddScoped<DashboardService>();

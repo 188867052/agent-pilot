@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "../api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
+import { useAuth } from "../app-context";
 import { useProject, useRefreshProject } from "../hooks/use-project-data";
 import { CATEGORY_LABEL } from "../lib/enums";
 import { useConfirm } from "../components/confirm-provider";
-import type { ColumnCategory, ColumnDto } from "../lib/types";
+import type { AttachmentDto, ColumnCategory, ColumnDto } from "../lib/types";
 
 const CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "Done", "Closed"];
 
@@ -14,7 +15,33 @@ export default function SettingsPage() {
   const { data: project } = useProject(projectKey);
   const refreshProject = useRefreshProject(projectKey);
   const confirm = useConfirm();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
   const isAdmin = project?.myRole === "Admin";
+
+  const [projectFiles, setProjectFiles] = useState<File[]>([]);
+  const attachmentsQuery = useQuery({
+    queryKey: ["project-attachments", projectKey],
+    queryFn: () => apiRequest<AttachmentDto[]>(`/projects/${projectKey}/attachments`),
+    enabled: Boolean(projectKey)
+  });
+  const uploadAttachments = useMutation({
+    mutationFn: async () => {
+      for (const file of projectFiles) {
+        const formData = new FormData();
+        formData.append("file", file);
+        await apiUpload(`/projects/${projectKey}/attachments`, formData);
+      }
+    },
+    onSuccess: () => {
+      setProjectFiles([]);
+      queryClient.invalidateQueries({ queryKey: ["project-attachments", projectKey] });
+    }
+  });
+  const removeAttachment = useMutation({
+    mutationFn: (attachmentId: number) => apiRequest(`/project-attachments/${attachmentId}`, { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["project-attachments", projectKey] })
+  });
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -201,6 +228,91 @@ export default function SettingsPage() {
         {createColumn.isError ? <p className="form-error">{(createColumn.error as Error).message}</p> : null}
         {removeColumn.isError ? <p className="form-error">{(removeColumn.error as Error).message}</p> : null}
         {reorderColumns.isError ? <p className="form-error">{(reorderColumns.error as Error).message}</p> : null}
+      </section>
+
+      <section className="panel">
+        <header className="panel-header">
+          <h2>项目附件</h2>
+          <span className="muted tiny">新建项目时可一并上传，也可在这里补传或下载</span>
+        </header>
+
+        {(attachmentsQuery.data ?? []).length > 0 ? (
+          <ul className="project-file-list project-attachment-list">
+            {(attachmentsQuery.data ?? []).map((item) => (
+              <li key={item.id}>
+                <span className="project-attachment-name" title={item.fileName}>{item.fileName}</span>
+                <span className="muted tiny">{item.uploader.displayName} · {Math.max(1, Math.round(item.sizeBytes / 1024))} KB</span>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  onClick={async () => {
+                    const { blob, fileName } = await apiDownload(`/project-attachments/${item.id}/download`);
+                    saveBlob(blob, fileName);
+                  }}
+                >
+                  下载
+                </button>
+                {isAdmin || item.uploader.id === user?.id ? (
+                  <button
+                    type="button"
+                    className="button ghost small danger"
+                    onClick={async () => {
+                      if (await confirm({ message: `删除附件「${item.fileName}」？`, danger: true, confirmLabel: "删除附件" })) {
+                        removeAttachment.mutate(item.id);
+                      }
+                    }}
+                  >
+                    删除
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">暂无项目附件</p>
+        )}
+
+        <input
+          type="file"
+          multiple
+          aria-label="选择项目附件"
+          onChange={(event) => {
+            const picked = Array.from(event.target.files ?? []);
+            setProjectFiles((current) => [...current, ...picked]);
+            event.target.value = "";
+          }}
+        />
+        {projectFiles.length > 0 ? (
+          <ul className="project-file-list">
+            {projectFiles.map((file, index) => (
+              <li key={`${file.name}:${file.size}:${index}`}>
+                <span>{file.name}</span>
+                <button
+                  type="button"
+                  className="link-button"
+                  aria-label={`移除 ${file.name}`}
+                  onClick={() => setProjectFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                >
+                  移除
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {isAdmin ? (
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button primary"
+              disabled={projectFiles.length === 0 || uploadAttachments.isPending}
+              onClick={() => uploadAttachments.mutate()}
+            >
+              {uploadAttachments.isPending ? "上传中…" : "上传附件"}
+            </button>
+          </div>
+        ) : null}
+        {uploadAttachments.isError ? <p className="form-error">{(uploadAttachments.error as Error).message}</p> : null}
+        {removeAttachment.isError ? <p className="form-error">{(removeAttachment.error as Error).message}</p> : null}
       </section>
     </div>
   );
