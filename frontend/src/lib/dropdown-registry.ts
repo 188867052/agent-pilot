@@ -32,7 +32,16 @@ function installGlobalListeners(): void {
   if (listenersInstalled || typeof document === "undefined") return;
   listenersInstalled = true;
   const dismissIfOutside = (event: Event) => {
-    if (openDetails && !openDetails.contains(event.target as Node)) closeOpenDetails();
+    const target = event.target as Node;
+    if (openDetails && !openDetails.contains(target)) closeOpenDetails();
+    // 兜底：关闭所有已注册但可能与注册表短暂失同步的展开下拉。
+    for (const details of document.querySelectorAll<HTMLDetailsElement>("details[open]")) {
+      if (!observed.has(details) || details.contains(target)) continue;
+      details.open = false;
+      if (openDetails === details) openDetails = null;
+      cancelScheduledClose();
+      details.dispatchEvent(new Event("toggle"));
+    }
   };
   document.addEventListener("pointerdown", dismissIfOutside, true);
   document.addEventListener("click", dismissIfOutside, true);
@@ -43,7 +52,7 @@ function observeElement(details: HTMLDetailsElement): void {
   observed.add(details);
   details.addEventListener("mouseenter", cancelScheduledClose);
   details.addEventListener("mouseleave", () => {
-    if (!details.open || openDetails !== details) return;
+    if (!details.open) return;
     cancelScheduledClose();
     closeTimer = window.setTimeout(() => {
       closeTimer = null;
