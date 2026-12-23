@@ -232,30 +232,32 @@ export default function BoardPage() {
                 ) : null}
               </header>
 
-              {/* JIRA-41: 分页条只保留上一页/下一页与“当前/总数”，单行不换行，各列等高对齐。 */}
-              <nav className="board-pagination" aria-label={`${column.name} 分页`}>
-                <div className="board-pagination-actions">
-                  <button
-                    type="button"
-                    className="button ghost small"
-                    disabled={paged.page <= 1}
-                    onClick={() => setColumnPage(paged.page - 1)}
-                  >
-                    上一页
-                  </button>
-                  <span className="board-page-indicator muted tiny">
-                    {paged.page} / {paged.totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    className="button ghost small"
-                    disabled={paged.page >= paged.totalPages}
-                    onClick={() => setColumnPage(paged.page + 1)}
-                  >
-                    下一页
-                  </button>
-                </div>
-              </nav>
+              {/* JIRA-41 / AP-92: 分页条只保留上一页/下一页与“当前/总数”，单行不换行；只有一页时不显示分页条。 */}
+              {paged.totalPages > 1 ? (
+                <nav className="board-pagination" aria-label={`${column.name} 分页`}>
+                  <div className="board-pagination-actions">
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      disabled={paged.page <= 1}
+                      onClick={() => setColumnPage(paged.page - 1)}
+                    >
+                      上一页
+                    </button>
+                    <span className="board-page-indicator muted tiny">
+                      {paged.page} / {paged.totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      disabled={paged.page >= paged.totalPages}
+                      onClick={() => setColumnPage(paged.page + 1)}
+                    >
+                      下一页
+                    </button>
+                  </div>
+                </nav>
+              ) : null}
 
               <div className="board-column-body">
                 {visibleIssues.length === 0 ? <p className="column-empty">把卡片拖到这里，或点击 ＋ 新建</p> : null}
