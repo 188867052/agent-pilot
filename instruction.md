@@ -11,6 +11,7 @@
 - **分支名必须使用对应的 Jira issue id**，格式为 `JIRA-<编号>`（例如 `JIRA-14`、`JIRA-16`），不要用 `feature/xxx` 之类的描述性名称。同一个 issue 需要多个分支时，可在 id 后加简短后缀（如 `JIRA-16-doc`）。
 - **一个 issue 只能对应一个单独的 PR，禁止把多个 issue 的改动合并进同一个 PR**（方便 track）；分支名、PR 标题与 squash merge commit title 均对应同一个 Jira 编号。
 - **逐个处理（AP-101）**：一次只处理一个 ticket，完整走完「代码 → 单测 → 单 PR squash merge → 部署 → 线上校验 → Jira 评论与状态」后才开始下一个；PR 分支名必须与正在处理的 ticket 编号匹配（如 `AP-95`，返工/补充可用 `AP-95-doc`），严禁把多个 ticket 的代码、测试或 e2e 断言混入同一个分支或 PR。
+- **优先级排序（AP-101）**：每次从看板选取下一个待处理 ticket 时，优先处理优先级高的任务（`Highest` > `High` > `Medium` > `Low`），同优先级按编号顺序。
 
 - **commit title 必须带 Jira 编号**，统一格式：`<type>: JIRA-<编号> <简短描述>`（例如 `fix: JIRA-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应的 `JIRA` 看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在 `JIRA` 看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
 
