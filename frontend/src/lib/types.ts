@@ -24,6 +24,9 @@ export interface ProjectSummary {
   lead: UserDto | null;
   issueCount: number;
   openIssueCount: number;
+  todoCount: number;
+  inProgressCount: number;
+  doneCount: number;
   memberCount: number;
   myRole: ProjectRole;
 }

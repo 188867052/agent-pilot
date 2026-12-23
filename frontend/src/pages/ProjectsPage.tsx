@@ -149,7 +149,13 @@ export default function ProjectsPage() {
                   <strong>{project.issueCount}</strong> 问题
                 </span>
                 <span>
-                  <strong>{project.openIssueCount}</strong> 未完成
+                  <strong>{project.todoCount}</strong> TODO
+                </span>
+                <span>
+                  <strong>{project.inProgressCount}</strong> In Progress
+                </span>
+                <span>
+                  <strong>{project.doneCount}</strong> Done
                 </span>
                 <span>
                   <strong>{project.memberCount}</strong> 成员

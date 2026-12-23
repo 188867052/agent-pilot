@@ -41,6 +41,14 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 OpenIssueCount = member.Project.Issues.Count(issue =>
                     issue.Column == null ||
                     (issue.Column.Category != ColumnCategory.Done && issue.Column.Category != ColumnCategory.Closed)),
+                // JIRA-51: 卡片按状态统计 TODO / In Progress / Done（含 Close 视为完成）。
+                TodoCount = member.Project.Issues.Count(issue =>
+                    issue.Column != null && issue.Column.Category == ColumnCategory.Todo),
+                InProgressCount = member.Project.Issues.Count(issue =>
+                    issue.Column != null && issue.Column.Category == ColumnCategory.InProgress),
+                DoneCount = member.Project.Issues.Count(issue =>
+                    issue.Column != null &&
+                    (issue.Column.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed)),
                 MemberCount = member.Project.Members.Count,
                 member.Role
             })
@@ -55,6 +63,9 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 row.Lead,
                 row.IssueCount,
                 row.OpenIssueCount,
+                row.TodoCount,
+                row.InProgressCount,
+                row.DoneCount,
                 row.MemberCount,
                 row.Role))
             .OrderBy(row => row.Name)
