@@ -210,17 +210,24 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
   record(`${projectKey} 看板按最新修改时间倒序`, `核对 ${dom.columns.length} 列 / ${checkedCards} 张卡片顺序与后端 UpdatedAtUtc 倒序一致，分页条上边距 ${paginationTop}px，截图 ${shot}`);
 }
 
-/** AP-104: 悬停「APP」打开全局二级菜单。 */
+/** AP-104: 悬停「APP」打开全局二级菜单（兼容页面切换与渲染时序）。 */
 async function openAppMenu(cdp) {
-  const rect = await cdp.eval(`(() => {
-    const el = document.querySelector('.app-menu-trigger');
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  })()`);
-  assert(rect, "未找到 APP 二级菜单触发器");
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rect.x, y: rect.y });
-  await cdp.waitFor("!!document.querySelector('.app-menu-dropdown')", "APP 二级菜单");
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const rect = await cdp.eval(`(() => {
+      const el = document.querySelector('.app-menu-trigger');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    if (rect) {
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rect.x - 1, y: rect.y });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rect.x, y: rect.y });
+      await sleep(200);
+      if (await cdp.eval("!!document.querySelector('.app-menu-dropdown')")) return;
+    }
+    await sleep(250);
+  }
+  throw new Error("等待超时：APP 二级菜单");
 }
 
 async function main() {
