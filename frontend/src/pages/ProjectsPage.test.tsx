@@ -48,19 +48,23 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
-  it("JIRA-51 返工 / JIRA-58：项目卡片统计行去掉 X 问题，Done 与 Closed 分开统计并附 icon", async () => {
+  it("JIRA-51 返工 / JIRA-58 / AP-73：统计行去掉 X 问题与成员，成员数移到顶部与 Key/管理员同排", async () => {
     const { container } = renderProjects();
     await screen.findByText("JIRA");
     const stats = container.querySelector(".project-stats")?.textContent ?? "";
+    const top = container.querySelector(".project-card-top")?.textContent ?? "";
     expect(stats).not.toContain("问题");
+    expect(stats).not.toContain("成员");
     expect(screen.queryByText("10")).not.toBeInTheDocument();
     expect(stats).toContain("1 TODO");
     expect(stats).toContain("1 In Progress");
     expect(stats).toContain("3 Done");
     expect(stats).toContain("5 Closed");
-    expect(stats).toContain("2 成员");
-    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(5);
-    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(5);
+    expect(top).toContain("2 成员");
+    expect(top).toContain("管理员");
+    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(4);
+    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(4);
+    expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
   it("JIRA-55: 新建项目表单不再包含项目附件上传", async () => {
