@@ -60,6 +60,8 @@ export default function BacklogPage() {
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropZone, setDropZone] = useState<string | null>(null);
   const [creatingSprint, setCreatingSprint] = useState(false);
+  /** JIRA-62: 正在编辑的迭代与表单值（与新建表单共用字段结构）。 */
+  const [editingSprintId, setEditingSprintId] = useState<number | null>(null);
   const [sprintName, setSprintName] = useState("");
   const [sprintGoal, setSprintGoal] = useState("");
   const [sprintStart, setSprintStart] = useState("");
@@ -145,6 +147,36 @@ export default function BacklogPage() {
       refreshProject();
     }
   });
+
+  const updateSprint = useMutation({
+    mutationFn: (payload: { sprintId: number; name: string; goal: string | null; startDate: string | null; endDate: string | null }) =>
+      apiRequest<SprintDto>(`/sprints/${payload.sprintId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: payload.name.trim(),
+          goal: payload.goal.trim() || null,
+          startDate: payload.startDate || null,
+          endDate: payload.endDate || null
+        })
+      }),
+    onSuccess: () => {
+      setEditingSprintId(null);
+      setSprintName("");
+      setSprintGoal("");
+      setSprintStart("");
+      setSprintEnd("");
+      refreshProject();
+    }
+  });
+
+  const openEditSprint = (sprint: SprintDto) => {
+    setCreatingSprint(false);
+    setEditingSprintId(sprint.id);
+    setSprintName(sprint.name);
+    setSprintGoal(sprint.goal ?? "");
+    setSprintStart(sprint.startDate ?? "");
+    setSprintEnd(sprint.endDate ?? "");
+  };
 
   const sprintAction = useMutation({
     mutationFn: (payload: { sprintId: number; action: "start" | "complete" | "delete" }) =>
@@ -337,6 +369,11 @@ export default function BacklogPage() {
                   <span className="muted tiny">
                     {sprint.doneCount}/{sprint.issueCount} 完成 · {sprint.donePoints}/{sprint.totalPoints} 点
                   </span>
+                  {canWrite ? (
+                    <button type="button" className="button ghost small" onClick={() => openEditSprint(sprint)}>
+                      编辑迭代
+                    </button>
+                  ) : null}
                   {canWrite && sprint.state === "Future" ? (
                     <button type="button" className="button small" onClick={() => sprintAction.mutate({ sprintId: sprint.id, action: "start" })}>
                       开始迭代
@@ -370,6 +407,62 @@ export default function BacklogPage() {
                   ) : null}
                 </div>
               </header>
+
+              {editingSprintId === sprint.id ? (
+                <form
+                  className="sprint-form sprint-edit-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (sprintName.trim()) {
+                      updateSprint.mutate({
+                        sprintId: sprint.id,
+                        name: sprintName,
+                        goal: sprintGoal,
+                        startDate: sprintStart,
+                        endDate: sprintEnd
+                      });
+                    }
+                  }}
+                >
+                  <div className="form-grid">
+                    <label className="field">
+                      <span>迭代名称</span>
+                      <input aria-label="编辑迭代名称" value={sprintName} onChange={(event) => setSprintName(event.target.value)} />
+                    </label>
+                    <label className="field">
+                      <span>开始日期</span>
+                      <input type="date" aria-label="编辑开始日期" value={sprintStart} onChange={(event) => setSprintStart(event.target.value)} />
+                    </label>
+                    <label className="field">
+                      <span>结束日期</span>
+                      <input type="date" aria-label="编辑结束日期" value={sprintEnd} onChange={(event) => setSprintEnd(event.target.value)} />
+                    </label>
+                  </div>
+                  <label className="field">
+                    <span>迭代目标</span>
+                    <input aria-label="编辑迭代目标" value={sprintGoal} onChange={(event) => setSprintGoal(event.target.value)} />
+                  </label>
+                  {updateSprint.isError ? <p className="form-error">{(updateSprint.error as Error).message}</p> : null}
+                  <div className="form-actions">
+                    <button type="submit" className="button primary small" disabled={!sprintName.trim() || updateSprint.isPending}>
+                      {updateSprint.isPending ? "保存中…" : "保存迭代"}
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => {
+                        setEditingSprintId(null);
+                        setSprintName("");
+                        setSprintGoal("");
+                        setSprintStart("");
+                        setSprintEnd("");
+                      }}
+                    >
+                      取消
+                    </button>
+                  </div>
+                </form>
+              ) : null}
 
               <div className="progress-track" title={`完成度 ${progress}%`}>
                 <div className="progress-fill" style={{ width: `${progress}%` }} />
