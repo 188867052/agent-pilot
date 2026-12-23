@@ -26,6 +26,12 @@ public sealed class ProjectsController(
         return CreatedAtAction(nameof(Get), new { projectKey = created.Key }, created);
     }
 
+    [HttpPost("reorder")]
+    public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> Reorder(
+        ReorderProjectsRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await projects.ReorderAsync(User.RequireUserId(), request, cancellationToken));
+
     [HttpGet("{projectKey}")]
     public async Task<ActionResult<ProjectDetailDto>> Get(string projectKey, CancellationToken cancellationToken)
         => Ok(await projects.GetAsync(projectKey, User.RequireUserId(), cancellationToken));

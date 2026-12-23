@@ -33,4 +33,22 @@ public sealed class ProjectAutoMergeTests
         var existing = Assert.Single(summaries, item => item.Key == "AP");
         Assert.True(existing.AutoMergeAndDeploy);
     }
+
+    [Fact]
+    public async Task Reorder_PersistsProjectCardOrder_AP64()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+
+        var before = await projects.ListAsync(adminId, CancellationToken.None);
+        var reversed = before.Select(item => item.Id).Reverse().ToList();
+        var after = await projects.ReorderAsync(adminId, new ReorderProjectsRequest(reversed), CancellationToken.None);
+        Assert.Equal(reversed, after.Select(item => item.Id).ToList());
+
+        var reloaded = await projects.ListAsync(adminId, CancellationToken.None);
+        Assert.Equal(reversed, reloaded.Select(item => item.Id).ToList());
+    }
 }

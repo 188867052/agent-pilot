@@ -31,6 +31,7 @@ export interface ProjectSummary {
   memberCount: number;
   myRole: ProjectRole;
   autoMergeAndDeploy?: boolean;
+  sortOrder?: number;
 }
 
 export interface ColumnDto {
