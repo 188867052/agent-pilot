@@ -67,4 +67,24 @@ describe("AllIssuesPage", () => {
     expect(screen.queryByText("Agent Pilot 问题")).toBeNull();
     expect(screen.getByText("量化问题")).toBeInTheDocument();
   });
+
+  it("AP-77: 点击表头按项目/标题排序并可切换升降序", async () => {
+    const { container } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+
+    const rows = () => [...container.querySelectorAll(".all-issues-table tbody tr")].map((row) => row.querySelector(".issue-key")?.textContent);
+    expect(rows()).toEqual(["AP-1", "QUANT-2"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "按项目排序" }));
+    expect(rows()).toEqual(["AP-1", "QUANT-2"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "按项目排序" }));
+    expect(rows()).toEqual(["QUANT-2", "AP-1"]);
+
+    // zh-CN 排序下中文排在拉丁字母前；再点一次切为降序。
+    fireEvent.click(screen.getByRole("button", { name: "按标题排序" }));
+    expect(rows()).toEqual(["QUANT-2", "AP-1"]);
+    fireEvent.click(screen.getByRole("button", { name: "按标题排序" }));
+    expect(rows()).toEqual(["AP-1", "QUANT-2"]);
+  });
 });
