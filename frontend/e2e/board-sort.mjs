@@ -990,6 +990,16 @@ async function main() {
       `首页全局统计（设置右侧）与后端不一致：${JSON.stringify(ap94)}`);
     const ap94Shot = await cdp.screenshot("global-stats-next-to-settings.png", "AP-94");
     record("AP-94 全局状态统计置于设置右侧", `首页顶部导航「设置」右侧显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
+    const ap94Pages = [];
+    for (const path of ['/issues', '/p/AP/board', '/p/issues/AP-94']) {
+      await cdp.navigate(`${BASE}${path}`);
+      await cdp.waitFor("document.querySelectorAll('.global-stats .stat-icon').length === 3", "全局统计 " + path);
+      const visible = await cdp.eval(`document.querySelector('.global-stats')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`);
+      assert(visible.includes(`${ap94.todo} TODO`) && visible.includes(`${ap94.inProgress} In Progress`) && visible.includes(`${ap94.done} Done`),
+        `AP-94 页面 ${path} 统计不一致：${visible} vs ${ap94.text}`);
+      ap94Pages.push(path);
+    }
+    record("AP-94 所有页面显示全局统计", `全局列表、项目看板与 issue 详情页均显示与后端一致的 TODO/In Progress/Done 统计与 icon：${ap94Pages.join('、')}`);
 
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);

@@ -7,6 +7,7 @@ import { ROLE_LABEL } from "./lib/enums";
 import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
+import GlobalStatusStats from "./components/global-status-stats";
 
 const NAV_ITEMS = [
   { to: "board", label: "看板" },
@@ -46,6 +47,8 @@ export default function ProjectLayout() {
               {item.label}
             </NavLink>
           ))}
+          {/* AP-94 返工：所有页面顶部均显示全项目状态统计 */}
+          <GlobalStatusStats />
         </nav>
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
