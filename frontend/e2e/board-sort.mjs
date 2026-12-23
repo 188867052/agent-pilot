@@ -1006,8 +1006,10 @@ async function main() {
     const ap103Links = await cdp.eval(`[...document.querySelectorAll('.global-stats a')].map(a => a.getAttribute('href'))`);
     assert(ap103Links.includes('/issues?status=To%20Do') && ap103Links.includes('/issues?status=In%20Progress') && ap103Links.includes('/issues?status=Done'),
       `状态统计链接缺失：${JSON.stringify(ap103Links)}`);
+    await cdp.waitFor("location.pathname === '/'", "统计链接所在首页");
     await cdp.eval("document.querySelector('.global-stats a[href*=\"To%20Do\"]').click()");
     await cdp.waitFor("location.pathname === '/issues' && location.search.includes('status=To%20Do')", "TODO 统计跳转筛选列表");
+    await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "TODO 筛选结果加载完成");
     const ap103Rows = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr')].map(tr => tr.querySelector('td:nth-child(6)')?.textContent?.trim() ?? ''))()`);
     assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
     record("AP-103 状态统计加链接", `TODO / In Progress / Done 统计链接为 ${ap103Links.join('、')}，点击 TODO 跳转全局列表筛选后 ${ap103Rows.length} 行均为 To Do`);
