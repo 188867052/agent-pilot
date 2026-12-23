@@ -847,7 +847,8 @@ async function main() {
     const ap90Buttons = await cdp.eval(`(() => [...document.querySelectorAll('.settings-page .form-actions button[type="submit"]')].map(b => b.textContent.trim()))()`);
     assert(ap90Buttons.length >= 2 && ap90Buttons.every(text => text === "保存"),
       `设置页保存按钮文字不符合预期：${JSON.stringify(ap90Buttons)}`);
-    record("AP-90 设置页两个保存按钮", `项目设置页基本信息与自动执行两个提交按钮文字均为「保存」：${JSON.stringify(ap90Buttons)}`);
+    const ap90Shot = await cdp.screenshot("settings-save-buttons.png", "AP-90");
+    record("AP-90 设置页两个保存按钮", `项目设置页基本信息与自动执行两个提交按钮文字均为「保存」：${JSON.stringify(ap90Buttons)}，截图 ${ap90Shot}`);
 
     // 4b13) AP-73 / AP-74: 首页卡片成员数同排与底部贴底等高
     await cdp.navigate(`${BASE}/`);
