@@ -61,7 +61,7 @@ describe("SiteSwitcher", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("AP-76: 本机 Workspace 服务不可达时不显示入口", async () => {
+  it("AP-76: 撤回探测，Workspace 入口默认显示", () => {
     vi.stubGlobal("fetch", vi.fn(async () => {
       throw new Error("Connection refused");
     }));
@@ -73,10 +73,9 @@ describe("SiteSwitcher", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    await vi.waitFor(() => {
-      expect(screen.queryByRole("menuitem", { name: /Workspace/ })).not.toBeInTheDocument();
-    });
+    expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
     expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("closes the menu on Escape", () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { isLocalSiteUrl, isSiteReachable, SSO_SITES } from "../lib/sites";
+import { SSO_SITES } from "../lib/sites";
 import { projectAccentColor } from "../lib/project-color";
 
 /** AP-100: 鼠标移出站点菜单后的延迟收起时间（毫秒），留出移动到菜单的缓冲。 */
@@ -9,7 +9,6 @@ export const SITE_SWITCHER_CLOSE_DELAY_MS = 450;
 /** 左上角品牌区：点击箭头展开共用 SSO 的站点列表。 */
 export function SiteSwitcher() {
   const [open, setOpen] = useState(false);
-  const [reachableLocalSites, setReachableLocalSites] = useState<Record<string, boolean>>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -28,20 +27,6 @@ export function SiteSwitcher() {
   };
 
   useEffect(() => cancelClose, []);
-
-  // AP-76: 本机站点（Workspace）仅在 ping 通时展示。
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    void Promise.all(
-      SSO_SITES.filter((site) => isLocalSiteUrl(site.url)).map(async (site) => [site.url, await isSiteReachable(site.url)] as const)
-    ).then((entries) => {
-      if (!cancelled) setReachableLocalSites(Object.fromEntries(entries));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -96,7 +81,7 @@ export function SiteSwitcher() {
 
       {open ? (
         <div className="site-switcher-menu" role="menu">
-          {SSO_SITES.filter((site) => !isLocalSiteUrl(site.url) || reachableLocalSites[site.url] === true).map((site) => {
+          {SSO_SITES.map((site) => {
             const content = (
               <>
                 <span
