@@ -37,8 +37,10 @@ public sealed class IssueService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
+            // AP-97: 搜索同时匹配标题、描述与评论正文。
             issues = issues.Where(issue => issue.Title.Contains(term) ||
-                                           (issue.Description != null && issue.Description.Contains(term)));
+                                           (issue.Description != null && issue.Description.Contains(term)) ||
+                                           issue.Comments.Any(comment => comment.Body.Contains(term)));
         }
 
         // 多选参数与旧的单值参数取并集：新前端传 types=Task,Story，旧链接仍可用 type=Task。

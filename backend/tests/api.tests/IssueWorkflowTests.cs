@@ -105,6 +105,24 @@ public sealed class IssueWorkflowTests
     }
 
     [Fact]
+    public async Task Query_SearchMatchesCommentBody_AP97()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var issues = new IssueService(context, access, TestDatabase.CreateMapper());
+        var comments = new CommentService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+
+        var target = (await issues.QueryAsync("DEMO", adminId, new IssueQuery(), CancellationToken.None))[0];
+        await comments.AddAsync(target.Id, adminId, new AddCommentRequest("AP97_UNIQUE_COMMENT_NEEDLE"), CancellationToken.None);
+
+        var matched = await issues.QueryAsync("DEMO", adminId, new IssueQuery { Search = "AP97_UNIQUE_COMMENT_NEEDLE" }, CancellationToken.None);
+        Assert.Single(matched);
+        Assert.Equal(target.Id, matched[0].Id);
+    }
+
+    [Fact]
     public async Task Viewer_CannotModifyIssues()
     {
         await using var database = await TestDatabase.CreateAsync();
