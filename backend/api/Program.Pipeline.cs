@@ -5,6 +5,9 @@ public partial class Program
     /// <summary>配置 HTTP 请求管线与端点映射，顺序敏感。</summary>
     private static void ConfigurePipeline(WebApplication app)
     {
+        // 链路追踪和脱敏请求日志放在最外层，覆盖所有后续中间件与异常分支。
+        app.UseRequestLogging();
+
         app.UseSwagger();
         app.UseSwaggerUI();
 

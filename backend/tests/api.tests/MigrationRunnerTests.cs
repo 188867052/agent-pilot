@@ -13,12 +13,15 @@ public sealed class MigrationRunnerTests
         await using var context = database.CreateContext();
 
         Assert.Equal(5, await context.Users.CountAsync());
-        Assert.Equal(2, await context.Projects.CountAsync());
+        // DemoWorkspace 的 DEMO/OPS 加上 ExtraProjects 的 QUANT/SSO/JIRA/WORKSPACE。
+        Assert.Equal(6, await context.Projects.CountAsync());
         Assert.Equal(24, await context.Issues.CountAsync(issue => issue.Project!.Key == "DEMO"));
         Assert.Equal(5, await context.Issues.CountAsync(issue => issue.Project!.Key == "OPS"));
 
         var demo = await context.Projects.Include(project => project.Columns).SingleAsync(project => project.Key == "DEMO");
-        Assert.Equal(["To Do", "In Progress", "In Review", "Done"], demo.Columns.OrderBy(column => column.SortOrder).Select(column => column.Name));
+        Assert.Equal(
+            ["Draft", "To Do", "In Progress", "In Review", "Done", "Close"],
+            demo.Columns.OrderBy(column => column.SortOrder).Select(column => column.Name));
 
         Assert.Single(await context.Sprints.Where(sprint => sprint.Project!.Key == "DEMO" && sprint.State == SprintState.Active).ToListAsync());
         Assert.True(await context.Comments.AnyAsync());
@@ -31,8 +34,8 @@ public sealed class MigrationRunnerTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsPath);
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsPath);
+        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
+        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
 
         Assert.Equal(5, await context.Users.CountAsync());
         Assert.Equal(29, await context.Issues.CountAsync());

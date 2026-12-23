@@ -13,29 +13,29 @@
     "test:e2e": "node e2e/board-sort.mjs"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.9",
-    "@tiptap/extension-image": "^3.35.3",
-    "@tiptap/extension-link": "^3.35.3",
-    "@tiptap/extension-placeholder": "^3.35.3",
-    "@tiptap/pm": "^3.35.3",
-    "@tiptap/react": "^3.35.3",
-    "@tiptap/starter-kit": "^3.35.3",
-    "@vitejs/plugin-react": "latest",
-    "react": "latest",
-    "react-dom": "latest",
-    "react-router-dom": "latest",
-    "vite": "latest",
-    "xlsx-js-style": "^1.2.0"
+    "@tanstack/react-query": "5.108.9",
+    "@tiptap/extension-image": "3.35.3",
+    "@tiptap/extension-link": "3.35.3",
+    "@tiptap/extension-placeholder": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8",
+    "xlsx-js-style": "1.2.0"
   },
   "devDependencies": {
-    "@testing-library/jest-dom": "^8.0.0",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.15",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "jsdom": "^31.3.0",
-    "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
   }
 }

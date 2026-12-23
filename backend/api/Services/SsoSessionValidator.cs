@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
+using JiraLite.Api.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 namespace JiraLite.Api.Services;
 
@@ -9,12 +11,12 @@ namespace JiraLite.Api.Services;
 /// </summary>
 public sealed class SsoSessionValidator(
     IHttpClientFactory httpFactory,
-    IConfiguration configuration,
+    IOptions<SsoOptions> ssoOptions,
+    IOptions<JiraLiteOptions> runtimeOptions,
     IMemoryCache cache,
     ILogger<SsoSessionValidator> logger)
 {
     private const string CachePrefix = "sso-session:";
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(5);
 
     public async Task<bool> IsActiveAsync(string sessionHash, CancellationToken cancellationToken)
     {
@@ -28,12 +30,10 @@ public sealed class SsoSessionValidator(
         bool active;
         try
         {
-            var server = configuration["Sso:ServerUrl"]?.TrimEnd('/') ?? "http://localhost:5083";
-            var clientId = configuration["Sso:ClientId"] ?? "jira";
-            var secret = configuration["Sso:ClientSecret"] ?? string.Empty;
+            var sso = ssoOptions.Value;
             using var response = await httpFactory.CreateClient().PostAsJsonAsync(
-                $"{server}/api/sso/sessions/check",
-                new { clientId, clientSecret = secret, sessionHash },
+                $"{sso.ServerUrl.TrimEnd('/')}/api/sso/sessions/check",
+                new { clientId = sso.ClientId, clientSecret = sso.ClientSecret, sessionHash },
                 cancellationToken);
             var result = response.IsSuccessStatusCode
                 ? await response.Content.ReadFromJsonAsync<SessionCheckDto>(cancellationToken)
@@ -50,7 +50,8 @@ public sealed class SsoSessionValidator(
         cache.Set(key, active, new MemoryCacheEntryOptions
         {
             Size = 1,
-            AbsoluteExpirationRelativeToNow = CacheTtl
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(
+                Math.Max(1, runtimeOptions.Value.SsoSessionCacheSeconds))
         });
         return active;
     }

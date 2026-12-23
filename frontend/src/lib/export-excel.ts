@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx-js-style";
+import type * as XlsxModule from "xlsx-js-style";
 import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "./enums";
 import { formatDateTime } from "./format";
 import type { ColumnCategory, IssuePriority, IssueSummary, IssueType } from "./types";
@@ -18,7 +18,19 @@ const COLUMNS: { header: string; width: number; value: (issue: IssueSummary) => 
   { header: "更新时间", width: 22, value: (issue) => formatDateTime(issue.updatedAtUtc) }
 ];
 
-const LAST_COLUMN = XLSX.utils.encode_col(COLUMNS.length - 1);
+/** 计算列字母（0 -> A，10 -> K），避免顶层依赖表格库。 */
+function columnName(index: number): string {
+  let remaining = index + 1;
+  let name = "";
+  while (remaining > 0) {
+    remaining -= 1;
+    name = String.fromCharCode(65 + (remaining % 26)) + name;
+    remaining = Math.floor(remaining / 26);
+  }
+  return name;
+}
+
+const LAST_COLUMN = columnName(COLUMNS.length - 1);
 
 /** 字体统一使用微软雅黑，与系统界面观感一致。 */
 const FONT_NAME = "微软雅黑";
@@ -64,7 +76,7 @@ function makeStyle(options: {
   align?: "left" | "center" | "right";
   wrap?: boolean;
   border?: string;
-}): XLSX.CellStyle {
+}): XlsxModule.CellStyle {
   const borderColor = options.border ?? CELL_BORDER;
   const side = { style: "thin" as const, color: { rgb: borderColor } };
   return {
@@ -88,12 +100,13 @@ export function issuesToRows(issues: IssueSummary[]): (string | number)[][] {
   return [header, ...rows];
 }
 
-/** 生成工作簿，供下载或测试使用。 */
-export function buildWorkbook(
+/** 生成工作簿：xlsx-js-style 按需动态加载，不进入首屏与列表页主包。 */
+export async function buildWorkbook(
   issues: IssueSummary[],
   sheetName = "问题列表",
   options: { projectKey?: string; exportDate?: string } = {}
-): XLSX.WorkBook {
+): Promise<XlsxModule.WorkBook> {
+  const XLSX = await import("xlsx-js-style");
   const workbook = XLSX.utils.book_new();
 
   const title = `${options.projectKey ? `${options.projectKey} · ` : ""}问题列表${options.exportDate ? `（导出于 ${options.exportDate}）` : ""}`;
@@ -174,9 +187,10 @@ export function buildWorkbook(
   return workbook;
 }
 
-/** 触发浏览器下载 .xlsx 文件。 */
-export function downloadIssuesExcel(issues: IssueSummary[], projectKey: string): void {
+/** 触发浏览器下载 .xlsx 文件（首次导出时按需加载表格库）。 */
+export async function downloadIssuesExcel(issues: IssueSummary[], projectKey: string): Promise<void> {
   const date = new Date().toISOString().slice(0, 10);
-  const workbook = buildWorkbook(issues, "问题列表", { projectKey, exportDate: date });
+  const XLSX = await import("xlsx-js-style");
+  const workbook = await buildWorkbook(issues, "问题列表", { projectKey, exportDate: date });
   XLSX.writeFile(workbook, `${projectKey || "issues"}-问题列表-${date}.xlsx`);
 }

@@ -16,7 +16,12 @@ public sealed class DomainExceptionMiddleware(RequestDelegate next, ILogger<Doma
             if (context.Response.HasStarted)
                 throw;
 
-            logger.LogWarning("业务规则拒绝请求 {Path}: {Message}", context.Request.Path, exception.Message);
+            var correlationId = context.Items[RequestLoggingMiddleware.CorrelationIdItemKey] as string;
+            logger.LogWarning(
+                "业务规则拒绝请求 {Path} [{CorrelationId}]: {Message}",
+                context.Request.Path,
+                correlationId,
+                exception.Message);
             context.Response.Clear();
             context.Response.StatusCode = exception.StatusCode;
             await context.Response.WriteAsJsonAsync(new { message = exception.Message });

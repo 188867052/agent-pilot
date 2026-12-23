@@ -5,6 +5,8 @@ using JiraLite.Api.Infrastructure;
 using JiraLite.Api.Mapping;
 using JiraLite.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace JiraLite.Api.Services;
 
@@ -12,9 +14,16 @@ namespace JiraLite.Api.Services;
 /// 问题创建 / 编辑 / 删除 / 拖拽排序。拖拽用 Rank（REAL）+ 相邻两条取中点，
 /// 比“整列重排”少写库，也不会因为并发拖动把顺序打乱。
 /// </summary>
-public sealed class IssueService(AppDbContext db, ProjectAccessService access, IMapper mapper)
+public sealed class IssueService(
+    AppDbContext db,
+    ProjectAccessService access,
+    IMapper mapper,
+    IOptions<JiraLiteOptions>? options = null,
+    ILogger<IssueService>? logger = null)
 {
-    private const double RankStep = 1024;
+    private readonly JiraLiteOptions _runtime = options?.Value ?? new JiraLiteOptions();
+    private readonly ILogger<IssueService>? _logger = logger;
+    private double RankStep => _runtime.RankStep;
 
     public async Task<IReadOnlyList<IssueSummaryDto>> QueryAsync(
         string projectKey,
@@ -64,11 +73,19 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
             _ => issues.OrderBy(issue => issue.Rank)
         };
 
-        var result = await issues.Select(IssueProjection.Summary).ToListAsync(cancellationToken);
+        // 多取一条判断是否超限，避免把整个项目一次性加载进内存。
+        var limit = Math.Max(1, _runtime.MaxIssuesPerQuery);
+        var rows = await issues.Select(IssueProjection.Summary)
+            .Take(limit + 1)
+            .ToListAsync(cancellationToken);
+        if (rows.Count > limit)
+            throw new DomainException(
+                $"查询结果超过 {limit} 条，请增加筛选条件后重试。",
+                StatusCodes.Status400BadRequest);
 
         return string.Equals(query.Sort, "priority", StringComparison.OrdinalIgnoreCase)
-            ? result.OrderByDescending(issue => issue.Priority).ThenByDescending(issue => issue.UpdatedAtUtc).ToList()
-            : result;
+            ? rows.OrderByDescending(issue => issue.Priority).ThenByDescending(issue => issue.UpdatedAtUtc).ToList()
+            : rows;
     }
 
     public async Task<IssueDetailDto> GetAsync(int issueId, int userId, CancellationToken cancellationToken)
@@ -134,6 +151,9 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
 
         db.Issues.Add(issue);
         await db.SaveChangesAsync(cancellationToken);
+        _logger?.LogInformation(
+            "Business event: IssueCreated {IssueKey} project={ProjectKey} actor={UserId}",
+            $"{project.Key}-{issue.Number}", project.Key, userId);
 
         return await GetAsync(issue.Id, userId, cancellationToken);
     }
@@ -209,6 +229,10 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         var after = SnapshotForHistory(issue, newAssigneeName, newSprintName, newColumnName);
         RecordHistory(issue, userId, before, after, now);
         await db.SaveChangesAsync(cancellationToken);
+        _logger?.LogInformation(
+            "Business event: IssueUpdated {IssueKey} project={ProjectKey} actor={UserId} changedFields={ChangedFields}",
+            $"{project.Key}-{issue.Number}", project.Key, userId,
+            after.Count(entry => !string.Equals(before[entry.Key], entry.Value, StringComparison.Ordinal)));
 
         return await GetAsync(issue.Id, userId, cancellationToken);
     }
@@ -224,7 +248,10 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken);
 
         var current = page < 1 ? 1 : page;
-        var size = pageSize < 1 || pageSize > 100 ? 20 : pageSize;
+        var maxSize = Math.Max(1, _runtime.MaxHistoryPageSize);
+        var size = pageSize < 1 || pageSize > maxSize
+            ? Math.Clamp(_runtime.DefaultHistoryPageSize, 1, maxSize)
+            : pageSize;
         var query = db.IssueHistories
             .AsNoTracking()
             .Where(item => item.IssueId == issueId)
@@ -259,7 +286,7 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         return new PagedResult<IssueHistoryDto>(items, current, size, total, totalPages);
     }
 
-    private static Dictionary<string, string?> SnapshotForHistory(
+    private Dictionary<string, string?> SnapshotForHistory(
         Issue issue, string? assigneeName, string? sprintName, string? columnName) => new()
     {
         ["title"] = issue.Title,
@@ -312,8 +339,12 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
         ("autoExecute", "自动执行")
     ];
 
-    private static string? Truncate(string? value)
-        => string.IsNullOrEmpty(value) ? "（空）" : value.Length > 200 ? value[..200] + "…" : value;
+    private string? Truncate(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return "（空）";
+        var length = Math.Max(1, _runtime.HistorySnippetLength);
+        return value.Length > length ? value[..length] + "…" : value;
+    }
 
     public async Task<IssueSummaryDto> MoveAsync(
         int issueId,
@@ -353,8 +384,12 @@ public sealed class IssueService(AppDbContext db, ProjectAccessService access, I
     public async Task DeleteAsync(int issueId, int userId, CancellationToken cancellationToken)
     {
         var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        var issueKey = $"{issue.Project!.Key}-{issue.Number}";
         db.Issues.Remove(issue);
         await db.SaveChangesAsync(cancellationToken);
+        _logger?.LogInformation(
+            "Business event: IssueDeleted {IssueKey} actor={UserId}",
+            issueKey, userId);
     }
 
     private async Task<double> ResolveDropRankAsync(

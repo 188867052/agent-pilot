@@ -9,6 +9,8 @@ using JiraLite.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 public partial class Program
@@ -16,14 +18,25 @@ public partial class Program
     /// <summary>集中注册所有服务，按职责分组，便于维护。</summary>
     private static void ConfigureServices(WebApplicationBuilder builder)
     {
+        AddConfiguration(builder);
         AddCoreServices(builder);
         AddRateLimiting(builder);
         AddAuthentication(builder);
         AddDomainServices(builder);
     }
 
+    private static void AddConfiguration(WebApplicationBuilder builder)
+    {
+        builder.Services.Configure<JiraLiteOptions>(builder.Configuration.GetSection(JiraLiteOptions.SectionName));
+        builder.Services.Configure<SsoOptions>(builder.Configuration.GetSection(SsoOptions.SectionName));
+    }
+
     private static void AddCoreServices(WebApplicationBuilder builder)
     {
+        var runtime = new JiraLiteOptions();
+        builder.Configuration.GetSection(JiraLiteOptions.SectionName).Bind(runtime);
+        var externalTimeout = TimeSpan.FromSeconds(Math.Max(1, runtime.ExternalHttpTimeoutSeconds));
+
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(builder.Configuration.GetConnectionString("Default"))
                 // busy_timeout / synchronous 是连接级设置，靠拦截器在每个新连接上执行。
@@ -31,10 +44,14 @@ public partial class Program
 
         builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         builder.Services.AddScoped<TokenService>();
-        // SSO 会话校验结果短缓存，避免每个请求都跨服务调用；5 秒后自动失效。
-        builder.Services.AddMemoryCache();
+        // SSO 会话校验结果短缓存，避免每个请求都跨服务调用；容量受控防止内存无界增长。
+        builder.Services.AddMemoryCache(options =>
+            options.SizeLimit = Math.Max(100, runtime.SsoSessionCacheSizeLimit));
         builder.Services.AddHttpClient();
         builder.Services.AddHttpClient<SsoClient>();
+        // 统一配置所有 HttpClient（含默认与命名/typed client）的超时。
+        builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
+            options.HttpClientActions.Add(client => client.Timeout = externalTimeout));
         builder.Services.AddScoped<SsoSessionValidator>();
 
         builder.Services.AddControllers().AddJsonOptions(options =>
@@ -73,7 +90,8 @@ public partial class Program
                 http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = RateLimitPolicies.LoginPermitPerMinute,
+                    PermitLimit = Math.Max(1, http.RequestServices
+                        .GetRequiredService<IOptions<JiraLiteOptions>>().Value.LoginPermitPerMinute),
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true

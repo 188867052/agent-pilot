@@ -1,7 +1,9 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using JiraLite.Api.Data;
+using JiraLite.Api.Infrastructure;
 using JiraLite.Api.Models;
 
 namespace JiraLite.Api.Services;
@@ -17,12 +19,14 @@ public sealed class SsoClient(
     AppDbContext db,
     IPasswordHasher<User> passwordHasher,
     TokenService tokens,
-    ILogger<SsoClient> logger)
+    ILogger<SsoClient> logger,
+    IOptions<SsoOptions>? ssoOptions = null)
 {
-    private string ServerUrl => configuration["Sso:ServerUrl"]?.TrimEnd('/') ?? "http://localhost:5083";
-    private string ClientId => configuration["Sso:ClientId"] ?? "jira";
-    private string ClientSecret => configuration["Sso:ClientSecret"] ?? "";
-    private string RedirectUri => configuration["Sso:RedirectUri"] ?? "http://localhost:5174/api/auth/sso/callback";
+    private SsoOptions Config { get; } = ssoOptions?.Value ?? SsoOptions.FromConfiguration(configuration);
+    private string ServerUrl => Config.ServerUrl.TrimEnd('/');
+    private string ClientId => Config.ClientId;
+    private string ClientSecret => Config.ClientSecret;
+    private string RedirectUri => Config.RedirectUri;
 
     public string BuildLoginUrl(string state, string next)
     {
