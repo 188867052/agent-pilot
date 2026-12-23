@@ -98,7 +98,7 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
   ```text
   - PR：<PR 链接> （状态 Merged）
   - 部署：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
-  - 线上校验：<校验方式或关键文本>，确认<功能>已上线；涉及 UI 的改动必须附 test evidence（截图路径或可复现测试流程，见 0.3）
+  - 线上校验：<校验方式或关键文本>，确认<功能>已上线；涉及 UI 的改动必须附 test evidence（截图上传为 Jira 附件并内嵌于 comment + 可复现测试流程，见 0.3）
   ```
   示例：
   ```text
@@ -145,8 +145,8 @@ curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $T
 - 必须在**部署后针对线上地址**执行；本地通过不能替代线上复测。若仓库尚无 UI 测试框架，改动时一并补齐（`e2e/` 用例 + `npm run test:e2e` 脚本），不得以此为由跳过。
 - 同时运行 `npm run typecheck`、`npm run build`、`npm test` 与 `dotnet test`（如适用），记录命令与通过结果。
 
-**Test Evidence（必须随 Jira comment 提交，至少二选一，推荐两者都给）**：
-1. **截图**：自动 UI 测试在关键步骤生成 PNG 截图，保存到 `artifacts/ui-evidence/<ISSUE-KEY>/`（如 `artifacts/ui-evidence/JIRA-44/board.png`），在 comment 中写明截图路径或上传附件；必须是本次线上版本的真实渲染结果。截图不提交 git（必要时加入 `.gitignore`），仅本地留存供 Jira 附件使用。
+**Test Evidence（必须随 Jira comment 提交，截图必须直接加到 comment 里）**：
+1. **截图（必选）**：自动 UI 测试在关键步骤生成 PNG 截图，保存到 `artifacts/ui-evidence/<ISSUE-KEY>/`（如 `artifacts/ui-evidence/JIRA-44/board.png`）；**必须将本次线上版本的真实渲染截图通过 `POST /api/issues/<IssueId>/attachments` 上传为 Jira 附件，并在收尾 comment 中用 `<img src="/api/attachments/<附件ID>/download" alt="...">` 直接嵌图展示**（仅写本地路径不算完成 evidence）。截图不提交 git（必要时加入 `.gitignore`），本地留存用于上传。
 2. **测试流程**：可复现的步骤化记录，至少包含测试地址、测试账号、逐步操作、每步预期与实际结果、执行命令、通过 / 失败结论。
 
 **与顺序铁律的衔接**：自动 UI 测试未通过、或 Jira comment 未附 test evidence 时，**禁止**将 issue 置为 `Done`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
