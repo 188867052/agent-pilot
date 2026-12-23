@@ -150,7 +150,7 @@ describe("BoardPage 列内分页", () => {
     expect(await screen.findByText("看板问题 1")).toBeInTheDocument();
   });
 
-  it("每一列即使只有一页也显示分页条，且列内不使用滚动条样式", async () => {
+  it("AP-92: 只有一页时不显示分页条，且列内不使用滚动条样式", async () => {
     const singlePageBoard = {
       columns: [{ column, issues: issues.slice(0, 3) }],
       activeSprint: null,
@@ -172,12 +172,26 @@ describe("BoardPage 列内分页", () => {
     renderBoard();
     await screen.findByText("看板问题 1");
 
-    // 只有 3 条、不足一页时，列底部仍然显示分页条。
-    const pagination = document.querySelector(".board-pagination");
-    expect(pagination).not.toBeNull();
+    // 只有 3 条、不足一页时，不再显示「上一页 1 / 1 下一页」分页条。
+    expect(document.querySelector(".board-pagination")).toBeNull();
+    expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "上一页" })).toBeNull();
     expect(document.querySelector(".board-range-info")!.textContent).toContain("第 1–3 条 / 共 3 条");
-    expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
+  });
+
+  it("AP-92: 空列不显示分页条", async () => {
+    const emptyBoard = { columns: [{ column, issues: [] }], activeSprint: null, sprints: [] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/projects/JIRA/board")) return { ok: true, status: 200, json: async () => emptyBoard };
+      if (url.endsWith("/projects/JIRA")) return { ok: true, status: 200, json: async () => project };
+      if (url.includes("/projects")) return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 0, openIssueCount: 0 }] };
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    renderBoard();
+    await screen.findByText("To Do");
+    expect(document.querySelector(".board-pagination")).toBeNull();
+    expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
   });
 
   it("AP-87: autoExecute=true 的卡片右上角显示机器人图标", async () => {

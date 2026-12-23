@@ -191,14 +191,19 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
     );
     assert(col.metas.length === col.keys.length && col.metas.every((m) => m.startsWith("更新于")),
       `${projectKey} [${col.name}] 卡片缺少“更新于”时间`);
-    assert(col.hasPagination, `${projectKey} [${col.name}] 缺少分页条`);
+    // AP-92: 只有一页时不显示分页条；多页时显示分页条。
+    const colIssues = board.columns.find((item) => item.column.name === col.name)?.issues ?? [];
+    const needPagination = colIssues.length > PAGE_SIZE;
+    assert(col.hasPagination === needPagination,
+      `${projectKey} [${col.name}] 分页条显示不符合预期：hasPagination=${col.hasPagination}，需分页=${needPagination}`);
     checkedCards += col.keys.length;
   }
 
   // JIRA-48: 上一页/下一页分页条上边距收紧
-  const paginationTop = await cdp.eval(
-    "parseFloat(getComputedStyle(document.querySelector('.board-pagination')).paddingTop)"
-  );
+  const paginationTop = await cdp.eval(`(() => {
+    const nav = document.querySelector('.board-pagination');
+    return nav ? parseFloat(getComputedStyle(nav).paddingTop) : 0;
+  })()`);
   assert(paginationTop <= 2, `${projectKey} 分页条上边距未收紧：${paginationTop}px`);
 
   const shot = await cdp.screenshot(screenshotName, "JIRA-48");
@@ -908,6 +913,21 @@ async function main() {
       `全局列表页缺少预期筛选/分页能力：${JSON.stringify(ap89List)}`);
     const ap89ListShot = await cdp.screenshot("global-tabs-list.png", "AP-89");
     record("AP-89 首页全局 Tab 与列表", `首页顶部显示「${ap89Tabs.tabs.join(" / ")}」，点击「列表」进入全局列表，含 ${ap89List.multiSelects} 个多选筛选、每页条数选择与 ${ap89List.rows} 条记录，截图 ${ap89HomeShot}、${ap89ListShot}`);
+
+    // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP 看板列");
+    const ap92Cols = await cdp.eval(`(() => [...document.querySelectorAll('.board-column')].map(col => ({
+      name: col.querySelector('.board-column-title strong')?.textContent?.trim() ?? '',
+      count: Number(col.querySelector('.count-pill')?.textContent?.trim() ?? 0),
+      hasPagination: !!col.querySelector('.board-pagination')
+    })))()`);
+    assert(ap92Cols.some((col) => col.count <= PAGE_SIZE && !col.hasPagination),
+      `单页列仍显示分页条：${JSON.stringify(ap92Cols)}`);
+    assert(ap92Cols.every((col) => (col.count > PAGE_SIZE) === col.hasPagination),
+      `看板列分页条显示与页数不一致：${JSON.stringify(ap92Cols)}`);
+    const ap92Shot = await cdp.screenshot("board-single-page-no-pagination.png", "AP-92");
+    record("AP-92 单页列隐藏分页条", `检查 ${ap92Cols.length} 列：全部按是否超过 ${PAGE_SIZE} 条显示/隐藏分页条，如 ${ap92Cols.filter((c) => c.count <= PAGE_SIZE).map((c) => c.name + " " + c.count).join("、")} 无分页条，截图 ${ap92Shot}`);
 
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
