@@ -63,7 +63,7 @@ describe("ProjectsPage 项目卡片", () => {
     expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(5);
   });
 
-  it("JIRA-50: 新建项目时选择的附件会随项目创建一并上传", async () => {
+  it("JIRA-55: 新建项目表单不再包含项目附件上传", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
       calls.push(`${options?.method ?? "GET"} ${url}`);
@@ -72,9 +72,6 @@ describe("ProjectsPage 项目卡片", () => {
           ok: true, status: 201,
           json: async () => ({ id: 99, key: "NEW", name: "新项目", description: null, myRole: "Admin", columns: [], members: [] })
         };
-      }
-      if (options?.method === "POST" && String(url).includes("/api/projects/NEW/attachments")) {
-        return { ok: true, status: 200, json: async () => ({ id: 1, fileName: "brief.txt" }) };
       }
       if (String(url).includes("/api/projects")) {
         return { ok: true, status: 200, json: async () => [] };
@@ -85,16 +82,13 @@ describe("ProjectsPage 项目卡片", () => {
     const { fireEvent } = await import("@testing-library/react");
     renderProjects();
     fireEvent.click(screen.getByRole("button", { name: "新建项目" }));
+    expect(screen.queryByLabelText("选择项目附件")).not.toBeInTheDocument();
+    expect(screen.queryByText(/项目附件/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText("例如 MOBILE"), { target: { value: "NEW" } });
     fireEvent.change(screen.getByPlaceholderText("例如 移动端 App"), { target: { value: "新项目" } });
-    const file = new File(["hello"], "brief.txt", { type: "text/plain" });
-    fireEvent.change(screen.getByLabelText("选择项目附件"), { target: { files: [file] } });
-    expect(screen.getByText("brief.txt")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "创建并打开" }));
 
-    await vi.waitFor(() => {
-      expect(calls).toContain("POST /api/projects");
-      expect(calls.some((call) => call.includes("POST") && call.includes("/api/projects/NEW/attachments"))).toBe(true);
-    });
+    await vi.waitFor(() => expect(calls).toContain("POST /api/projects"));
+    expect(calls.some((call) => call.includes("attachments"))).toBe(false);
   });
 });

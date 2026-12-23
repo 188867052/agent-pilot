@@ -41,8 +41,10 @@ public sealed class TestDatabase : IAsyncDisposable
         // 不属于干净库基线；业务单元测试需要完整的演示项目与初始成员，因此在临时副本中排除。
         // DataFixSeedTests 会通过 ApplyRepairSeedAsync 单独验证这些修复脚本。
         CopyDirectory(migrationsPath, testMigrations);
-        var seedDirectory = Path.Combine(testMigrations, "Seeds");
-        foreach (var repairScript in Directory.GetFiles(seedDirectory, "*.sql")
+        // JIRA-54：初始与修复脚本已搬到 once，干净基线仍需排除 DataFix* / Remove*，
+        // 只保留 DemoAccounts / DemoWorkspace / ExtraProjects 等初始数据脚本。
+        var onceDirectory = Path.Combine(testMigrations, "once");
+        foreach (var repairScript in Directory.GetFiles(onceDirectory, "*.sql")
                      .Where(path =>
                      {
                          var name = Path.GetFileName(path);
@@ -50,7 +52,7 @@ public sealed class TestDatabase : IAsyncDisposable
                              || name.StartsWith("Remove", StringComparison.OrdinalIgnoreCase);
                      }))
             File.Delete(repairScript);
-        var orderPath = Path.Combine(seedDirectory, "_Order.txt");
+        var orderPath = Path.Combine(onceDirectory, "_Order.txt");
         var orderLines = await File.ReadAllLinesAsync(orderPath);
         await File.WriteAllLinesAsync(orderPath, orderLines.Where(line =>
         {
@@ -65,17 +67,21 @@ public sealed class TestDatabase : IAsyncDisposable
         return database;
     }
 
-    /// <summary>在干净基线上单独重放一个线上修复 seed，验证其效果与幂等性。</summary>
+    /// <summary>在干净基线上单独重放一个线上修复脚本（once），验证其效果与幂等性。</summary>
     public async Task ApplyRepairSeedAsync(string seedFileName)
     {
-        var source = Path.Combine(MigrationsPath, "Seeds", seedFileName);
-        var target = Path.Combine(MigrationsRoot, "Seeds", seedFileName);
+        var source = Path.Combine(MigrationsPath, "once", seedFileName);
+        var target = Path.Combine(MigrationsRoot, "once", seedFileName);
         File.Copy(source, target, overwrite: true);
-        var orderPath = Path.Combine(MigrationsRoot, "Seeds", "_Order.txt");
+        var orderPath = Path.Combine(MigrationsRoot, "once", "_Order.txt");
         var lines = await File.ReadAllLinesAsync(orderPath);
         if (!lines.Any(line => line.Trim().Equals(seedFileName, StringComparison.OrdinalIgnoreCase)))
             await File.AppendAllTextAsync(orderPath, Environment.NewLine + seedFileName);
         await using var context = CreateContext();
+        // once 脚本有 checksum 锁：测试幂等时需清除执行日志，强制再次执行同一脚本。
+        await context.Database.ExecuteSqlRawAsync(
+            "DELETE FROM [__MigrationLogs] WHERE [ScriptType] = 'Once' AND [Name] = {0}",
+            "once/" + seedFileName);
         await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), MigrationsRoot);
     }
 

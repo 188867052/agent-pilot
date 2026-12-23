@@ -10,4 +10,3 @@ Issues.sql
 Comments.sql
 Attachments.sql
 IssueHistories.sql
-ProjectAttachments.sql

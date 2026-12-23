@@ -6,7 +6,7 @@ namespace JiraLite.Api.Tests;
 
 /// <summary>
 /// 数据修复必须像其它种子一样幂等，并通过真实的迁移启动路径生效。
-/// 线上不能靠手工改库，修复逻辑要固化在 Seeds 里随部署执行。
+/// 线上不能靠手工改库，修复逻辑要固化在 once 脚本里随部署执行。
 /// </summary>
 public sealed class DataFixSeedTests
 {
@@ -125,11 +125,19 @@ public sealed class DataFixSeedTests
         {
             foreach (var email in new[] { "admin@sso.com", "agent@sso.com" })
             {
-                context.Users.Add(new User
+                var user = new User
                 {
                     Email = email, DisplayName = email.Split('@')[0], PasswordHash = "unused",
                     AvatarColor = "#2563eb", CreatedAtUtc = DateTime.UtcNow
-                });
+                };
+                context.Users.Add(user);
+                await context.SaveChangesAsync();
+                foreach (var projectId in await context.Projects.Select(project => project.Id).ToListAsync())
+                    context.ProjectMembers.Add(new ProjectMember
+                    {
+                        ProjectId = projectId, UserId = user.Id, Role = ProjectRole.Admin,
+                        JoinedAtUtc = DateTime.UtcNow
+                    });
             }
             await context.SaveChangesAsync();
 
@@ -401,10 +409,10 @@ public sealed class DataFixSeedTests
     {
         // JIRA-46：批量精简描述的 DataFixDescription_seed.sql 已停用，不允许恢复覆盖用户描述。
         await using var database = await TestDatabase.CreateAsync();
-        var order = await File.ReadAllTextAsync(Path.Combine(database.MigrationsPath, "Seeds", "_Order.txt"));
+        var order = await File.ReadAllTextAsync(Path.Combine(database.MigrationsPath, "once", "_Order.txt"));
         Assert.DoesNotContain("DataFixDescription_seed.sql", order);
 
-        var script = await File.ReadAllTextAsync(Path.Combine(database.MigrationsPath, "Seeds", "DataFixDescription_seed.sql"));
+        var script = await File.ReadAllTextAsync(Path.Combine(database.MigrationsPath, "once", "DataFixDescription_seed.sql"));
         var statements = string.Join("\n", script.Split('\n').Where(line => !line.TrimStart().StartsWith("--")));
         Assert.DoesNotContain("UPDATE", statements, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("INSERT", statements, StringComparison.OrdinalIgnoreCase);

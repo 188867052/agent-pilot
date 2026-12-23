@@ -3022,38 +3022,3 @@ a.assignee-name:hover {
 
 /* SSO 单点登录入口 */
 .login-card .sso-entry { margin-top: 14px; }
-
-/* JIRA-50: 新建项目 / 项目设置中的附件列表 */
-.project-file-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.project-file-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  font-size: 12px;
-}
-
-.project-file-list li > span:first-child {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-attachment-list li .project-attachment-name {
-  flex: 0 1 auto;
-  max-width: 40%;
-  font-weight: 600;
-}
