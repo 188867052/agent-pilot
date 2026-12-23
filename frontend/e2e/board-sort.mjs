@@ -908,7 +908,7 @@ async function main() {
       tabs: [...document.querySelectorAll('.global-tabs .tab')].map(el => el.textContent.trim()),
       active: document.querySelector('.global-tabs .tab.active')?.textContent.trim()
     }))()`);
-    assert(ap89Tabs.tabs.includes("项目") && ap89Tabs.tabs.includes("列表") && ap89Tabs.active === "项目",
+    assert(ap89Tabs.tabs.join(",") === "项目,列表,仪表盘,设置" && ap89Tabs.active === "项目",
       `首页全局 Tab 不符合预期：${JSON.stringify(ap89Tabs)}`);
     const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
@@ -922,7 +922,27 @@ async function main() {
     assert(ap89List.active === "列表" && ap89List.multiSelects >= 5 && ap89List.pageSize && ap89List.rows > 0,
       `全局列表页缺少预期筛选/分页能力：${JSON.stringify(ap89List)}`);
     const ap89ListShot = await cdp.screenshot("global-tabs-list.png", "AP-89");
-    record("AP-89 首页全局 Tab 与列表", `首页顶部显示「${ap89Tabs.tabs.join(" / ")}」，点击「列表」进入全局列表，含 ${ap89List.multiSelects} 个多选筛选、每页条数选择与 ${ap89List.rows} 条记录，截图 ${ap89HomeShot}、${ap89ListShot}`);
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '仪表盘').click()");
+    await cdp.waitFor("location.pathname === '/dashboard' && document.querySelectorAll('.dashboard-page .kpi-card').length >= 4", "全局仪表盘");
+    const ap89Dashboard = await cdp.eval(`(() => ({
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
+      kpis: [...document.querySelectorAll('.dashboard-page .kpi-card')].map(el => el.textContent.replace(/\\s+/g, ' ').trim()),
+      panels: document.querySelectorAll('.dashboard-page .panel').length
+    }))()`);
+    assert(ap89Dashboard.active === "仪表盘" && ap89Dashboard.panels >= 5,
+      `全局仪表盘不符合预期：${JSON.stringify(ap89Dashboard)}`);
+    const ap89DashboardShot = await cdp.screenshot("global-dashboard.png", "AP-89");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
+    await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "全局设置");
+    const ap89Settings = await cdp.eval(`(() => ({
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
+      rows: document.querySelectorAll('table[aria-label="全局项目设置"] tbody tr').length,
+      toggles: document.querySelectorAll('table[aria-label="全局项目设置"] input[type="checkbox"]').length
+    }))()`);
+    assert(ap89Settings.active === "设置" && ap89Settings.rows >= 2 && ap89Settings.toggles >= 2,
+      `全局设置不符合预期：${JSON.stringify(ap89Settings)}`);
+    const ap89SettingsShot = await cdp.screenshot("global-settings.png", "AP-89");
+    record("AP-89 首页全局 Tab 与列表/仪表盘/设置", `首页顶部显示「${ap89Tabs.tabs.join(" / ")}」：列表含 ${ap89List.multiSelects} 个多选筛选与每页条数选择（${ap89List.rows} 条记录）；仪表盘含 ${ap89Dashboard.kpis.join("、")} 与 ${ap89Dashboard.panels} 个统计面板；设置含 ${ap89Settings.rows} 个项目与 ${ap89Settings.toggles} 个自动执行开关，截图 ${ap89HomeShot}、${ap89ListShot}、${ap89DashboardShot}、${ap89SettingsShot}`);
 
     // 4b15b) AP-94: 首页汇总所有项目的 TODO / In Progress / Done 数量与 icon
     await cdp.navigate(`${BASE}/`);
