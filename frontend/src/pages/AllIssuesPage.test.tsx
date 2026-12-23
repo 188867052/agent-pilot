@@ -113,4 +113,12 @@ describe("AllIssuesPage", () => {
     expect(screen.getByLabelText("每页条数")).toBeInTheDocument();
     expect(container.querySelectorAll('.pagination-size option').length).toBe(4);
   });
+
+  it("AP-103: URL 带 status 筛选时不被本地筛选偏好覆盖", async () => {
+    window.localStorage.setItem("jl:global-list-filters", JSON.stringify({ statuses: "Done" }));
+    renderPage(["/issues?status=To%20Do"]);
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(screen.getByText("共 1 条")).toBeInTheDocument();
+    expect(screen.queryByText("量化问题")).toBeNull();
+  });
 });
