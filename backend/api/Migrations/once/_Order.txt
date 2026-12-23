@@ -19,3 +19,4 @@ DataFixProjectNameAgentPilot_seed.sql
 DropProjectAttachments_once.sql
 RenameCloseColumnToClosed_once.sql
 SeedJiraActiveSprint_once.sql
+ChangeProjectKeyToAP_once.sql

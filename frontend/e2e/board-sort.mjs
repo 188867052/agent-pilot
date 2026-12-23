@@ -239,13 +239,13 @@ async function main() {
     await verifyBoardOrder(cdp, "SSO", "sso-board.png");
 
     // 3) JIRA 看板回归（共用看板组件）
-    await verifyBoardOrder(cdp, "JIRA", "jira-board.png");
+    await verifyBoardOrder(cdp, "AP", "jira-board.png");
 
     // 4) issue 详情页回归
-    await cdp.navigate(`${BASE}/p/JIRA/board`);
+    await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "JIRA 看板卡片");
     await cdp.eval("document.querySelector('.issue-card').click()");
-    await cdp.waitFor("location.pathname.startsWith('/p/issues/JIRA-')", "跳转 issue 详情页");
+    await cdp.waitFor("location.pathname.startsWith('/p/issues/AP-')", "跳转 issue 详情页");
     await cdp.waitFor("document.querySelector('.comment-body, .detail-description, h1') !== null", "详情页内容渲染");
     const detailPath = await cdp.eval("location.pathname");
     const detailShot = await cdp.screenshot("issue-detail.png");
@@ -272,7 +272,7 @@ async function main() {
     record("JIRA-49 用户徽章 tooltip", `悬停 AG 头像显示「${tooltip.label}」，截图 ${tooltipShot}`);
 
     // 4a2) JIRA-49 返工：评论头像贴顶对齐，Admin 徽章正常显示
-    await cdp.navigate(`${BASE}/p/issues/JIRA-49`);
+    await cdp.navigate(`${BASE}/p/issues/AP-49`);
     await cdp.waitFor("document.querySelectorAll('.comment').length > 0", "JIRA-49 评论列表");
     const commentLayout = await cdp.eval(`(() => {
       const comments = [...document.querySelectorAll('.comment')];
@@ -287,14 +287,14 @@ async function main() {
     record("JIRA-49 返工", `评论头像 align-items=${commentLayout.align}（贴顶），检测到 ${commentLayout.admins} 个 Admin 徽章，截图 ${commentShot}`);
 
     // 4a3) JIRA-52: 看板快捷搜索栏
-    await cdp.navigate(`${BASE}/p/JIRA/board`);
+    await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "JIRA 看板卡片");
     const beforeCards = await cdp.eval("document.querySelectorAll('.issue-card').length");
     await cdp.eval(`(() => {
       const input = document.querySelector('input[aria-label="看板快捷搜索"]');
       if (!input) throw new Error('未找到看板快捷搜索框');
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      setter.call(input, 'JIRA-49');
+      setter.call(input, 'AP-49');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await sleep(250);
@@ -305,7 +305,7 @@ async function main() {
     await sleep(250);
     const restoredCards = await cdp.eval("document.querySelectorAll('.issue-card').length");
     assert(restoredCards === beforeCards, `清空筛选后卡片未恢复：${restoredCards} != ${beforeCards}`);
-    record("JIRA-52 看板快捷搜索栏", `搜索「JIRA-49」卡片 ${beforeCards} → ${afterCards}，清空筛选恢复 ${restoredCards}，截图 ${searchShot}`);
+    record("JIRA-52 看板快捷搜索栏", `搜索「AP-49」卡片 ${beforeCards} → ${afterCards}，清空筛选恢复 ${restoredCards}，截图 ${searchShot}`);
 
     // 4a4) JIRA-50 返工：新建问题弹窗粘贴/选择图片直接暂存，不再提示“请先创建问题”
     await cdp.eval(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建问题').click()`);
@@ -334,14 +334,14 @@ async function main() {
       const token = localStorage.getItem('jl_token');
       const headers = { Authorization: 'Bearer ' + token };
       const projects = await (await fetch('/api/projects', { headers })).json();
-      const board = await (await fetch('/api/projects/JIRA/board', { headers })).json();
-      const summary = projects.find(p => p.key === 'JIRA');
+      const board = await (await fetch('/api/projects/AP/board', { headers })).json();
+      const summary = projects.find(p => p.key === 'AP');
       const count = (category) => {
         const col = board.columns.find(c => c.column.category === category);
         return col ? col.issues.length : 0;
       };
       const card = [...document.querySelectorAll('.project-card')]
-        .find(c => c.querySelector('.project-key')?.textContent?.trim() === 'JIRA');
+        .find(c => c.querySelector('.project-key')?.textContent?.trim() === 'AP');
       return {
         api: summary,
         board: { todo: count('Todo'), inProgress: count('InProgress'), done: count('Done'), close: count('Closed') },
@@ -367,7 +367,7 @@ async function main() {
     const branding = await cdp.eval(`(() => {
       const token = localStorage.getItem('jl_token');
       return (async () => {
-        const project = await (await fetch('/api/projects/JIRA', { headers: { Authorization: 'Bearer ' + token } })).json();
+        const project = await (await fetch('/api/projects/AP', { headers: { Authorization: 'Bearer ' + token } })).json();
         return {
           title: document.title,
           brand: document.querySelector('.brand-text')?.textContent?.trim() ?? '',
@@ -385,7 +385,7 @@ async function main() {
       && branding.mark === 'AP'
       && branding.brandTitle === '返回 Agent Pilot 项目列表'
       && branding.projectName === 'Agent Pilot'
-      && branding.projectKey === 'JIRA'
+      && branding.projectKey === 'AP'
       && !branding.bodyHasOld,
       `项目名称/品牌文字未全部改为 Agent Pilot：${JSON.stringify(branding)}`
     );
@@ -405,14 +405,24 @@ async function main() {
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
     await cdp.waitFor("!document.querySelector('.site-switcher-menu')", "站点下拉菜单（移出收起）");
-    record("JIRA-53 / JIRA-56 品牌与悬停展开", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 仍为 JIRA），悬停自动展开、移出收起，截图 ${brandShot}`);
+    record("JIRA-53 / JIRA-56 品牌与悬停展开", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 为 AP），悬停自动展开、移出收起，截图 ${brandShot}`);
+
+    // 4b2b) JIRA-53 返工：旧 JIRA- 链接自动跳转到 AP-，且详情显示 AP- 编号
+    await cdp.navigate(`${BASE}/p/issues/JIRA-53`);
+    await cdp.waitFor("location.pathname === '/p/issues/AP-53'", "旧 JIRA-53 链接重定向到 AP-53");
+    const keyCheck = await cdp.eval(`(() => ({
+      path: location.pathname,
+      hasApKey: document.body.textContent.includes('AP-53')
+    }))()`);
+    assert(keyCheck.hasApKey, `详情页未显示 AP-53 编号：${JSON.stringify(keyCheck)}`);
+    record("JIRA-53 AP- 编号与旧链接兼容", `旧 /p/issues/JIRA-53 自动跳转 /p/issues/AP-53，详情页显示 AP-53`);
 
     // 4b3) JIRA-57: 仪表盘显示进行中的迭代
-    await cdp.navigate(`${BASE}/p/JIRA/dashboard`);
+    await cdp.navigate(`${BASE}/p/AP/dashboard`);
     await cdp.waitFor("document.querySelectorAll('.kpi-card').length > 0 || document.querySelectorAll('.panel').length > 0", "仪表盘统计卡片");
     const sprintState = await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
-      const dashboard = await (await fetch('/api/projects/JIRA/dashboard', { headers: { Authorization: 'Bearer ' + token } })).json();
+      const dashboard = await (await fetch('/api/projects/AP/dashboard', { headers: { Authorization: 'Bearer ' + token } })).json();
       return {
         activeSprint: dashboard.activeSprint,
         hasPanel: [...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('进行中的迭代')),
@@ -428,7 +438,7 @@ async function main() {
     record("JIRA-57 / JIRA-58 仪表盘进行中迭代与 Closed 列名", `仪表盘显示「${sprintState.activeSprint.name}」，状态分布列名含 Closed 不含 Close，截图 ${dashShot}`);
 
     // 4b4) JIRA-61: 看板列头 WIP 上限「/ 5」不换行到第二排
-    await cdp.navigate(`${BASE}/p/JIRA/board`);
+    await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column-header').length > 0", "看板列头");
     const wipLayout = await cdp.eval(`(() => {
       const wips = [...document.querySelectorAll('.board-column-header .wip')];
@@ -456,7 +466,7 @@ async function main() {
     }))()`);
     assert(!noCreateAttachment.hasInput && !noCreateAttachment.hasText, `新建项目表单仍含项目附件控件：${JSON.stringify(noCreateAttachment)}`);
     const createShot = await cdp.screenshot("no-project-attachments.png", "JIRA-55");
-    await cdp.navigate(`${BASE}/p/JIRA/settings`);
+    await cdp.navigate(`${BASE}/p/AP/settings`);
     await cdp.waitFor("[...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('工作流'))", "设置页工作流区块");
     const noSettingsAttachment = await cdp.eval(`(() => ({
       hasHeading: [...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('项目附件')),
