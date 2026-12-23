@@ -169,7 +169,7 @@ export default function SettingsPage() {
           {isAdmin ? (
             <div className="form-actions">
               <button type="submit" className="button primary" disabled={saveProject.isPending}>
-                {saveProject.isPending ? "保存中…" : "保存基本信息"}
+                {saveProject.isPending ? "保存中…" : "保存"}
               </button>
             </div>
           ) : null}
@@ -203,7 +203,7 @@ export default function SettingsPage() {
           {isAdmin ? (
             <div className="form-actions">
               <button type="submit" className="button primary" disabled={saveAutoExecute.isPending}>
-                {saveAutoExecute.isPending ? "保存中…" : "保存自动执行"}
+                {saveAutoExecute.isPending ? "保存中…" : "保存"}
               </button>
             </div>
           ) : null}
