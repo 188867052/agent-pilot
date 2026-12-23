@@ -277,6 +277,34 @@ function IssuePageContent() {
     onError: (mutationError: Error) => setStatusError(mutationError.message)
   });
 
+  /** AP-65: 复制当前 issue，默认落在 Draft 列，跳转到新详情。 */
+  const duplicateIssue = useMutation({
+    mutationFn: async () => {
+      if (!form || !issue) throw new Error("问题还没有加载完成。");
+      const draftColumn = project?.columns.find((column) => column.category === "Draft" || column.name === "Draft");
+      return apiRequest<IssueDetail>(`/projects/${issue.projectKey}/issues`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: form.title,
+          description: form.description || null,
+          type: form.type,
+          priority: form.priority,
+          columnId: draftColumn?.id ?? null,
+          sprintId: null,
+          assigneeId: form.assigneeId === "" ? null : Number(form.assigneeId),
+          storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),
+          dueDate: null,
+          autoExecute: form.autoExecute
+        })
+      });
+    },
+    onSuccess: (created) => {
+      refreshProject();
+      navigate(issueDetailPath(created.key));
+    },
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
   const addComment = useMutation({
     mutationFn: () =>
       apiRequest(`/issues/${issueId}/comments`, { method: "POST", body: JSON.stringify({ body: commentBody }) }),
@@ -411,6 +439,15 @@ function IssuePageContent() {
 
             {canWrite ? (
               <div className="issue-action-toolbar">
+                <button
+                  type="button"
+                  className="button ghost small"
+                  disabled={duplicateIssue.isPending}
+                  onClick={() => duplicateIssue.mutate()}
+                  title="复制当前问题，默认 Draft 状态"
+                >
+                  ＋ 复制问题
+                </button>
                 <details
                   className="status-action-dropdown"
                   open={statusMenuOpen}

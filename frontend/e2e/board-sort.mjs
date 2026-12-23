@@ -558,6 +558,25 @@ async function main() {
     const dragShot = await cdp.screenshot("board-drag-order.png", "AP-64");
     record("AP-64 拖动卡片排序并记住", `将 ${dragResult.draggedKey} 拖到 ${dragResult.firstKey} 前，刷新后仍位于「${dragResult.column}」列首位，截图 ${dragShot}`);
 
+    // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
+    await cdp.navigate(`${BASE}/p/issues/AP-65`);
+    await cdp.waitFor("!!document.querySelector('.issue-action-toolbar button')", "复制问题按钮");
+    const cloneShot = await cdp.screenshot("issue-duplicate-toolbar.png", "AP-65");
+    await cdp.eval("[...document.querySelectorAll('.issue-action-toolbar button')].find(b => b.textContent.includes('复制问题')).click()");
+    await cdp.waitFor("location.pathname.startsWith('/p/issues/AP-') && location.pathname !== '/p/issues/AP-65'", "跳转到复制出的新问题");
+    const clone = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const key = location.pathname.split('/').pop();
+      const d = await (await fetch('/api/issues/key/' + key, { headers: { Authorization: 'Bearer ' + token } })).json();
+      return { key: d.key, column: d.column.name, id: d.id, title: d.title };
+    })()`);
+    assert(clone.column === "Draft", `复制出的新问题不是 Draft 状态：${JSON.stringify(clone)}`);
+    await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      await fetch('/api/issues/${clone.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    })()`);
+    record("AP-65 复制问题默认 Draft", `点击「＋ 复制问题」生成 ${clone.key}（${clone.column}），校验后清理测试副本，截图 ${cloneShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
