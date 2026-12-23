@@ -1328,6 +1328,17 @@ async function main() {
     const ap95Shot = await cdp.screenshot("project-readme-page.png", "AP-95");
     record("AP-95 独立 README 页面与 Markdown 渲染", `项目导航「${ap95Nav.tabs.join(' / ')}」，点击 README 进入 /p/AP/readme 独立页面（无弹出框），Markdown 标题/加粗/行内代码/列表/引用/代码块/链接均正确渲染，截图 ${ap95Shot}`);
 
+    // 4b16a) AP-114: README 页面不显示「打开 README 原文」
+    const ap114Raw = await cdp.eval(`(() => ({
+      rawLink: [...document.querySelectorAll('a')].some(a => a.textContent.includes('打开 README 原文')),
+      backLink: [...document.querySelectorAll('.page-heading a')].some(a => a.textContent.includes('返回看板')),
+      path: location.pathname
+    }))()`);
+    assert(ap114Raw.path === '/p/AP/readme' && !ap114Raw.rawLink && ap114Raw.backLink,
+      `AP-114 仍显示「打开 README 原文」或缺少返回看板：${JSON.stringify(ap114Raw)}`);
+    const ap114Shot = await cdp.screenshot("readme-no-raw-link.png", "AP-114");
+    record("AP-114 README 页面不显示打开原文", `项目 README 页面已无「打开 README 原文」链接，仅保留「返回看板」入口，截图 ${ap114Shot}`);
+
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP 看板列");
