@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "../lib/enums";
 import type { ProjectDetail } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
+import { projectAccentStyle } from "../lib/project-color";
 import UserBadge from "../components/user-badge";
 
 type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
@@ -139,7 +140,7 @@ export default function ProjectsPage() {
           {(projects ?? []).map((project) => (
             <Link key={project.id} to={`/p/${project.key}/board`} className="project-card">
               <div className="project-card-top">
-                <span className="project-key">{project.key}</span>
+                <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
                 <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span>
               </div>
               <p className="muted clamp-2">{project.description ?? "暂无描述"}</p>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { SSO_SITES } from "../lib/sites";
+import { projectAccentColor } from "../lib/project-color";
 
 /** 左上角品牌区：点击箭头展开共用 SSO 的站点列表。 */
 export function SiteSwitcher() {
@@ -33,7 +34,7 @@ export function SiteSwitcher() {
       onMouseLeave={() => setOpen(false)}
     >
       <Link to="/" className="brand" title="返回 Agent Pilot 项目列表" onClick={() => setOpen(false)}>
-        <span className="brand-mark">AP</span>
+        <span className="brand-mark" style={{ background: projectAccentColor("AP") }}>AP</span>
         <span className="brand-text">Agent Pilot</span>
       </Link>
       <button
@@ -55,7 +56,12 @@ export function SiteSwitcher() {
           {SSO_SITES.map((site) => {
             const content = (
               <>
-                <span className="site-switcher-icon">{site.mark}</span>
+                <span
+                  className="site-switcher-icon"
+                  style={{ background: projectAccentColor(site.mark), color: "#fff", borderColor: "transparent" }}
+                >
+                  {site.mark}
+                </span>
                 <span className="site-switcher-meta">
                   <span className="site-switcher-label">{site.label}</span>
                   <span className="site-switcher-desc">{site.description}</span>
