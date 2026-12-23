@@ -67,6 +67,31 @@ describe("ProjectsPage 项目卡片", () => {
     expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
+  it("AP-86: 项目描述里的 git 链接渲染为可点击链接且不触发卡片跳转", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/api/projects")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{
+            id: 5, key: "JIRA", name: "Jira", description: "<p>repo: https://github.com/188867052/jira</p>",
+            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, doneCount: 3, closeCount: 5,
+            memberCount: 2, myRole: "Admin", lead: null
+          }]
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+    const { fireEvent } = await import("@testing-library/react");
+    const { container } = renderProjects();
+    await screen.findByText("JIRA");
+    const anchor = container.querySelector('.project-description a[href="https://github.com/188867052/jira"]');
+    expect(anchor).not.toBeNull();
+    expect(anchor).toHaveAttribute("target", "_blank");
+    fireEvent.click(anchor!);
+    expect(window.location.pathname).toBe("/");
+  });
+
   it("JIRA-55: 新建项目表单不再包含项目附件上传", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
