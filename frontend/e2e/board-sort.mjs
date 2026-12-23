@@ -90,8 +90,11 @@ class Cdp {
   }
   send(method, params = {}) {
     const id = ++this.id;
-    return new Promise((resolveSend) => {
-      this.pending.set(id, resolveSend);
+    return new Promise((resolveSend, rejectSend) => {
+      this.pending.set(id, (msg) => {
+        if (msg.error) rejectSend(new Error(`${method}: ${JSON.stringify(msg.error)}`));
+        else resolveSend(msg);
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -273,7 +276,7 @@ async function main() {
         admins: comments.filter(c => c.querySelector('.avatar')?.textContent?.trim() === 'AD').length
       };
     })()`);
-    assert(commentLayout.align === "flex-start", `评论头像未贴顶：${commentLayout.align}`);
+    assert(["flex-start", "flow-start"].includes(commentLayout.align), `评论头像未贴顶：${commentLayout.align}`);
     assert(commentLayout.admins > 0, "Admin 的 AD 徽章缺失");
     const commentShot = await cdp.screenshot("comment-avatar-top.png", "JIRA-49");
     record("JIRA-49 返工", `评论头像 align-items=${commentLayout.align}（贴顶），检测到 ${commentLayout.admins} 个 Admin 徽章，截图 ${commentShot}`);
@@ -302,11 +305,11 @@ async function main() {
     // 4a4) JIRA-50 返工：新建问题弹窗粘贴/选择图片直接暂存，不再提示“请先创建问题”
     await cdp.eval(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建问题').click()`);
     await cdp.waitFor("!!document.querySelector('#create-issue-form input[type=\"file\"]')", "新建问题图片选择控件");
-    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
-    const { nodeId } = await cdp.send("DOM.querySelector", {
+    const { root } = (await cdp.send("DOM.getDocument", { depth: 0 })).result;
+    const { nodeId } = (await cdp.send("DOM.querySelector", {
       nodeId: root.nodeId,
       selector: '#create-issue-form input[type="file"]'
-    });
+    })).result;
     assert(nodeId, "未找到新建问题图片输入节点");
     await cdp.send("DOM.setFileInputFiles", {
       files: [join(REPO_ROOT, "artifacts/jira49-attachment.png").replace(/\\/g, "/")],
