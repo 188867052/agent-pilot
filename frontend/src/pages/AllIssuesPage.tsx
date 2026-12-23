@@ -20,6 +20,9 @@ import { issueDetailPath } from "../hooks/use-open-issue";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
 import { ApKeyBadge } from "../components/robot-icon";
+import ColumnCustomizer from "../components/column-customizer";
+import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
+import { formatMonthDay } from "../lib/format";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import MultiSelect from "../components/multi-select";
@@ -78,6 +81,37 @@ export default function AllIssuesPage() {
   const { data: projects } = useProjects();
   const [params, setParams] = useSearchParams();
   const paramString = params.toString();
+  // AP-108: 列表字段显示与顺序可自定义并持久化。
+  const [columnConfig, setColumnConfig] = useState(loadColumnConfig);
+  useEffect(() => saveColumnConfig(columnConfig), [columnConfig]);
+  const activeColumns = useMemo(
+    () => columnConfig.order.filter((key) => columnConfig.visible.includes(key)),
+    [columnConfig]
+  );
+  const renderCell = (key: IssueColumnKey, issue: GlobalIssue) => {
+    switch (key) {
+      case "project":
+        return <ApKeyBadge projectKey={issue.projectKey} accentStyle={projectAccentStyle(issue.projectKey)} />;
+      case "key":
+        return issue.key;
+      case "title":
+        return <Link to={issueDetailPath(issue.key)} onClick={(event) => event.stopPropagation()}>{issue.title}</Link>;
+      case "type":
+        return <TypeBadge type={issue.type} compact />;
+      case "priority":
+        return <PriorityBadge priority={issue.priority} compact />;
+      case "column":
+        return <span className={`status-chip status-${issue.columnCategory.toLowerCase()}`}>{issue.columnName}</span>;
+      case "assignee":
+        return <Avatar user={issue.assignee} size={22} />;
+      case "points":
+        return issue.storyPoints ?? "—";
+      case "updated":
+        return formatMonthDay(issue.updatedAtUtc);
+      default:
+        return null;
+    }
+  };
 
   // 偏好保存到浏览器：URL 没有筛选参数时恢复，之后每次变化都回写。
   const restoredRef = useRef(false);
@@ -250,6 +284,7 @@ export default function AllIssuesPage() {
             </p>
           </div>
           <div className="heading-actions">
+            <ColumnCustomizer value={columnConfig} onChange={setColumnConfig} />
             <button
               type="button"
               className="button"
@@ -329,25 +364,30 @@ export default function AllIssuesPage() {
           <table className="all-issues-table">
             <thead>
               <tr>
-                <th><button type="button" className={`th-sort${sortBy === "project" ? " active" : ""}`} aria-label="按项目排序" onClick={() => toggleSort("project")}>项目<span className="sort-indicator">{sortIndicator("project")}</span></button></th>
-                <th><button type="button" className={`th-sort${sortBy === "key" ? " active" : ""}`} aria-label="按编号排序" onClick={() => toggleSort("key")}>编号<span className="sort-indicator">{sortIndicator("key")}</span></button></th>
-                <th><button type="button" className={`th-sort${sortBy === "title" ? " active" : ""}`} aria-label="按标题排序" onClick={() => toggleSort("title")}>标题<span className="sort-indicator">{sortIndicator("title")}</span></button></th>
-                <th><button type="button" className={`th-sort${sortBy === "type" ? " active" : ""}`} aria-label="按类型排序" onClick={() => toggleSort("type")}>类型<span className="sort-indicator">{sortIndicator("type")}</span></button></th>
-                <th><button type="button" className={`th-sort${sortBy === "priority" ? " active" : ""}`} aria-label="按优先级排序" onClick={() => toggleSort("priority")}>优先级<span className="sort-indicator">{sortIndicator("priority")}</span></button></th>
-                <th><button type="button" className={`th-sort${sortBy === "column" ? " active" : ""}`} aria-label="按状态排序" onClick={() => toggleSort("column")}>状态<span className="sort-indicator">{sortIndicator("column")}</span></button></th>
-                <th><button type="button" className={`th-sort${sortBy === "assignee" ? " active" : ""}`} aria-label="按负责人排序" onClick={() => toggleSort("assignee")}>负责人<span className="sort-indicator">{sortIndicator("assignee")}</span></button></th>
+                {activeColumns.map((key) => {
+                  const def = ISSUE_COLUMNS.find((column) => column.key === key);
+                  if (!def) return null;
+                  return (
+                    <th key={key}>
+                      <button
+                        type="button"
+                        className={`th-sort${sortBy === key ? " active" : ""}`}
+                        aria-label={`按${def.label}排序`}
+                        onClick={() => toggleSort(key as SortField)}
+                      >
+                        {def.label}<span className="sort-indicator">{sortIndicator(key as SortField)}</span>
+                      </button>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
               {paged.items.map((issue) => (
                 <tr key={`${issue.projectKey}-${issue.id}`} onClick={() => window.location.assign(issueDetailPath(issue.key))}>
-                  <td><ApKeyBadge projectKey={issue.projectKey} accentStyle={projectAccentStyle(issue.projectKey)} /></td>
-                  <td className="issue-key">{issue.key}</td>
-                  <td><Link to={issueDetailPath(issue.key)} onClick={(event) => event.stopPropagation()}>{issue.title}</Link></td>
-                  <td><TypeBadge type={issue.type} compact /></td>
-                  <td><PriorityBadge priority={issue.priority} compact /></td>
-                  <td><span className={`status-chip status-${issue.columnCategory.toLowerCase()}`}>{issue.columnName}</span></td>
-                  <td><Avatar user={issue.assignee} size={22} /></td>
+                  {activeColumns.map((key) => (
+                    <td key={key} className={key === "key" ? "issue-key" : undefined}>{renderCell(key, issue)}</td>
+                  ))}
                 </tr>
               ))}
             </tbody>

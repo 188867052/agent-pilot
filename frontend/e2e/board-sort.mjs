@@ -1061,6 +1061,28 @@ async function main() {
     assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
     record("AP-103 状态统计加链接", `TODO / In Progress / Done 统计链接为 ${ap103Links.join('、')}，点击 TODO 跳转全局列表筛选后 ${ap103Rows.length} 行均为 To Do`);
 
+    // 4b15b2) AP-108: 全局列表字段自定义、调整顺序并持久化
+    const ap108Headers = () => cdp.eval("[...document.querySelectorAll('.all-issues-table thead th')].map(th => th.textContent.trim())");
+    const before108 = await ap108Headers();
+    await cdp.eval("[...document.querySelectorAll('.heading-actions button')].find(b => b.textContent.trim() === '自定义列').click()");
+    await cdp.waitFor("!!document.querySelector('.column-customizer-panel')", "自定义列面板");
+    await cdp.eval("document.querySelector('.column-customizer-row[data-column=\"points\"] input[type=\"checkbox\"]').click()");
+    await cdp.eval("document.querySelector('button[aria-label=\"上移故事点\"]').click()");
+    const custom108 = await ap108Headers();
+    assert(custom108.includes("故事点") && custom108.indexOf("故事点") < custom108.indexOf("负责人"),
+      `AP-108 自定义列未生效：${JSON.stringify(custom108)}`);
+    await cdp.navigate(`${BASE}/issues`);
+    await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "刷新自定义列后列表");
+    const persisted108 = await ap108Headers();
+    assert(JSON.stringify(persisted108) === JSON.stringify(custom108),
+      `AP-108 自定义列未持久化：${JSON.stringify(persisted108)} vs ${JSON.stringify(custom108)}`);
+    const ap108Shot = await cdp.screenshot("custom-columns.png", "AP-108");
+    await cdp.eval("[...document.querySelectorAll('.heading-actions button')].find(b => b.textContent.trim() === '自定义列').click()");
+    await cdp.eval("[...document.querySelectorAll('.column-customizer-head button')].find(b => b.textContent.trim() === '恢复默认').click()");
+    const restored108 = await ap108Headers();
+    assert(JSON.stringify(restored108) === JSON.stringify(before108), `AP-108 恢复默认列失败：${JSON.stringify(restored108)}`);
+    record("AP-108 自定义字段与顺序并持久化", `开启「故事点」并上移至「负责人」前，刷新后仍保持 ${custom108.join(" / ")}，恢复默认还原 ${before108.join(" / ")}，截图 ${ap108Shot}`);
+
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "AP 看板卡片");

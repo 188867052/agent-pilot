@@ -648,6 +648,77 @@ textarea {
   color: #fff;
 }
 
+/* AP-108: 全局列表自定义字段与顺序 */
+.column-customizer {
+  position: relative;
+}
+
+.column-customizer-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  width: 230px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.column-customizer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.column-customizer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.column-customizer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+}
+
+.column-customizer-row:hover {
+  background: var(--surface-muted);
+}
+
+.column-customizer-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.column-customizer-actions button {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.column-customizer-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* AP-107: AP 项目徽标统一使用站点机器人图标 */
 .brand-mark.ap-robot-badge,
 .site-switcher-icon.ap-robot-badge {

@@ -122,4 +122,35 @@ describe("AllIssuesPage", () => {
     expect(screen.getByText("共 1 条")).toBeInTheDocument();
     expect(screen.queryByText("量化问题")).toBeNull();
   });
+
+  it("AP-108: 自定义显示字段与顺序并持久化", async () => {
+    const headers = (container: HTMLElement) =>
+      [...container.querySelectorAll(".all-issues-table thead th .th-sort")].map((btn) => btn.childNodes[0]?.textContent?.trim() ?? "");
+
+    const { container, unmount } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "自定义列" }));
+    const panel = screen.getByRole("dialog", { name: "自定义列" });
+    // 显示「故事点」列
+    fireEvent.click(panel.querySelector('[data-column="points"] input[type="checkbox"]')!);
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人", "故事点"]);
+    // 将「故事点」上移到「负责人」之前
+    fireEvent.click(screen.getByRole("button", { name: "上移故事点" }));
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "故事点", "负责人"]);
+    // 隐藏「类型」列
+    fireEvent.click(panel.querySelector('[data-column="type"] input[type="checkbox"]')!);
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "优先级", "状态", "故事点", "负责人"]);
+
+    const saved = JSON.parse(window.localStorage.getItem("jl:global-list-columns")!);
+    expect(saved.visible).not.toContain("type");
+    expect(saved.visible).toContain("points");
+    expect(saved.order.indexOf("points")).toBeLessThan(saved.order.indexOf("assignee"));
+
+    unmount();
+    const reopened = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(headers(reopened.container)).toEqual(["项目", "编号", "标题", "优先级", "状态", "故事点", "负责人"]);
+  });
 });
