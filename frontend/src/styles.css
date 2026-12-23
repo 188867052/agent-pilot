@@ -546,6 +546,16 @@ textarea {
   box-shadow: var(--shadow-lg);
 }
 
+/* AP-100: 覆盖触发器与菜单之间的空隙，鼠标移向菜单时不会因短暂离开而收起 */
+.site-switcher-menu::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 12px;
+}
+
 .site-switcher-title {
   padding: 4px 8px 7px;
   color: var(--muted);
@@ -676,18 +686,10 @@ textarea {
   color: var(--text);
 }
 
-/* AP-95: 项目设置旁的 README 文档入口与 Markdown 渲染样式 */
-.readme-tab {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--primary);
-}
-
-.readme-tab:hover {
-  color: var(--primary-dark);
-  background: var(--surface);
+/* AP-95 返工: 独立 README 页面与 Markdown 渲染样式 */
+.readme-page-body {
+  padding: 24px 28px;
+  max-width: 900px;
 }
 
 .readme-content {
@@ -1451,16 +1453,22 @@ textarea {
   color: var(--success);
 }
 
-/* AP-94: 首页汇总所有项目的 TODO / In Progress / Done 统计行 */
+/* AP-94: 首页汇总所有项目的 TODO / In Progress / Done 统计行（放在顶部「设置」右侧） */
 .global-stats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  margin-top: 10px;
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+}
+
+.global-tabs .global-stats {
+  margin-top: 0;
 }
 
 .global-stats span {

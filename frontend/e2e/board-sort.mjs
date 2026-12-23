@@ -424,10 +424,36 @@ async function main() {
       hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('对账项目') && a.getAttribute('href') === 'http://122.51.32.81:8081')
     }))()`);
     assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && siteMenu.hasLedger, `站点下拉仍含旧名称或缺少对账项目：${JSON.stringify(siteMenu)}`);
+    // AP-76: 本机 Workspace 服务 ping 不通时隐藏入口，通时显示。
+    await new Promise((resolveSleep) => setTimeout(resolveSleep, 1200));
+    const ap76 = await cdp.eval(`(async () => {
+      let reachable = false;
+      try {
+        const r = await fetch('http://localhost:8000', { method: 'GET', mode: 'no-cors' });
+        reachable = r.ok || r.type === 'opaque';
+      } catch { reachable = false; }
+      return {
+        reachable,
+        shown: [...document.querySelectorAll('.site-switcher-item')].some(a => a.getAttribute('href') === 'http://localhost:8000')
+      };
+    })()`);
+    assert(ap76.shown === ap76.reachable, `AP-76 Workspace 入口可见性与本机服务状态不一致：${JSON.stringify(ap76)}`);
+    record("AP-76 本机 Workspace 按可达性显隐", `本机服务探测 ${ap76.reachable ? '可达' : '不可达'}，站点下拉${ap76.shown ? '显示' : '隐藏'} Workspace 入口`);
+    // AP-98: 网站图标替换为机器人 SVG。
+    const ap98 = await cdp.eval(`(async () => {
+      const href = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
+      const svg = href ? await (await fetch(href)).text() : '';
+      return { href, robot: svg.includes('<circle') && svg.includes('M16 4.5v3.5') };
+    })()`);
+    assert(ap98.href === '/favicon.svg' && ap98.robot, `网站图标未替换为机器人：${JSON.stringify(ap98)}`);
+    record("AP-98 网站图标改为机器人", `favicon 为 ${ap98.href}，包含机器人天线、眼睛与嘴部路径`);
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
+    // AP-100: 移出后保留缓冲时间，避免鼠标尚未移动到菜单就消失。
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
-    await cdp.waitFor("!document.querySelector('.site-switcher-menu')", "站点下拉菜单（移出收起）");
-    record("JIRA-53 / JIRA-56 品牌与悬停展开", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 为 AP），悬停自动展开、移出收起，截图 ${brandShot}`);
+    const ap100Grace = await cdp.eval("!!document.querySelector('.site-switcher-menu')");
+    assert(ap100Grace, "AP-100: 移出站点下拉后立即收起，缺少延迟缓冲");
+    await cdp.waitFor("!document.querySelector('.site-switcher-menu')", "站点下拉菜单（延迟后移出收起）");
+    record("JIRA-53 / JIRA-56 / AP-100 品牌与悬停展开", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 为 AP），悬停自动展开、移出收起，截图 ${brandShot}`);
 
     // 4b2b) JIRA-53 返工：旧 JIRA- 链接自动跳转到 AP-，且详情显示 AP- 编号
     await cdp.navigate(`${BASE}/p/issues/JIRA-53`);
@@ -954,14 +980,15 @@ async function main() {
       const sum = (field) => projects.reduce((acc, item) => acc + (item[field] || 0), 0);
       return {
         todo: sum('todoCount'), inProgress: sum('inProgressCount'), done: sum('doneCount'),
-        text: document.querySelector('.global-stats').textContent.replace(/\\s+/g, ' ').trim(),
-        icons: document.querySelectorAll('.global-stats .stat-icon').length
+        text: document.querySelector('.global-tabs .global-stats')?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
+        icons: document.querySelectorAll('.global-tabs .global-stats .stat-icon').length,
+        prevTab: document.querySelector('.global-tabs .global-stats')?.previousElementSibling?.textContent?.trim() ?? ''
       };
     })()`);
-    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3,
-      `首页全局统计与后端不一致：${JSON.stringify(ap94)}`);
-    const ap94Shot = await cdp.screenshot("global-stats.png", "AP-94");
-    record("AP-94 首页全局状态统计", `首页显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
+    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3 && ap94.prevTab === '设置',
+      `首页全局统计（设置右侧）与后端不一致：${JSON.stringify(ap94)}`);
+    const ap94Shot = await cdp.screenshot("global-stats-next-to-settings.png", "AP-94");
+    record("AP-94 全局状态统计置于设置右侧", `首页顶部导航「设置」右侧显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
 
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);
@@ -1057,13 +1084,13 @@ async function main() {
       const readme = document.querySelector('.project-tabs .readme-tab');
       return { tabs, readmeText: readme?.textContent?.trim() ?? '', lastIsReadme: tabs[tabs.length - 1] === 'README' };
     })()`);
-    assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 按钮未在设置旁：${JSON.stringify(ap95Nav)}`);
-    await cdp.eval("document.querySelector('.project-tabs .readme-tab').click()");
-    await cdp.waitFor("!!document.querySelector('.readme-content h1')", "README Markdown 内容");
+    assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 导航未位于设置旁：${JSON.stringify(ap95Nav)}`);
+    await cdp.eval("[...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === 'README').click()");
+    await cdp.waitFor("location.pathname === '/p/AP/readme' && !!document.querySelector('.readme-content h1')", "独立 README 页面与 Markdown 内容");
     const ap95Readme = await cdp.eval(`(() => {
       const box = document.querySelector('.readme-content');
       return {
-        title: document.querySelector('.modal-header h2')?.textContent?.trim() ?? '',
+        title: document.querySelector('.page-heading h1')?.textContent?.trim() ?? '',
         hasH1: !!box.querySelector('h1'),
         hasStrong: !!box.querySelector('strong'),
         hasInlineCode: !!box.querySelector('code'),
@@ -1071,16 +1098,16 @@ async function main() {
         hasQuote: !!box.querySelector('blockquote'),
         hasCodeBlock: !!box.querySelector('pre code'),
         hasLink: !!box.querySelector('a[target="_blank"]'),
+        hasModal: !!document.querySelector('.modal-backdrop'),
         text: (box.textContent || '').slice(0, 300)
       };
     })()`);
-    assert(ap95Readme.hasH1 && ap95Readme.hasStrong && ap95Readme.hasInlineCode && ap95Readme.hasList
+    assert(!ap95Readme.hasModal && ap95Readme.title === 'AP · README'
+      && ap95Readme.hasH1 && ap95Readme.hasStrong && ap95Readme.hasInlineCode && ap95Readme.hasList
       && ap95Readme.hasQuote && ap95Readme.hasCodeBlock && ap95Readme.hasLink
-      && ap95Readme.text.includes('Agent Pilot'), `README Markdown 渲染不完整：${JSON.stringify(ap95Readme)}`);
-    const ap95Shot = await cdp.screenshot("project-readme.png", "AP-95");
-    await cdp.eval("document.querySelector('.modal-header [aria-label=\"关闭\"]').click()");
-    await cdp.waitFor("!document.querySelector('.modal-backdrop')", "README 弹窗关闭");
-    record("AP-95 项目 README 按钮与 Markdown 渲染", `项目导航「${ap95Nav.tabs.join(' / ')}」，点击 README 后 Markdown 标题/加粗/行内代码/列表/引用/代码块/链接均正确渲染，截图 ${ap95Shot}`);
+      && ap95Readme.text.includes('Agent Pilot'), `README 独立页面或 Markdown 渲染不完整：${JSON.stringify(ap95Readme)}`);
+    const ap95Shot = await cdp.screenshot("project-readme-page.png", "AP-95");
+    record("AP-95 独立 README 页面与 Markdown 渲染", `项目导航「${ap95Nav.tabs.join(' / ')}」，点击 README 进入 /p/AP/readme 独立页面（无弹出框），Markdown 标题/加粗/行内代码/列表/引用/代码块/链接均正确渲染，截图 ${ap95Shot}`);
 
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
