@@ -1255,6 +1255,8 @@ textarea {
   align-items: center;
   gap: 7px;
   min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
 }
 
 .board-column-title strong {
@@ -1263,14 +1265,28 @@ textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.board-column-title .count-pill {
+  flex: 0 0 auto;
 }
 
 /* JIRA-41: 分页信息跟在列名后，缩小字体，避免挤占卡片区。 */
+/* JIRA-61: 分页信息优先收缩省略，WIP 上限（如「/ 5」）保持单行不被挤到第二排。 */
 .board-range-info {
   font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.board-column-title .wip {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .wip.over {

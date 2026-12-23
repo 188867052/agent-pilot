@@ -390,7 +390,11 @@ async function main() {
       `项目名称/品牌文字未全部改为 Agent Pilot：${JSON.stringify(branding)}`
     );
     // 4b2) JIRA-56: 鼠标悬停品牌区自动展开站点下拉，无需点击
-    await cdp.eval("document.querySelector('.site-switcher').dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))");
+    const switcherRect = await cdp.eval(`(() => {
+      const r = document.querySelector('.site-switcher').getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: switcherRect.x, y: switcherRect.y });
     await cdp.waitFor("!!document.querySelector('.site-switcher-menu')", "站点下拉菜单（悬停展开）");
     const siteMenu = await cdp.eval(`(() => ({
       label: document.querySelector('.site-switcher-item.current .site-switcher-label')?.textContent?.trim() ?? '',
@@ -399,13 +403,13 @@ async function main() {
     }))()`);
     assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld, `站点下拉仍含旧名称：${JSON.stringify(siteMenu)}`);
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
-    await cdp.eval("document.querySelector('.site-switcher').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
     await cdp.waitFor("!document.querySelector('.site-switcher-menu')", "站点下拉菜单（移出收起）");
     record("JIRA-53 / JIRA-56 品牌与悬停展开", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 仍为 JIRA），悬停自动展开、移出收起，截图 ${brandShot}`);
 
     // 4b3) JIRA-57: 仪表盘显示进行中的迭代
     await cdp.navigate(`${BASE}/p/JIRA/dashboard`);
-    await cdp.waitFor("document.querySelectorAll('.stat-card').length > 0", "仪表盘统计卡片");
+    await cdp.waitFor("document.querySelectorAll('.kpi-card').length > 0 || document.querySelectorAll('.panel').length > 0", "仪表盘统计卡片");
     const sprintState = await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
       const dashboard = await (await fetch('/api/projects/JIRA/dashboard', { headers: { Authorization: 'Bearer ' + token } })).json();
@@ -423,7 +427,26 @@ async function main() {
     const dashShot = await cdp.screenshot("dashboard-active-sprint.png", "JIRA-57");
     record("JIRA-57 / JIRA-58 仪表盘进行中迭代与 Closed 列名", `仪表盘显示「${sprintState.activeSprint.name}」，状态分布列名含 Closed 不含 Close，截图 ${dashShot}`);
 
+    // 4b4) JIRA-61: 看板列头 WIP 上限「/ 5」不换行到第二排
+    await cdp.navigate(`${BASE}/p/JIRA/board`);
+    await cdp.waitFor("document.querySelectorAll('.board-column-header').length > 0", "看板列头");
+    const wipLayout = await cdp.eval(`(() => {
+      const wips = [...document.querySelectorAll('.board-column-header .wip')];
+      return wips.map(w => ({
+        text: w.textContent.trim(),
+        whiteSpace: getComputedStyle(w).whiteSpace,
+        flexShrink: getComputedStyle(w).flexShrink,
+        height: w.getBoundingClientRect().height,
+        lineCount: w.getClientRects().length
+      }));
+    })()`);
+    assert(wipLayout.length > 0 && wipLayout.every(w => w.whiteSpace === "nowrap" && w.height <= 22),
+      `看板列头 WIP 上限换行：${JSON.stringify(wipLayout)}`);
+    const wipShot = await cdp.screenshot("board-column-header-wip.png", "JIRA-61");
+    record("JIRA-61 看板列头 WIP 单行", `列头 WIP 上限 ${wipLayout.map(w => w.text).join("、")} 均为单行不换行（white-space=nowrap，高度 ≤ 22px），截图 ${wipShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
+    await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建项目').click()");
     await cdp.waitFor("!!document.querySelector('.create-project')", "新建项目表单");
