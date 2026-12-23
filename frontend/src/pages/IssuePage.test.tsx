@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -494,18 +494,26 @@ describe("IssuePage 评论操作区", () => {
     expect(screen.queryByRole("button", { name: "完成编辑" })).toBeNull();
   });
 
-  it("AP-65: 标题上方「复制问题」创建 Draft 状态的新 issue 并跳转", async () => {
+  it("AP-65 返工：复制问题弹出确认框，仅复制标题/描述、可选项目、状态默认 Draft", async () => {
     const columns = [
       { id: 4, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null }
     ];
+    const apColumns = [
+      { id: 14, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
+      { id: 15, name: "To Do", category: "Todo", sortOrder: 1, wipLimit: null }
+    ];
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "POST" && url.includes("/projects/WORKSPACE/issues")) {
+      if (options?.method === "POST" && (url.includes("/projects/WORKSPACE/issues") || url.includes("/projects/AP/issues"))) {
         const body = JSON.parse(String(options.body));
-        return { ok: true, status: 201, json: async () => ({ id: 99, key: "WORKSPACE-39", ...body }) };
+        return { ok: true, status: 201, json: async () => ({ id: 99, key: "AP-99", ...body }) };
       }
       if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
-      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+      if (url.includes("/projects/WORKSPACE/sprints") || url.includes("/projects/AP/sprints")) return { ok: true, status: 200, json: async () => [] };
+      if (url.endsWith("/api/projects")) return { ok: true, status: 200, json: async () => [{ key: "WORKSPACE", name: "Workspace" }, { key: "AP", name: "Agent Pilot" }] };
+      if (url.includes("/projects/AP")) {
+        return { ok: true, status: 200, json: async () => ({ key: "AP", name: "Agent Pilot", myRole: "Admin", members: [], columns: apColumns }) };
+      }
       if (url.includes("/projects/WORKSPACE")) {
         return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
       }
@@ -516,13 +524,29 @@ describe("IssuePage 评论操作区", () => {
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
     fireEvent.click(screen.getByRole("button", { name: /复制问题/ }));
+    const dialog = await screen.findByRole("dialog", { name: "复制问题" });
+    expect(within(dialog).getByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: "选择复制目标项目" })).toBeInTheDocument();
+    // 未点确认前不得创建
+    expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u).endsWith("/issues") && init?.method === "POST")).toBe(false);
+
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "选择复制目标项目" }), { target: { value: "AP" } });
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "创建问题" })).not.toBeDisabled());
+    fireEvent.click(within(dialog).getByRole("button", { name: "创建问题" }));
     await waitFor(() => {
-      const post = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/projects/WORKSPACE/issues") && init?.method === "POST");
+      const post = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/projects/AP/issues") && init?.method === "POST");
       expect(post).toBeTruthy();
       const body = JSON.parse(String(post![1].body));
-      expect(body.columnId).toBe(4);
+      expect(body.columnId).toBe(14);
       expect(body.title).toBe("每日备份脚本失败告警");
-      expect(body.description).toBe("备份失败时发邮件并写入告警表。");
+      expect(body.description).toContain("备份失败时发邮件并写入告警表。");
+      // 其余字段使用创建默认值，不复制原 issue 的类型/优先级/负责人/故事点/迭代/自动执行
+      expect(body.type).toBe("Task");
+      expect(body.priority).toBe("Medium");
+      expect(body.assigneeId).toBeNull();
+      expect(body.storyPoints).toBeNull();
+      expect(body.sprintId).toBeNull();
+      expect(body.autoExecute).toBe(true);
     });
   });
 });
