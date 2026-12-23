@@ -21,6 +21,7 @@ import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
 import { ApKeyBadge } from "../components/robot-icon";
 import ColumnCustomizer from "../components/column-customizer";
+import ExcelIcon from "../components/excel-icon";
 import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
 import { formatMonthDay } from "../lib/format";
 import UserBadge from "../components/user-badge";
@@ -288,11 +289,12 @@ export default function AllIssuesPage() {
             <button
               type="button"
               className="button"
+              aria-label="导出 Excel"
               disabled={filteredIssues.length === 0}
               title="导出当前筛选结果为 Excel 文件"
               onClick={() => void downloadIssuesExcel(sortedIssues, "ALL")}
             >
-              导出 Excel
+              <ExcelIcon /> 导出
             </button>
             <Link className="button ghost small" to="/">返回项目列表</Link>
           </div>

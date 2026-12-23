@@ -20,6 +20,7 @@ import {
 } from "../lib/sort-issues";
 import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
+import ExcelIcon from "../components/excel-icon";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, StatusChip, TypeBadge } from "../components/badges";
 import MultiSelect from "../components/multi-select";
@@ -209,11 +210,12 @@ export default function ListPage() {
           <button
             type="button"
             className="button"
+            aria-label="导出 Excel"
             disabled={isLoading || !issues || issues.length === 0}
             title="导出当前筛选结果为 Excel 文件"
             onClick={() => issues && void downloadIssuesExcel(issues, projectKey)}
           >
-            导出 Excel
+            <ExcelIcon /> 导出
           </button>
           {canWrite ? (
             <button type="button" className="button primary" onClick={() => setCreating(true)}>

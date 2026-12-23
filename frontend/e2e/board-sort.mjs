@@ -1085,6 +1085,20 @@ async function main() {
     await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 0", "AP-106 点击外部收起筛选下拉");
     record("AP-106 弹出框移出与点击外部收起", `全局列表筛选下拉在鼠标移出或点击其他区域后均自动收起，同步覆盖其他 filter 下拉，截图 ${ap106Shot}`);
 
+    // 4b15b3) AP-109: 导出按钮显示「导出」+ Excel 图标
+    const ap109 = await cdp.eval(`(() => {
+      const btn = [...document.querySelectorAll('.heading-actions button')].find(b => b.getAttribute('aria-label') === '导出 Excel');
+      return btn ? {
+        text: btn.textContent.trim(),
+        hasIcon: !!btn.querySelector('svg.excel-icon'),
+        title: btn.getAttribute('title')
+      } : null;
+    })()`);
+    assert(ap109 && ap109.text === "导出" && ap109.hasIcon && ap109.title?.includes("Excel"),
+      `AP-109 导出按钮未显示「导出 + Excel 图标」：${JSON.stringify(ap109)}`);
+    const ap109Shot = await cdp.screenshot("export-excel-button.png", "AP-109");
+    record("AP-109 导出显示导出与 Excel 图标", `全局列表导出按钮文案为「${ap109.text}」并附带绿色 Excel SVG 图标（aria-label 仍为「导出 Excel」），截图 ${ap109Shot}`);
+
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "AP 看板卡片");
