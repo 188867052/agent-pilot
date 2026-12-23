@@ -9,6 +9,7 @@
 **任何代码改动都不能直接提交到 `main`。必须走完整 PR 流程：建分支 → 提交 → push 分支 → 创建 PR → merge 到 main。**
 
 - **分支名必须使用对应的 Jira issue id**，格式为 `JIRA-<编号>`（例如 `JIRA-14`、`JIRA-16`），不要用 `feature/xxx` 之类的描述性名称。同一个 issue 需要多个分支时，可在 id 后加简短后缀（如 `JIRA-16-doc`）。
+- **一个 issue 只能对应一个单独的 PR，禁止把多个 issue 的改动合并进同一个 PR**（方便 track）；分支名、PR 标题与 squash merge commit title 均对应同一个 Jira 编号。
 
 - **commit title 必须带 Jira 编号**，统一格式：`<type>: JIRA-<编号> <简短描述>`（例如 `fix: JIRA-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应的 `JIRA` 看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在 `JIRA` 看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
 
