@@ -29,7 +29,7 @@ interface RichTextEditorProps {
   placeholder?: string;
   /** 无障碍名称，描述与评论编辑器分别标注。 */
   ariaLabel?: string;
-  /** AP-70: 编辑器底部右侧操作区（如「完成编辑」）。 */
+  /** AP-70 / AP-91: 编辑器底部右侧操作区（如「保存」）。 */
   actions?: ReactNode;
   /** AP-72: 只读视图（如非管理员查看项目描述）。 */
   readOnly?: boolean;

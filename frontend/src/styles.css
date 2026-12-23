@@ -3130,7 +3130,7 @@ a.assignee-name:hover {
   cursor: default;
 }
 
-/* AP-70: 富文本底部操作区，提示在左、完成编辑按钮固定在右下角。 */
+/* AP-70 / AP-91: 富文本底部操作区，提示在左、保存按钮固定在右下角。 */
 .rich-footer {
   display: flex;
   align-items: center;
