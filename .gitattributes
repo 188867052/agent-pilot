@@ -2,3 +2,6 @@
 # 若被 core.autocrlf 转成 CRLF，服务器 bash 执行会在 `set -Eeuo pipefail` 处报
 # `pipefail\r: invalid option name`，导致部署在远端安装阶段失败。
 *.sh text eol=lf
+# SQL 迁移脚本按字节做 SHA-256 校验和锁定；Windows checkout 不能转成 CRLF，
+# 否则与线上已执行脚本的校验和不一致导致启动失败。
+*.sql text eol=lf
