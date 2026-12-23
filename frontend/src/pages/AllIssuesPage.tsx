@@ -5,6 +5,7 @@ import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { useProjects } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { DEFAULT_SORT_DIRECTION, sortIssues, type SortField } from "../lib/sort-issues";
 import { pageNumbers, paginate } from "../lib/pagination";
 import { projectAccentStyle } from "../lib/project-color";
 import { issueDetailPath } from "../hooks/use-open-issue";
@@ -15,6 +16,7 @@ import { Avatar } from "../components/avatar";
 import type { IssueSummary } from "../lib/types";
 
 const PAGE_SIZE = 20;
+type GlobalIssue = IssueSummary & { projectKey: string };
 
 /** AP-69: 汇总所有项目的 issue 列表，参考项目列表页筛选与分页样式。 */
 export default function AllIssuesPage() {
@@ -25,6 +27,19 @@ export default function AllIssuesPage() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  // AP-77: 默认按最近更新倒序；点击表头切换列排序与升降序。
+  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+
+  const toggleSort = (field: SortField) => {
+    if (sortField !== field) {
+      setSortField(field);
+      setSortDirection(DEFAULT_SORT_DIRECTION[field]);
+    } else {
+      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"));
+    }
+    setPage(1);
+  };
 
   const projectKeys = useMemo(() => (projects ?? []).map((item) => item.key), [projects]);
   const results = useQueries({
@@ -38,7 +53,7 @@ export default function AllIssuesPage() {
   const failed = results.find((item) => item.isError);
 
   const allIssues = useMemo(() => {
-    const rows: Array<IssueSummary & { projectKey: string }> = [];
+    const rows: GlobalIssue[] = [];
     results.forEach((result, index) => {
       if (!result.data) return;
       for (const issue of result.data) {
@@ -54,7 +69,11 @@ export default function AllIssuesPage() {
     return rows.sort((a, b) => String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc)));
   }, [results, projectKeys, projectFilter, typeFilter, priorityFilter, search]);
 
-  const paged = paginate(allIssues, page, PAGE_SIZE);
+  const sortedIssues = useMemo(
+    () => (sortField ? sortIssues(allIssues, sortField, sortDirection) : allIssues),
+    [allIssues, sortField, sortDirection]
+  );
+  const paged = paginate(sortedIssues, page, PAGE_SIZE);
 
   return (
     <div className="app-shell">
@@ -123,13 +142,13 @@ export default function AllIssuesPage() {
           <table className="all-issues-table">
             <thead>
               <tr>
-                <th>项目</th>
-                <th>编号</th>
-                <th>标题</th>
-                <th>类型</th>
-                <th>优先级</th>
-                <th>状态</th>
-                <th>负责人</th>
+                <th><button type="button" className={`th-sort${sortField === "project" ? " active" : ""}`} aria-label="按项目排序" onClick={() => toggleSort("project")}>项目<span className="sort-indicator">{sortField === "project" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortField === "key" ? " active" : ""}`} aria-label="按编号排序" onClick={() => toggleSort("key")}>编号<span className="sort-indicator">{sortField === "key" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortField === "title" ? " active" : ""}`} aria-label="按标题排序" onClick={() => toggleSort("title")}>标题<span className="sort-indicator">{sortField === "title" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortField === "type" ? " active" : ""}`} aria-label="按类型排序" onClick={() => toggleSort("type")}>类型<span className="sort-indicator">{sortField === "type" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortField === "priority" ? " active" : ""}`} aria-label="按优先级排序" onClick={() => toggleSort("priority")}>优先级<span className="sort-indicator">{sortField === "priority" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortField === "column" ? " active" : ""}`} aria-label="按状态排序" onClick={() => toggleSort("column")}>状态<span className="sort-indicator">{sortField === "column" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
+                <th><button type="button" className={`th-sort${sortField === "assignee" ? " active" : ""}`} aria-label="按负责人排序" onClick={() => toggleSort("assignee")}>负责人<span className="sort-indicator">{sortField === "assignee" ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}</span></button></th>
               </tr>
             </thead>
             <tbody>
