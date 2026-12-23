@@ -1042,12 +1042,31 @@ async function main() {
     assert(ap103Links.includes('/issues?status=To%20Do') && ap103Links.includes('/issues?status=In%20Progress') && ap103Links.includes('/issues?status=Done'),
       `状态统计链接缺失：${JSON.stringify(ap103Links)}`);
     await cdp.waitFor("location.pathname === '/'", "统计链接所在首页");
-    await cdp.eval("document.querySelector('.global-stats a[href*=\"To%20Do\"]').click()");
-    await cdp.waitFor("location.pathname === '/issues' && location.search.includes('status=To%20Do')", "TODO 统计跳转筛选列表");
-    await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "TODO 筛选结果加载完成");
-    const ap103Rows = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr')].map(tr => tr.querySelector('td:nth-child(6)')?.textContent?.trim() ?? ''))()`);
-    assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
-    record("AP-103 状态统计加链接", `TODO / In Progress / Done 统计链接为 ${ap103Links.join('、')}，点击 TODO 跳转全局列表筛选后 ${ap103Rows.length} 行均为 To Do`);
+    // 不依赖当前是否存在 To Do 问题，先创建临时 To Do 问题再校验筛选结果。
+    const ap103Issue = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const r = await fetch('/api/projects/AP/issues', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'AP-103 e2e TODO 筛选临时校验', columnId: 14 })
+      });
+      if (!r.ok) throw new Error('create ' + r.status);
+      return r.json();
+    })()`);
+    let ap103Rows = [];
+    try {
+      await cdp.eval("document.querySelector('.global-stats a[href*=\"To%20Do\"]').click()");
+      await cdp.waitFor("location.pathname === '/issues' && location.search.includes('status=To%20Do')", "TODO 统计跳转筛选列表");
+      await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "TODO 筛选结果加载完成");
+      ap103Rows = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr')].map(tr => tr.querySelector('td:nth-child(6)')?.textContent?.trim() ?? ''))()`);
+      assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
+    } finally {
+      await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        await fetch('/api/issues/${ap103Issue.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      })()`);
+    }
+    record("AP-103 状态统计加链接", `TODO / In Progress / Done 统计链接为 ${ap103Links.join('、')}，点击 TODO 跳转全局列表筛选后 ${ap103Rows.length} 行均为 To Do（临时校验问题 ${ap103Issue.key} 已清理）`);
 
     // 4b15b2) AP-108: 全局列表字段自定义、调整顺序并持久化
     const ap108Headers = () => cdp.eval("[...document.querySelectorAll('.all-issues-table thead th')].map(th => th.textContent.trim().replace('↕', ''))");
