@@ -1463,6 +1463,60 @@ textarea {
   margin-top: 0;
 }
 
+/* AP-104: 全局导航「APP」二级菜单 */
+.app-menu {
+  position: relative;
+}
+
+.app-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-menu-trigger svg {
+  transition: transform 0.15s ease;
+}
+
+.app-menu-trigger.open svg {
+  transform: rotate(180deg);
+}
+
+.app-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 148px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+/* 覆盖触发器与菜单之间的空隙，鼠标移向二级菜单时不会因短暂离开而收起 */
+.app-menu-dropdown::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+}
+
+.app-menu-item {
+  display: block;
+}
+
+.app-menu-item.active {
+  background: var(--surface-muted);
+  color: var(--primary);
+}
+
 .global-stats span,
 .global-stats a {
   display: inline-flex;

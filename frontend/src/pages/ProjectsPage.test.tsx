@@ -72,7 +72,7 @@ describe("ProjectsPage 项目卡片", () => {
     await screen.findByText("JIRA");
     const stats = container.querySelector(".global-tabs .global-stats")!;
     expect(stats).not.toBeNull();
-    expect(stats.previousElementSibling?.textContent?.trim()).toBe("设置");
+    expect(stats.previousElementSibling?.querySelector(".app-menu-trigger")?.textContent?.trim()).toBe("APP");
     expect(stats.textContent).toContain("1 TODO");
     expect(stats.textContent).toContain("1 In Progress");
     expect(stats.textContent).toContain("3 Done");
