@@ -19,6 +19,7 @@ import { projectAccentStyle } from "../lib/project-color";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import { ApKeyBadge } from "../components/robot-icon";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import MultiSelect from "../components/multi-select";
@@ -340,7 +341,7 @@ export default function AllIssuesPage() {
             <tbody>
               {paged.items.map((issue) => (
                 <tr key={`${issue.projectKey}-${issue.id}`} onClick={() => window.location.assign(issueDetailPath(issue.key))}>
-                  <td><span className="project-key accent" style={projectAccentStyle(issue.projectKey)}>{issue.projectKey}</span></td>
+                  <td><ApKeyBadge projectKey={issue.projectKey} accentStyle={projectAccentStyle(issue.projectKey)} /></td>
                   <td className="issue-key">{issue.key}</td>
                   <td><Link to={issueDetailPath(issue.key)} onClick={(event) => event.stopPropagation()}>{issue.title}</Link></td>
                   <td><TypeBadge type={issue.type} compact /></td>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { SSO_SITES } from "../lib/sites";
 import { projectAccentColor } from "../lib/project-color";
+import { ApProjectIcon } from "./robot-icon";
 
 /** AP-100: 鼠标移出站点菜单后的延迟收起时间（毫秒），留出移动到菜单的缓冲。 */
 export const SITE_SWITCHER_CLOSE_DELAY_MS = 450;
@@ -63,7 +64,7 @@ export function SiteSwitcher() {
       onMouseLeave={scheduleClose}
     >
       <Link to="/" className="brand" title="返回 Agent Pilot 项目列表" onClick={() => { cancelClose(); setOpen(false); }}>
-        <span className="brand-mark" style={{ background: projectAccentColor("AP") }}>AP</span>
+        <span className="brand-mark ap-robot-badge"><ApProjectIcon size={30} /></span>
         <span className="brand-text">Agent Pilot</span>
       </Link>
       <button
@@ -85,10 +86,12 @@ export function SiteSwitcher() {
             const content = (
               <>
                 <span
-                  className="site-switcher-icon"
-                  style={{ background: projectAccentColor(site.mark), color: "#fff", borderColor: "transparent" }}
+                  className={`site-switcher-icon${site.mark === "AP" ? " ap-robot-badge" : ""}`}
+                  style={site.mark === "AP"
+                    ? { background: "transparent", borderColor: "transparent" }
+                    : { background: projectAccentColor(site.mark), color: "#fff", borderColor: "transparent" }}
                 >
-                  {site.mark}
+                  {site.mark === "AP" ? <ApProjectIcon size={30} /> : site.mark}
                 </span>
                 <span className="site-switcher-meta">
                   <span className="site-switcher-label">{site.label}</span>

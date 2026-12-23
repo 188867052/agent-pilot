@@ -648,6 +648,30 @@ textarea {
   color: #fff;
 }
 
+/* AP-107: AP 项目徽标统一使用站点机器人图标 */
+.brand-mark.ap-robot-badge,
+.site-switcher-icon.ap-robot-badge {
+  background: transparent;
+  border-color: transparent;
+}
+
+.ap-robot-badge .ap-robot-icon {
+  display: block;
+  flex: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .project-name {
   color: var(--text-soft);
   font-weight: 600;

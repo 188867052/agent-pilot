@@ -461,6 +461,14 @@ async function main() {
     })()`);
     assert(ap98.href === '/favicon.svg' && ap98.robot, `网站图标未替换为机器人：${JSON.stringify(ap98)}`);
     record("AP-98 网站图标改为机器人", `favicon 为 ${ap98.href}，包含机器人天线、眼睛与嘴部路径`);
+    const ap107 = await cdp.eval(`(() => ({
+      brand: !!document.querySelector('.brand-mark .ap-robot-icon'),
+      siteItem: !!document.querySelector('.site-switcher-item.current .ap-robot-icon'),
+      keyBadges: document.querySelectorAll('.project-key.accent.ap-robot-badge .ap-robot-icon').length
+    }))()`);
+    assert(ap107.brand && ap107.siteItem && ap107.keyBadges > 0, `AP-107 AP 项目机器人图标缺失：${JSON.stringify(ap107)}`);
+    const ap107Shot = await cdp.screenshot("robot-icon.png", "AP-107");
+    record("AP-107 AP 项目图标统一改为机器人", `首页品牌徽标、站点下拉当前项与 AP 项目 Key 徽章（${ap107.keyBadges} 处）均渲染与站点一致的机器人 SVG，截图 ${ap107Shot}`);
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
     // AP-100: 移出后保留缓冲时间，避免鼠标尚未移动到菜单就消失。
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });

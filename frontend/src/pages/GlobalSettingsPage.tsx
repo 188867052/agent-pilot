@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "../lib/enums";
 import { projectAccentStyle } from "../lib/project-color";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import { ApKeyBadge } from "../components/robot-icon";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 
@@ -97,7 +98,7 @@ export default function GlobalSettingsPage() {
                   return (
                     <tr key={project.id}>
                       <td>
-                        <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>{" "}
+                        <ApKeyBadge projectKey={project.key} accentStyle={projectAccentStyle(project.key)} />{" "}
                         <span>{project.name}</span>
                       </td>
                       <td>{ROLE_LABEL[project.myRole]}</td>

@@ -13,6 +13,7 @@ import { renderRichText } from "../lib/rich-text";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
+import { ApKeyBadge } from "../components/robot-icon";
 import { StatIcon } from "../components/global-status-stats";
 
 export default function ProjectsPage() {
@@ -189,7 +190,7 @@ export default function ProjectsPage() {
               }}
             >
               <div className="project-card-top">
-                <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
+                <ApKeyBadge projectKey={project.key} accentStyle={projectAccentStyle(project.key)} />
                 <span className="project-member-count">
                   <StatIcon kind="members" />
                   <strong>{project.memberCount}</strong> 成员
