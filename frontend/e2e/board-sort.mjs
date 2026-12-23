@@ -214,13 +214,15 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
 async function openAppMenu(cdp) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const rect = await cdp.eval(`(() => {
+      window.scrollTo(0, 0);
       const el = document.querySelector('.app-menu-trigger');
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
     if (rect) {
-      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rect.x - 1, y: rect.y });
+      // 先移出菜单区域再移入，确保重新触发 React onMouseEnter。
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
       await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rect.x, y: rect.y });
       await sleep(200);
       if (await cdp.eval("!!document.querySelector('.app-menu-dropdown')")) return;
@@ -1013,7 +1015,7 @@ async function main() {
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
     await cdp.waitFor("!document.querySelector('.app-menu-dropdown')", "APP 菜单移出收起");
     await openAppMenu(cdp);
-    await cdp.eval("document.body.click()");
+    await cdp.eval("document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))");
     await cdp.waitFor("!document.querySelector('.app-menu-dropdown')", "APP 菜单点击外部收起");
     record("AP-104 设置改 APP 并悬停弹出二级菜单", `首页顶部「APP」悬停弹出二级菜单 ${ap104Menu.items.join(" / ")}，鼠标移出或点击外部自动收起，截图 ${ap104Shot}`);
 
