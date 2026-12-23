@@ -9,14 +9,23 @@ import type { AttachmentDto } from "../lib/types";
 import { authStorage } from "../api";
 import { stripAttachmentTokens, withAttachmentTokens } from "../lib/rich-text";
 
+export interface RichTextEditorApi {
+  insertAttachment: (attachment: AttachmentDto) => void;
+  /** 去掉仅用于预览的 blob: 图片，得到可直接保存的描述 HTML。 */
+  getCleanHtml: () => string;
+  hasPendingImages: () => boolean;
+  /** 问题创建后上传暂存的图片，并把描述里的 blob: 链接替换为真实附件地址。 */
+  flushPendingImages: (issueId: number) => Promise<string>;
+}
+
 interface RichTextEditorProps {
   value: string;
-  /** 新建问题时尚无 issueId，图片粘贴上传不可用，但文本富格式可用。 */
+  /** 新建问题时尚无 issueId：粘贴的图片先本地暂存，创建问题后自动上传为附件。 */
   issueId?: number | null;
   onChange: (html: string) => void;
   onAttachmentUploaded?: () => void;
-  /** 暴露给附件区，用于把已有图片插入描述。 */
-  onReady?: (api: { insertAttachment: (attachment: AttachmentDto) => void }) => void;
+  /** 暴露给附件区与新建问题弹窗。 */
+  onReady?: (api: RichTextEditorApi) => void;
   placeholder?: string;
   /** 无障碍名称，描述与评论编辑器分别标注。 */
   ariaLabel?: string;
@@ -91,6 +100,8 @@ export function RichTextEditor({
   const [error, setError] = useState("");
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // JIRA-50: 新建问题尚无 issueId 时，先把粘贴/选择的图片暂存为本地 blob 预览。
+  const pendingRef = useRef<Array<{ url: string; file: File }>>([]);
 
   const editor = useEditor({
     extensions: [
@@ -116,8 +127,28 @@ export function RichTextEditor({
     insertAttachmentImage(editor, attachment);
   };
 
+  const getCleanHtml = () =>
+    stripAttachmentTokens(editor?.getHTML() ?? "").replace(/<img\b[^>]*\bsrc="blob:[^"]*"[^>]*>/gi, "");
+
+  const hasPendingImages = () => pendingRef.current.length > 0;
+
+  const flushPendingImages = async (targetIssueId: number) => {
+    let html = stripAttachmentTokens(editor?.getHTML() ?? "");
+    const pending = pendingRef.current;
+    pendingRef.current = [];
+    for (const { url, file } of pending) {
+      const data = new FormData();
+      data.append("file", file);
+      const attachment = await apiUpload<AttachmentDto>(`/issues/${targetIssueId}/attachments`, data);
+      html = html.replaceAll(url, `/api/attachments/${attachment.id}/download`);
+      URL.revokeObjectURL(url);
+    }
+    if (editor && !editor.isDestroyed) editor.commands.setContent(withAttachmentTokens(html), { emitUpdate: false });
+    return html;
+  };
+
   useEffect(() => {
-    if (editor && onReady) onReady({ insertAttachment });
+    if (editor && onReady) onReady({ insertAttachment, getCleanHtml, hasPendingImages, flushPendingImages });
     // 只在编辑器实例变化时注册一次，避免回调变化导致重复注册。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
@@ -126,7 +157,10 @@ export function RichTextEditor({
     if (!file.type.startsWith("image/")) return;
     if (!editor) return;
     if (issueId == null) {
-      setError("请先创建问题，再粘贴图片上传为附件");
+      const url = URL.createObjectURL(file);
+      pendingRef.current.push({ url, file });
+      setError("");
+      editor.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: file.name } }).run();
       return;
     }
     setUploading(true);

@@ -2512,8 +2512,10 @@ a.assignee-name:hover {
   gap: 14px;
 }
 
+/* JIRA-49 返工：头像贴顶对齐，避免随评论高度居中。 */
 .comment {
   display: flex;
+  align-items: flex-start;
   gap: 10px;
 }
 

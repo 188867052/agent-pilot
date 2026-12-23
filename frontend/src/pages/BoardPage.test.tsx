@@ -148,4 +148,19 @@ describe("BoardPage 列内分页", () => {
     expect(screen.getByRole("button", { name: "下一页" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
   });
+
+  it("JIRA-52: 看板快捷搜索栏按编号过滤卡片并可清空恢复", async () => {
+    renderBoard();
+    await screen.findByText("看板问题 1");
+
+    fireEvent.change(screen.getByLabelText("看板快捷搜索"), { target: { value: "JIRA-42" } });
+    expect(await screen.findByText("看板问题 42")).toBeInTheDocument();
+    expect(screen.getAllByText(/^看板问题 \d+$/)).toHaveLength(1);
+    expect(document.querySelector(".count-pill")!.textContent).toBe("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "清空筛选" }));
+    expect(await screen.findByText("看板问题 1")).toBeInTheDocument();
+    expect(screen.getAllByText(/^看板问题 \d+$/)).toHaveLength(5);
+    expect(document.querySelector(".count-pill")!.textContent).toBe("45");
+  });
 });
