@@ -158,7 +158,7 @@ export default function ProjectsPage() {
                 </span>
                 <span className="stat-close">
                   <StatIcon kind="close" />
-                  <strong>{project.closeCount}</strong> Close
+                  <strong>{project.closeCount}</strong> Closed
                 </span>
                 <span className="stat-members">
                   <StatIcon kind="members" />
