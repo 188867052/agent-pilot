@@ -1026,7 +1026,13 @@ async function main() {
       await cdp.navigate(`${BASE}/p/issues/${ap96.key}`);
       await cdp.waitFor("!!document.querySelector('select[aria-label=\"负责人\"]') && !!document.querySelector('.field-label-row .link-button')", "分配给我快捷按钮");
       await cdp.eval("[...document.querySelectorAll('.field-label-row .link-button')].find(b => b.textContent.trim() === '分配给我').click()");
-      await cdp.waitFor("document.querySelector('select[aria-label=\"负责人\"]').value !== ''", "负责人已更新", 10000);
+      // 等待后端真正保存，而不是仅等待前端下拉框本地值变化。
+      await cdp.waitFor(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        const d = await (await fetch('/'+'api/issues/key/${ap96.key}', { headers: { Authorization: 'Bearer ' + token } })).json();
+        return !!d.assignee && d.assignee.email === 'agent@sso.com'
+          && String(d.assignee.id) === document.querySelector('select[aria-label="负责人"]')?.value;
+      })()`, "负责人已保存到后端", 10000);
       const ap96State = await cdp.eval(`(async () => {
         const token = localStorage.getItem('jl_token');
         const d = await (await fetch('/'+'api/issues/key/${ap96.key}', { headers: { Authorization: 'Bearer ' + token } })).json();
