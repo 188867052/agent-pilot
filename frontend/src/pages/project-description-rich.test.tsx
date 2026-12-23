@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,21 +51,23 @@ describe("AP-72 项目描述富文本", () => {
   it("设置页项目描述使用富文本编辑器并保存 HTML", async () => {
     renderSettings();
     expect(await screen.findByLabelText("项目描述编辑器")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "保存基本信息" })).toBeInTheDocument();
+    const basicPanel = (await screen.findByRole("heading", { name: "基本信息" })).closest("section")!;
+    expect(await within(basicPanel).findByRole("button", { name: "保存" })).toBeInTheDocument();
     expect(document.querySelector(".settings-page .rich-editor")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "保存基本信息" }));
+    fireEvent.click(within(basicPanel).getByRole("button", { name: "保存" }));
     await vi.waitFor(() => expect(calls).toContain("PUT /api/projects/AP"));
     expect(putBody?.description).toContain("<p>");
   });
 
   it("AP-75: 自动执行 checkbox 默认勾选，关闭后保存 autoMergeAndDeploy=false", async () => {
     renderSettings();
-    expect(await screen.findByRole("button", { name: "保存自动执行" })).toBeInTheDocument();
+    const autoPanel = (await screen.findByRole("heading", { name: "自动执行" })).closest("section")!;
+    expect(await within(autoPanel).findByRole("button", { name: "保存" })).toBeInTheDocument();
     const checkbox = screen.getByRole("checkbox", { name: "自动 merge 代码并部署" });
     expect((checkbox as HTMLInputElement).checked).toBe(true);
     fireEvent.click(checkbox);
     expect((checkbox as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "保存自动执行" }));
+    fireEvent.click(within(autoPanel).getByRole("button", { name: "保存" }));
     await vi.waitFor(() => expect(calls.filter((call) => call === "PUT /api/projects/AP").length).toBeGreaterThanOrEqual(1));
     expect(putBody?.autoMergeAndDeploy).toBe(false);
   });
