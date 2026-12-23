@@ -30,4 +30,26 @@ describe("GlobalStatusStats", () => {
     expect(screen.getByRole("link", { name: /1 In Progress/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
     expect(screen.getByRole("link", { name: /2 Done/ })).toHaveAttribute("href", "/issues?status=Done");
   });
+
+  it("AP-110: 统计数据每秒自动刷新一次", async () => {
+    vi.useFakeTimers();
+    try {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <GlobalStatusStats />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      await vi.advanceTimersByTimeAsync(50);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
