@@ -1166,6 +1166,21 @@ async function main() {
       `AP-112 变更历史分页不符合预期：${JSON.stringify(ap112History)}`);
     record("AP-112 评论与变更历史分页", `AP-63 评论分页显示「${ap112Comments.text}」，翻页后进入第 2 页；变更历史分页显示「${ap112History.text}」（${ap112History.rows} 条/页），截图 ${ap112Shot}`);
 
+    // 4b15b6) AP-113: 全局列表更新时间精确到分钟
+    await cdp.navigate(`${BASE}/issues?status=Done`);
+    await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "AP-113 全局列表 Done 筛选");
+    const ap113Times = await cdp.eval(`(() => {
+      const th = [...document.querySelectorAll('.all-issues-table thead th')].find(x => x.textContent.includes('更新时间'));
+      const idx = th ? [...th.parentElement.children].indexOf(th) + 1 : 0;
+      return [...document.querySelectorAll('.all-issues-table tbody tr')]
+        .map(tr => tr.querySelector('td:nth-child(' + idx + ')')?.textContent?.trim() ?? '')
+        .filter(Boolean);
+    })()`);
+    assert(ap113Times.length > 0 && ap113Times.every(t => /^\d{1,2} 月 \d{1,2} 日 \d{2}:\d{2}$/.test(t)),
+      `AP-113 更新时间未精确到分钟：${JSON.stringify(ap113Times)}`);
+    const ap113Shot = await cdp.screenshot("updated-at-minute.png", "AP-113");
+    record("AP-113 更新时间精确到分钟", `全局 issue 列表「更新时间」列展示 ${ap113Times.slice(0, 3).join(' / ')}，精确到分钟，截图 ${ap113Shot}`);
+
     // 4b15c) AP-97: 看板快捷搜索支持匹配评论与描述
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "AP 看板卡片");

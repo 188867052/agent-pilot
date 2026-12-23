@@ -23,7 +23,7 @@ import { ApKeyBadge } from "../components/robot-icon";
 import ColumnCustomizer from "../components/column-customizer";
 import ExcelIcon from "../components/excel-icon";
 import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
-import { formatMonthDay } from "../lib/format";
+import { formatMonthDayTime } from "../lib/format";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import MultiSelect from "../components/multi-select";
@@ -108,7 +108,8 @@ export default function AllIssuesPage() {
       case "points":
         return issue.storyPoints ?? "—";
       case "updated":
-        return formatMonthDay(issue.updatedAtUtc);
+        // AP-113：更新时间精确到分钟
+        return formatMonthDayTime(issue.updatedAtUtc);
       default:
         return null;
     }

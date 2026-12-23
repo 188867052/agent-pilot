@@ -29,6 +29,13 @@ export function formatMonthDay(value?: string | null): string {
   return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
 }
 
+/** AP-113：5 月 12 日 14:30（精确到分钟） */
+export function formatMonthDayTime(value?: string | null): string {
+  const date = parseServerDate(value);
+  if (!date) return "—";
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /** 2026-05-12 14:30 */
 export function formatDateTime(value?: string | null): string {
   const date = parseServerDate(value);
