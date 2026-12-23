@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+// AP-93: 项目页顶部移除「全部项目 issue」按钮与链接，统一从首页全局 Tab 进入全局视图。
 import { SiteSwitcher } from "./components/site-switcher";
 import { useAuth } from "./app-context";
 import { useProject } from "./hooks/use-project-data";
@@ -32,9 +33,6 @@ export default function ProjectLayout() {
             <span className="project-name">{project?.name ?? "加载中…"}</span>
           </span>
           {project ? <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span> : null}
-          <Link to="/issues" className="all-issues-link" title="查看所有项目的 issue 列表">
-            全部项目 issue
-          </Link>
         </div>
 
         <nav className="project-tabs">
