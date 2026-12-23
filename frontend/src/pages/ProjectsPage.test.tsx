@@ -67,6 +67,18 @@ describe("ProjectsPage 项目卡片", () => {
     expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
+  it("AP-94: 首页汇总所有项目的 TODO / In Progress / Done 数量与 icon", async () => {
+    const { container } = renderProjects();
+    await screen.findByText("JIRA");
+    const stats = container.querySelector(".global-stats")!;
+    expect(stats).not.toBeNull();
+    expect(stats.textContent).toContain("1 TODO");
+    expect(stats.textContent).toContain("1 In Progress");
+    expect(stats.textContent).toContain("3 Done");
+    expect(stats.querySelectorAll(".stat-icon")).toHaveLength(3);
+    expect(stats.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(3);
+  });
+
   it("AP-64: 首页项目卡片拖动后提交 /api/projects/reorder 持久化顺序", async () => {
     const calls: Array<{ url: string; body?: string }> = [];
     const makeProject = (id: number, key: string) => ({
