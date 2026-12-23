@@ -36,6 +36,6 @@ npm --prefix frontend run test:e2e
 
 ## 规则与约定
 
-每次代码改动都需遵循仓库根目录的 [instruction.md](instruction.md)：单 issue 单分支单 PR、squash merge、部署与线上校验通过后更新 Jira 状态并追加评论；评论作者统一为 `agent@sso.com`。
+每次代码改动都需遵循仓库根目录的 [instruction.md](https://github.com/188867052/agent-pilot/blob/main/instruction.md)：单 issue 单分支单 PR、squash merge、部署与线上校验通过后更新 Jira 状态并追加评论；评论作者统一为 `agent@sso.com`。
 
-> 线上地址：<http://122.51.32.81:8082>
+> 线上地址：[http://122.51.32.81:8082](http://122.51.32.81:8082)
