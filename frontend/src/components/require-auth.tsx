@@ -1,23 +1,31 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../app-context";
+import { redirectToSso } from "../lib/sso";
 
 /**
- * 受保护路由的登录守卫：未登录时跳转到登录页，并携带当前地址，
- * 登录成功后由 LoginPage 的 next 参数回跳。
+ * 受保护路由的登录守卫：未登录时直接跳转 SSO 登录（不再展示站内登录页），
+ * 登录成功后由 SSO 回调按 next 参数回跳原地址。
  */
 export default function RequireAuth() {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
+  const [redirecting, setRedirecting] = useState(false);
 
-  if (!isAuthenticated) {
+  useEffect(() => {
+    if (isAuthenticated) return;
     const next = `${location.pathname}${location.search}${location.hash}`;
-    // 记录被拦截的项目地址：即使 SSO 入口把 next 写成默认 "/"，登录后仍回到原项目。
     try {
       if (next.startsWith("/p/")) sessionStorage.setItem("jl:login-next", next);
     } catch {
       // sessionStorage 不可用时维持原有 next 行为。
     }
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+    setRedirecting(true);
+    void redirectToSso(next);
+  }, [isAuthenticated, location.pathname, location.search, location.hash]);
+
+  if (!isAuthenticated) {
+    return <div className="page-shell route-loading">{redirecting ? "正在跳转统一身份认证…" : "正在检查登录状态…"}</div>;
   }
 
   return <Outlet />;

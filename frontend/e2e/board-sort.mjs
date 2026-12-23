@@ -658,8 +658,32 @@ async function main() {
     const logoutShot = await cdp.screenshot("logout.png");
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
+    // 6) AP-71: 不再展示站内登录页，未登录受保护页与历史 /login 均直跳 SSO
+    const ssoOrigin = new URL(SSO).origin;
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor(
+      `(!localStorage.getItem('jl_token') && location.origin === '${ssoOrigin}' && location.pathname === '/login')`,
+      "未登录访问受保护页直接跳转 SSO 登录页",
+      15000
+    );
+    const guardedHref = await cdp.eval("location.href");
+    assert(guardedHref.includes(encodeURIComponent("/p/AP/board")), `SSO 跳转未携带原始 next：${guardedHref}`);
+    const guardedShot = await cdp.screenshot("unauthenticated-direct-sso.png", "AP-71");
+    record("AP-71 未登录直跳 SSO", `访问 /p/AP/board 直接跳转 ${guardedHref}，未出现站内登录页，截图 ${guardedShot}`);
+
+    await cdp.navigate(`${BASE}/login?next=${encodeURIComponent("/p/AP/board")}`);
+    await cdp.waitFor(
+      `(location.origin === '${ssoOrigin}' && location.pathname === '/login')`,
+      "历史 /login 链接直接跳转 SSO 登录页",
+      15000
+    );
+    const legacyLoginHref = await cdp.eval("location.href");
+    assert(legacyLoginHref.includes(encodeURIComponent("/p/AP/board")), `历史 /login 未携带 next：${legacyLoginHref}`);
+    const legacyLoginShot = await cdp.screenshot("legacy-login-direct-sso.png", "AP-71");
+    record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
+
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
