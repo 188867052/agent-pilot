@@ -878,6 +878,29 @@ async function main() {
     const ap77Shot = await cdp.screenshot("all-issues-column-sort.png", "AP-77");
     record("AP-77 全局列表列排序", `点击「按项目排序」切换升/降序，首条由 ${ap77Order[0]} 变为 ${ap77Reversed[0]}，截图 ${ap77Shot}`);
 
+    // 4b15) AP-89: 首页（未选择项目）顶部全局 Tab 与全局列表筛选/分页能力
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.global-tabs .tab').length >= 2", "首页全局 Tab");
+    const ap89Tabs = await cdp.eval(`(() => ({
+      tabs: [...document.querySelectorAll('.global-tabs .tab')].map(el => el.textContent.trim()),
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim()
+    }))()`);
+    assert(ap89Tabs.tabs.includes("项目") && ap89Tabs.tabs.includes("列表") && ap89Tabs.active === "项目",
+      `首页全局 Tab 不符合预期：${JSON.stringify(ap89Tabs)}`);
+    const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
+    await cdp.waitFor("location.pathname === '/issues' && !!document.querySelector('.global-tabs .tab.active')", "全局列表页");
+    const ap89List = await cdp.eval(`(() => ({
+      active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
+      multiSelects: document.querySelectorAll('.filter-bar .multi-select').length,
+      pageSize: !!document.querySelector('.pagination-size select'),
+      rows: document.querySelectorAll('.all-issues-table tbody tr').length
+    }))()`);
+    assert(ap89List.active === "列表" && ap89List.multiSelects >= 5 && ap89List.pageSize && ap89List.rows > 0,
+      `全局列表页缺少预期筛选/分页能力：${JSON.stringify(ap89List)}`);
+    const ap89ListShot = await cdp.screenshot("global-tabs-list.png", "AP-89");
+    record("AP-89 首页全局 Tab 与列表", `首页顶部显示「${ap89Tabs.tabs.join(" / ")}」，点击「列表」进入全局列表，含 ${ap89List.multiSelects} 个多选筛选、每页条数选择与 ${ap89List.rows} 条记录，截图 ${ap89HomeShot}、${ap89ListShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
@@ -944,7 +967,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
