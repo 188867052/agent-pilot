@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ProjectReadmeDialog from "./project-readme-dialog";
+import ProjectReadmePage from "./ProjectReadmePage";
 
-describe("ProjectReadmeDialog", () => {
+describe("ProjectReadmePage", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (String(url).includes("/api/projects/AP/readme")) {
@@ -12,7 +13,7 @@ describe("ProjectReadmeDialog", () => {
           status: 200,
           json: async () => ({
             repoUrl: "https://github.com/188867052/agent-pilot",
-            readmeUrl: "https://github.com/188867052/agent-pilot#readme",
+            readmeUrl: "https://github.com/188867052/agent-pilot/blob/main/README.md",
             markdown: "# Agent Pilot\n\n**Markdown** 格式正常显示。"
           })
         };
@@ -21,15 +22,20 @@ describe("ProjectReadmeDialog", () => {
     }));
   });
 
-  it("AP-95: 加载 README 并以 Markdown 格式渲染", async () => {
+  it("AP-95 返工: 独立页面加载 README 并以 Markdown 格式渲染（无弹出框）", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    const { container } = render(
       <QueryClientProvider client={queryClient}>
-        <ProjectReadmeDialog projectKey="AP" onClose={vi.fn()} />
+        <MemoryRouter initialEntries={["/p/AP/readme"]}>
+          <Routes>
+            <Route path="/p/:projectKey/readme" element={<ProjectReadmePage />} />
+          </Routes>
+        </MemoryRouter>
       </QueryClientProvider>
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
     expect(screen.getByText("Markdown").tagName).toBe("STRONG");
-    expect(screen.getByRole("link", { name: "在 GitHub 打开 README" })).toHaveAttribute("href", "https://github.com/188867052/agent-pilot#readme");
+    expect(screen.getByRole("link", { name: "在 GitHub 打开 README" })).toHaveAttribute("href", "https://github.com/188867052/agent-pilot/blob/main/README.md");
+    expect(container.querySelector(".modal-backdrop")).toBeNull();
   });
 });

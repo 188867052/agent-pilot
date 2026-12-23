@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, toQuery } from "../api";
+import { useDebouncedValue } from "./use-debounced-value";
 import type {
   Backlog,
   Board,
@@ -58,12 +59,13 @@ export function useIssues(projectKey: string, filters: IssueFilters) {
   });
 }
 
-/** AP-97: 后端全文搜索（标题 / 描述 / 评论），供看板快捷搜索栏按 ID 过滤卡片。 */
+/** AP-97 / AP-99: 后端全文搜索（标题 / 描述 / 评论），防抖并支持取消过期请求。 */
 export function useIssueSearch(projectKey: string, search: string) {
-  const term = search.trim();
+  const term = useDebouncedValue(search.trim(), 180);
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "issue-search", term],
-    queryFn: () => apiRequest<IssueSummary[]>(`/projects/${projectKey}/issues?search=${encodeURIComponent(term)}`),
+    queryFn: ({ signal }) =>
+      apiRequest<IssueSummary[]>(`/projects/${projectKey}/issues?search=${encodeURIComponent(term)}`, { signal }),
     enabled: Boolean(projectKey) && Boolean(term)
   });
 }

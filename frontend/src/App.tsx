@@ -11,6 +11,7 @@ import SsoLogoutPage from "./pages/SsoLogoutPage";
 const SsoCallbackPage = lazy(() => import("./pages/SsoCallbackPage"));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 const ProjectLayout = lazy(() => import("./app-layout"));
+const ProjectReadmePage = lazy(() => import("./pages/ProjectReadmePage"));
 const BoardPage = lazy(() => import("./pages/BoardPage"));
 const ListPage = lazy(() => import("./pages/ListPage"));
 const BacklogPage = lazy(() => import("./pages/BacklogPage"));
@@ -138,6 +139,7 @@ export default function App() {
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="members" element={<MembersPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="readme" element={<ProjectReadmePage />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
