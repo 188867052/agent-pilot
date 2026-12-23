@@ -698,6 +698,69 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* AP-69: 页面上方全局 issue 入口 */
+.all-issues-link {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.all-issues-link:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.all-issues-panel {
+  padding: 12px 16px;
+}
+
+.all-issues-count {
+  margin-bottom: 8px;
+}
+
+.all-issues-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.all-issues-table th,
+.all-issues-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.all-issues-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.all-issues-table tbody tr {
+  cursor: pointer;
+}
+
+.all-issues-table tbody tr:hover {
+  background: var(--surface-subtle, #f8fafc);
+}
+
+.all-issues-table a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.all-issues-table a:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
+}
+
 .role-chip {
   padding: 2px 8px;
   border-radius: 999px;

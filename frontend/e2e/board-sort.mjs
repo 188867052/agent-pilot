@@ -588,6 +588,19 @@ async function main() {
     })()`);
     record("AP-65 复制问题默认 Draft", `点击「＋ 复制问题」生成 ${clone.key}（${clone.column}），校验后清理测试副本，截图 ${cloneShot}`);
 
+    // 4b9) AP-69: 页面上方入口查看所有项目 issue 列表
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!!document.querySelector('.all-issues-link')", "全部项目 issue 入口");
+    await cdp.eval("document.querySelector('.all-issues-link').click()");
+    await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局 issue 列表");
+    const globalIssues = await cdp.eval(`(() => ({
+      rows: document.querySelectorAll('.all-issues-table tbody tr').length,
+      projects: new Set([...document.querySelectorAll('.all-issues-table tbody .project-key')].map(el => el.textContent.trim())).size
+    }))()`);
+    assert(globalIssues.projects >= 2, `全局 issue 列表未包含多个项目：${JSON.stringify(globalIssues)}`);
+    const allIssuesShot = await cdp.screenshot("all-issues.png", "AP-69");
+    record("AP-69 所有项目 issue 列表", `页面上方「全部项目 issue」入口打开全局列表，显示 ${globalIssues.rows} 条 / ${globalIssues.projects} 个项目，截图 ${allIssuesShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");

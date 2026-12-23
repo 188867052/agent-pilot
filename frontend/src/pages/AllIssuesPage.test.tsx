@@ -1,0 +1,70 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AllIssuesPage from "./AllIssuesPage";
+import { AuthContext } from "../app-context";
+
+const issue = (key: string, title: string) => ({
+  id: Number(key.split("-")[1]),
+  key,
+  title,
+  type: "Task",
+  priority: "Medium",
+  columnId: 1,
+  columnName: "To Do",
+  columnCategory: "Todo",
+  sprintId: null,
+  assignee: null,
+  storyPoints: null,
+  commentCount: 0,
+  attachmentCount: 0,
+  updatedAtUtc: "2026-12-23T00:00:00Z",
+  dueDate: null,
+  rank: 0,
+  autoExecute: true
+});
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider
+        value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
+      >
+        <MemoryRouter initialEntries={["/issues"]}>
+          <AllIssuesPage />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
+describe("AllIssuesPage", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/api/projects")) {
+        return { ok: true, status: 200, json: async () => [{ key: "AP", name: "Agent Pilot" }, { key: "QUANT", name: "QuantFold" }] };
+      }
+      if (url.includes("/projects/AP/issues")) {
+        return { ok: true, status: 200, json: async () => [issue("AP-1", "Agent Pilot 问题")] };
+      }
+      if (url.includes("/projects/QUANT/issues")) {
+        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题")] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("汇总展示多个项目的 issue 并支持按项目筛选", async () => {
+    renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(screen.getByText("量化问题")).toBeInTheDocument();
+    expect(screen.getByText("共 2 条")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("按项目筛选"), { target: { value: "QUANT" } });
+    await waitFor(() => expect(screen.getByText("共 1 条")).toBeInTheDocument());
+    expect(screen.queryByText("Agent Pilot 问题")).toBeNull();
+    expect(screen.getByText("量化问题")).toBeInTheDocument();
+  });
+});

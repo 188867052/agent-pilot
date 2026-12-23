@@ -19,6 +19,7 @@ const IssuePage = lazy(() => import("./pages/IssuePage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const MembersPage = lazy(() => import("./pages/MembersPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const AllIssuesPage = lazy(() => import("./pages/AllIssuesPage"));
 
 function NotFoundPage() {
   return (
@@ -113,6 +114,7 @@ export default function App() {
           <Route path="/sso/logout" element={<SsoLogoutPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<ProjectsPage />} />
+            <Route path="/issues" element={<AllIssuesPage />} />
             {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
             <Route path="/p/issues/:issueKey" element={<IssuePage />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>
