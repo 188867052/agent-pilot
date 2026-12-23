@@ -1142,7 +1142,7 @@ async function main() {
 
     // 4b15b5) AP-112: 评论与变更历史均带分页
     await cdp.navigate(`${BASE}/p/issues/AP-63`);
-    await cdp.waitFor("!!document.querySelector('.activity-pagination') && document.querySelectorAll('.comment-item').length > 0", "AP-112 评论分页");
+    await cdp.waitFor("!!document.querySelector('.activity-pagination') && document.querySelectorAll('.comment-list .comment').length > 0", "AP-112 评论分页");
     const ap112Comments = await cdp.eval(`(() => {
       const p = document.querySelector('.activity-pagination');
       return {
