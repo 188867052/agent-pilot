@@ -1,0 +1,271 @@
+/**
+ * JIRA-45 自动 UI 端到端测试（浏览器自动化：Chrome + CDP，无需额外 npm 依赖）。
+ *
+ * 运行：npm run test:e2e
+ * 可通过环境变量覆盖：E2E_BASE / E2E_SSO / E2E_EMAIL / E2E_PASSWORD / E2E_EVIDENCE_DIR / E2E_CHROME
+ *
+ * 覆盖路径：SSO 登录 → SSO 看板（按最新修改时间倒序）→ JIRA 看板回归 → issue 详情 → 退出登录。
+ * 关键步骤截图保存在 artifacts/ui-evidence/JIRA-45/（不提交 git）。
+ */
+import { spawn } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const REPO_ROOT = resolve(HERE, "../..");
+const BASE = (process.env.E2E_BASE ?? "http://122.51.32.81:8082").replace(/\/$/, "");
+const SSO = (process.env.E2E_SSO ?? "http://122.51.32.81:8083").replace(/\/$/, "");
+const EMAIL = process.env.E2E_EMAIL ?? "agent@sso.com";
+const PASSWORD = process.env.E2E_PASSWORD ?? "123";
+const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? join(REPO_ROOT, "artifacts/ui-evidence/JIRA-45");
+const PAGE_SIZE = 5;
+
+const CHROME_CANDIDATES = [
+  process.env.E2E_CHROME,
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium"
+].filter(Boolean);
+const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const record = (name, detail) => {
+  results.push({ name, detail, status: "PASS" });
+  console.log(`[PASS] ${name}: ${detail}`);
+};
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function jsonGet(url) {
+  const res = await fetch(url);
+  assert(res.ok, `${url} 返回 ${res.status}`);
+  return res.json();
+}
+
+async function waitForCdp(port) {
+  for (let i = 0; i < 40; i++) {
+    try {
+      await jsonGet(`http://127.0.0.1:${port}/json/version`);
+      return;
+    } catch {
+      await sleep(250);
+    }
+  }
+  throw new Error("Chrome CDP 端口未就绪");
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        this.pending.get(msg.id)(msg);
+        this.pending.delete(msg.id);
+      }
+    });
+  }
+  static async connect(port) {
+    const targets = await jsonGet(`http://127.0.0.1:${port}/json`);
+    const page = targets.find((t) => t.type === "page");
+    assert(page, "未找到 Chrome page target");
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolveReady, rejectReady) => {
+      ws.addEventListener("open", resolveReady, { once: true });
+      ws.addEventListener("error", rejectReady, { once: true });
+    });
+    const cdp = new Cdp(ws);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    return cdp;
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolveSend) => {
+      this.pending.set(id, resolveSend);
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expression) {
+    const res = await this.send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true
+    });
+    if (res.result?.exceptionDetails) {
+      throw new Error(`页面脚本异常：${JSON.stringify(res.result.exceptionDetails)}`);
+    }
+    return res.result?.result?.value;
+  }
+  async waitFor(expression, label, timeoutMs = 15000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      try {
+        if (await this.eval(expression)) return;
+      } catch {
+        // 页面正在切换，继续等待
+      }
+      await sleep(250);
+    }
+    throw new Error(`等待超时：${label}`);
+  }
+  async navigate(url) {
+    await this.send("Page.navigate", { url });
+    await sleep(600);
+  }
+  async screenshot(name) {
+    const shot = await this.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    const path = join(EVIDENCE_DIR, name);
+    writeFileSync(path, Buffer.from(shot.result.data, "base64"));
+    return path;
+  }
+  close() {
+    this.ws.close();
+  }
+}
+
+function expectedOrder(board, projectKey) {
+  const project = board.columns.length ? board : null;
+  assert(project, `看板数据为空：${projectKey}`);
+  const expected = {};
+  for (const { column, issues } of board.columns) {
+    const sorted = [...issues].sort((a, b) => {
+      const byDate = String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc));
+      return byDate !== 0 ? byDate : a.rank - b.rank;
+    });
+    expected[column.name] = sorted.slice(0, PAGE_SIZE).map((item) => item.key);
+  }
+  return expected;
+}
+
+async function verifyBoardOrder(cdp, projectKey, screenshotName) {
+  await cdp.navigate(`${BASE}/p/${projectKey}/board`);
+  await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", `${projectKey} 看板卡片渲染`);
+  await cdp.waitFor("!!localStorage.getItem('jl_token')", "登录态存在");
+
+  const board = await cdp.eval(`(async () => {
+    const token = localStorage.getItem('jl_token');
+    const r = await fetch('/api/projects/${projectKey}/board', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw new Error('board api ' + r.status);
+    return r.json();
+  })()`);
+
+  const dom = await cdp.eval(`(() => ({
+    columns: [...document.querySelectorAll('.board-column')].map(col => ({
+      name: col.querySelector('.board-column-title strong')?.textContent?.trim() ?? '',
+      keys: [...col.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim()),
+      metas: [...col.querySelectorAll('.issue-card-meta')].map(el => el.textContent.trim()),
+      pageInfo: col.querySelector('.board-range-info')?.textContent?.trim() ?? '',
+      hasPagination: !!col.querySelector('.board-pagination')
+    }))
+  }))()`);
+
+  const expected = expectedOrder(board, projectKey);
+  assert(dom.columns.length === board.columns.length, `${projectKey} 列数不一致`);
+  let checkedCards = 0;
+  for (const col of dom.columns) {
+    const want = expected[col.name] ?? [];
+    assert(
+      JSON.stringify(col.keys) === JSON.stringify(want),
+      `${projectKey} [${col.name}] 卡片顺序错误：实际 ${JSON.stringify(col.keys)}，期望 ${JSON.stringify(want)}`
+    );
+    assert(col.metas.length === col.keys.length && col.metas.every((m) => m.startsWith("更新于")),
+      `${projectKey} [${col.name}] 卡片缺少“更新于”时间`);
+    assert(col.hasPagination, `${projectKey} [${col.name}] 缺少分页条`);
+    checkedCards += col.keys.length;
+  }
+
+  const shot = await cdp.screenshot(screenshotName);
+  record(`${projectKey} 看板按最新修改时间倒序`, `核对 ${dom.columns.length} 列 / ${checkedCards} 张卡片顺序与后端 UpdatedAtUtc 倒序一致，截图 ${shot}`);
+}
+
+async function main() {
+  mkdirSync(EVIDENCE_DIR, { recursive: true });
+  const port = 9400 + Math.floor(Math.random() * 400);
+  const profileDir = join(tmpdir(), `jira-e2e-${Date.now()}-${port}`);
+  const chrome = spawn(chromePath, [
+    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+    "--window-size=1440,900", `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profileDir}`, "about:blank"
+  ], { stdio: "ignore" });
+
+  let cdp;
+  try {
+    await waitForCdp(port);
+    cdp = await Cdp.connect(port);
+
+    // 1) SSO 登录并换取 Jira 会话
+    const login = await fetch(`${SSO}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: EMAIL, password: PASSWORD, clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-jira-45", next: "/"
+      })
+    }).then((r) => r.json());
+    assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
+    const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
+    assert(ticket, "SSO 登录未返回 ticket");
+    await cdp.navigate(`${BASE}/api/auth/sso/callback?ticket=${encodeURIComponent(ticket)}&state=e2e-jira-45&next=/`);
+    await cdp.waitFor("!!localStorage.getItem('jl_token')", "SSO 回调建立 Jira 登录态");
+    record("SSO 登录", `账号 ${EMAIL} 通过 ticket 回调建立登录态`);
+
+    // 2) SSO 看板排序（需求主路径）
+    await verifyBoardOrder(cdp, "SSO", "sso-board.png");
+
+    // 3) JIRA 看板回归（共用看板组件）
+    await verifyBoardOrder(cdp, "JIRA", "jira-board.png");
+
+    // 4) issue 详情页回归
+    await cdp.navigate(`${BASE}/p/JIRA/board`);
+    await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "JIRA 看板卡片");
+    await cdp.eval("document.querySelector('.issue-card').click()");
+    await cdp.waitFor("location.pathname.startsWith('/p/issues/JIRA-')", "跳转 issue 详情页");
+    await cdp.waitFor("document.querySelector('.comment-body, .detail-description, h1') !== null", "详情页内容渲染");
+    const detailPath = await cdp.eval("location.pathname");
+    const detailShot = await cdp.screenshot("issue-detail.png");
+    record("issue 详情回归", `点击卡片进入 ${detailPath}，详情页正常渲染，截图 ${detailShot}`);
+
+    // 5) 退出登录回归
+    await cdp.eval(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '退出');
+      if (!btn) throw new Error('未找到退出按钮');
+      btn.click();
+    })()`);
+    await cdp.waitFor("location.href.includes('/logout') || location.pathname.includes('/sso/logout')", "SSO 退出跳转", 15000);
+    const logoutShot = await cdp.screenshot("logout.png");
+    record("退出登录回归", `点击“退出”后跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
+
+    const report = [
+      `JIRA-45 自动 UI 测试报告`,
+      `时间：${new Date().toISOString()}`,
+      `测试地址：${BASE}（SSO：${SSO}）`,
+      `测试账号：${EMAIL}`,
+      `执行命令：npm --prefix D:/repos/jira/frontend run test:e2e`,
+      `结果：${results.length}/${results.length} PASS`,
+      "",
+      ...results.map((r) => `[${r.status}] ${r.name}: ${r.detail}`)
+    ].join("\n");
+    writeFileSync(join(EVIDENCE_DIR, "report.txt"), report, "utf-8");
+    console.log(`\nALL PASS (${results.length} steps). Evidence: ${EVIDENCE_DIR}`);
+  } finally {
+    cdp?.close();
+    chrome.kill("SIGKILL");
+    await sleep(300);
+    rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((error) => {
+  console.error("[FAIL]", error.message);
+  process.exitCode = 1;
+});
