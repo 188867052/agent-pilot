@@ -1062,7 +1062,7 @@ async function main() {
     record("AP-103 状态统计加链接", `TODO / In Progress / Done 统计链接为 ${ap103Links.join('、')}，点击 TODO 跳转全局列表筛选后 ${ap103Rows.length} 行均为 To Do`);
 
     // 4b15b2) AP-108: 全局列表字段自定义、调整顺序并持久化
-    const ap108Headers = () => cdp.eval("[...document.querySelectorAll('.all-issues-table thead th')].map(th => th.textContent.trim())");
+    const ap108Headers = () => cdp.eval("[...document.querySelectorAll('.all-issues-table thead th')].map(th => th.textContent.trim().replace('↕', ''))");
     const before108 = await ap108Headers();
     await cdp.eval("[...document.querySelectorAll('.heading-actions button')].find(b => b.textContent.trim() === '自定义列').click()");
     await cdp.waitFor("!!document.querySelector('.column-customizer-panel')", "自定义列面板");
