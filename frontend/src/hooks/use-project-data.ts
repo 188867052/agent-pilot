@@ -42,10 +42,10 @@ export function useProjectMembers(projectKey: string) {
   });
 }
 
-export function useBoard(projectKey: string, sprintId?: number | null) {
+export function useBoard(projectKey: string, sprintId?: number | null, sort?: "rank" | "updated") {
   return useQuery({
-    queryKey: [...projectQueryKey(projectKey), "board", sprintId ?? "all"],
-    queryFn: () => apiRequest<Board>(`/projects/${projectKey}/board${toQuery({ sprintId })}`),
+    queryKey: [...projectQueryKey(projectKey), "board", sprintId ?? "all", sort ?? "updated"],
+    queryFn: () => apiRequest<Board>(`/projects/${projectKey}/board${toQuery({ sprintId, sort })}`),
     enabled: Boolean(projectKey)
   });
 }

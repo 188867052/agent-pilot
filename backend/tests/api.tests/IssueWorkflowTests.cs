@@ -125,7 +125,7 @@ public sealed class IssueWorkflowTests
 
         // 只读成员依然可以读。
         var board = await new BoardService(context, access, new SprintService(context, access), TestDatabase.CreateMapper())
-            .GetAsync("DEMO", kaiId, null, CancellationToken.None);
+            .GetAsync("DEMO", kaiId, null, cancellationToken: CancellationToken.None);
         Assert.NotEmpty(board.Columns);
     }
 
