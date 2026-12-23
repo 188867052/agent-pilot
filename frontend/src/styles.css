@@ -1834,6 +1834,15 @@ tbody tr:last-child td {
   gap: 12px;
 }
 
+/* JIRA-62: 迭代编辑表单嵌在对应迭代块内，与新建迭代表单共用字段样式。 */
+.sprint-edit-form {
+  margin: 0 16px 16px;
+  padding: 14px 16px;
+  background: var(--surface-subtle, #f8fafc);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .backlog-block .drop-zone {
   min-height: 60px;
 }

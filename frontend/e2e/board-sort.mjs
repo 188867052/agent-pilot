@@ -455,6 +455,44 @@ async function main() {
     const wipShot = await cdp.screenshot("board-column-header-wip.png", "JIRA-61");
     record("JIRA-61 看板列头 WIP 单行", `列头 WIP 上限 ${wipLayout.map(w => w.text).join("、")} 均为单行不换行（white-space=nowrap，高度 ≤ 22px），截图 ${wipShot}`);
 
+    // 4b5) JIRA-62: Backlog 与迭代页可编辑迭代并保存
+    await cdp.navigate(`${BASE}/p/AP/backlog`);
+    await cdp.waitFor("!!document.querySelector('.sprint-actions button')", "迭代操作区");
+    const originalSprint = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const list = await (await fetch('/api/projects/AP/sprints', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return list.find(s => s.state === 'Active') || list[0];
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('.sprint-actions button')].find(b => b.textContent.trim() === '编辑迭代').click()");
+    await cdp.waitFor("!!document.querySelector('input[aria-label=\"编辑迭代名称\"]')", "迭代编辑表单");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="编辑迭代目标"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '自动 UI 测试编辑目标');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存迭代').click()");
+    await cdp.waitFor(`!document.querySelector('input[aria-label="编辑迭代目标"]')`, "迭代编辑保存完成");
+    const editedSprint = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const list = await (await fetch('/api/projects/AP/sprints', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return list.find(s => s.id === ${originalSprint.id});
+    })()`);
+    assert(editedSprint.goal === "自动 UI 测试编辑目标", `迭代目标未保存：${JSON.stringify(editedSprint)}`);
+    // 还原原始目标，避免影响后续回归
+    await cdp.eval("[...document.querySelectorAll('.sprint-actions button')].find(b => b.textContent.trim() === '编辑迭代').click()");
+    await cdp.waitFor("!!document.querySelector('input[aria-label=\"编辑迭代目标\"]')", "迭代编辑表单（还原）");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="编辑迭代目标"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, ${JSON.stringify(originalSprint.goal ?? "")});
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存迭代').click()");
+    await cdp.waitFor(`!document.querySelector('input[aria-label="编辑迭代目标"]')`, "迭代目标还原完成");
+    const editShot = await cdp.screenshot("backlog-sprint-edit.png", "JIRA-62");
+    record("JIRA-62 编辑迭代", `打开「编辑迭代」表单保存目标为「自动 UI 测试编辑目标」并校验后端已持久化，随后还原原目标，截图 ${editShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");

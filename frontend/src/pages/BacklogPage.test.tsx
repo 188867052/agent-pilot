@@ -83,6 +83,25 @@ describe("BacklogPage 分页", () => {
     expect(screen.getByText("Backlog 问题 1")).toBeInTheDocument();
   });
 
+  it("JIRA-62: 点击编辑迭代打开预填表单并提交 PUT 保存", async () => {
+    renderBacklog();
+    await screen.findByText("Backlog 问题 1");
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑迭代" }));
+    const nameInput = screen.getByLabelText("编辑迭代名称") as HTMLInputElement;
+    expect(nameInput.value).toBe("Sprint 1");
+
+    fireEvent.change(nameInput, { target: { value: "Sprint 1 · 调整" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存迭代" }));
+
+    await waitFor(() => {
+      const put = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls
+        .find((call: unknown[]) => typeof call[0] === "string" && String(call[0]).endsWith("/api/sprints/7") && (call[1] as RequestInit | undefined)?.method === "PUT");
+      expect(put).toBeTruthy();
+      expect(JSON.parse(String((put![1] as RequestInit).body)).name).toBe("Sprint 1 · 调整");
+    });
+  });
+
   it("不再提供快捷链接与跳转式快捷搜索，筛选栏与问题列表一致", async () => {
     renderBacklog();
     await screen.findByText("Backlog 问题 1");
