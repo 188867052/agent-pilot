@@ -48,6 +48,18 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
+  it("JIRA-51 返工：项目卡片统计行去掉 X 问题，仅保留状态与成员计数", async () => {
+    const { container } = renderProjects();
+    await screen.findByText("JIRA");
+    const stats = container.querySelector(".project-stats")?.textContent ?? "";
+    expect(stats).not.toContain("问题");
+    expect(screen.queryByText("10")).not.toBeInTheDocument();
+    expect(stats).toContain("1 TODO");
+    expect(stats).toContain("1 In Progress");
+    expect(stats).toContain("8 Done");
+    expect(stats).toContain("2 成员");
+  });
+
   it("JIRA-50: 新建项目时选择的附件会随项目创建一并上传", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {

@@ -146,9 +146,6 @@ export default function ProjectsPage() {
               <p className="muted clamp-2">{project.description ?? "暂无描述"}</p>
               <div className="project-stats">
                 <span>
-                  <strong>{project.issueCount}</strong> 问题
-                </span>
-                <span>
                   <strong>{project.todoCount}</strong> TODO
                 </span>
                 <span>
