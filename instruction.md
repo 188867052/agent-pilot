@@ -13,7 +13,7 @@
 
 - **commit title 必须带 Jira 编号**，统一格式：`<type>: JIRA-<编号> <简短描述>`（例如 `fix: JIRA-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应的 `JIRA` 看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在 `JIRA` 看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
 
-- 仓库：`https://github.com/188867052/jira`（私有；匿名 GitHub API 返回 404，需带 token）
+- 仓库：`https://github.com/188867052/agent-pilot`（私有；匿名 GitHub API 返回 404，需带 token）
 - 认证：本机 git credential manager 已配置，`git push` 可直接用；调 GitHub API 取 token：
 
 ```bash
@@ -37,13 +37,13 @@ git push -u origin JIRA-<编号>
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   -H "Content-Type: application/json" \
   -d '{"title":"feat: JIRA-<编号> 改动说明","head":"JIRA-<编号>","base":"main","body":"变更内容/验证结果"}' \
-  https://api.github.com/repos/188867052/jira/pulls
+  https://api.github.com/repos/188867052/agent-pilot/pulls
 
 # 5) squash merge（<PR号> 为上一步返回的 number）
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   -H "Content-Type: application/json" \
   -d '{"commit_title":"feat: JIRA-<编号> 改动说明 (#<PR号>)","merge_method":"squash"}' \
-  https://api.github.com/repos/188867052/jira/pulls/<PR号>/merge
+  https://api.github.com/repos/188867052/agent-pilot/pulls/<PR号>/merge
 
 # 6) 本地同步并清理分支
 git checkout main && git pull origin main
@@ -102,7 +102,7 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
   ```
   示例：
   ```text
-  - PR：https://github.com/188867052/jira/pull/4 （状态 Merged）
+  - PR：https://github.com/188867052/agent-pilot/pull/4 （状态 Merged）
   - 部署：2026-12-22 11:08 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
   - 线上校验：包括“上一页/下一页/每页/分页”文本，确认分页已上线；test evidence：artifacts/ui-evidence/JIRA-44/board.png + 测试流程（登录 → 打开看板 → 检查分页控件）
   ```
