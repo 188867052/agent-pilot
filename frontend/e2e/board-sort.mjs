@@ -1074,25 +1074,35 @@ async function main() {
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
     await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 1", "AP-106 筛选下拉展开");
     const ap106Shot = await cdp.screenshot("filter-dropdown-open.png", "AP-106");
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 500 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 8, y: 8 });
     await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 0", "AP-106 鼠标移出收起筛选下拉");
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ap106Rect.x, y: ap106Rect.y });
     await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: ap106Rect.x, y: ap106Rect.y, button: "left", clickCount: 1 });
     await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 1", "AP-106 筛选下拉再次展开");
-    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1200, y: 500, button: "left", clickCount: 1 });
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1200, y: 500, button: "left", clickCount: 1 });
+    const ap106Outside = await cdp.eval(`(() => {
+      const h = document.querySelector('h1');
+      if (!h) return null;
+      const r = h.getBoundingClientRect();
+      return { x: r.x + 10, y: r.y + r.height / 2 };
+    })()`);
+    assert(ap106Outside, "未找到 AP-106 外部点击目标");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ap106Outside.x, y: ap106Outside.y });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: ap106Outside.x, y: ap106Outside.y, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: ap106Outside.x, y: ap106Outside.y, button: "left", clickCount: 1 });
     await cdp.waitFor("document.querySelectorAll('.filter-bar details[open]').length === 0", "AP-106 点击外部收起筛选下拉");
     record("AP-106 弹出框移出与点击外部收起", `全局列表筛选下拉在鼠标移出或点击其他区域后均自动收起，同步覆盖其他 filter 下拉，截图 ${ap106Shot}`);
 
     // 4b15b3) AP-109: 导出按钮显示「导出」+ Excel 图标
     const ap109 = await cdp.eval(`(() => {
-      const btn = [...document.querySelectorAll('.heading-actions button')].find(b => b.getAttribute('aria-label') === '导出 Excel');
+      const buttons = [...document.querySelectorAll('.heading-actions button')].map(b => ({ text: b.textContent.trim(), label: b.getAttribute('aria-label') }));
+      const btn = buttons.find(b => b.label === '导出 Excel');
       return btn ? {
-        text: btn.textContent.trim(),
-        hasIcon: !!btn.querySelector('svg.excel-icon'),
-        title: btn.getAttribute('title')
-      } : null;
+        text: btn.text,
+        hasIcon: !!document.querySelector('.heading-actions button[aria-label="导出 Excel"] svg.excel-icon'),
+        title: document.querySelector('.heading-actions button[aria-label="导出 Excel"]')?.getAttribute('title'),
+        buttons
+      } : { buttons, path: location.pathname };
     })()`);
     assert(ap109 && ap109.text === "导出" && ap109.hasIcon && ap109.title?.includes("Excel"),
       `AP-109 导出按钮未显示「导出 + Excel 图标」：${JSON.stringify(ap109)}`);
