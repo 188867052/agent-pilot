@@ -11,8 +11,12 @@ describe("JIRA-40 新建问题描述框改为富文本", () => {
     expect(createDialog).not.toContain("<textarea");
   });
 
-  it("编辑器 issueId 可选，无 issueId 时提示先创建问题", () => {
+  it("JIRA-50 返工：新建问题时粘贴图片先本地暂存，创建后上传为附件", () => {
     expect(editor).toContain("issueId?: number | null");
-    expect(editor).toContain("请先创建问题，再粘贴图片上传为附件");
+    expect(editor).not.toContain("请先创建问题，再粘贴图片上传为附件");
+    expect(editor).toContain("flushPendingImages");
+    expect(editor).toContain("URL.createObjectURL(file)");
+    expect(createDialog).toContain("cleanDescription");
+    expect(createDialog).toContain("flushPendingImages(created.id)");
   });
 });

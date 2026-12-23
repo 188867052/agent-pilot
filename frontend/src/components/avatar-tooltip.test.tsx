@@ -31,4 +31,11 @@ describe("JIRA-49 用户徽章 tooltip", () => {
     expect(screen.getByLabelText("未分配")).toBeInTheDocument();
     expect(screen.getByRole("tooltip")).toHaveTextContent("未分配");
   });
+
+  it("JIRA-49 返工：头像颜色为空时兜底显示蓝色徽章，避免 Admin 徽章消失", () => {
+    render(<Avatar user={{ displayName: "Admin", email: "admin@sso.com", avatarColor: "" }} />);
+    const avatar = document.querySelector(".avatar") as HTMLElement;
+    expect(avatar).toHaveTextContent("AD");
+    expect(avatar.style.background).toBe("rgb(37, 99, 235)");
+  });
 });

@@ -263,6 +263,62 @@ async function main() {
     const tooltipShot = await cdp.screenshot("user-badge-tooltip.png", "JIRA-49");
     record("JIRA-49 用户徽章 tooltip", `悬停 AG 头像显示「${tooltip.label}」，截图 ${tooltipShot}`);
 
+    // 4a2) JIRA-49 返工：评论头像贴顶对齐，Admin 徽章正常显示
+    await cdp.navigate(`${BASE}/p/issues/JIRA-49`);
+    await cdp.waitFor("document.querySelectorAll('.comment').length > 0", "JIRA-49 评论列表");
+    const commentLayout = await cdp.eval(`(() => {
+      const comments = [...document.querySelectorAll('.comment')];
+      return {
+        align: getComputedStyle(comments[0]).alignItems,
+        admins: comments.filter(c => c.querySelector('.avatar')?.textContent?.trim() === 'AD').length
+      };
+    })()`);
+    assert(commentLayout.align === "flex-start", `评论头像未贴顶：${commentLayout.align}`);
+    assert(commentLayout.admins > 0, "Admin 的 AD 徽章缺失");
+    const commentShot = await cdp.screenshot("comment-avatar-top.png", "JIRA-49");
+    record("JIRA-49 返工", `评论头像 align-items=${commentLayout.align}（贴顶），检测到 ${commentLayout.admins} 个 Admin 徽章，截图 ${commentShot}`);
+
+    // 4a3) JIRA-52: 看板快捷搜索栏
+    await cdp.navigate(`${BASE}/p/JIRA/board`);
+    await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "JIRA 看板卡片");
+    const beforeCards = await cdp.eval("document.querySelectorAll('.issue-card').length");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="看板快捷搜索"]');
+      if (!input) throw new Error('未找到看板快捷搜索框');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, 'JIRA-49');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(250);
+    const afterCards = await cdp.eval("document.querySelectorAll('.issue-card').length");
+    assert(afterCards < beforeCards, `看板快捷搜索未生效：${beforeCards} -> ${afterCards}`);
+    const searchShot = await cdp.screenshot("board-quick-search.png", "JIRA-52");
+    await cdp.eval(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '清空筛选')?.click()`);
+    await sleep(250);
+    const restoredCards = await cdp.eval("document.querySelectorAll('.issue-card').length");
+    assert(restoredCards === beforeCards, `清空筛选后卡片未恢复：${restoredCards} != ${beforeCards}`);
+    record("JIRA-52 看板快捷搜索栏", `搜索「JIRA-49」卡片 ${beforeCards} → ${afterCards}，清空筛选恢复 ${restoredCards}，截图 ${searchShot}`);
+
+    // 4a4) JIRA-50 返工：新建问题弹窗粘贴/选择图片直接暂存，不再提示“请先创建问题”
+    await cdp.eval(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建问题').click()`);
+    await cdp.waitFor("!!document.querySelector('#create-issue-form input[type=\"file\"]')", "新建问题图片选择控件");
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    const { nodeId } = await cdp.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: '#create-issue-form input[type="file"]'
+    });
+    assert(nodeId, "未找到新建问题图片输入节点");
+    await cdp.send("DOM.setFileInputFiles", {
+      files: [join(REPO_ROOT, "artifacts/jira49-attachment.png").replace(/\\/g, "/")],
+      nodeId
+    });
+    await cdp.waitFor("!!document.querySelector('#create-issue-form img[src^=\"blob:\"]')", "新建问题图片本地预览");
+    const hintError = await cdp.eval("document.querySelector('#create-issue-form .form-error')?.textContent ?? ''");
+    assert(!hintError.includes("请先创建问题"), `新建问题图片上传仍被拒绝：${hintError}`);
+    const createIssueShot = await cdp.screenshot("create-issue-paste-image.png", "JIRA-50");
+    await cdp.eval(`document.querySelector('button[aria-label="关闭"]')?.click()`);
+    record("JIRA-50 返工", "新建问题弹窗选择图片后本地暂存预览，无「请先创建问题」报错，截图 " + createIssueShot);
+
     // 4b) JIRA-51: 项目卡片按状态统计 TODO / In Progress / Done
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "项目卡片");
@@ -318,7 +374,7 @@ async function main() {
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

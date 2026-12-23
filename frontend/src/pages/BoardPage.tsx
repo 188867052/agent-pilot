@@ -5,11 +5,14 @@ import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
 import { useBoard, useProject, useProjects, useRefreshProject } from "../hooks/use-project-data";
 import { useBoardPageSize } from "../hooks/use-board-page-size";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { paginate } from "../lib/pagination";
+import type { IssueSummary } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+import MultiSelect from "../components/multi-select";
 
 export default function BoardPage() {
   const { projectKey = "" } = useParams();
@@ -32,6 +35,25 @@ export default function BoardPage() {
   const [columnPages, setColumnPages] = useState<Record<number, number>>({});
   /** JIRA-41: 每列每页固定 5 条。 */
   const boardPageSize = useBoardPageSize();
+
+  /** JIRA-52: 看板快捷搜索栏（参考列表页筛选栏），在前端按列实时过滤卡片。 */
+  const [searchText, setSearchText] = useState("");
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
+  const hasFilters = Boolean(searchText.trim() || selectedTypes.length || selectedPriorities.length || selectedAssignees.length);
+  const resetColumnPages = () => setColumnPages({});
+
+  const filterIssues = (issues: IssueSummary[]) => {
+    const query = searchText.trim().toLowerCase();
+    return issues.filter((issue) => {
+      if (query && !`${issue.key} ${issue.title}`.toLowerCase().includes(query)) return false;
+      if (selectedTypes.length && !selectedTypes.includes(issue.type)) return false;
+      if (selectedPriorities.length && !selectedPriorities.includes(issue.priority)) return false;
+      if (selectedAssignees.length && !selectedAssignees.includes(String(issue.assignee?.id ?? "unassigned"))) return false;
+      return true;
+    });
+  };
 
   const members = project?.members ?? [];
   const projectSummary = projects?.find((item) => item.key === projectKey);
@@ -109,11 +131,62 @@ export default function BoardPage() {
       {isLoading ? <p className="muted">正在加载看板…</p> : null}
       {error ? <p className="form-error">{(error as Error).message}</p> : null}
 
+      {/* JIRA-52: 看板快捷搜索栏，与列表页筛选栏风格一致。 */}
+      <section className="filter-bar panel board-filter-bar" aria-label="看板筛选栏">
+        <input
+          className="filter-search"
+          aria-label="看板快捷搜索"
+          placeholder="搜索标题或编号…"
+          value={searchText}
+          onChange={(event) => {
+            setSearchText(event.target.value);
+            resetColumnPages();
+          }}
+        />
+        <MultiSelect
+          label="类型"
+          options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
+          selected={selectedTypes}
+          onChange={(values) => { setSelectedTypes(values); resetColumnPages(); }}
+        />
+        <MultiSelect
+          label="优先级"
+          options={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
+          selected={selectedPriorities}
+          onChange={(values) => { setSelectedPriorities(values); resetColumnPages(); }}
+        />
+        <MultiSelect
+          label="负责人"
+          options={[
+            ...members.map((member) => ({ value: String(member.user.id), label: member.user.displayName })),
+            { value: "unassigned", label: "未分配" }
+          ]}
+          selected={selectedAssignees}
+          onChange={(values) => { setSelectedAssignees(values); resetColumnPages(); }}
+        />
+        {hasFilters ? (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setSearchText("");
+              setSelectedTypes([]);
+              setSelectedPriorities([]);
+              setSelectedAssignees([]);
+              resetColumnPages();
+            }}
+          >
+            清空筛选
+          </button>
+        ) : null}
+      </section>
+
       <div className="board">
         {board?.columns.map(({ column, issues }) => {
+          const visibleIssues = filterIssues(issues);
           const overLimit = column.wipLimit != null && issues.length > column.wipLimit;
           const isDropTarget = dropTarget === `col-${column.id}`;
-          const paged = paginate(issues, columnPages[column.id] ?? 1, boardPageSize);
+          const paged = paginate(visibleIssues, columnPages[column.id] ?? 1, boardPageSize);
           const setColumnPage = (page: number) =>
             setColumnPages((current) => ({ ...current, [column.id]: page }));
 
@@ -138,7 +211,7 @@ export default function BoardPage() {
                 <div className="board-column-title">
                   <span className={`column-dot category-${column.category.toLowerCase()}`} />
                   <strong>{column.name}</strong>
-                  <span className="count-pill">{issues.length}</span>
+                  <span className="count-pill">{visibleIssues.length}</span>
                   <span className="board-range-info muted tiny">
                     第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条
                   </span>
@@ -181,7 +254,7 @@ export default function BoardPage() {
               </nav>
 
               <div className="board-column-body">
-                {issues.length === 0 ? <p className="column-empty">把卡片拖到这里，或点击 ＋ 新建</p> : null}
+                {visibleIssues.length === 0 ? <p className="column-empty">把卡片拖到这里，或点击 ＋ 新建</p> : null}
 
                 {paged.items.map((issue) => {
                   const isDragging = draggingId === issue.id;

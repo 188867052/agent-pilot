@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useRefreshProject } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
 import Modal from "./modal";
-import { RichTextEditor } from "./rich-text-editor";
+import { RichTextEditor, type RichTextEditorApi } from "./rich-text-editor";
 
 interface Props {
   projectKey: string;
@@ -38,14 +38,17 @@ export default function IssueCreateDialog({
   const [assigneeId, setAssigneeId] = useState<number | "">("");
   const [storyPoints, setStoryPoints] = useState("");
   const [autoExecute, setAutoExecute] = useState(true);
+  const editorApiRef = useRef<RichTextEditorApi | null>(null);
 
   const createIssue = useMutation({
-    mutationFn: () =>
-      apiRequest<IssueDetail>(`/projects/${projectKey}/issues`, {
+    mutationFn: async () => {
+      // JIRA-50: 描述里粘贴的图片先以 blob 预览，创建问题成功后再上传为附件并替换链接。
+      const cleanDescription = editorApiRef.current?.getCleanHtml() ?? description;
+      const created = await apiRequest<IssueDetail>(`/projects/${projectKey}/issues`, {
         method: "POST",
         body: JSON.stringify({
           title,
-          description: description || null,
+          description: cleanDescription || null,
           type,
           priority,
           columnId: columnId === "" ? null : Number(columnId),
@@ -55,7 +58,18 @@ export default function IssueCreateDialog({
           dueDate: null,
           autoExecute
         })
-      }),
+      });
+      if (editorApiRef.current?.hasPendingImages()) {
+        const finalDescription = await editorApiRef.current.flushPendingImages(created.id);
+        if (finalDescription && finalDescription !== cleanDescription) {
+          return await apiRequest<IssueDetail>(`/issues/${created.id}`, {
+            method: "PUT",
+            body: JSON.stringify({ description: finalDescription })
+          });
+        }
+      }
+      return created;
+    },
     onSuccess: (issue) => {
       refreshProject();
       onCreated?.(issue);
@@ -104,6 +118,7 @@ export default function IssueCreateDialog({
             value={description}
             issueId={null}
             onChange={setDescription}
+            onReady={(api) => { editorApiRef.current = api; }}
             placeholder="补充背景、验收标准或复现步骤（可选）"
             ariaLabel="问题描述编辑器"
           />
