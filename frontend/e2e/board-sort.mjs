@@ -1132,7 +1132,7 @@ async function main() {
       const ap111Loading = await cdp.eval("({ loading: document.body.textContent.includes('正在加载问题…'), missing: document.body.textContent.includes('问题不存在') })");
       assert(ap111Loading.loading && !ap111Loading.missing,
         `AP-111 加载中误显示「问题不存在」：${JSON.stringify(ap111Loading)}`);
-      await cdp.waitFor("!document.body.textContent.includes('正在加载问题…') && document.body.textContent.includes('问题不存在') === false", "AP-111 详情加载完成");
+      await cdp.waitFor("!!document.querySelector('.issue-shell')", "AP-111 详情加载完成", 8000);
       const ap111Shot = await cdp.screenshot("issue-loading-no-flash.png", "AP-111");
       record("AP-111 详情页加载不闪现问题不存在", `延迟详情接口响应期间仅显示「正在加载问题…」且未出现「问题不存在」，加载完成后正常渲染详情，截图 ${ap111Shot}`);
     } finally {
