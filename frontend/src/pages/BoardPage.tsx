@@ -25,7 +25,27 @@ export default function BoardPage() {
   const [params, setParams] = useSearchParams();
   const sprintParam = params.get("sprintId");
   const sprintId: number | "" = sprintParam ? Number(sprintParam) : "";
-  const { data: board, isLoading, error } = useBoard(projectKey, sprintId === "" ? null : Number(sprintId));
+  /** AP-64: 拖拽后自动切换到手动排序并记住；默认仍按最近更新倒序（JIRA-45）。 */
+  const [sortMode, setSortMode] = useState<"updated" | "rank">(() => {
+    try {
+      return localStorage.getItem(`jl:board-sort:${projectKey}`) === "rank" ? "rank" : "updated";
+    } catch {
+      return "updated";
+    }
+  });
+  const changeSortMode = (mode: "updated" | "rank") => {
+    setSortMode(mode);
+    try {
+      localStorage.setItem(`jl:board-sort:${projectKey}`, mode);
+    } catch {
+      // 隐私模式下忽略。
+    }
+  };
+  const { data: board, isLoading, error } = useBoard(
+    projectKey,
+    sprintId === "" ? null : Number(sprintId),
+    sortMode
+  );
 
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -65,7 +85,11 @@ export default function BoardPage() {
         method: "POST",
         body: JSON.stringify({ columnId: payload.columnId, beforeIssueId: payload.beforeIssueId })
       }),
-    onSuccess: () => refreshProject(),
+    onSuccess: () => {
+      // AP-64: 拖动后切到手动排序并持久化，保证刷新后顺序仍是刚拖出的结果。
+      changeSortMode("rank");
+      refreshProject();
+    },
     onSettled: () => {
       setDraggingId(null);
       setDropTarget(null);
@@ -179,6 +203,15 @@ export default function BoardPage() {
             清空筛选
           </button>
         ) : null}
+        <button
+          type="button"
+          className="button ghost small"
+          aria-label="看板排序方式"
+          title="拖拽卡片后会自动记住手动排序"
+          onClick={() => changeSortMode(sortMode === "rank" ? "updated" : "rank")}
+        >
+          {sortMode === "rank" ? "手动排序" : "最近更新"}
+        </button>
       </section>
 
       <div className="board">

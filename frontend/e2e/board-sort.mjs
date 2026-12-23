@@ -143,12 +143,16 @@ class Cdp {
   }
 }
 
-function expectedOrder(board, projectKey) {
+function expectedOrder(board, projectKey, sortMode = "updated") {
   const project = board.columns.length ? board : null;
   assert(project, `看板数据为空：${projectKey}`);
   const expected = {};
   for (const { column, issues } of board.columns) {
     const sorted = [...issues].sort((a, b) => {
+      if (sortMode === "rank") {
+        const byRank = a.rank - b.rank;
+        return byRank !== 0 ? byRank : String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc));
+      }
       const byDate = String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc));
       return byDate !== 0 ? byDate : a.rank - b.rank;
     });
@@ -179,7 +183,8 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
     }))
   }))()`);
 
-  const expected = expectedOrder(board, projectKey);
+  const sortMode = await cdp.eval(`localStorage.getItem('jl:board-sort:${projectKey}') === 'rank' ? 'rank' : 'updated'`);
+  const expected = expectedOrder(board, projectKey, sortMode);
   assert(dom.columns.length === board.columns.length, `${projectKey} 列数不一致`);
   let checkedCards = 0;
   for (const col of dom.columns) {
@@ -523,6 +528,35 @@ async function main() {
     })()`);
     assert(afterStatus.hasComment, `状态变更评论未写入：${JSON.stringify(afterStatus)}`);
     record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}，截图 ${statusShot}`);
+
+    // 4b7) AP-64: 看板卡片拖动排序并持久化
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "看板卡片");
+    const dragResult = await cdp.eval(`(() => {
+      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelectorAll('.issue-card').length >= 2);
+      if (!col) return null;
+      const cards = [...col.querySelectorAll('.issue-card')];
+      const dt = new DataTransfer();
+      const firstKey = cards[0].querySelector('.issue-key').textContent.trim();
+      const draggedKey = cards[1].querySelector('.issue-key').textContent.trim();
+      cards[1].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      cards[0].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt }));
+      cards[0].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt }));
+      cards[1].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      return { firstKey, draggedKey, column: col.querySelector('.board-column-title strong').textContent.trim() };
+    })()`);
+    assert(dragResult, "没有可用于拖拽排序的列");
+    await cdp.waitFor(`localStorage.getItem('jl:board-sort:AP') === 'rank'`, "切换为手动排序");
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "刷新后看板卡片");
+    const persistedOrder = await cdp.eval(`(() => {
+      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === ${JSON.stringify(dragResult.column)});
+      return [...col.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim());
+    })()`);
+    assert(persistedOrder[0] === dragResult.draggedKey,
+      `拖拽排序未持久化：期望首位 ${dragResult.draggedKey}，实际 ${JSON.stringify(persistedOrder)}`);
+    const dragShot = await cdp.screenshot("board-drag-order.png", "AP-64");
+    record("AP-64 拖动卡片排序并记住", `将 ${dragResult.draggedKey} 拖到 ${dragResult.firstKey} 前，刷新后仍位于「${dragResult.column}」列首位，截图 ${dragShot}`);
 
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);

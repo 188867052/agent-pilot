@@ -14,8 +14,9 @@ public sealed class BoardController(BoardService board, DashboardService dashboa
     public async Task<ActionResult<BoardDto>> Get(
         string projectKey,
         [FromQuery] int? sprintId,
+        [FromQuery] string? sort,
         CancellationToken cancellationToken)
-        => Ok(await board.GetAsync(projectKey, User.RequireUserId(), sprintId, cancellationToken));
+        => Ok(await board.GetAsync(projectKey, User.RequireUserId(), sprintId, sort, cancellationToken));
 
     [HttpGet("api/projects/{projectKey}/dashboard")]
     public async Task<ActionResult<DashboardDto>> Dashboard(
