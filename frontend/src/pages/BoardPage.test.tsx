@@ -180,16 +180,13 @@ describe("BoardPage 列内分页", () => {
     expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
   });
 
-  it("AP-64: 看板排序按钮可在最近更新/手动排序间切换并记住选择", async () => {
+  it("AP-80: 看板不提供手动排序，始终请求最近更新排序", async () => {
     renderBoard();
     await screen.findByText("看板问题 1");
 
-    const sortButton = screen.getByRole("button", { name: "看板排序方式" });
-    expect(sortButton.textContent).toBe("最近更新");
-    fireEvent.click(sortButton);
-    expect(sortButton.textContent).toBe("手动排序");
-    expect(localStorage.getItem("jl:board-sort:JIRA")).toBe("rank");
-    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("sort=rank"))).toBe(true);
+    expect(screen.queryByRole("button", { name: "看板排序方式" })).toBeNull();
+    expect(localStorage.getItem("jl:board-sort:JIRA")).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("sort=rank"))).toBe(false);
   });
 
   it("JIRA-52: 看板快捷搜索栏按编号过滤卡片并可清空恢复", async () => {

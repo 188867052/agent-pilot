@@ -17,7 +17,6 @@ public sealed class BoardService(AppDbContext db, ProjectAccessService access, S
         string projectKey,
         int userId,
         int? sprintId,
-        string? sort = null,
         CancellationToken cancellationToken = default)
     {
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
@@ -31,12 +30,10 @@ public sealed class BoardService(AppDbContext db, ProjectAccessService access, S
         if (sprintId is int id)
             issuesQuery = issuesQuery.Where(issue => issue.SprintId == id);
 
-        // JIRA-45: 默认按最新修改时间倒序；AP-64: sort=rank 时按拖拽持久化的 Rank 升序，
-        // 使拖动后的卡片顺序刷新页面仍然保留。
-        var ordered = string.Equals(sort, "rank", StringComparison.OrdinalIgnoreCase)
-            ? issuesQuery.OrderBy(issue => issue.Rank).ThenByDescending(issue => issue.UpdatedAtUtc)
-            : issuesQuery.OrderByDescending(issue => issue.UpdatedAtUtc).ThenBy(issue => issue.Rank);
-        var issues = await ordered
+        // JIRA-45 / AP-80: 始终按最新修改时间倒序，最近更新的卡片排在最前；Rank 仅作同时间兜底。
+        var issues = await issuesQuery
+            .OrderByDescending(issue => issue.UpdatedAtUtc)
+            .ThenBy(issue => issue.Rank)
             .Select(IssueProjection.Summary)
             .ToListAsync(cancellationToken);
 

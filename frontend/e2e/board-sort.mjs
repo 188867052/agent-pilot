@@ -143,16 +143,13 @@ class Cdp {
   }
 }
 
-function expectedOrder(board, projectKey, sortMode = "updated") {
+function expectedOrder(board, projectKey) {
   const project = board.columns.length ? board : null;
   assert(project, `看板数据为空：${projectKey}`);
   const expected = {};
   for (const { column, issues } of board.columns) {
+    // AP-80: 始终按最近更新倒序，Rank 仅作同时间兜底。
     const sorted = [...issues].sort((a, b) => {
-      if (sortMode === "rank") {
-        const byRank = a.rank - b.rank;
-        return byRank !== 0 ? byRank : String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc));
-      }
       const byDate = String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc));
       return byDate !== 0 ? byDate : a.rank - b.rank;
     });
@@ -183,8 +180,7 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
     }))
   }))()`);
 
-  const sortMode = await cdp.eval(`localStorage.getItem('jl:board-sort:${projectKey}') === 'rank' ? 'rank' : 'updated'`);
-  const expected = expectedOrder(board, projectKey, sortMode);
+  const expected = expectedOrder(board, projectKey);
   assert(dom.columns.length === board.columns.length, `${projectKey} 列数不一致`);
   let checkedCards = 0;
   for (const col of dom.columns) {
@@ -559,56 +555,24 @@ async function main() {
     })()`);
     record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}（随后还原为 ${ap63Before.column}），截图 ${statusShot}`);
 
-    // 4b7) AP-64: 看板卡片拖动排序并持久化
+    // 4b7) AP-80: 看板始终按最近更新倒序（清理旧的手动排序偏好并验证最新更新排在最前）
     await cdp.eval("localStorage.removeItem('jl:board-sort:AP')");
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "看板卡片");
-    // 在当前可见卡片中取 Rank 最大者拖到最小者前，确保中点 Rank 一定改变顺序且元素都在 DOM 中。
-    const dragSetup = await cdp.eval(`(async () => {
-      const token = localStorage.getItem('jl_token');
-      const board = await (await fetch('/api/projects/AP/board?sort=rank', { headers: { Authorization: 'Bearer ' + token } })).json();
-      const ranks = new Map();
-      for (const col of board.columns) for (const item of col.issues) ranks.set(item.key, item.rank);
-      let chosen = null;
-      for (const col of document.querySelectorAll('.board-column')) {
-        const cards = [...col.querySelectorAll('.issue-card')];
-        if (cards.length < 2) continue;
-        const withRank = cards.map(card => ({ card, key: card.querySelector('.issue-key')?.textContent?.trim(), rank: ranks.get(card.querySelector('.issue-key')?.textContent?.trim()) }))
-          .filter(item => item.key && item.rank != null);
-        if (withRank.length < 2) continue;
-        const sorted = [...withRank].sort((a, b) => a.rank - b.rank);
-        const before = sorted[0];
-        const dragged = sorted[sorted.length - 1];
-        if (dragged.rank <= before.rank) continue;
-        chosen = { column: col.querySelector('.board-column-title strong')?.textContent?.trim(), dragged, before };
-        break;
-      }
-      if (!chosen) return null;
-      window.__e2eDt = new DataTransfer();
-      window.__e2eDragCards = [chosen.dragged.card, chosen.before.card, chosen.dragged.card];
-      return { draggedKey: chosen.dragged.key, beforeKey: chosen.before.key, column: chosen.column };
+    const ap80Check = await cdp.eval(`(() => {
+      const toggle = document.querySelector('[aria-label="看板排序方式"]');
+      const todo = [...document.querySelectorAll('.board-column')]
+        .find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === 'To Do');
+      return {
+        hasManualSortToggle: !!toggle,
+        staleSortPref: localStorage.getItem('jl:board-sort:AP'),
+        firstKeys: todo ? [...todo.querySelectorAll('.issue-card .issue-key')].slice(0, 3).map(el => el.textContent.trim()) : []
+      };
     })()`);
-    assert(dragSetup && !dragSetup.missingDom, `无法准备拖拽排序用例：${JSON.stringify(dragSetup)}`);
-    await cdp.eval("window.__e2eDragCards[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__e2eDt }))");
-    await sleep(200);
-    await cdp.eval("window.__e2eDragCards[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: window.__e2eDt }))");
-    await sleep(100);
-    await cdp.eval("window.__e2eDragCards[1].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: window.__e2eDt }))");
-    await sleep(100);
-    await cdp.eval("window.__e2eDragCards[2].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__e2eDt }))");
-    await cdp.waitFor(`localStorage.getItem('jl:board-sort:AP') === 'rank'`, "切换为手动排序");
-    await cdp.navigate(`${BASE}/p/AP/board`);
-    await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "刷新后看板卡片");
-    const persistedOrder = await cdp.eval(`(() => {
-      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === ${JSON.stringify(dragSetup.column)});
-      return [...col.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim());
-    })()`);
-    const draggedIndex = persistedOrder.indexOf(dragSetup.draggedKey);
-    const beforeIndex = persistedOrder.indexOf(dragSetup.beforeKey);
-    assert(draggedIndex >= 0 && beforeIndex >= 0 && draggedIndex < beforeIndex,
-      `拖拽排序未持久化：期望 ${dragSetup.draggedKey} 排在 ${dragSetup.beforeKey} 前，实际 ${JSON.stringify(persistedOrder)}`);
-    const dragShot = await cdp.screenshot("board-drag-order.png", "AP-64");
-    record("AP-64 拖动卡片排序并记住", `将 ${dragSetup.draggedKey} 拖到 ${dragSetup.beforeKey} 前，刷新后「${dragSetup.column}」列手动排序仍保持该相对顺序，截图 ${dragShot}`);
+    assert(!ap80Check.hasManualSortToggle && !ap80Check.staleSortPref, `AP-80 不应再出现手动排序：${JSON.stringify(ap80Check)}`);
+    await verifyBoardOrder(cdp, "AP", "board-newest-first.png");
+    const ap80Shot = await cdp.screenshot("board-newest-first.png", "AP-80");
+    record("AP-80 最新更新排最前", `移除看板手动排序模式并始终按 UpdatedAtUtc 倒序，To Do 列前三为 ${JSON.stringify(ap80Check.firstKeys)}，截图 ${ap80Shot}`);
 
     // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
