@@ -27,6 +27,8 @@ import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
 import { issueDetailPath } from "../hooks/use-open-issue";
+import Modal from "../components/modal";
+import { registerDropdownToggle } from "../lib/dropdown-registry";
 
 interface CommentComposerProps {
   value: string;
@@ -149,6 +151,11 @@ function IssuePageContent() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
+  /** AP-63: 标题上方状态操作下拉与必填评论弹窗。 */
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<{ id: number; name: string } | null>(null);
+  const [statusComment, setStatusComment] = useState("");
+  const [statusError, setStatusError] = useState("");
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentDto | null>(null);
   const commentFormRef = useRef<HTMLDivElement>(null);
   const scrollToComments = () => {
@@ -231,6 +238,43 @@ function IssuePageContent() {
       refreshIssue();
     },
     onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  /** AP-63: 状态变更必须填写评论，先写评论再保存状态，保证历史与评论一一对应。 */
+  const changeStatusWithComment = useMutation({
+    mutationFn: async (target: { id: number; name: string }) => {
+      if (!form || !issueId) throw new Error("问题还没有加载完成。");
+      const body = statusComment.trim();
+      if (!body) throw new Error("变更状态必须填写评论。");
+      await apiRequest(`/issues/${issueId}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ body })
+      });
+      return apiRequest(`/issues/${issueId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          title: form.title,
+          description: form.description || null,
+          type: form.type,
+          priority: form.priority,
+          columnId: target.id,
+          sprintId: form.sprintId === "" ? null : Number(form.sprintId),
+          assigneeId: form.assigneeId === "" ? null : Number(form.assigneeId),
+          storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),
+          dueDate: form.dueDate || null,
+          autoExecute: form.autoExecute
+        })
+      });
+    },
+    onSuccess: () => {
+      setStatusTarget(null);
+      setStatusMenuOpen(false);
+      setStatusComment("");
+      setStatusError("");
+      setNotice("状态已更新");
+      refreshIssue();
+    },
+    onError: (mutationError: Error) => setStatusError(mutationError.message)
   });
 
   const addComment = useMutation({
@@ -364,6 +408,41 @@ function IssuePageContent() {
               <TypeBadge type={issue.type} compact />
               <span className="muted">{issue.projectName}</span>
             </div>
+
+            {canWrite ? (
+              <div className="issue-action-toolbar">
+                <details
+                  className="status-action-dropdown"
+                  open={statusMenuOpen}
+                  onToggle={(event) => {
+                    registerDropdownToggle(event.currentTarget);
+                    setStatusMenuOpen(event.currentTarget.open);
+                  }}
+                >
+                  <summary className="button ghost small" title="变更状态（需填写评论）">
+                    状态操作 <span aria-hidden="true">▾</span>
+                  </summary>
+                  <div className="status-action-menu" role="menu">
+                    {(project?.columns ?? []).filter((column) => column.id !== issue.column.id).map((column) => (
+                      <button
+                        key={column.id}
+                        type="button"
+                        role="menuitem"
+                        className="status-action-option"
+                        onClick={() => {
+                          setStatusMenuOpen(false);
+                          setStatusTarget({ id: column.id, name: column.name });
+                          setStatusComment("");
+                          setStatusError("");
+                        }}
+                      >
+                        {column.category === "Closed" ? "关闭" : `转为 ${column.name}`}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            ) : null}
 
             <div className="issue-title-row">
               {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
@@ -922,6 +1001,54 @@ function IssuePageContent() {
           ) : null}
         </div>
       )}
+
+      {statusTarget ? (
+        <Modal
+          title={`变更状态到「${statusTarget.name}」`}
+          subtitle="必须填写评论后才允许变更状态，评论将同步记录到问题下。"
+          onClose={() => {
+            setStatusTarget(null);
+            setStatusError("");
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => {
+                  setStatusTarget(null);
+                  setStatusError("");
+                }}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="button primary"
+                disabled={!statusComment.trim() || changeStatusWithComment.isPending}
+                onClick={() => changeStatusWithComment.mutate(statusTarget)}
+              >
+                {changeStatusWithComment.isPending ? "提交中…" : "确认变更"}
+              </button>
+            </>
+          }
+        >
+          <label className="field">
+            <span>变更评论（必填）</span>
+            <textarea
+              aria-label="状态变更评论"
+              rows={4}
+              value={statusComment}
+              placeholder="说明本次状态变更原因…"
+              onChange={(event) => {
+                setStatusComment(event.target.value);
+                setStatusError("");
+              }}
+            />
+          </label>
+          {statusError ? <p className="form-error">{statusError}</p> : null}
+        </Modal>
+      ) : null}
 
       {creatingIssue ? (
         <IssueCreateDialog
