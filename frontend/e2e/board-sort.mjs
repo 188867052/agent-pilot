@@ -955,7 +955,8 @@ async function main() {
       `首页 APP 二级菜单不符合预期：${JSON.stringify(ap89Tabs)}`);
     const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '列表').click()");
-    await cdp.waitFor("location.pathname === '/issues' && !!document.querySelector('.app-menu-dropdown .tab.active') && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局列表页");
+    await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局列表页");
+    await openAppMenu(cdp);
     const ap89List = await cdp.eval(`(() => ({
       active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim(),
       multiSelects: document.querySelectorAll('.filter-bar .multi-select').length,
@@ -968,6 +969,7 @@ async function main() {
     await openAppMenu(cdp);
     await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '仪表盘').click()");
     await cdp.waitFor("location.pathname === '/dashboard' && document.querySelectorAll('.dashboard-page .kpi-card').length >= 4", "全局仪表盘");
+    await openAppMenu(cdp);
     const ap89Dashboard = await cdp.eval(`(() => ({
       active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim(),
       kpis: [...document.querySelectorAll('.dashboard-page .kpi-card')].map(el => el.textContent.replace(/\\s+/g, ' ').trim()),
@@ -979,6 +981,7 @@ async function main() {
     await openAppMenu(cdp);
     await cdp.eval("[...document.querySelectorAll('.app-menu-dropdown .tab')].find(el => el.textContent.trim() === '设置').click()");
     await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "全局设置");
+    await openAppMenu(cdp);
     const ap89Settings = await cdp.eval(`(() => ({
       active: document.querySelector('.app-menu-dropdown .tab.active')?.textContent.trim(),
       rows: document.querySelectorAll('table[aria-label="全局项目设置"] tbody tr').length,
