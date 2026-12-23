@@ -652,14 +652,22 @@ async function main() {
     const ap86Shot = await cdp.screenshot("project-git-link.png", "AP-86");
     record("AP-86 项目卡片 git 链接可点击", `AP 卡片描述中的 ${gitLink.href} 渲染为带下划线的 <a target="_blank">，截图 ${ap86Shot}`);
 
-    // 4b8d) AP-81: 页面右侧返回顶部/底部按钮（在较长的问题详情页验证）
+    // 4b8d) AP-81 返工：仅页面有上下滚动条时才显示右侧返回顶部/底部按钮
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
+    const homeScroll = await cdp.eval(`(() => ({
+      scrollable: document.documentElement.scrollHeight > window.innerHeight + 1,
+      hasControls: !!document.querySelector('.page-scroll-controls')
+    }))()`);
+    assert(homeScroll.hasControls === homeScroll.scrollable, `首页无滚动条时不应显示按钮：${JSON.stringify(homeScroll)}`);
     await cdp.navigate(`${BASE}/p/issues/AP-64`);
     await cdp.waitFor("!!document.querySelector('.issue-shell')", "问题详情页");
     const scrollButtons = await cdp.eval(`(() => ({
+      scrollable: document.documentElement.scrollHeight > window.innerHeight + 1,
       top: !!document.querySelector('.page-scroll-controls button[aria-label="返回顶部"]'),
       bottom: !!document.querySelector('.page-scroll-controls button[aria-label="返回底部"]')
     }))()`);
-    assert(scrollButtons.top && scrollButtons.bottom, `缺少右侧返回顶部/底部按钮：${JSON.stringify(scrollButtons)}`);
+    assert(scrollButtons.scrollable && scrollButtons.top && scrollButtons.bottom, `可滚动页面缺少按钮：${JSON.stringify(scrollButtons)}`);
     await cdp.eval("document.querySelector('.page-scroll-controls button[aria-label=\"返回底部\"]').click()");
     await cdp.waitFor("window.scrollY > 100", "滚动至页面底部");
     await sleep(800);
