@@ -16,7 +16,7 @@ import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../li
 import { parseIssueKey } from "../lib/issue-key";
 import { fullTitle, stripTitlePrefix } from "../lib/issue-title";
 import { copyText } from "../lib/clipboard";
-import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
+import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
@@ -147,9 +147,9 @@ export default function IssuePage() {
   // 评论 / 变更历史双页签，以及各自的客户端分页状态。
   const [activeTab, setActiveTab] = useState<"comments" | "history">("comments");
   const [commentPage, setCommentPage] = useState(1);
-  const [commentPageSize, setCommentPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [commentPageSize, setCommentPageSize] = useState<number>(DEFAULT_ACTIVITY_PAGE_SIZE);
   const [historyPage, setHistoryPage] = useState(1);
-  const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_ACTIVITY_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
   /** AP-65 返工：复制问题打开与新建一致的确认弹窗，仅预填标题和描述并可选择项目。 */
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);

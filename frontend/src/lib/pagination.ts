@@ -2,6 +2,8 @@
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 20;
+/** AP-112 返工：issue 详情页评论与变更历史分页默认每页 10 条。 */
+export const DEFAULT_ACTIVITY_PAGE_SIZE = 10;
 
 export interface PaginationParams {
   page: number;
