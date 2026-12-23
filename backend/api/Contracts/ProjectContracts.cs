@@ -11,6 +11,9 @@ public sealed record ProjectSummaryDto(
     UserDto? Lead,
     int IssueCount,
     int OpenIssueCount,
+    int TodoCount,
+    int InProgressCount,
+    int DoneCount,
     int MemberCount,
     ProjectRole MyRole);
 

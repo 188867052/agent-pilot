@@ -29,7 +29,8 @@ describe("ProjectsPage 项目卡片", () => {
           status: 200,
           json: async () => [{
             id: 5, key: "JIRA", name: "Jira", description: "问题跟踪看板",
-            issueCount: 10, openIssueCount: 2, memberCount: 2, myRole: "Admin", lead: null
+            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, doneCount: 8,
+            memberCount: 2, myRole: "Admin", lead: null
           }]
         };
       }
@@ -42,6 +43,9 @@ describe("ProjectsPage 项目卡片", () => {
     expect(await screen.findByText("JIRA")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
     expect(screen.getByText("问题跟踪看板")).toBeInTheDocument();
+    expect(screen.getByText("TODO")).toBeInTheDocument();
+    expect(screen.getByText("In Progress")).toBeInTheDocument();
+    expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
   it("JIRA-50: 新建项目时选择的附件会随项目创建一并上传", async () => {

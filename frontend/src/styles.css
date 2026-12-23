@@ -1145,7 +1145,8 @@ textarea {
 
 .project-stats {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 10px 0;
   border-top: 1px dashed var(--border);
   border-bottom: 1px dashed var(--border);

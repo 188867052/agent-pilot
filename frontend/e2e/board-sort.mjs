@@ -263,8 +263,31 @@ async function main() {
     const tooltipShot = await cdp.screenshot("user-badge-tooltip.png", "JIRA-49");
     record("JIRA-49 用户徽章 tooltip", `悬停 AG 头像显示「${tooltip.label}」，截图 ${tooltipShot}`);
 
-    // 4b) JIRA-50: 新建项目表单与项目设置均支持附件上传
+    // 4b) JIRA-51: 项目卡片按状态统计 TODO / In Progress / Done
     await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "项目卡片");
+    const jiraStats = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const r = await fetch('/api/projects', { headers: { Authorization: 'Bearer ' + token } });
+      const projects = await r.json();
+      const summary = projects.find(p => p.key === 'JIRA');
+      const card = [...document.querySelectorAll('.project-card')]
+        .find(c => c.querySelector('.project-key')?.textContent?.trim() === 'JIRA');
+      return {
+        api: summary,
+        text: card?.querySelector('.project-stats')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
+      };
+    })()`);
+    assert(
+      jiraStats.text.includes(`${jiraStats.api.todoCount} TODO`)
+      && jiraStats.text.includes(`${jiraStats.api.inProgressCount} In Progress`)
+      && jiraStats.text.includes(`${jiraStats.api.doneCount} Done`),
+      `项目卡片统计与后端不一致：${jiraStats.text}`
+    );
+    const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
+    record("JIRA-51 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」，与后端一致，截图 ${statsShot}`);
+
+    // 4c) JIRA-50: 新建项目表单与项目设置均支持附件上传
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建项目').click()");
     await cdp.waitFor("!!document.querySelector('input[aria-label=\"选择项目附件\"]')", "新建项目附件选择框");
@@ -295,7 +318,7 @@ async function main() {
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
