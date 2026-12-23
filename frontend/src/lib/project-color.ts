@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
  * 保证不同项目徽章颜色不同、同一项目在页面各处颜色一致。
  */
 export function projectAccentColor(key: string): string {
-  const normalized = (key || "PROJECT").toUpperCase();
+  const normalized = (key || "AP").toUpperCase();
   let hash = 0;
   for (let index = 0; index < normalized.length; index += 1) {
     hash = (hash * 31 + normalized.charCodeAt(index)) >>> 0;
