@@ -96,10 +96,9 @@ describe("AllIssuesPage", () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
 
-    fireEvent.mouseEnter(container.querySelector(".app-menu")!);
-    const tabs = [...container.querySelectorAll(".app-menu-dropdown .tab")].map((node) => node.textContent);
+    const tabs = [...container.querySelectorAll(".global-tabs .tab")].map((node) => node.textContent);
     expect(tabs).toEqual(["项目", "列表", "仪表盘", "设置"]);
-    expect(container.querySelector('.app-menu-dropdown .tab.active')?.textContent).toBe("列表");
+    expect(container.querySelector('.global-tabs .tab.active')?.textContent).toBe("列表");
 
     const typeFilter = container.querySelectorAll(".multi-select")[1];
     fireEvent.click(typeFilter.querySelector("summary")!);
