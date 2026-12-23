@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Jira Lite 非交互部署（等价于 deploy.ps1，可在 Git Bash / CI 里跑）。
+# Agent Pilot 非交互部署（等价于 deploy.ps1，可在 Git Bash / CI 里跑）。
 # 密码只从 DEPLOY_PASS 读取，绝不写入仓库；与同机 quant 的部署完全独立。
 set -Eeuo pipefail
 

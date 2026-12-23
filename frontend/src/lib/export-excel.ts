@@ -179,7 +179,7 @@ export async function buildWorkbook(
   workbook.Props = {
     Title: title,
     Subject: "问题列表导出",
-    Author: "Jira Lite",
+    Author: "Agent Pilot",
     Comments: `导出于 ${options.exportDate ?? ""}，共 ${issues.length} 条问题`
   };
 

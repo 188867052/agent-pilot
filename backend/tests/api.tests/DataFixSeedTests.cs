@@ -356,6 +356,47 @@ public sealed class DataFixSeedTests
     }
 
     [Fact]
+    public async Task ProjectNameSeed_RenamesJiraProject_AndIsIdempotent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        int projectId;
+        string description;
+        await using (var context = database.CreateContext())
+        {
+            var jira = await context.Projects.SingleAsync(p => p.Key == "JIRA");
+            jira.Name = "Jira";
+            description = jira.Description ?? "https://github.com/188867052/jira";
+            jira.Description = description;
+            await context.SaveChangesAsync();
+            projectId = jira.Id;
+        }
+
+        await using (var connectionContext = database.CreateContext())
+            await database.ApplyRepairSeedAsync("DataFixProjectNameAgentPilot_seed.sql");
+
+        await using (var verify = database.CreateContext())
+        {
+            var jira = await verify.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId);
+            Assert.Equal("Agent Pilot", jira.Name);
+            Assert.Equal("JIRA", jira.Key);
+            Assert.Equal(description, jira.Description);
+
+            // 重复执行：幂等，不再产生变化。
+            await database.ApplyRepairSeedAsync("DataFixProjectNameAgentPilot_seed.sql");
+            Assert.Equal("Agent Pilot", (await verify.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId)).Name);
+
+            // 人工改名后再次执行启动 seed：不覆盖用户自定义名称。
+            var editable = await verify.Projects.SingleAsync(p => p.Id == projectId);
+            editable.Name = "人工自定义名称";
+            await verify.SaveChangesAsync();
+        }
+
+        await database.ApplyRepairSeedAsync("DataFixProjectNameAgentPilot_seed.sql");
+        await using (var check = database.CreateContext())
+            Assert.Equal("人工自定义名称", (await check.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId)).Name);
+    }
+
+    [Fact]
     public async Task DescriptionSeed_IsRetired_NeverOverwritesDescription()
     {
         // JIRA-46：批量精简描述的 DataFixDescription_seed.sql 已停用，不允许恢复覆盖用户描述。

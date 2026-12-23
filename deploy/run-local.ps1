@@ -1,4 +1,4 @@
-﻿# Jira Lite · 本地“生产模式”运行（单端口）
+﻿# Agent Pilot · 本地“生产模式”运行（单端口）
 #
 # 用法：  powershell -ExecutionPolicy Bypass -File deploy\run-local.ps1
 # 作用：  构建前端 -> 发布 API（前端产物进 wwwroot）-> 单端口启动 http://localhost:5082

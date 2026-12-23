@@ -17,7 +17,7 @@ SELECT 'SSO', 'SSO', '统一身份认证：登录、权限与单点登录管理�
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'SSO');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'JIRA', 'Jira', '问题与项目管理：Jira Lite 自身的迭代与缺陷跟踪。',
+SELECT 'JIRA', 'Agent Pilot', '问题与项目管理：Agent Pilot 自身的迭代与缺陷跟踪。',
        (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
        datetime('now')
 WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'JIRA');
@@ -33,7 +33,7 @@ UPDATE [Projects]
 SET [Description] = CASE [Key]
     WHEN 'QUANT' THEN '量化数据工作台：策略研究、因子分析与数据管道。'
     WHEN 'SSO' THEN '统一身份认证：登录、权限与单点登录管理。'
-    WHEN 'JIRA' THEN '问题与项目管理：Jira Lite 自身的迭代与缺陷跟踪。'
+    WHEN 'JIRA' THEN '问题与项目管理：Agent Pilot 自身的迭代与缺陷跟踪。'
     WHEN 'WORKSPACE' THEN '定时任务管理：任务编排、调度与自动化运维。'
 END
 WHERE [Key] IN ('QUANT', 'SSO', 'JIRA', 'WORKSPACE')
