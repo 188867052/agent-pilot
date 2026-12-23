@@ -327,25 +327,36 @@ async function main() {
     await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "项目卡片");
     const jiraStats = await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
-      const r = await fetch('/api/projects', { headers: { Authorization: 'Bearer ' + token } });
-      const projects = await r.json();
+      const headers = { Authorization: 'Bearer ' + token };
+      const projects = await (await fetch('/api/projects', { headers })).json();
+      const board = await (await fetch('/api/projects/JIRA/board', { headers })).json();
       const summary = projects.find(p => p.key === 'JIRA');
+      const count = (category) => {
+        const col = board.columns.find(c => c.column.category === category);
+        return col ? col.issues.length : 0;
+      };
       const card = [...document.querySelectorAll('.project-card')]
         .find(c => c.querySelector('.project-key')?.textContent?.trim() === 'JIRA');
       return {
         api: summary,
-        text: card?.querySelector('.project-stats')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
+        board: { todo: count('Todo'), inProgress: count('InProgress'), done: count('Done'), close: count('Closed') },
+        text: card?.querySelector('.project-stats')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        icons: card?.querySelectorAll('.project-stats .stat-icon').length ?? 0
       };
     })()`);
     assert(
       !jiraStats.text.includes("问题")
+      && jiraStats.icons === 5
+      && jiraStats.api.doneCount === jiraStats.board.done
+      && jiraStats.api.closeCount === jiraStats.board.close
       && jiraStats.text.includes(`${jiraStats.api.todoCount} TODO`)
       && jiraStats.text.includes(`${jiraStats.api.inProgressCount} In Progress`)
-      && jiraStats.text.includes(`${jiraStats.api.doneCount} Done`),
-      `项目卡片统计与后端不一致或仍显示总问题数：${jiraStats.text}`
+      && jiraStats.text.includes(`${jiraStats.board.done} Done`)
+      && jiraStats.text.includes(`${jiraStats.board.close} Close`),
+      `项目卡片统计与看板列不一致或缺少 icon：${JSON.stringify(jiraStats)}`
     );
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
-    record("JIRA-51 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」，与后端一致，截图 ${statsShot}`);
+    record("JIRA-51 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个 icon，Done/Close 与看板列分别一致，截图 ${statsShot}`);
 
     // 4c) JIRA-50: 新建项目表单与项目设置均支持附件上传
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");

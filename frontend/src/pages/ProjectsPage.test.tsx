@@ -29,7 +29,7 @@ describe("ProjectsPage 项目卡片", () => {
           status: 200,
           json: async () => [{
             id: 5, key: "JIRA", name: "Jira", description: "问题跟踪看板",
-            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, doneCount: 8,
+            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, doneCount: 3, closeCount: 5,
             memberCount: 2, myRole: "Admin", lead: null
           }]
         };
@@ -48,7 +48,7 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
-  it("JIRA-51 返工：项目卡片统计行去掉 X 问题，仅保留状态与成员计数", async () => {
+  it("JIRA-51 返工：项目卡片统计行去掉 X 问题，Done 与 Close 分开统计并附 icon", async () => {
     const { container } = renderProjects();
     await screen.findByText("JIRA");
     const stats = container.querySelector(".project-stats")?.textContent ?? "";
@@ -56,8 +56,11 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.queryByText("10")).not.toBeInTheDocument();
     expect(stats).toContain("1 TODO");
     expect(stats).toContain("1 In Progress");
-    expect(stats).toContain("8 Done");
+    expect(stats).toContain("3 Done");
+    expect(stats).toContain("5 Close");
     expect(stats).toContain("2 成员");
+    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(5);
+    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(5);
   });
 
   it("JIRA-50: 新建项目时选择的附件会随项目创建一并上传", async () => {
