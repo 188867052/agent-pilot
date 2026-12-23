@@ -1,0 +1,66 @@
+import { useMemo } from "react";
+import { useProjects } from "../hooks/use-project-data";
+
+export type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
+
+export function StatIcon({ kind }: { kind: StatIconKind }) {
+  if (kind === "todo") {
+    return (
+      <svg className="stat-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2" />
+      </svg>
+    );
+  }
+  if (kind === "progress") {
+    return (
+      <svg className="stat-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === "done") {
+    return (
+      <svg className="stat-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="m5.2 8.2 1.9 1.9 3.7-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === "close") {
+    return (
+      <svg className="stat-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="2.2" y="2.8" width="11.6" height="3" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M3.4 5.8v6.3c0 .6.5 1.1 1.1 1.1h7c.6 0 1.1-.5 1.1-1.1V5.8M6.3 9.3h3.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="stat-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="6" cy="5.5" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M2.2 13c.4-2.2 1.8-3.4 3.8-3.4s3.4 1.2 3.8 3.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M10.6 3.4a2.1 2.1 0 0 1 0 4.1M11.4 9.8c1.4.3 2.3 1.4 2.6 3.2" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** AP-94 返工：全站每个页面顶部均显示全项目 TODO / In Progress / Done 汇总与 icon。 */
+export default function GlobalStatusStats() {
+  const { data: projects } = useProjects();
+  const totals = useMemo(() => {
+    const rows = projects ?? [];
+    return {
+      todo: rows.reduce((sum, item) => sum + (item.todoCount ?? 0), 0),
+      inProgress: rows.reduce((sum, item) => sum + (item.inProgressCount ?? 0), 0),
+      done: rows.reduce((sum, item) => sum + (item.doneCount ?? 0), 0)
+    };
+  }, [projects]);
+
+  return (
+    <div className="global-stats" aria-label="全局状态统计">
+      <span className="stat-todo"><StatIcon kind="todo" /> {totals.todo} TODO</span>
+      <span className="stat-in-progress"><StatIcon kind="progress" /> {totals.inProgress} In Progress</span>
+      <span className="stat-done"><StatIcon kind="done" /> {totals.done} Done</span>
+    </div>
+  );
+}

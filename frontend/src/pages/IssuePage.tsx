@@ -29,6 +29,7 @@ import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
+import GlobalStatusStats from "../components/global-status-stats";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
 import { registerDropdownToggle } from "../lib/dropdown-registry";
@@ -388,6 +389,7 @@ export default function IssuePage() {
             <span className="muted">{issue.projectName}</span>
           </>
         ) : null}
+        <GlobalStatusStats />
       </div>
 
       {issueId == null ? (

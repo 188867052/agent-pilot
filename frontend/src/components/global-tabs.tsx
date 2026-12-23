@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
+import GlobalStatusStats from "./global-status-stats";
 
 const GLOBAL_TABS = [
   { to: "/", label: "项目", end: true },
@@ -9,7 +9,7 @@ const GLOBAL_TABS = [
 ];
 
 /** AP-89: 未选择具体项目时的全局顶部导航，与项目内 Tab 样式保持一致。 */
-export default function GlobalTabs({ stats }: { stats?: ReactNode }) {
+export default function GlobalTabs() {
   return (
     <nav className="project-tabs global-tabs" aria-label="全局导航">
       {GLOBAL_TABS.map((tab) => (
@@ -22,8 +22,8 @@ export default function GlobalTabs({ stats }: { stats?: ReactNode }) {
           {tab.label}
         </NavLink>
       ))}
-      {/* AP-94 返工：全局 TODO / In Progress / Done 统计放在「设置」右侧 */}
-      {stats}
+      {/* AP-94 返工：全局 TODO / In Progress / Done 统计放在「设置」右侧，所有全局页面可见 */}
+      <GlobalStatusStats />
     </nav>
   );
 }

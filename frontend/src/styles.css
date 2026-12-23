@@ -2665,6 +2665,11 @@ a.assignee-name:hover {
   font-weight: 700;
 }
 
+/* AP-94: issue 详情页顶部也显示全项目统计 */
+.issue-topbar .global-stats {
+  margin-left: auto;
+}
+
 .issue-loading {
   display: flex;
   align-items: center;
