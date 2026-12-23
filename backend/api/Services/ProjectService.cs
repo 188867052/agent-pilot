@@ -51,6 +51,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 CloseCount = member.Project.Issues.Count(issue =>
                     issue.Column != null && issue.Column.Category == ColumnCategory.Closed),
                 MemberCount = member.Project.Members.Count,
+                member.Project.AutoMergeAndDeploy,
                 member.Role
             })
             .ToListAsync(cancellationToken);
@@ -69,7 +70,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 row.DoneCount,
                 row.CloseCount,
                 row.MemberCount,
-                row.Role))
+                row.Role,
+                row.AutoMergeAndDeploy))
             .OrderBy(row => row.Name)
             .ToList();
     }
@@ -99,6 +101,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             Name = name,
             Description = TextOrNull(request.Description),
             LeadUserId = userId,
+            AutoMergeAndDeploy = request.AutoMergeAndDeploy ?? true,
             CreatedAtUtc = now
         };
 
@@ -140,6 +143,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
 
         project.Name = name;
         project.Description = TextOrNull(request.Description);
+        if (request.AutoMergeAndDeploy is bool autoMergeAndDeploy)
+            project.AutoMergeAndDeploy = autoMergeAndDeploy;
 
         if (request.LeadUserId is int leadUserId)
         {
@@ -264,7 +269,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             project.Lead == null ? null : mapper.Map<UserDto>(project.Lead),
             membership.Role,
             project.Columns.OrderBy(column => column.SortOrder).Select(column => mapper.Map<ColumnDto>(column)).ToList(),
-            members.Select(item => new MemberDto(mapper.Map<UserDto>(item.User!), item.Role, item.JoinedAtUtc)).ToList());
+            members.Select(item => new MemberDto(mapper.Map<UserDto>(item.User!), item.Role, item.JoinedAtUtc)).ToList(),
+            project.AutoMergeAndDeploy);
     }
 
     private static string? TextOrNull(string? value)

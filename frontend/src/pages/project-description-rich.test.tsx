@@ -40,7 +40,7 @@ describe("AP-72 项目描述富文本", () => {
           ok: true, status: 200,
           json: async () => ({
             id: 5, key: "AP", name: "Agent Pilot", description: "<p>富文本描述</p>",
-            myRole: "Admin", columns: [], members: []
+            myRole: "Admin", columns: [], members: [], autoMergeAndDeploy: true
           })
         };
       }
@@ -56,5 +56,17 @@ describe("AP-72 项目描述富文本", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存基本信息" }));
     await vi.waitFor(() => expect(calls).toContain("PUT /api/projects/AP"));
     expect(putBody?.description).toContain("<p>");
+  });
+
+  it("AP-75: 自动执行 checkbox 默认勾选，关闭后保存 autoMergeAndDeploy=false", async () => {
+    renderSettings();
+    expect(await screen.findByRole("button", { name: "保存自动执行" })).toBeInTheDocument();
+    const checkbox = screen.getByRole("checkbox", { name: "自动 merge 代码并部署" });
+    expect((checkbox as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(checkbox);
+    expect((checkbox as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "保存自动执行" }));
+    await vi.waitFor(() => expect(calls.filter((call) => call === "PUT /api/projects/AP").length).toBeGreaterThanOrEqual(1));
+    expect(putBody?.autoMergeAndDeploy).toBe(false);
   });
 });
