@@ -457,7 +457,7 @@ async function main() {
 
     // 4b2b) JIRA-53 返工：旧 JIRA- 链接自动跳转到 AP-，且详情显示 AP- 编号
     await cdp.navigate(`${BASE}/p/issues/JIRA-53`);
-    await cdp.waitFor("location.pathname === '/p/issues/AP-53'", "旧 JIRA-53 链接重定向到 AP-53");
+    await cdp.waitFor("location.pathname === '/p/issues/AP-53' && document.body.textContent.includes('AP-53')", "旧 JIRA-53 链接重定向到 AP-53");
     const keyCheck = await cdp.eval(`(() => ({
       path: location.pathname,
       hasApKey: document.body.textContent.includes('AP-53')
