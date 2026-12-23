@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
 import { useAuth } from "../app-context";
@@ -101,7 +101,15 @@ interface IssueLocationState {
   from?: string;
 }
 
+/** JIRA-53 返工：旧 JIRA- 前缀链接统一重定向到 AP-，保留历史分享链接可用。 */
 export default function IssuePage() {
+  const { issueKey = "" } = useParams();
+  const legacyMatch = /^JIRA-(\d+)$/.exec(issueKey);
+  if (legacyMatch) return <Navigate to={`/p/issues/AP-${legacyMatch[1]}`} replace />;
+  return <IssuePageContent />;
+}
+
+function IssuePageContent() {
   const { issueKey = "" } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
