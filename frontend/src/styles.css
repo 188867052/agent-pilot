@@ -878,6 +878,19 @@ textarea {
   display: flex;
 }
 
+/* AP-85: 顶部导航栏贴视口上沿，tooltip 改为向下展开，避免超出视口被裁切遮挡。 */
+.app-header .avatar-tooltip {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+.app-header .avatar-tooltip::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #0f172a;
+}
+
 .type-badge,
 .priority-badge {
   display: inline-flex;
