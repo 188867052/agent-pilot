@@ -35,7 +35,8 @@ describe("ProjectReadmePage", () => {
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
     expect(screen.getByText("Markdown").tagName).toBe("STRONG");
-    expect(screen.getByRole("link", { name: "打开 README 原文" })).toHaveAttribute("href", "/readme/AP.md");
+    expect(screen.queryByRole("link", { name: "打开 README 原文" })).toBeNull();
+    expect(screen.getByRole("link", { name: "返回看板" })).toHaveAttribute("href", "/p/AP/board");
     expect(container.querySelector(".modal-backdrop")).toBeNull();
   });
 });

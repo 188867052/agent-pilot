@@ -5,7 +5,6 @@ import { MarkdownContent } from "../lib/markdown";
 
 interface ProjectReadme {
   repoUrl: string;
-  readmeUrl: string;
   markdown: string;
 }
 
@@ -26,13 +25,8 @@ export default function ProjectReadmePage() {
           <h1>{projectKey} · README</h1>
           <p className="muted">项目 GitHub README 文档</p>
         </div>
-        {data ? (
-          <a className="button ghost" href={data.readmeUrl} target="_blank" rel="noopener noreferrer">
-            打开 README 原文
-          </a>
-        ) : (
-          <Link className="button ghost" to="board">返回看板</Link>
-        )}
+        {/* AP-114: 不再显示「打开 README 原文」，统一提供返回看板入口。 */}
+        <Link className="button ghost" to={`/p/${projectKey}/board`}>返回看板</Link>
       </div>
 
       <div className="panel readme-page-body">
