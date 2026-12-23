@@ -16,6 +16,9 @@ public sealed class Project
     /// <summary>AP-75: 是否允许 agent 自动 merge 代码并部署（默认开启）。</summary>
     public bool AutoMergeAndDeploy { get; set; } = true;
 
+    /// <summary>AP-64: 首页项目卡片拖拽排序后持久化的顺序。</summary>
+    public int SortOrder { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public List<ProjectMember> Members { get; set; } = [];

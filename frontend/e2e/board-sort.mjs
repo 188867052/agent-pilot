@@ -574,6 +574,46 @@ async function main() {
     const ap80Shot = await cdp.screenshot("board-newest-first.png", "AP-80");
     record("AP-80 最新更新排最前", `移除看板手动排序模式并始终按 UpdatedAtUtc 倒序，To Do 列前三为 ${JSON.stringify(ap80Check.firstKeys)}，截图 ${ap80Shot}`);
 
+    // 4b8) AP-64: 首页项目卡片拖动排序并持久化（测试后恢复原始顺序）
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length >= 2", "首页项目卡片");
+    const cardOrderBefore = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const projects = await (await fetch('/api/projects', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return { keys: [...document.querySelectorAll('.project-card .project-key')].map(el => el.textContent.trim()), ids: projects.map(p => p.id) };
+    })()`);
+    const cardDrag = await cdp.eval(`(() => {
+      const cards = [...document.querySelectorAll('.project-card')];
+      const dt = new DataTransfer();
+      const dragged = cards[1].querySelector('.project-key').textContent.trim();
+      const target = cards[0].querySelector('.project-key').textContent.trim();
+      window.__ap64Cards = [cards[1], cards[0], cards[1]];
+      window.__ap64Dt = dt;
+      return { dragged, target };
+    })()`);
+    await cdp.eval("window.__ap64Cards[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__ap64Dt }))");
+    await sleep(150);
+    await cdp.eval("window.__ap64Cards[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: window.__ap64Dt }))");
+    await sleep(100);
+    await cdp.eval("window.__ap64Cards[1].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: window.__ap64Dt }))");
+    await sleep(100);
+    await cdp.eval("window.__ap64Cards[2].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__ap64Dt }))");
+    await cdp.waitFor(`document.querySelector('.project-card .project-key')?.textContent?.trim() === ${JSON.stringify(cardDrag.dragged)}`, "首页拖动后顺序更新");
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length >= 2", "刷新后首页项目卡片");
+    const persistedCards = await cdp.eval(`[...document.querySelectorAll('.project-card .project-key')].map(el => el.textContent.trim())`);
+    assert(persistedCards[0] === cardDrag.dragged, `首页项目卡片顺序未持久化：期望首位 ${cardDrag.dragged}，实际 ${JSON.stringify(persistedCards)}`);
+    const ap64Shot = await cdp.screenshot("project-card-drag-order.png", "AP-64");
+    await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      await fetch('/api/projects/reorder', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds: ${JSON.stringify(cardOrderBefore.ids)} })
+      });
+    })()`);
+    record("AP-64 首页项目卡片拖动排序并记住", `将 ${cardDrag.dragged} 拖到 ${cardDrag.target} 前，刷新后仍居首位（测试后恢复原顺序 ${JSON.stringify(cardOrderBefore.keys)}），截图 ${ap64Shot}`);
+
     // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
     await cdp.waitFor("!!document.querySelector('.issue-action-toolbar button')", "复制问题按钮");

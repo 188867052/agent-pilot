@@ -17,7 +17,8 @@ public sealed record ProjectSummaryDto(
     int CloseCount,
     int MemberCount,
     ProjectRole MyRole,
-    bool AutoMergeAndDeploy = true);
+    bool AutoMergeAndDeploy = true,
+    int SortOrder = 0);
 
 public sealed record ProjectDetailDto(
     int Id,
@@ -60,3 +61,6 @@ public sealed record CreateColumnRequest(
 public sealed record UpdateColumnRequest(string? Name, ColumnCategory? Category, int? WipLimit);
 
 public sealed record ReorderColumnsRequest([Required] IReadOnlyList<int> OrderedIds);
+
+/// <summary>AP-64: 首页项目卡片拖拽排序，按传入的项目 Id 顺序持久化。</summary>
+public sealed record ReorderProjectsRequest([Required] IReadOnlyList<int> OrderedIds);

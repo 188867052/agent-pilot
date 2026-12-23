@@ -67,6 +67,37 @@ describe("ProjectsPage 项目卡片", () => {
     expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
+  it("AP-64: 首页项目卡片拖动后提交 /api/projects/reorder 持久化顺序", async () => {
+    const calls: Array<{ url: string; body?: string }> = [];
+    const makeProject = (id: number, key: string) => ({
+      id, key, name: key, description: "描述",
+      issueCount: 1, openIssueCount: 1, todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 0,
+      memberCount: 1, myRole: "Admin", lead: null, sortOrder: id * 10
+    });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      calls.push({ url: String(url), body: options?.body ? String(options.body) : undefined });
+      if (options?.method === "POST" && String(url).endsWith("/api/projects/reorder")) {
+        return { ok: true, status: 200, json: async () => [makeProject(2, "B"), makeProject(1, "A")] };
+      }
+      if (String(url).includes("/api/projects")) {
+        return { ok: true, status: 200, json: async () => [makeProject(1, "A"), makeProject(2, "B")] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+    const { fireEvent } = await import("@testing-library/react");
+    const { container } = renderProjects();
+    await screen.findByText("A");
+    const cards = container.querySelectorAll(".project-card");
+    expect(cards).toHaveLength(2);
+    const dt = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
+    fireEvent.dragStart(cards[1], { dataTransfer: dt });
+    fireEvent.dragOver(cards[0], { dataTransfer: dt });
+    fireEvent.drop(cards[0], { dataTransfer: dt });
+    await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/projects/reorder"))).toBe(true));
+    const reorderCall = calls.find((c) => c.url.endsWith("/api/projects/reorder"))!;
+    expect(JSON.parse(reorderCall.body!).orderedIds).toEqual([2, 1]);
+  });
+
   it("AP-86: 项目描述里的 git 链接渲染为可点击链接且不触发卡片跳转", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (String(url).includes("/api/projects")) {
