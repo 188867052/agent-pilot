@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
-import { useProjects } from "../hooks/use-project-data";
+import { projectQueryKey, useProjects } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
@@ -146,6 +146,20 @@ export default function AllIssuesPage() {
     [allIssues]
   );
 
+  // AP-97: 全局搜索同样借助后端匹配描述与评论，前端合并标题/编号与后端命中 ID。
+  const searchTerm = searchText.trim();
+  const searchResults = useQueries({
+    queries: projectKeys.map((key) => ({
+      queryKey: [...projectQueryKey(key), "issue-search", searchTerm],
+      queryFn: () => apiRequest<IssueSummary[]>(`/projects/${key}/issues?search=${encodeURIComponent(searchTerm)}`),
+      enabled: Boolean(key) && Boolean(searchTerm)
+    }))
+  });
+  const searchMatchIds = useMemo(
+    () => new Set(searchResults.flatMap((result) => (result.data ?? []).map((issue) => issue.id))),
+    [searchResults]
+  );
+
   const filteredIssues = useMemo(() => {
     const term = searchText.trim().toLowerCase();
     return allIssues.filter((issue) => {
@@ -155,10 +169,13 @@ export default function AllIssuesPage() {
       if (selectedStatuses.length > 0 && !selectedStatuses.includes(issue.columnName)) return false;
       if (selectedAssignees.length > 0 && !(issue.assignee?.displayName && selectedAssignees.includes(issue.assignee.displayName))) return false;
       if (unassignedOnly && issue.assignee) return false;
-      if (term && !`${issue.key} ${issue.title} ${issue.projectKey}`.toLowerCase().includes(term)) return false;
+      if (term) {
+        const basic = `${issue.key} ${issue.title} ${issue.projectKey}`.toLowerCase().includes(term);
+        if (!basic && !searchMatchIds.has(issue.id)) return false;
+      }
       return true;
     });
-  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, searchText]);
+  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, searchText, searchMatchIds]);
 
   const sortedIssues = useMemo(
     () => (sortBy ? sortIssues(filteredIssues, sortBy, sortDir) : filteredIssues),
@@ -247,7 +264,7 @@ export default function AllIssuesPage() {
           <input
             className="filter-search"
             aria-label="搜索所有项目 issue"
-            placeholder="搜索标题或编号…"
+            placeholder="搜索标题、编号、描述或评论…"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
           />

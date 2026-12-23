@@ -226,7 +226,7 @@ export default function ListPage() {
       <section className="filter-bar panel">
         <input
           className="filter-search"
-          placeholder="搜索标题或描述…"
+          placeholder="搜索标题、描述或评论…"
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
         />

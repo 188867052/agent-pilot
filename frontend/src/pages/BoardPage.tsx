@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
-import { useBoard, useProject, useProjects, useRefreshProject } from "../hooks/use-project-data";
+import { useBoard, useIssueSearch, useProject, useProjects, useRefreshProject } from "../hooks/use-project-data";
 import { useBoardPageSize } from "../hooks/use-board-page-size";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
@@ -47,11 +47,17 @@ export default function BoardPage() {
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
   const hasFilters = Boolean(searchText.trim() || selectedTypes.length || selectedPriorities.length || selectedAssignees.length);
   const resetColumnPages = () => setColumnPages({});
+  // AP-97: 结合后端搜索（标题/描述/评论）与前端编号匹配，实时过滤看板卡片。
+  const { data: searchMatches } = useIssueSearch(projectKey, searchText);
+  const searchIds = useMemo(() => new Set((searchMatches ?? []).map((item) => item.id)), [searchMatches]);
 
   const filterIssues = (issues: IssueSummary[]) => {
     const query = searchText.trim().toLowerCase();
     return issues.filter((issue) => {
-      if (query && !`${issue.key} ${issue.title}`.toLowerCase().includes(query)) return false;
+      if (query) {
+        const basic = `${issue.key} ${issue.title}`.toLowerCase().includes(query);
+        if (!basic && !searchIds.has(issue.id)) return false;
+      }
       if (selectedTypes.length && !selectedTypes.includes(issue.type)) return false;
       if (selectedPriorities.length && !selectedPriorities.includes(issue.priority)) return false;
       if (selectedAssignees.length && !selectedAssignees.includes(String(issue.assignee?.id ?? "unassigned"))) return false;
@@ -140,7 +146,7 @@ export default function BoardPage() {
         <input
           className="filter-search"
           aria-label="看板快捷搜索"
-          placeholder="搜索标题或编号…"
+          placeholder="搜索标题、编号、描述或评论…"
           value={searchText}
           onChange={(event) => {
             setSearchText(event.target.value);
