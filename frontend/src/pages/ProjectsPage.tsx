@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest, apiUpload } from "../api";
+import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { useProjects } from "../hooks/use-project-data";
 import { ROLE_LABEL } from "../lib/enums";
@@ -62,22 +62,12 @@ export default function ProjectsPage() {
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
 
   const createProject = useMutation({
-    mutationFn: async () => {
-      const created = await apiRequest<ProjectDetail>("/projects", {
-        method: "POST",
-        body: JSON.stringify({ key: key.trim().toUpperCase(), name: name.trim(), description: description.trim() || null })
-      });
-      // JIRA-50: 新建项目时一并上传所选附件；上传失败会提示用户到项目设置页补传。
-      for (const file of files) {
-        const formData = new FormData();
-        formData.append("file", file);
-        await apiUpload(`/projects/${created.key}/attachments`, formData);
-      }
-      return created;
-    },
+    mutationFn: () => apiRequest<ProjectDetail>("/projects", {
+      method: "POST",
+      body: JSON.stringify({ key: key.trim().toUpperCase(), name: name.trim(), description: description.trim() || null })
+    }),
     onSuccess: (project) => navigate(`/p/${project.key}/board`)
   });
 
@@ -133,41 +123,7 @@ export default function ProjectsPage() {
                 onChange={(event) => setDescription(event.target.value)}
               />
             </label>
-            <div className="field">
-              <span>项目附件（可选）</span>
-              <input
-                type="file"
-                multiple
-                aria-label="选择项目附件"
-                onChange={(event) => {
-                  const picked = Array.from(event.target.files ?? []);
-                  setFiles((current) => {
-                    const seen = new Set(current.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
-                    return [...current, ...picked.filter((file) => !seen.has(`${file.name}:${file.size}:${file.lastModified}`))];
-                  });
-                  event.target.value = "";
-                }}
-              />
-              <small className="muted">可一次选择多个文件，每个不超过 10 MB；创建项目后自动上传。</small>
-              {files.length > 0 ? (
-                <ul className="project-file-list">
-                  {files.map((file, index) => (
-                    <li key={`${file.name}:${file.size}:${index}`}>
-                      <span>{file.name}</span>
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-label={`移除 ${file.name}`}
-                        onClick={() => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                      >
-                        移除
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-            {createProject.isError ? <p className="form-error">{(createProject.error as Error).message}（项目可能已创建，可到「设置 → 项目附件」补传）</p> : null}
+            {createProject.isError ? <p className="form-error">{(createProject.error as Error).message}</p> : null}
             <div className="form-actions">
               <button type="submit" className="button primary" disabled={createProject.isPending}>
                 {createProject.isPending ? "创建中…" : "创建并打开"}

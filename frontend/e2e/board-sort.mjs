@@ -401,20 +401,25 @@ async function main() {
     await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
     record("JIRA-53 项目名称改为 Agent Pilot", `浏览器标题「${branding.title}」、品牌 ${branding.mark}/${branding.brand}、站点下拉与后端项目名称均为 Agent Pilot（Key 仍为 JIRA），截图 ${brandShot}`);
 
-    // 4c) JIRA-50: 新建项目表单与项目设置均支持附件上传
+    // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建项目').click()");
-    await cdp.waitFor("!!document.querySelector('input[aria-label=\"选择项目附件\"]')", "新建项目附件选择框");
-    const createAttachmentInput = await cdp.eval(`(() => {
-      const input = document.querySelector('input[aria-label="选择项目附件"]');
-      return { type: input.type, multiple: input.multiple };
-    })()`);
-    assert(createAttachmentInput.type === "file" && createAttachmentInput.multiple, "新建项目附件控件不支持多选文件");
-    const createShot = await cdp.screenshot("create-project-attachments.png", "JIRA-50");
+    await cdp.waitFor("!!document.querySelector('.create-project')", "新建项目表单");
+    const noCreateAttachment = await cdp.eval(`(() => ({
+      hasInput: !!document.querySelector('input[aria-label="选择项目附件"]'),
+      hasText: document.querySelector('.create-project').textContent.includes('项目附件')
+    }))()`);
+    assert(!noCreateAttachment.hasInput && !noCreateAttachment.hasText, `新建项目表单仍含项目附件控件：${JSON.stringify(noCreateAttachment)}`);
+    const createShot = await cdp.screenshot("no-project-attachments.png", "JIRA-55");
     await cdp.navigate(`${BASE}/p/JIRA/settings`);
-    await cdp.waitFor("[...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('项目附件'))", "设置页项目附件区块");
-    const settingsShot = await cdp.screenshot("settings-project-attachments.png", "JIRA-50");
-    record("JIRA-50 新建项目支持上传附件", `新建项目表单与项目设置页均出现多选附件上传控件，截图 ${createShot}、${settingsShot}`);
+    await cdp.waitFor("[...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('工作流'))", "设置页工作流区块");
+    const noSettingsAttachment = await cdp.eval(`(() => ({
+      hasHeading: [...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('项目附件')),
+      hasInput: !!document.querySelector('input[aria-label="选择项目附件"]')
+    }))()`);
+    assert(!noSettingsAttachment.hasHeading && !noSettingsAttachment.hasInput, `设置页仍含项目附件区块：${JSON.stringify(noSettingsAttachment)}`);
+    const settingsShot = await cdp.screenshot("settings-no-project-attachments.png", "JIRA-55");
+    record("JIRA-55 移除项目附件功能", `新建项目表单与项目设置页均无项目附件控件，截图 ${createShot}、${settingsShot}`);
 
     // 5) 退出登录回归
     try {
@@ -437,7 +442,7 @@ async function main() {
     record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

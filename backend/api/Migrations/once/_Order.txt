@@ -1,2 +1,19 @@
 # 一次性迁移脚本目录：仅执行一次（SHA-256 校验和锁定，执行后不得修改）。
-# 新增脚本必须加入本文件；当前版本没有需要一次性处理的结构变更。
+# 新增脚本必须加入本文件；脚本全部幂等，重复部署不会重复改动数据。
+# DemoAccounts 先建账号；DemoWorkspace 依赖账号，放后面。
+DemoAccounts_seed.sql
+DemoWorkspace_seed.sql
+ExtraProjects_seed.sql
+RemoveDemoProject_seed.sql
+RemoveOpsProject_seed.sql
+DataFixCommentAuthor_seed.sql
+DataFixSsoMemberSeed.sql
+DataFixMergeQqUser_seed.sql
+DataFixAdminDisplayName_seed.sql
+DataFixTitlePrefix_seed.sql
+DataFixJira21CommentAuthor_seed.sql
+DataFixProjectMembers_seed.sql
+DataFixReporterAgent_seed.sql
+DataFixOnlySsoProjectMembers_seed.sql
+DataFixProjectNameAgentPilot_seed.sql
+DropProjectAttachments_once.sql

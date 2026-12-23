@@ -19,5 +19,4 @@ public sealed class Project
     public List<BoardColumn> Columns { get; set; } = [];
     public List<Issue> Issues { get; set; } = [];
     public List<Sprint> Sprints { get; set; } = [];
-    public List<ProjectAttachment> Attachments { get; set; } = [];
 }
