@@ -2336,6 +2336,23 @@ a.assignee-name:hover {
   margin: 12px 0 8px;
 }
 
+/* AP-89 返工: 全局仪表盘中多项目进行中迭代列表 */
+.global-sprint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.global-sprint-list li {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.global-sprint-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
 .sprint-progress-facts {
   display: flex;
   justify-content: space-between;
