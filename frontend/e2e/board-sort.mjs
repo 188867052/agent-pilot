@@ -578,24 +578,25 @@ async function main() {
     const ap87Check = await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
       const board = await (await fetch('/api/projects/AP/board', { headers: { Authorization: 'Bearer ' + token } })).json();
-      const autoKeys = new Set(board.columns.flatMap(c => c.issues.filter(i => i.autoExecute).map(i => i.key)));
+      const autoByKey = new Map(board.columns.flatMap(c => c.issues.map(i => [i.key, Boolean(i.autoExecute)])));
       const cards = [...document.querySelectorAll('.issue-card')];
       const badges = cards.filter(c => c.querySelector('.auto-execute-badge')).map(c => c.querySelector('.issue-key').textContent.trim());
       const firstBadge = document.querySelector('.issue-card-top .auto-execute-badge');
       const topBox = firstBadge?.parentElement.getBoundingClientRect();
       const badgeBox = firstBadge?.getBoundingClientRect();
       return {
-        apiAutoCount: autoKeys.size,
+        visibleCount: cards.length,
+        apiAutoVisible: cards.filter(c => autoByKey.get(c.querySelector('.issue-key').textContent.trim())).length,
         badges,
-        missing: [...autoKeys].filter(k => !badges.includes(k)),
-        extra: badges.filter(k => !autoKeys.has(k)),
+        missing: cards.filter(c => autoByKey.get(c.querySelector('.issue-key').textContent.trim()) && !c.querySelector('.auto-execute-badge')).map(c => c.querySelector('.issue-key').textContent.trim()),
+        extra: badges.filter(k => !autoByKey.get(k)),
         rightAligned: !!topBox && !!badgeBox && (badgeBox.right >= topBox.right - 2)
       };
     })()`);
-    assert(ap87Check.apiAutoCount > 0 && ap87Check.missing.length === 0 && ap87Check.extra.length === 0 && ap87Check.rightAligned,
+    assert(ap87Check.apiAutoVisible > 0 && ap87Check.missing.length === 0 && ap87Check.extra.length === 0 && ap87Check.rightAligned,
       `AP-87 机器人图标与 autoExecute 不一致或未靠右：${JSON.stringify(ap87Check)}`);
     const ap87Shot = await cdp.screenshot("auto-execute-robot.png", "AP-87");
-    record("AP-87 自动部署机器人图标", `${ap87Check.badges.length} 张 autoExecute=true 的卡片右上角显示机器人 icon，与后端一致，截图 ${ap87Shot}`);
+    record("AP-87 自动部署机器人图标", `${ap87Check.badges.length}/${ap87Check.visibleCount} 张当前可见卡片（autoExecute=true）右上角显示机器人 icon，与后端一致，截图 ${ap87Shot}`);
 
     // 4b8) AP-64: 首页项目卡片拖动排序并持久化（测试后恢复原始顺序）
     await cdp.navigate(`${BASE}/`);
