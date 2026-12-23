@@ -924,6 +924,25 @@ async function main() {
     const ap89ListShot = await cdp.screenshot("global-tabs-list.png", "AP-89");
     record("AP-89 首页全局 Tab 与列表", `首页顶部显示「${ap89Tabs.tabs.join(" / ")}」，点击「列表」进入全局列表，含 ${ap89List.multiSelects} 个多选筛选、每页条数选择与 ${ap89List.rows} 条记录，截图 ${ap89HomeShot}、${ap89ListShot}`);
 
+    // 4b15b) AP-94: 首页汇总所有项目的 TODO / In Progress / Done 数量与 icon
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.global-stats .stat-icon').length === 3", "首页全局状态统计");
+    const ap94 = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const r = await fetch('/'+'api/projects', { headers: { Authorization: 'Bearer ' + token } });
+      const projects = await r.json();
+      const sum = (field) => projects.reduce((acc, item) => acc + (item[field] || 0), 0);
+      return {
+        todo: sum('todoCount'), inProgress: sum('inProgressCount'), done: sum('doneCount'),
+        text: document.querySelector('.global-stats').textContent.replace(/\\s+/g, ' ').trim(),
+        icons: document.querySelectorAll('.global-stats .stat-icon').length
+      };
+    })()`);
+    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3,
+      `首页全局统计与后端不一致：${JSON.stringify(ap94)}`);
+    const ap94Shot = await cdp.screenshot("global-stats.png", "AP-94");
+    record("AP-94 首页全局状态统计", `首页显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
+
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP 看板列");
