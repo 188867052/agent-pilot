@@ -338,10 +338,11 @@ async function main() {
       };
     })()`);
     assert(
-      jiraStats.text.includes(`${jiraStats.api.todoCount} TODO`)
+      !jiraStats.text.includes("问题")
+      && jiraStats.text.includes(`${jiraStats.api.todoCount} TODO`)
       && jiraStats.text.includes(`${jiraStats.api.inProgressCount} In Progress`)
       && jiraStats.text.includes(`${jiraStats.api.doneCount} Done`),
-      `项目卡片统计与后端不一致：${jiraStats.text}`
+      `项目卡片统计与后端不一致或仍显示总问题数：${jiraStats.text}`
     );
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
     record("JIRA-51 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」，与后端一致，截图 ${statsShot}`);
