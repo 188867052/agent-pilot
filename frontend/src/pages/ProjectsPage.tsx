@@ -135,7 +135,16 @@ export default function ProjectsPage() {
       <header className="app-header">
         <div className="app-header-left">
           <SiteSwitcher />
-          <GlobalTabs />
+          {/* AP-94 返工：全局状态统计放到「设置」右侧 */}
+          <GlobalTabs
+            stats={
+              <div className="global-stats" aria-label="全局状态统计">
+                <span className="stat-todo"><StatIcon kind="todo" /> {globalTotals.todo} TODO</span>
+                <span className="stat-in-progress"><StatIcon kind="progress" /> {globalTotals.inProgress} In Progress</span>
+                <span className="stat-done"><StatIcon kind="done" /> {globalTotals.done} Done</span>
+              </div>
+            }
+          />
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
@@ -146,11 +155,6 @@ export default function ProjectsPage() {
             <p className="eyebrow">你的工作区</p>
             <h1>项目</h1>
             <p className="muted">选择项目进入看板，或新建一个项目开始规划。</p>
-            <div className="global-stats" aria-label="全局状态统计">
-              <span className="stat-todo"><StatIcon kind="todo" /> {globalTotals.todo} TODO</span>
-              <span className="stat-in-progress"><StatIcon kind="progress" /> {globalTotals.inProgress} In Progress</span>
-              <span className="stat-done"><StatIcon kind="done" /> {globalTotals.done} Done</span>
-            </div>
           </div>
           <button type="button" className="button primary" onClick={() => setCreating((value) => !value)}>
             {creating ? "取消新建" : "新建项目"}

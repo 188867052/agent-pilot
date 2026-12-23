@@ -1,10 +1,18 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
-import { SiteSwitcher } from "./site-switcher";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SITE_SWITCHER_CLOSE_DELAY_MS, SiteSwitcher } from "./site-switcher";
 
 describe("SiteSwitcher", () => {
-  it("shows SSO sites after clicking the toggle", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, type: "opaque" })));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows SSO sites after clicking the toggle", async () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
@@ -23,11 +31,14 @@ describe("SiteSwitcher", () => {
     expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
     expect(screen.getByRole("menuitem", { name: /对账项目/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
     expect(screen.queryByRole("menuitem", { name: /收支账簿/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
+    await vi.waitFor(() => {
+      expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
+    });
     expect(screen.getByRole("menuitem", { name: /统一身份认证/ })).toHaveAttribute("href", "http://122.51.32.81:8083");
   });
 
-  it("hover 时自动展开站点下拉，移出后收起（JIRA-56）", () => {
+  it("hover 时自动展开站点下拉，移出后延迟收起（JIRA-56 / AP-100）", () => {
+    vi.useFakeTimers();
     render(
       <MemoryRouter>
         <SiteSwitcher />
@@ -40,7 +51,31 @@ describe("SiteSwitcher", () => {
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
     fireEvent.mouseLeave(root);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.mouseEnter(root);
+    act(() => vi.advanceTimersByTime(SITE_SWITCHER_CLOSE_DELAY_MS + 50));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.mouseLeave(root);
+    act(() => vi.advanceTimersByTime(SITE_SWITCHER_CLOSE_DELAY_MS + 50));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("AP-76: 本机 Workspace 服务不可达时不显示入口", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("Connection refused");
+    }));
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("menuitem", { name: /Workspace/ })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toBeInTheDocument();
   });
 
   it("closes the menu on Escape", () => {
