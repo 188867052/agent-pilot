@@ -404,9 +404,10 @@ async function main() {
     const siteMenu = await cdp.eval(`(() => ({
       label: document.querySelector('.site-switcher-item.current .site-switcher-label')?.textContent?.trim() ?? '',
       mark: document.querySelector('.site-switcher-item.current .site-switcher-icon')?.textContent?.trim() ?? '',
-      hasOld: document.querySelector('.site-switcher-menu').textContent.includes('Jira Lite')
+      hasOld: document.querySelector('.site-switcher-menu').textContent.includes('Jira Lite'),
+      hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('对账项目') && a.getAttribute('href') === 'http://122.51.32.81:8081')
     }))()`);
-    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld, `站点下拉仍含旧名称：${JSON.stringify(siteMenu)}`);
+    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && siteMenu.hasLedger, `站点下拉仍含旧名称或缺少对账项目：${JSON.stringify(siteMenu)}`);
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
     await cdp.waitFor("!document.querySelector('.site-switcher-menu')", "站点下拉菜单（移出收起）");
