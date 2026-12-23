@@ -312,7 +312,9 @@ public sealed class DataFixSeedTests
             }
             // 模拟 JIRA-21：把首个 issue 移到 JIRA 项目下、编号为 21，
             // 并把一条评论挂到陈晓名下。
-            var jiraId = await TestSeed.ProjectIdAsync(context, "JIRA");
+            var jiraId = await TestSeed.ProjectIdAsync(context, "AP");
+            // 该历史 once 脚本按旧 Key='JIRA' 命中，模拟当时数据。
+            context.Projects.Single(p => p.Id == jiraId).Key = "JIRA";
             var issue = await context.Issues.FirstAsync();
             issue.ProjectId = jiraId;
             issue.Number = 21;
@@ -371,7 +373,9 @@ public sealed class DataFixSeedTests
         string description;
         await using (var context = database.CreateContext())
         {
-            var jira = await context.Projects.SingleAsync(p => p.Key == "JIRA");
+            // 模拟改名脚本执行前的旧 Key（基线已包含 ChangeProjectKeyToAP_once.sql）。
+            var jira = await context.Projects.SingleAsync(p => p.Key == "AP");
+            jira.Key = "JIRA";
             jira.Name = "Jira";
             description = jira.Description ?? "https://github.com/188867052/jira";
             jira.Description = description;
@@ -410,7 +414,7 @@ public sealed class DataFixSeedTests
         await using var database = await TestDatabase.CreateAsync();
         await using (var context = database.CreateContext())
         {
-            var jira = await context.Projects.SingleAsync(p => p.Key == "JIRA");
+            var jira = await context.Projects.SingleAsync(p => p.Key == "AP");
             // 模拟线上旧列名 Close（干净基线已包含改名脚本，因此这里先改回旧名）。
             var closeColumn = await context.BoardColumns.SingleAsync(c => c.ProjectId == jira.Id && c.Name == "Closed");
             closeColumn.Name = "Close";
@@ -422,7 +426,7 @@ public sealed class DataFixSeedTests
 
         await using (var verify = database.CreateContext())
         {
-            var jira = await verify.Projects.SingleAsync(p => p.Key == "JIRA");
+            var jira = await verify.Projects.SingleAsync(p => p.Key == "AP");
             Assert.False(await verify.BoardColumns.AnyAsync(c => c.Name == "Close"));
             Assert.True(await verify.BoardColumns.AnyAsync(c => c.ProjectId == jira.Id && c.Name == "Closed" && c.Category == ColumnCategory.Closed));
             Assert.True(await verify.Sprints.AnyAsync(s => s.ProjectId == jira.Id && s.State == SprintState.Active));
