@@ -863,9 +863,26 @@ function IssuePageContent() {
                 </select>
               </label>
 
-              <label className="field">
-                <span>负责人</span>
+              <div className="field">
+                <div className="field-label-row">
+                  <span>负责人</span>
+                  {canWrite && user && project?.members.some((member) => member.user.id === user.id) ? (
+                    <button
+                      type="button"
+                      className="link-button tiny"
+                      disabled={form.assigneeId === user.id || saveIssue.isPending}
+                      onClick={() => {
+                        const next = { ...form, assigneeId: user.id };
+                        update("assigneeId", user.id);
+                        saveIssue.mutate(next);
+                      }}
+                    >
+                      分配给我
+                    </button>
+                  ) : null}
+                </div>
                 <select
+                  aria-label="负责人"
                   value={form.assigneeId}
                   disabled={!canWrite}
                   onChange={(event) => update("assigneeId", event.target.value === "" ? "" : Number(event.target.value))}
@@ -877,7 +894,7 @@ function IssuePageContent() {
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
 
               <label className="field">
                 <span>迭代</span>

@@ -1009,6 +1009,40 @@ async function main() {
       })()`);
     }
 
+    // 4b15d) AP-96: 负责人右侧「分配给我」快捷按钮
+    const ap96 = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+      const project = await (await fetch('/'+'api/projects/AP', { headers })).json();
+      const columnId = project.columns[0].id;
+      const res = await fetch('/'+'api/projects/AP/issues', {
+        method: 'POST', headers,
+        body: JSON.stringify({ title: 'AP96_E2E_ASSIGN_TO_ME', columnId })
+      });
+      if (!res.ok) throw new Error('issue create ' + res.status);
+      return await res.json();
+    })()`);
+    try {
+      await cdp.navigate(`${BASE}/p/issues/${ap96.key}`);
+      await cdp.waitFor("!!document.querySelector('select[aria-label=\"负责人\"]') && !!document.querySelector('.field-label-row .link-button')", "分配给我快捷按钮");
+      await cdp.eval("[...document.querySelectorAll('.field-label-row .link-button')].find(b => b.textContent.trim() === '分配给我').click()");
+      await cdp.waitFor("document.querySelector('select[aria-label=\"负责人\"]').value !== ''", "负责人已更新", 10000);
+      const ap96State = await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        const d = await (await fetch('/'+'api/issues/key/${ap96.key}', { headers: { Authorization: 'Bearer ' + token } })).json();
+        return { assignee: d.assignee, selected: document.querySelector('select[aria-label="负责人"]').value };
+      })()`);
+      assert(ap96State.assignee && ap96State.assignee.email === 'agent@sso.com' && String(ap96State.assignee.id) === ap96State.selected,
+        `分配给我未生效：${JSON.stringify(ap96State)}`);
+      const ap96Shot = await cdp.screenshot("assign-to-me.png", "AP-96");
+      record("AP-96 负责人分配给我", `在 ${ap96.key} 详情页点击「分配给我」后负责人保存为 ${ap96State.assignee.displayName}，截图 ${ap96Shot}`);
+    } finally {
+      await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        await fetch('/'+'api/issues/${ap96.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      })()`);
+    }
+
     // 4b16) AP-92: 看板列只有一页时不显示分页条（如 Draft 0）
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP 看板列");
