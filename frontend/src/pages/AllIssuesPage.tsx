@@ -11,6 +11,7 @@ import { projectAccentStyle } from "../lib/project-color";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
+import ScrollControls from "../components/scroll-controls";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import type { IssueSummary } from "../lib/types";
@@ -187,6 +188,7 @@ export default function AllIssuesPage() {
           ) : null}
         </section>
       </main>
+      <ScrollControls />
     </div>
   );
 }

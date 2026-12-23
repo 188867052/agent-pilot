@@ -26,6 +26,7 @@ import { RichText } from "../components/rich-text";
 import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
+import ScrollControls from "../components/scroll-controls";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
 import { registerDropdownToggle } from "../lib/dropdown-registry";
@@ -1103,6 +1104,7 @@ function IssuePageContent() {
       ) : null}
       </div>
       </main>
+      <ScrollControls />
     </div>
   );
 }
