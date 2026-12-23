@@ -32,6 +32,8 @@ const PREFERENCE_KEYS = [
   "search", "projects", "types", "priorities", "statuses", "assignees",
   "unassigned", "sortBy", "sortDir", "pageSize"
 ] as const;
+/** AP-103: 兼容旧版单值筛选参数，URL 带这些参数时不应被本地偏好覆盖。 */
+const LEGACY_FILTER_KEYS = ["project", "type", "priority", "status", "assignee"] as const;
 const PREFERENCE_KEY = "jl:global-list-filters";
 
 function readPreferences(): Record<string, string> {
@@ -82,7 +84,7 @@ export default function AllIssuesPage() {
     const current = new URLSearchParams(paramString);
     if (!restoredRef.current) {
       restoredRef.current = true;
-      if (!PREFERENCE_KEYS.some((name) => current.has(name)) && !current.has("page")) {
+      if (![...PREFERENCE_KEYS, ...LEGACY_FILTER_KEYS].some((name) => current.has(name)) && !current.has("page")) {
         const saved = readPreferences();
         const names = Object.keys(saved);
         if (names.length > 0) {
