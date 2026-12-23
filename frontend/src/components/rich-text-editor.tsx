@@ -120,21 +120,16 @@ export function RichTextEditor({
       Placeholder.configure({ placeholder })
     ],
     content: withAttachmentTokens(value),
-    editable: !readOnly,
     editorProps: { attributes: { class: "rich-content", "aria-label": ariaLabel } },
     onUpdate: ({ editor: current }) => onChangeRef.current(stripAttachmentTokens(current.getHTML()))
   });
 
   // 服务端内容刷新时同步编辑器（避免覆盖用户正在输入的内容）。
   useEffect(() => {
-    if (!editor || editor.isFocused) return;
+    if (!editor || editor.isDestroyed || editor.isFocused) return;
     const incoming = withAttachmentTokens(value);
     if (editor.getHTML() !== incoming) editor.commands.setContent(incoming, { emitUpdate: false });
   }, [editor, value]);
-
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) editor.setEditable(!readOnly);
-  }, [editor, readOnly]);
 
   const insertAttachment = (attachment: AttachmentDto) => {
     if (!editor || !attachment.contentType.startsWith("image/")) return;
