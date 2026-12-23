@@ -20,6 +20,8 @@ export default function SettingsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [leadId, setLeadId] = useState<number | "">("");
+  const [autoMergeAndDeploy, setAutoMergeAndDeploy] = useState(true);
+  const [autoNotice, setAutoNotice] = useState("");
   const [notice, setNotice] = useState("");
 
   const [newColumn, setNewColumn] = useState("");
@@ -31,7 +33,8 @@ export default function SettingsPage() {
     setName(project.name);
     setDescription(project.description ?? "");
     setLeadId(project.lead?.id ?? "");
-  }, [project?.id, project?.name, project?.description, project?.lead?.id]);
+    setAutoMergeAndDeploy(project.autoMergeAndDeploy ?? true);
+  }, [project?.id, project?.name, project?.description, project?.lead?.id, project?.autoMergeAndDeploy]);
 
   const saveProject = useMutation({
     mutationFn: () =>
@@ -40,11 +43,29 @@ export default function SettingsPage() {
         body: JSON.stringify({
           name,
           description: description || null,
-          leadUserId: leadId === "" ? null : Number(leadId)
+          leadUserId: leadId === "" ? null : Number(leadId),
+          autoMergeAndDeploy
         })
       }),
     onSuccess: () => {
       setNotice("项目信息已保存");
+      refreshProject();
+    }
+  });
+
+  const saveAutoExecute = useMutation({
+    mutationFn: () =>
+      apiRequest(`/projects/${projectKey}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name,
+          description: description || null,
+          leadUserId: leadId === "" ? null : Number(leadId),
+          autoMergeAndDeploy
+        })
+      }),
+    onSuccess: () => {
+      setAutoNotice("自动执行设置已保存");
       refreshProject();
     }
   });
@@ -144,6 +165,40 @@ export default function SettingsPage() {
             <div className="form-actions">
               <button type="submit" className="button primary" disabled={saveProject.isPending}>
                 {saveProject.isPending ? "保存中…" : "保存基本信息"}
+              </button>
+            </div>
+          ) : null}
+        </form>
+      </section>
+
+      {/* AP-75: 项目级自动执行开关（默认开启），关闭时 agent 只留分支不自动合并部署。 */}
+      <section className="panel">
+        <header className="panel-header">
+          <h2>自动执行</h2>
+        </header>
+        <form
+          className="form-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (isAdmin) saveAutoExecute.mutate();
+          }}
+        >
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={autoMergeAndDeploy}
+              disabled={!isAdmin}
+              onChange={(event) => setAutoMergeAndDeploy(event.target.checked)}
+            />
+            <span>自动 merge 代码并部署</span>
+          </label>
+          <p className="muted tiny">关闭时，agent 只把代码留在分支上，不自动合并与部署。</p>
+          {saveAutoExecute.isError ? <p className="form-error">{(saveAutoExecute.error as Error).message}</p> : null}
+          {autoNotice ? <p className="form-success">{autoNotice}</p> : null}
+          {isAdmin ? (
+            <div className="form-actions">
+              <button type="submit" className="button primary" disabled={saveAutoExecute.isPending}>
+                {saveAutoExecute.isPending ? "保存中…" : "保存自动执行"}
               </button>
             </div>
           ) : null}

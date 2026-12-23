@@ -13,6 +13,9 @@ public sealed class Project
     public int? LeadUserId { get; set; }
     public User? Lead { get; set; }
 
+    /// <summary>AP-75: 是否允许 agent 自动 merge 代码并部署（默认开启）。</summary>
+    public bool AutoMergeAndDeploy { get; set; } = true;
+
     public DateTime CreatedAtUtc { get; set; }
 
     public List<ProjectMember> Members { get; set; } = [];

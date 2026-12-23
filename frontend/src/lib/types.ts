@@ -30,6 +30,7 @@ export interface ProjectSummary {
   closeCount: number;
   memberCount: number;
   myRole: ProjectRole;
+  autoMergeAndDeploy?: boolean;
 }
 
 export interface ColumnDto {
@@ -55,6 +56,7 @@ export interface ProjectDetail {
   myRole: ProjectRole;
   columns: ColumnDto[];
   members: MemberDto[];
+  autoMergeAndDeploy?: boolean;
 }
 
 export interface IssueSummary {

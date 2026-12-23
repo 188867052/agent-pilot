@@ -16,7 +16,8 @@ public sealed record ProjectSummaryDto(
     int DoneCount,
     int CloseCount,
     int MemberCount,
-    ProjectRole MyRole);
+    ProjectRole MyRole,
+    bool AutoMergeAndDeploy = true);
 
 public sealed record ProjectDetailDto(
     int Id,
@@ -26,17 +27,20 @@ public sealed record ProjectDetailDto(
     UserDto? Lead,
     ProjectRole MyRole,
     IReadOnlyList<ColumnDto> Columns,
-    IReadOnlyList<MemberDto> Members);
+    IReadOnlyList<MemberDto> Members,
+    bool AutoMergeAndDeploy = true);
 
 public sealed record CreateProjectRequest(
     [Required, MaxLength(10)] string Key,
     [Required, MaxLength(120)] string Name,
-    [MaxLength(1000)] string? Description);
+    [MaxLength(1000)] string? Description,
+    bool? AutoMergeAndDeploy = null);
 
 public sealed record UpdateProjectRequest(
     [Required, MaxLength(120)] string Name,
     [MaxLength(1000)] string? Description,
-    int? LeadUserId);
+    int? LeadUserId,
+    bool? AutoMergeAndDeploy = null);
 
 public sealed record MemberDto(UserDto User, ProjectRole Role, DateTime JoinedAtUtc);
 
