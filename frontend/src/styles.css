@@ -666,6 +666,14 @@ textarea {
   box-shadow: var(--shadow-lg);
 }
 
+/* AP-109: 导出按钮内 Excel 图标与文案对齐 */
+.excel-icon {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 5px;
+  flex: none;
+}
+
 /* AP-106: 覆盖触发按钮与面板间的缝隙，移出整个组件才收起。 */
 .column-customizer-panel::before {
   content: "";
