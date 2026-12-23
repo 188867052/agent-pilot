@@ -7,6 +7,7 @@ import {
   useIssueByKey,
   useIssueHistory,
   useProject,
+  useProjects,
   useRefreshProject,
   useSprints
 } from "../hooks/use-project-data";
@@ -128,6 +129,7 @@ function IssuePageContent() {
   const issueId = issue?.id ?? null;
   const refreshProject = useRefreshProject(projectKey);
   const { data: project } = useProject(projectKey);
+  const { data: projects } = useProjects();
   const { data: sprints } = useSprints(projectKey);
 
   // 表单值从服务端数据派生：用户没改过时直接跟随最新详情，
@@ -152,6 +154,8 @@ function IssuePageContent() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
+  /** AP-65 返工：复制问题打开与新建一致的确认弹窗，仅预填标题和描述并可选择项目。 */
+  const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   /** AP-63: 标题上方状态操作下拉与必填评论弹窗。 */
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<{ id: number; name: string } | null>(null);
@@ -276,34 +280,6 @@ function IssuePageContent() {
       refreshIssue();
     },
     onError: (mutationError: Error) => setStatusError(mutationError.message)
-  });
-
-  /** AP-65: 复制当前 issue，默认落在 Draft 列，跳转到新详情。 */
-  const duplicateIssue = useMutation({
-    mutationFn: async () => {
-      if (!form || !issue) throw new Error("问题还没有加载完成。");
-      const draftColumn = project?.columns.find((column) => column.category === "Draft" || column.name === "Draft");
-      return apiRequest<IssueDetail>(`/projects/${issue.projectKey}/issues`, {
-        method: "POST",
-        body: JSON.stringify({
-          title: form.title,
-          description: form.description || null,
-          type: form.type,
-          priority: form.priority,
-          columnId: draftColumn?.id ?? null,
-          sprintId: null,
-          assigneeId: form.assigneeId === "" ? null : Number(form.assigneeId),
-          storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),
-          dueDate: null,
-          autoExecute: form.autoExecute
-        })
-      });
-    },
-    onSuccess: (created) => {
-      refreshProject();
-      navigate(issueDetailPath(created.key));
-    },
-    onError: (mutationError: Error) => setFormError(mutationError.message)
   });
 
   const addComment = useMutation({
@@ -443,9 +419,8 @@ function IssuePageContent() {
                 <button
                   type="button"
                   className="button ghost small"
-                  disabled={duplicateIssue.isPending}
-                  onClick={() => duplicateIssue.mutate()}
-                  title="复制当前问题，默认 Draft 状态"
+                  onClick={() => setCopyDialogOpen(true)}
+                  title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
                 >
                   ＋ 复制问题
                 </button>
@@ -1096,6 +1071,23 @@ function IssuePageContent() {
           members={project?.members ?? []}
           onClose={() => setCreatingIssue(false)}
           onCreated={(created) => navigate(issueDetailPath(created.key))}
+        />
+      ) : null}
+
+      {copyDialogOpen && form ? (
+        <IssueCreateDialog
+          projectKey={projectKey}
+          columns={project?.columns ?? []}
+          sprints={sprints ?? []}
+          members={project?.members ?? []}
+          initialTitle={form.title}
+          initialDescription={form.description}
+          selectableProjects={(projects ?? []).map((item) => ({ key: item.key, name: item.name }))}
+          onClose={() => setCopyDialogOpen(false)}
+          onCreated={(created) => {
+            refreshProject();
+            navigate(issueDetailPath(created.key));
+          }}
         />
       ) : null}
 

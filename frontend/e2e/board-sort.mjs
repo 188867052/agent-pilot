@@ -614,24 +614,107 @@ async function main() {
     })()`);
     record("AP-64 首页项目卡片拖动排序并记住", `将 ${cardDrag.dragged} 拖到 ${cardDrag.target} 前，刷新后仍居首位（测试后恢复原顺序 ${JSON.stringify(cardOrderBefore.keys)}），截图 ${ap64Shot}`);
 
-    // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
+    // 4b8c) AP-86: 项目卡片描述里的 git 链接可点击并带下划线
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
+    const gitLink = await cdp.eval(`(() => {
+      const card = [...document.querySelectorAll('.project-card')].find(c => c.querySelector('.project-key')?.textContent?.trim() === 'AP');
+      const a = card?.querySelector('.project-description a[href*="github.com"]');
+      if (!a) return null;
+      const style = getComputedStyle(a);
+      return { href: a.getAttribute('href'), target: a.getAttribute('target'), decoration: style.textDecorationLine, color: style.color };
+    })()`);
+    assert(gitLink && gitLink.target === "_blank" && gitLink.decoration.includes("underline"), `git 链接不可点击或无链接样式：${JSON.stringify(gitLink)}`);
+    const ap86Shot = await cdp.screenshot("project-git-link.png", "AP-86");
+    record("AP-86 项目卡片 git 链接可点击", `AP 卡片描述中的 ${gitLink.href} 渲染为带下划线的 <a target="_blank">，截图 ${ap86Shot}`);
+
+    // 4b8d) AP-81: 页面右侧返回顶部/底部按钮（在较长的问题详情页验证）
+    await cdp.navigate(`${BASE}/p/issues/AP-64`);
+    await cdp.waitFor("!!document.querySelector('.issue-shell')", "问题详情页");
+    const scrollButtons = await cdp.eval(`(() => ({
+      top: !!document.querySelector('.page-scroll-controls button[aria-label="返回顶部"]'),
+      bottom: !!document.querySelector('.page-scroll-controls button[aria-label="返回底部"]')
+    }))()`);
+    assert(scrollButtons.top && scrollButtons.bottom, `缺少右侧返回顶部/底部按钮：${JSON.stringify(scrollButtons)}`);
+    await cdp.eval("document.querySelector('.page-scroll-controls button[aria-label=\"返回底部\"]').click()");
+    await sleep(600);
+    const scrolledDown = await cdp.eval("window.scrollY");
+    await cdp.eval("document.querySelector('.page-scroll-controls button[aria-label=\"返回顶部\"]').click()");
+    await sleep(600);
+    const scrolledTop = await cdp.eval("window.scrollY");
+    assert(scrolledDown > 0 && scrolledTop === 0, `返回顶部/底部按钮未生效：down=${scrolledDown}, top=${scrolledTop}`);
+    const ap81Shot = await cdp.screenshot("scroll-controls.png", "AP-81");
+    record("AP-81 右侧返回顶部和底部按钮", `点击返回底部后 scrollY=${scrolledDown}，点击返回顶部后 scrollY=${scrolledTop}，截图 ${ap81Shot}`);
+
+    // 4b8e) AP-85: 顶部头像 tooltip 向下展开不被裁切
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!!document.querySelector('.app-header .avatar-tooltip')", "头像 tooltip");
+    const tooltipPos = await cdp.eval(`(() => {
+      const header = document.querySelector('.app-header').getBoundingClientRect();
+      const host = document.querySelector('.app-header .avatar-tooltip-host');
+      const tip = host.querySelector('.avatar-tooltip');
+      const style = document.createElement('style');
+      style.textContent = '.app-header .avatar-tooltip { display: flex !important; }';
+      document.head.appendChild(style);
+      const box = tip.getBoundingClientRect();
+      return { headerBottom: header.bottom, tooltipTop: box.top, tooltipBottom: box.bottom, text: tip.textContent.trim() };
+    })()`);
+    assert(tooltipPos.tooltipTop >= tooltipPos.headerBottom - 1, `顶部 tooltip 仍被裁切：${JSON.stringify(tooltipPos)}`);
+    const ap85Shot = await cdp.screenshot("header-tooltip-visible.png", "AP-85");
+    record("AP-85 tooltip 不再被遮挡", `顶部头像 tooltip 向下展开（top=${Math.round(tooltipPos.tooltipTop)} ≥ headerBottom=${Math.round(tooltipPos.headerBottom)}），内容 ${tooltipPos.text}，截图 ${ap85Shot}`);
+
+    // 4b8) AP-65 返工：复制问题弹出确认框，仅复制标题/描述、可选择项目、默认 Draft
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
     await cdp.waitFor("!!document.querySelector('.issue-action-toolbar button')", "复制问题按钮");
-    const cloneShot = await cdp.screenshot("issue-duplicate-toolbar.png", "AP-65");
+    const sourceIssue = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const d = await (await fetch('/api/issues/key/AP-65', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return { id: d.id, title: d.title, description: d.description || '', type: d.type, priority: d.priority };
+    })()`);
     await cdp.eval("[...document.querySelectorAll('.issue-action-toolbar button')].find(b => b.textContent.includes('复制问题')).click()");
-    await cdp.waitFor("location.pathname.startsWith('/p/issues/AP-') && location.pathname !== '/p/issues/AP-65'", "跳转到复制出的新问题");
+    await cdp.waitFor("!!document.querySelector('[role=\"dialog\"][aria-label=\"复制问题\"]')", "复制问题确认框");
+    const cloneModal = await cdp.eval(`(() => {
+      const d = document.querySelector('[role="dialog"][aria-label="复制问题"]');
+      const title = d.querySelector('input')?.value ?? '';
+      const desc = d.querySelector('.rich-content')?.textContent ?? '';
+      const selects = [...d.querySelectorAll('select')].map(s => s.value);
+      return {
+        title, desc,
+        hasProjectSelect: !!d.querySelector('select[aria-label="选择复制目标项目"]'),
+        type: selects[1], priority: selects[2], status: selects[3], sprint: selects[4], assignee: selects[5],
+        hasCreateButton: [...d.querySelectorAll('button')].some(b => b.textContent.trim() === '创建问题')
+      };
+    })()`);
+    assert(cloneModal.hasProjectSelect && cloneModal.hasCreateButton, `复制问题确认框缺少项目选择或确认按钮：${JSON.stringify(cloneModal)}`);
+    assert(cloneModal.title.includes(sourceIssue.title.replace(/^AP-\d+\s*/, '')), `复制弹窗未预填标题：${JSON.stringify(cloneModal)}`);
+    assert(cloneModal.desc.length > 0, `复制弹窗未预填描述：${JSON.stringify(cloneModal)}`);
+    const cloneShot = await cdp.screenshot("copy-issue-modal.png", "AP-65");
+    // 确认前不得已创建副本
+    const beforeCreate = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const list = await (await fetch('/api/projects/AP/issues?sort=updated', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return Math.max(0, ...list.map(i => i.id));
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('[role=\"dialog\"] button')].find(b => b.textContent.trim() === '创建问题').click()");
+    await cdp.waitFor("location.pathname.startsWith('/p/issues/AP-') && location.pathname !== '/p/issues/AP-65'", "确认后跳转到新建问题");
     const clone = await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
       const key = location.pathname.split('/').pop();
       const d = await (await fetch('/api/issues/key/' + key, { headers: { Authorization: 'Bearer ' + token } })).json();
-      return { key: d.key, column: d.column.name, id: d.id, title: d.title };
+      return { key: d.key, column: d.column.name, columnCategory: d.column.category, id: d.id, title: d.title, description: d.description || '', type: d.type, priority: d.priority, assignee: d.assignee, sprintId: d.sprintId, storyPoints: d.storyPoints, autoExecute: d.autoExecute };
     })()`);
-    assert(clone.column === "Draft", `复制出的新问题不是 Draft 状态：${JSON.stringify(clone)}`);
+    assert(clone.id > beforeCreate, `确认前已创建副本：${JSON.stringify(clone)}`);
+    assert(clone.column === "Draft" && clone.columnCategory === "Draft", `复制出的新问题不是 Draft 状态：${JSON.stringify(clone)}`);
+    assert(clone.title.includes(sourceIssue.title.replace(/^AP-\d+\s*/, '')), `复制出的标题不匹配：${JSON.stringify(clone)}`);
+    assert(clone.description.replace(/<[^>]+>/g, '').includes(sourceIssue.description.replace(/<[^>]+>/g, '').trim().slice(0, 12)), `复制出的描述不匹配：${JSON.stringify(clone)}`);
+    assert(clone.type === "Task" && clone.priority === "Medium" && !clone.assignee && clone.sprintId == null && clone.storyPoints == null && clone.autoExecute === true,
+      `复制时不应复制其它字段：${JSON.stringify(clone)}`);
+    const cloneCreatedShot = await cdp.screenshot("copy-issue-created.png", "AP-65");
     await cdp.eval(`(async () => {
       const token = localStorage.getItem('jl_token');
       await fetch('/api/issues/${clone.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
     })()`);
-    record("AP-65 复制问题默认 Draft", `点击「＋ 复制问题」生成 ${clone.key}（${clone.column}），校验后清理测试副本，截图 ${cloneShot}`);
+    record("AP-65 复制问题确认弹窗", `弹出「复制问题」确认框（可选择项目、仅预填标题与描述），确认后生成 ${clone.key}（${clone.column}，默认 Task/Medium/未分配），校验后清理测试副本，截图 ${cloneShot}、${cloneCreatedShot}`);
 
     // 4b8b) AP-67: 站点下拉包含「对账项目」快捷链接
     await cdp.navigate(`${BASE}/p/AP/board`);

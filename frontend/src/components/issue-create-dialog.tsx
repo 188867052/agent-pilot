@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
-import { useRefreshProject } from "../hooks/use-project-data";
+import { useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
 import Modal from "./modal";
@@ -14,8 +14,18 @@ interface Props {
   members: MemberDto[];
   defaultColumnId?: number;
   defaultSprintId?: number | null;
+  /** AP-65: 复制问题时预填标题与描述，其余字段保持创建默认值。 */
+  initialTitle?: string;
+  initialDescription?: string;
+  /** AP-65: 允许复制时选择目标项目；列/成员/迭代按所选项目实时加载。 */
+  selectableProjects?: Array<{ key: string; name: string }>;
   onClose: () => void;
   onCreated?: (issue: IssueDetail) => void;
+}
+
+function draftColumnId(columns: ColumnDto[]): number | "" {
+  const draft = columns.find((column) => column.category === "Draft" || column.name === "Draft");
+  return draft?.id ?? columns[0]?.id ?? "";
 }
 
 export default function IssueCreateDialog({
@@ -25,15 +35,28 @@ export default function IssueCreateDialog({
   members,
   defaultColumnId,
   defaultSprintId,
+  initialTitle,
+  initialDescription,
+  selectableProjects,
   onClose,
   onCreated
 }: Props) {
-  const refreshProject = useRefreshProject(projectKey);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const isCopyMode = initialTitle !== undefined || initialDescription !== undefined;
+  const canSelectProject = Boolean(selectableProjects?.length);
+  const [selectedKey, setSelectedKey] = useState(projectKey);
+  const effectiveKey = canSelectProject ? selectedKey : projectKey;
+  const { data: selectedProject, isLoading: selectedProjectLoading } = useProject(canSelectProject ? effectiveKey : "");
+  const { data: selectedSprints } = useSprints(canSelectProject ? effectiveKey : "");
+  const refreshProject = useRefreshProject(effectiveKey);
+  const effectiveColumns = canSelectProject ? (selectedProject?.columns ?? []) : columns;
+  const effectiveSprints = canSelectProject ? (selectedSprints ?? []) : sprints;
+  const effectiveMembers = canSelectProject ? (selectedProject?.members ?? []) : members;
+  const [title, setTitle] = useState(initialTitle ?? "");
+  const [description, setDescription] = useState(initialDescription ?? "");
   const [type, setType] = useState<IssueType>("Task");
   const [priority, setPriority] = useState<IssuePriority>("Medium");
-  const [columnId, setColumnId] = useState<number | "">(defaultColumnId ?? columns[0]?.id ?? "");
+  const [columnId, setColumnId] = useState<number | "">(defaultColumnId ?? "");
+  const resolvedColumnId = columnId === "" ? (isCopyMode || canSelectProject ? draftColumnId(effectiveColumns) : (effectiveColumns[0]?.id ?? "")) : columnId;
   const [sprintId, setSprintId] = useState<number | "">(defaultSprintId ?? "");
   const [assigneeId, setAssigneeId] = useState<number | "">("");
   const [storyPoints, setStoryPoints] = useState("");
@@ -44,14 +67,14 @@ export default function IssueCreateDialog({
     mutationFn: async () => {
       // JIRA-50: 描述里粘贴的图片先以 blob 预览，创建问题成功后再上传为附件并替换链接。
       const cleanDescription = editorApiRef.current?.getCleanHtml() ?? description;
-      const created = await apiRequest<IssueDetail>(`/projects/${projectKey}/issues`, {
+      const created = await apiRequest<IssueDetail>(`/projects/${effectiveKey}/issues`, {
         method: "POST",
         body: JSON.stringify({
           title,
           description: cleanDescription || null,
           type,
           priority,
-          columnId: columnId === "" ? null : Number(columnId),
+          columnId: resolvedColumnId === "" ? null : Number(resolvedColumnId),
           sprintId: sprintId === "" ? null : Number(sprintId),
           assigneeId: assigneeId === "" ? null : Number(assigneeId),
           storyPoints: storyPoints === "" ? null : Number(storyPoints),
@@ -85,8 +108,8 @@ export default function IssueCreateDialog({
 
   return (
     <Modal
-      title="新建问题"
-      subtitle={`项目 ${projectKey}`}
+      title={isCopyMode ? "复制问题" : "新建问题"}
+      subtitle={`项目 ${effectiveKey}`}
       onClose={onClose}
       wide
       footer={
@@ -94,13 +117,37 @@ export default function IssueCreateDialog({
           <button type="button" className="button ghost" onClick={onClose}>
             取消
           </button>
-          <button type="submit" form="create-issue-form" className="button primary" disabled={createIssue.isPending || !title.trim()}>
+          <button
+            type="submit"
+            form="create-issue-form"
+            className="button primary"
+            disabled={createIssue.isPending || !title.trim() || (canSelectProject && selectedProjectLoading)}
+          >
             {createIssue.isPending ? "创建中…" : "创建问题"}
           </button>
         </>
       }
     >
       <form id="create-issue-form" className="form-stack" onSubmit={submit}>
+        {canSelectProject ? (
+          <label className="field">
+            <span>项目</span>
+            <select
+              aria-label="选择复制目标项目"
+              value={selectedKey}
+              onChange={(event) => {
+                setSelectedKey(event.target.value);
+                setColumnId("");
+                setSprintId("");
+                setAssigneeId("");
+              }}
+            >
+              {selectableProjects!.map((item) => (
+                <option key={item.key} value={item.key}>{item.key} · {item.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="field">
           <span>标题</span>
           <input
@@ -147,8 +194,8 @@ export default function IssueCreateDialog({
           </label>
           <label className="field">
             <span>状态</span>
-            <select value={columnId} onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}>
-              {columns.map((column) => (
+            <select value={resolvedColumnId} onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}>
+              {effectiveColumns.map((column) => (
                 <option key={column.id} value={column.id}>
                   {column.name}
                 </option>
@@ -159,7 +206,7 @@ export default function IssueCreateDialog({
             <span>迭代</span>
             <select value={sprintId} onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}>
               <option value="">Backlog</option>
-              {sprints
+              {effectiveSprints
                 .filter((sprint) => sprint.state !== "Completed")
                 .map((sprint) => (
                   <option key={sprint.id} value={sprint.id}>
@@ -172,7 +219,7 @@ export default function IssueCreateDialog({
             <span>负责人</span>
             <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}>
               <option value="">未分配</option>
-              {members.map((member) => (
+              {effectiveMembers.map((member) => (
                 <option key={member.user.id} value={member.user.id}>
                   {member.user.displayName}
                 </option>
