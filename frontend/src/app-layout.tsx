@@ -5,6 +5,7 @@ import { useProject } from "./hooks/use-project-data";
 import { ROLE_LABEL } from "./lib/enums";
 import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
+import ScrollControls from "./components/scroll-controls";
 
 const NAV_ITEMS = [
   { to: "board", label: "看板" },
@@ -66,6 +67,7 @@ export default function ProjectLayout() {
           <Outlet />
         </main>
       )}
+      <ScrollControls />
     </div>
   );
 }

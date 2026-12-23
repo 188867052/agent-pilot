@@ -11,6 +11,7 @@ import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
 import { renderRichText } from "../lib/rich-text";
 import UserBadge from "../components/user-badge";
+import ScrollControls from "../components/scroll-controls";
 
 type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
 
@@ -192,6 +193,7 @@ export default function ProjectsPage() {
           </div>
         ) : null}
       </main>
+      <ScrollControls />
     </div>
   );
 }
