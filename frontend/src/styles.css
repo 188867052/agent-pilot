@@ -556,14 +556,6 @@ textarea {
   height: 12px;
 }
 
-.site-switcher-title {
-  padding: 4px 8px 7px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
 .site-switcher-item {
   display: flex;
   align-items: center;

@@ -421,9 +421,10 @@ async function main() {
       label: document.querySelector('.site-switcher-item.current .site-switcher-label')?.textContent?.trim() ?? '',
       mark: document.querySelector('.site-switcher-item.current .site-switcher-icon')?.textContent?.trim() ?? '',
       hasOld: document.querySelector('.site-switcher-menu').textContent.includes('Jira Lite'),
+      hasSsoTitle: document.querySelector('.site-switcher-menu').textContent.includes('SSO 站点'),
       hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('对账项目') && a.getAttribute('href') === 'http://122.51.32.81:8081')
     }))()`);
-    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && siteMenu.hasLedger, `站点下拉仍含旧名称或缺少对账项目：${JSON.stringify(siteMenu)}`);
+    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && siteMenu.hasLedger, `站点下拉仍含旧名称/SSO 站点标题或缺少对账项目：${JSON.stringify(siteMenu)}`);
     // AP-76: 本机 Workspace 服务 ping 不通时隐藏入口，通时显示。
     await new Promise((resolveSleep) => setTimeout(resolveSleep, 1200));
     const ap76 = await cdp.eval(`(async () => {
