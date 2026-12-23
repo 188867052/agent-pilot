@@ -601,6 +601,22 @@ async function main() {
     const allIssuesShot = await cdp.screenshot("all-issues.png", "AP-69");
     record("AP-69 所有项目 issue 列表", `页面上方「全部项目 issue」入口打开全局列表，显示 ${globalIssues.rows} 条 / ${globalIssues.projects} 个项目，截图 ${allIssuesShot}`);
 
+    // 4b10) AP-70: 编辑描述时「完成编辑」在富文本右下角
+    await cdp.navigate(`${BASE}/p/issues/AP-70`);
+    await cdp.waitFor("!![...document.querySelectorAll('.section-heading button')].find(b => b.textContent.trim() === '编辑')", "编辑描述按钮");
+    await cdp.eval("[...document.querySelectorAll('.section-heading button')].find(b => b.textContent.trim() === '编辑').click()");
+    await cdp.waitFor("!!document.querySelector('.rich-footer .finish-description-button')", "富文本右下角完成编辑按钮");
+    const finishLayout = await cdp.eval(`(() => {
+      const editor = document.querySelector('.rich-editor').getBoundingClientRect();
+      const btn = document.querySelector('.finish-description-button').getBoundingClientRect();
+      return { rightGap: Math.round(editor.right - btn.right), bottomGap: Math.round(editor.bottom - btn.bottom) };
+    })()`);
+    assert(finishLayout.rightGap >= 0 && finishLayout.rightGap <= 30 && finishLayout.bottomGap >= 0 && finishLayout.bottomGap <= 30,
+      `完成编辑按钮未位于富文本右下角：${JSON.stringify(finishLayout)}`);
+    const finishShot = await cdp.screenshot("description-finish-button.png", "AP-70");
+    await cdp.eval("document.querySelector('.finish-description-button').click()");
+    record("AP-70 完成编辑按钮右下角", `编辑描述时「完成编辑」位于富文本右下角（距右边 ${finishLayout.rightGap}px，距底部 ${finishLayout.bottomGap}px），截图 ${finishShot}`);
+
     // 4c) JIRA-55: 移除项目附件功能（issue 附件不受影响）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.page-heading .button.primary')", "新建项目按钮");

@@ -482,6 +482,18 @@ describe("IssuePage 评论操作区", () => {
     });
   });
 
+  it("AP-70: 编辑描述时「完成编辑」位于富文本编辑器右下角", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    const finish = screen.getByRole("button", { name: "完成编辑" });
+    expect(finish.closest(".rich-editor")).not.toBeNull();
+    expect(finish.closest(".rich-footer .rich-actions")).not.toBeNull();
+    fireEvent.click(finish);
+    expect(screen.queryByRole("button", { name: "完成编辑" })).toBeNull();
+  });
+
   it("AP-65: 标题上方「复制问题」创建 Draft 状态的新 issue 并跳转", async () => {
     const columns = [
       { id: 4, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },

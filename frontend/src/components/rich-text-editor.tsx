@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -29,6 +29,8 @@ interface RichTextEditorProps {
   placeholder?: string;
   /** 无障碍名称，描述与评论编辑器分别标注。 */
   ariaLabel?: string;
+  /** AP-70: 编辑器底部右侧操作区（如「完成编辑」）。 */
+  actions?: ReactNode;
 }
 
 /** 让粘贴/上传的图片以附件 id 存入 HTML，而不是把 token 或 base64 写进描述。 */
@@ -94,7 +96,8 @@ export function RichTextEditor({
   onAttachmentUploaded,
   onReady,
   placeholder = "补充背景、验收标准或复现步骤；可直接粘贴截图",
-  ariaLabel = "描述编辑器"
+  ariaLabel = "描述编辑器",
+  actions
 }: RichTextEditorProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -230,7 +233,10 @@ export function RichTextEditor({
       </div>
       <EditorContent editor={editor} />
       {error ? <p className="form-error">{error}</p> : null}
-      <p className="muted rich-hint">可直接粘贴截图，图片会作为附件保存；支持代码块、链接与列表。</p>
+      <div className="rich-footer">
+        <p className="muted rich-hint">可直接粘贴截图，图片会作为附件保存；支持代码块、链接与列表。</p>
+        {actions ? <div className="rich-actions">{actions}</div> : null}
+      </div>
     </div>
   );
 }

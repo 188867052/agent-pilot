@@ -548,17 +548,17 @@ function IssuePageContent() {
                   ) : null}
                 </div>
                 {canWrite && editingDescription ? (
-                  <>
-                    <RichTextEditor
-                      value={form.description}
-                      issueId={issueId}
-                      onChange={(html) => update("description", html)}
-                      onAttachmentUploaded={refreshIssue}
-                    />
-                    <button type="button" className="button ghost small" onClick={() => setEditingDescription(false)}>
-                      完成编辑
-                    </button>
-                  </>
+                  <RichTextEditor
+                    value={form.description}
+                    issueId={issueId}
+                    onChange={(html) => update("description", html)}
+                    onAttachmentUploaded={refreshIssue}
+                    actions={
+                      <button type="button" className="button primary small finish-description-button" onClick={() => setEditingDescription(false)}>
+                        完成编辑
+                      </button>
+                    }
+                  />
                 ) : (
                   <div className="issue-description-view">
                     <RichText value={form.description} />
