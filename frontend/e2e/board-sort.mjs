@@ -241,9 +241,14 @@ async function main() {
       if (!btn) throw new Error('未找到退出按钮');
       btn.click();
     })()`);
-    await cdp.waitFor("location.href.includes('/logout') || location.pathname.includes('/sso/logout')", "SSO 退出跳转", 15000);
+    // SSO /logout 会立即跳转到 8083 登录页，因此以「本站 token 已清除且离开原站点」为完成条件。
+    await cdp.waitFor(
+      `(!localStorage.getItem('jl_token') && (location.origin !== '${new URL(BASE).origin}' || location.pathname === '/login'))`,
+      "SSO 退出完成（本地登录态清除并跳转登录页）",
+      15000
+    );
     const logoutShot = await cdp.screenshot("logout.png");
-    record("退出登录回归", `点击“退出”后跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
+    record("退出登录回归", `点击“退出”后登录态已清除并跳转到 ${await cdp.eval("location.href")}，截图 ${logoutShot}`);
 
     const report = [
       `JIRA-45 自动 UI 测试报告`,
