@@ -14,7 +14,7 @@ public sealed class ProjectAutoMergeTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
         var access = new ProjectAccessService(context);
-        var projects = new ProjectService(context, access, TestDatabase.CreateMapper(), TestDatabase.CreateHttpClientFactory());
+        var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
 
         var created = await projects.CreateAsync(adminId, new CreateProjectRequest("AUTO", "自动执行项目", "描述"), CancellationToken.None);
@@ -40,7 +40,7 @@ public sealed class ProjectAutoMergeTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
         var access = new ProjectAccessService(context);
-        var projects = new ProjectService(context, access, TestDatabase.CreateMapper(), TestDatabase.CreateHttpClientFactory());
+        var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
 
         var before = await projects.ListAsync(adminId, CancellationToken.None);
