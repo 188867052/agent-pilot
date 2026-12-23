@@ -1282,6 +1282,18 @@ textarea {
   margin: 0;
 }
 
+/* AP-86: 项目描述里的仓库 / URL 以明显可点击链接样式展示。 */
+.project-description a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.project-description a:hover {
+  opacity: 0.82;
+}
+
 .project-description img {
   max-width: 100%;
   height: auto;
