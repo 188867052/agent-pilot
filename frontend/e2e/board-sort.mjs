@@ -783,6 +783,32 @@ async function main() {
     })()`);
     record("AP-65 复制问题确认弹窗", `弹出「复制问题」确认框（可选择项目、仅预填标题与描述），确认后生成 ${clone.key}（${clone.column}，默认 Task/Medium/未分配），校验后清理测试副本，截图 ${cloneShot}、${cloneCreatedShot}`);
 
+    // 4b9b) AP-110: 全站顶部统计数据每秒自动刷新一次
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("!!document.querySelector('.global-stats .stat-todo')", "首页全局统计");
+    const ap110Before = await cdp.eval("parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10)");
+    const ap110Issue = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const r = await fetch('/api/projects/AP/issues', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'AP-110 e2e 每秒刷新临时校验', columnId: 14 })
+      });
+      if (!r.ok) throw new Error('create ' + r.status);
+      return r.json();
+    })()`);
+    try {
+      await cdp.waitFor(`parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10) === ${ap110Before + 1}`, "统计数据 1 秒内自动刷新", 3000);
+      const ap110Shot = await cdp.screenshot("stats-auto-refresh.png", "AP-110");
+      record("AP-110 数据每秒刷新一次", `不刷新页面，创建 To Do 临时问题 ${ap110Issue.key} 后顶部 TODO 统计 ${ap110Before}→${ap110Before + 1} 自动更新，截图 ${ap110Shot}`);
+    } finally {
+      await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        await fetch('/api/issues/${ap110Issue.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      })()`);
+      await cdp.waitFor(`parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10) === ${ap110Before}`, "统计自动还原", 3000);
+    }
+
     // 4b8b) AP-67: 站点下拉包含「对账项目」快捷链接
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("!!document.querySelector('.site-switcher-toggle')", "站点切换按钮");
