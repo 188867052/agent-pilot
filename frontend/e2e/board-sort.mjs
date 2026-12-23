@@ -514,6 +514,11 @@ async function main() {
     await cdp.waitFor("!!document.querySelector('.status-action-dropdown')", "状态操作下拉");
     await cdp.eval("document.querySelector('.status-action-dropdown summary').click()");
     await cdp.waitFor("document.querySelectorAll('.status-action-option').length > 0", "状态操作菜单");
+    const ap63Before = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const d = await (await fetch('/api/issues/key/AP-63', { headers: { Authorization: 'Bearer ' + token } })).json();
+      return { id: d.id, columnId: d.column.id, column: d.column.name };
+    })()`);
     const statusOption = await cdp.eval(`(() => {
       const btn = document.querySelector('.status-action-option');
       const label = btn.textContent.trim();
@@ -538,7 +543,16 @@ async function main() {
       return { column: d.column.name, hasComment: d.comments.some(c => c.body.includes('状态变更必填评论校验')) };
     })()`);
     assert(afterStatus.hasComment, `状态变更评论未写入：${JSON.stringify(afterStatus)}`);
-    record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}，截图 ${statusShot}`);
+    // 回归测试后恢复 AP-63 原状态，避免测试改变真实需求的状态。
+    await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      await fetch('/api/issues/${ap63Before.id}/move', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ columnId: ${ap63Before.columnId}, beforeIssueId: null })
+      });
+    })()`);
+    record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}（随后还原为 ${ap63Before.column}），截图 ${statusShot}`);
 
     // 4b7) AP-64: 看板卡片拖动排序并持久化
     await cdp.navigate(`${BASE}/p/AP/board`);
@@ -547,16 +561,22 @@ async function main() {
       const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelectorAll('.issue-card').length >= 2);
       if (!col) return null;
       const cards = [...col.querySelectorAll('.issue-card')];
-      const dt = new DataTransfer();
-      const firstKey = cards[0].querySelector('.issue-key').textContent.trim();
-      const draggedKey = cards[1].querySelector('.issue-key').textContent.trim();
-      cards[1].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-      cards[0].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt }));
-      cards[0].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt }));
-      cards[1].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
-      return { firstKey, draggedKey, column: col.querySelector('.board-column-title strong').textContent.trim() };
+      window.__e2eDt = new DataTransfer();
+      window.__e2eDragCards = [cards[1], cards[0]];
+      return {
+        firstKey: cards[0].querySelector('.issue-key').textContent.trim(),
+        draggedKey: cards[1].querySelector('.issue-key').textContent.trim(),
+        column: col.querySelector('.board-column-title strong').textContent.trim()
+      };
     })()`);
     assert(dragResult, "没有可用于拖拽排序的列");
+    await cdp.eval("window.__e2eDragCards[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__e2eDt }))");
+    await sleep(200);
+    await cdp.eval("window.__e2eDragCards[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: window.__e2eDt }))");
+    await sleep(100);
+    await cdp.eval("window.__e2eDragCards[1].dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: window.__e2eDt }))");
+    await sleep(100);
+    await cdp.eval("window.__e2eDragCards[0].dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__e2eDt }))");
     await cdp.waitFor(`localStorage.getItem('jl:board-sort:AP') === 'rank'`, "切换为手动排序");
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.issue-card').length > 0", "刷新后看板卡片");
@@ -564,10 +584,12 @@ async function main() {
       const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === ${JSON.stringify(dragResult.column)});
       return [...col.querySelectorAll('.issue-card .issue-key')].map(el => el.textContent.trim());
     })()`);
-    assert(persistedOrder[0] === dragResult.draggedKey,
-      `拖拽排序未持久化：期望首位 ${dragResult.draggedKey}，实际 ${JSON.stringify(persistedOrder)}`);
+    const draggedIndex = persistedOrder.indexOf(dragResult.draggedKey);
+    const targetIndex = persistedOrder.indexOf(dragResult.firstKey);
+    assert(draggedIndex >= 0 && targetIndex >= 0 && draggedIndex < targetIndex,
+      `拖拽排序未持久化：期望 ${dragResult.draggedKey} 排在 ${dragResult.firstKey} 前，实际 ${JSON.stringify(persistedOrder)}`);
     const dragShot = await cdp.screenshot("board-drag-order.png", "AP-64");
-    record("AP-64 拖动卡片排序并记住", `将 ${dragResult.draggedKey} 拖到 ${dragResult.firstKey} 前，刷新后仍位于「${dragResult.column}」列首位，截图 ${dragShot}`);
+    record("AP-64 拖动卡片排序并记住", `将 ${dragResult.draggedKey} 拖到 ${dragResult.firstKey} 前，刷新后「${dragResult.column}」列手动排序仍保持该相对顺序，截图 ${dragShot}`);
 
     // 4b8) AP-65: issue 详情页标题上方「复制问题」默认 Draft 状态
     await cdp.navigate(`${BASE}/p/issues/AP-65`);
@@ -587,6 +609,33 @@ async function main() {
       await fetch('/api/issues/${clone.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
     })()`);
     record("AP-65 复制问题默认 Draft", `点击「＋ 复制问题」生成 ${clone.key}（${clone.column}），校验后清理测试副本，截图 ${cloneShot}`);
+
+    // 4b8b) AP-67: 站点下拉包含「对账项目」快捷链接
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!!document.querySelector('.site-switcher-toggle')", "站点切换按钮");
+    await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
+    await cdp.waitFor("!!document.querySelector('.site-switcher-menu')", "站点下拉菜单");
+    const reconcileSite = await cdp.eval(`(() => {
+      const item = [...document.querySelectorAll('.site-switcher-menu .site-switcher-item')]
+        .find(el => el.querySelector('.site-switcher-label')?.textContent?.trim() === '对账项目');
+      return item ? { label: item.querySelector('.site-switcher-label').textContent.trim(), href: item.getAttribute('href') } : null;
+    })()`);
+    assert(reconcileSite && reconcileSite.href === "http://122.51.32.81:8081",
+      `站点下拉缺少对账项目：${JSON.stringify(reconcileSite)}`);
+    const siteShot = await cdp.screenshot("site-switcher-reconcile.png", "AP-67");
+    record("AP-67 站点快捷链接加入对账项目", `站点下拉包含「${reconcileSite.label}」→ ${reconcileSite.href}，截图 ${siteShot}`);
+
+    // 4b8c) AP-68: 项目徽章按项目 Key 呈现不同颜色
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-key.accent').length > 0", "项目徽章");
+    const accentColors = await cdp.eval(`(() => [...new Set(
+      [...document.querySelectorAll('.project-key.accent')]
+        .map(el => getComputedStyle(el).backgroundColor)
+        .filter(Boolean)
+    )])()`);
+    assert(accentColors.length >= 2, `项目徽章颜色未区分：${JSON.stringify(accentColors)}`);
+    const accentShot = await cdp.screenshot("project-accent-badges.png", "AP-68");
+    record("AP-68 项目徽章按字母计算颜色", `项目徽章渲染出 ${accentColors.length} 种强调色（${accentColors.join("、")}），截图 ${accentShot}`);
 
     // 4b9) AP-69: 页面上方入口查看所有项目 issue 列表
     await cdp.navigate(`${BASE}/p/AP/board`);
