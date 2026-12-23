@@ -5,6 +5,7 @@ import { apiRequest } from "../api";
 import { useProject, useRefreshProject } from "../hooks/use-project-data";
 import { CATEGORY_LABEL } from "../lib/enums";
 import { useConfirm } from "../components/confirm-provider";
+import { RichTextEditor } from "../components/rich-text-editor";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
 
 const CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "Done", "Closed"];
@@ -126,10 +127,17 @@ export default function SettingsPage() {
               </select>
             </label>
           </div>
-          <label className="field">
+          <div className="field">
             <span>项目描述</span>
-            <textarea rows={3} value={description} readOnly={!isAdmin} onChange={(event) => setDescription(event.target.value)} />
-          </label>
+            <RichTextEditor
+              value={description}
+              onChange={setDescription}
+              placeholder="一句话说明这个项目做什么（可选，支持富文本与截图）"
+              ariaLabel="项目描述编辑器"
+              readOnly={!isAdmin}
+              disableImages
+            />
+          </div>
           {saveProject.isError ? <p className="form-error">{(saveProject.error as Error).message}</p> : null}
           {notice ? <p className="form-success">{notice}</p> : null}
           {isAdmin ? (

@@ -9,6 +9,7 @@ import type { ProjectDetail } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
+import { renderRichText } from "../lib/rich-text";
 import UserBadge from "../components/user-badge";
 
 type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
@@ -143,7 +144,10 @@ export default function ProjectsPage() {
                 <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
                 <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span>
               </div>
-              <p className="muted clamp-2">{project.description ?? "暂无描述"}</p>
+              <div
+                className="project-description muted clamp-2"
+                dangerouslySetInnerHTML={{ __html: renderRichText(project.description) || "暂无描述" }}
+              />
               <div className="project-stats">
                 <span className="stat-todo">
                   <StatIcon kind="todo" />

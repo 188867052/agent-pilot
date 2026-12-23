@@ -1212,6 +1212,24 @@ textarea {
   justify-content: space-between;
 }
 
+/* AP-72: 项目描述支持富文本展示，同时固定两行高度避免卡片下方区域跳动。 */
+.project-description {
+  min-height: 40px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.project-description p {
+  display: inline;
+  margin: 0;
+}
+
+.project-description img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
 .project-stats {
   display: flex;
   flex-wrap: wrap;
