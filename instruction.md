@@ -78,6 +78,12 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
 
 ### 0.2 每次改动必须同步到 Jira（Track）
 
+**顺序铁律（适用于所有项目：JIRA / QUANT / SSO / WORKSPACE 等，不止 JIRA 自身）：先提交代码 → 建 PR 并 merge → 部署成功 → `/api/health` 返回 ok → 线上校验通过，最后才更新 Jira（补三行 comment + 把状态置为 `Done`）。顺序绝不能颠倒。**
+
+- **禁止**先补 comment 或先置 `Done`、之后再部署/改代码。 Jira 记录必须与当时线上真实状态一致，否则会被打回（JIRA-21 曾因此返工）。
+- comment「部署」行填写的时间，必须是已经完成部署、health ok 且功能已在线上校验通过之后的真实时间；此刻才允许写 comment、改状态。
+- 若因任何原因部署/校验尚未完成，宁可暂时不动 Jira，也不要提前写「已部署 / 已上线」。
+
 **每次有新的改动（代码、配置、部署、文档、界面等任何变更），都必须在 Jira 项目 `JIRA`（或相关项目）的看板中记录，便于 track。**
 
 - **同一需求的后续调整（样式优化、bug 修复、补充验证等）不要再新建 issue**，直接在该需求原 issue 下追加 comment；只有全新的独立需求才创建新 issue。
@@ -89,14 +95,15 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
   ```text
   - PR：<PR 链接> （状态 Merged）
   - 部署：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
-  - 线上校验：<校验方式或关键文本>，确认<功能>已上线
+  - 线上校验：<校验方式或关键文本>，确认<功能>已上线；涉及 UI 的改动必须附 test evidence（截图路径或可复现测试流程，见 0.3）
   ```
   示例：
   ```text
   - PR：https://github.com/188867052/jira/pull/4 （状态 Merged）
   - 部署：2026-12-22 11:08 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
-  - 线上校验：包括“上一页/下一页/每页/分页”文本，确认分页已上线
+  - 线上校验：包括“上一页/下一页/每页/分页”文本，确认分页已上线；test evidence：artifacts/ui-evidence/JIRA-44/board.png + 测试流程（登录 → 打开看板 → 检查分页控件）
   ```
+- **写 comment / description 时，裸 URL 后面必须留空格或换行，不要紧接着写中文/全角标点**（如 `http://x/y）：说明`）；需要紧贴中文时用显式 `<a href="...">...</a>`。富文本自动链接只识别 URL 合法字符，紧贴中文会让后文被吞进 href、链接打不开。
 - 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
 - 本仓库即 Jira Lite 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
 
@@ -124,6 +131,21 @@ curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $T
 
 - issue 详情页使用新 URL 格式 `/p/issues/<KEY>-<项目内序号>`（如 `/p/issues/JIRA-3`）；旧格式 `/p/JIRA/issues/<数据库 id>` 已废弃，不要再用它定位 issue。
 - 注意：新 URL 里的序号是**项目内序号**，不是数据库全局 id。例如全局 id 38 对应 `WORKSPACE-5`，不能写成 `WORKSPACE-38`。
+
+### 0.3 自动 UI 测试与 Test Evidence（强制）
+
+**适用范围**：任何涉及前端、页面、交互、路由、样式或登录 / SSO 跳转的改动（包括仅改配置但影响界面的情况）。禁止只靠手动点击或肉眼检查代替自动化 UI 测试。
+
+**自动 UI 测试要求**：
+- 必须使用浏览器自动化（推荐 Playwright）编写并运行可重复的端到端用例，覆盖本次改动的关键路径与相关回归路径（例如：SSO 登录 → 看板操作 → issue 详情 → 退出登录）。
+- 必须在**部署后针对线上地址**执行；本地通过不能替代线上复测。若仓库尚无 UI 测试框架，改动时一并补齐（`e2e/` 用例 + `npm run test:e2e` 脚本），不得以此为由跳过。
+- 同时运行 `npm run typecheck`、`npm run build`、`npm test` 与 `dotnet test`（如适用），记录命令与通过结果。
+
+**Test Evidence（必须随 Jira comment 提交，至少二选一，推荐两者都给）**：
+1. **截图**：自动 UI 测试在关键步骤生成 PNG 截图，保存到 `artifacts/ui-evidence/<ISSUE-KEY>/`（如 `artifacts/ui-evidence/JIRA-44/board.png`），在 comment 中写明截图路径或上传附件；必须是本次线上版本的真实渲染结果。截图不提交 git（必要时加入 `.gitignore`），仅本地留存供 Jira 附件使用。
+2. **测试流程**：可复现的步骤化记录，至少包含测试地址、测试账号、逐步操作、每步预期与实际结果、执行命令、通过 / 失败结论。
+
+**与顺序铁律的衔接**：自动 UI 测试未通过、或 Jira comment 未附 test evidence 时，**禁止**将 issue 置为 `Done`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
 
 ## 1. 项目概览
 

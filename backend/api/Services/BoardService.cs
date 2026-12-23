@@ -30,8 +30,10 @@ public sealed class BoardService(AppDbContext db, ProjectAccessService access, S
         if (sprintId is int id)
             issuesQuery = issuesQuery.Where(issue => issue.SprintId == id);
 
+        // JIRA-45: 卡片按最新修改时间倒序，最近更新的排在最上面；Rank 仅作同时间兜底。
         var issues = await issuesQuery
-            .OrderBy(issue => issue.Rank)
+            .OrderByDescending(issue => issue.UpdatedAtUtc)
+            .ThenBy(issue => issue.Rank)
             .Select(IssueProjection.Summary)
             .ToListAsync(cancellationToken);
 
