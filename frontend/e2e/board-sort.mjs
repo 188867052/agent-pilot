@@ -889,7 +889,7 @@ async function main() {
       `首页全局 Tab 不符合预期：${JSON.stringify(ap89Tabs)}`);
     const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
-    await cdp.waitFor("location.pathname === '/issues' && !!document.querySelector('.global-tabs .tab.active')", "全局列表页");
+    await cdp.waitFor("location.pathname === '/issues' && !!document.querySelector('.global-tabs .tab.active') && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局列表页");
     const ap89List = await cdp.eval(`(() => ({
       active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
       multiSelects: document.querySelectorAll('.filter-bar .multi-select').length,
