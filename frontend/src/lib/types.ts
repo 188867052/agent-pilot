@@ -27,6 +27,7 @@ export interface ProjectSummary {
   todoCount: number;
   inProgressCount: number;
   doneCount: number;
+  closeCount: number;
   memberCount: number;
   myRole: ProjectRole;
 }

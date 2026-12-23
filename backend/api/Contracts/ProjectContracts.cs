@@ -14,6 +14,7 @@ public sealed record ProjectSummaryDto(
     int TodoCount,
     int InProgressCount,
     int DoneCount,
+    int CloseCount,
     int MemberCount,
     ProjectRole MyRole);
 

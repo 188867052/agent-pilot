@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JiraLite.Api.Tests;
 
-/// <summary>JIRA-51: 项目卡片按状态统计总数 / TODO / In Progress / Done。</summary>
+/// <summary>JIRA-51: 项目卡片按状态统计 TODO / In Progress / Done / Close。</summary>
 public sealed class ProjectStatsTests
 {
     [Fact]
@@ -32,7 +32,8 @@ public sealed class ProjectStatsTests
         Assert.Equal(expected.Count, summary.IssueCount);
         Assert.Equal(expected.Count(item => item.Category == ColumnCategory.Todo), summary.TodoCount);
         Assert.Equal(expected.Count(item => item.Category == ColumnCategory.InProgress), summary.InProgressCount);
-        Assert.Equal(expected.Count(item => item.Category is ColumnCategory.Done or ColumnCategory.Closed), summary.DoneCount);
+        Assert.Equal(expected.Count(item => item.Category == ColumnCategory.Done), summary.DoneCount);
+        Assert.Equal(expected.Count(item => item.Category == ColumnCategory.Closed), summary.CloseCount);
 
         // 新增一条 In Progress 问题后，计数同步 +1。
         var inProgressColumnId = await TestSeed.ColumnIdAsync(context, "DEMO", "In Progress");
@@ -56,5 +57,6 @@ public sealed class ProjectStatsTests
         Assert.Equal(summary.InProgressCount + 1, after.InProgressCount);
         Assert.Equal(summary.TodoCount, after.TodoCount);
         Assert.Equal(summary.DoneCount, after.DoneCount);
+        Assert.Equal(summary.CloseCount, after.CloseCount);
     }
 }
