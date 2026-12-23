@@ -1,5 +1,25 @@
-/** AP-81: 页面右侧固定提供返回顶部与返回底部按钮。 */
+import { useEffect, useState } from "react";
+
+/** AP-81: 仅当页面出现上下滚动条时，在右侧显示返回顶部与返回底部按钮。 */
 export default function ScrollControls() {
+  const [scrollable, setScrollable] = useState(false);
+
+  useEffect(() => {
+    const update = () => setScrollable(document.documentElement.scrollHeight > window.innerHeight + 1);
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, { passive: true });
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, []);
+
+  if (!scrollable) return null;
+
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
   const scrollToBottom = () =>
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
