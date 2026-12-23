@@ -392,17 +392,20 @@ export default function IssuePage() {
         <GlobalStatusStats />
       </div>
 
-      {issueId == null ? (
-        <div className="panel empty-state">
-          <h2>问题不存在</h2>
-          <p className="muted">链接里的问题编号无效。</p>
-        </div>
+      {/* AP-111: 加载中先显示 loading，避免首帧误闪「问题不存在」；仅加载完成且确无数据时才提示不存在。 */}
+      {isLoading ? (
+        <div className="issue-loading">正在加载问题…</div>
       ) : error ? (
         <div className="panel empty-state">
           <h2>无法打开问题</h2>
           <p className="muted">{(error as Error).message}</p>
         </div>
-      ) : isLoading || !issue || !form ? (
+      ) : !issue || issueId == null ? (
+        <div className="panel empty-state">
+          <h2>问题不存在</h2>
+          <p className="muted">链接里的问题编号无效。</p>
+        </div>
+      ) : !form ? (
         <div className="issue-loading">正在加载问题…</div>
       ) : (
         <div className="issue-shell">
