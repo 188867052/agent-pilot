@@ -142,6 +142,10 @@ export default function ProjectsPage() {
             <Link key={project.id} to={`/p/${project.key}/board`} className="project-card">
               <div className="project-card-top">
                 <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
+                <span className="project-member-count">
+                  <StatIcon kind="members" />
+                  <strong>{project.memberCount}</strong> 成员
+                </span>
                 <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span>
               </div>
               <div
@@ -164,10 +168,6 @@ export default function ProjectsPage() {
                 <span className="stat-close">
                   <StatIcon kind="close" />
                   <strong>{project.closeCount}</strong> Closed
-                </span>
-                <span className="stat-members">
-                  <StatIcon kind="members" />
-                  <strong>{project.memberCount}</strong> 成员
                 </span>
               </div>
               <div className="project-card-foot">

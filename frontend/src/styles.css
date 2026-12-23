@@ -1209,7 +1209,31 @@ textarea {
 }
 
 .project-card-top {
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+
+/* AP-73: 成员数量与项目 Key、管理员角色同排展示。 */
+.project-member-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.project-member-count strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.project-member-count .stat-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.project-card-top .role-chip {
+  margin-left: auto;
 }
 
 /* AP-72: 项目描述支持富文本展示，同时固定两行高度避免卡片下方区域跳动。 */
