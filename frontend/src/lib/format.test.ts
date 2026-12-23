@@ -3,6 +3,7 @@ import {
   daysUntil,
   formatDateInput,
   formatFileSize,
+  formatMonthDayTime,
   formatRelative,
   initials,
   parseServerDate
@@ -27,6 +28,14 @@ describe("formatDateInput", () => {
   it("输出 <input type=date> 需要的格式", () => {
     expect(formatDateInput("2026-05-12T00:00:00")).toBe("2026-05-12");
     expect(formatDateInput(null)).toBe("");
+  });
+});
+
+describe("formatMonthDayTime", () => {
+  it("AP-113：输出精确到分钟的月日与时间", () => {
+    const local = new Date(2026, 4, 12, 10, 30);
+    expect(formatMonthDayTime(local.toISOString())).toBe("5 月 12 日 10:30");
+    expect(formatMonthDayTime(null)).toBe("—");
   });
 });
 
