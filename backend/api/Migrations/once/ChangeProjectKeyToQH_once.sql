@@ -1,1 +1,6 @@
-LS0gUVVBTlQtMzPvvJrpobnnm64gS2V5IOaUueS4uiBRSOOAgeWQjeensOaUueS4uiBRdWFudEh1Yu+8iC9wL2lzc3Vlcy9RSC1O77yJ77yM5bmC562J44CCDQpVUERBVEUgW1Byb2plY3RzXQ0KU0VUIFtLZXldID0gJ1FIJywNCiAgICBbTmFtZV0gPSAnUXVhbnRIdWInLA0KICAgIFtEZXNjcmlwdGlvbl0gPSAnPHA+cmVwbzogPGEgdGFyZ2V0PSJfYmxhbmsiIHJlbD0ibm9vcGVuZXIgbm9yZWZlcnJlciIgaHJlZj0iaHR0cHM6Ly9naXRodWIuY29tLzE4ODg2NzA1Mi9RdWFudEh1YiI+aHR0cHM6Ly9naXRodWIuY29tLzE4ODg2NzA1Mi9RdWFudEh1YjwvYT48L3A+Jw0KV0hFUkUgW0lkXSA9IDMgQU5EIChbS2V5XSA8PiAnUUgnIE9SIFtOYW1lXSA8PiAnUXVhbnRIdWInKTsNCg==
+-- QUANT-33：项目 Key 改为 QH、名称改为 QuantHub（/p/issues/QH-N），幂等。
+UPDATE [Projects]
+SET [Key] = 'QH',
+    [Name] = 'QuantHub',
+    [Description] = '<p>repo: <a target="_blank" rel="noopener noreferrer" href="https://github.com/188867052/QuantHub">https://github.com/188867052/QuantHub</a></p>'
+WHERE [Id] = 3 AND ([Key] <> 'QH' OR [Name] <> 'QuantHub');
