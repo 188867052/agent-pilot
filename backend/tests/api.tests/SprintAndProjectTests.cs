@@ -243,7 +243,7 @@ public sealed class SprintAndProjectTests
     }
 
     [Fact]
-    public async Task BoardSort_RankMode_UsesPersistedRank_WhileDefaultUsesUpdatedDesc()
+    public async Task BoardSort_AlwaysPutsNewestUpdatedFirst_AP80()
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
@@ -259,7 +259,7 @@ public sealed class SprintAndProjectTests
             .Select(g => g.OrderBy(i => i.Id).ToList())
             .FirstAsync();
         var column = await context.BoardColumns.SingleAsync(c => c.Id == target[0].ColumnId);
-        // 让 Rank 顺序与 UpdatedAtUtc 倒序相反，确保两种排序确实不同。
+        // 让 Rank 顺序与 UpdatedAtUtc 倒序相反，验证最近更新的卡片始终排在最前。
         var now = DateTime.UtcNow;
         target[0].Rank = 100;
         target[0].UpdatedAtUtc = now.AddMinutes(-10);
@@ -267,12 +267,9 @@ public sealed class SprintAndProjectTests
         target[1].UpdatedAtUtc = now;
         await context.SaveChangesAsync();
 
-        var byUpdated = await board.GetAsync("OPS", adminId, null, null, CancellationToken.None);
-        var byRank = await board.GetAsync("OPS", adminId, null, "rank", CancellationToken.None);
-        var updatedColumn = byUpdated.Columns.Single(c => c.Column.Id == column.Id).Issues;
-        var rankColumn = byRank.Columns.Single(c => c.Column.Id == column.Id).Issues;
-        Assert.Equal(target[1].Id, updatedColumn.First(i => i.Id == target[0].Id || i.Id == target[1].Id).Id);
-        Assert.Equal(target[0].Id, rankColumn.First(i => i.Id == target[0].Id || i.Id == target[1].Id).Id);
+        var result = await board.GetAsync("OPS", adminId, null, CancellationToken.None);
+        var columnIssues = result.Columns.Single(c => c.Column.Id == column.Id).Issues;
+        Assert.Equal(target[1].Id, columnIssues.First(i => i.Id == target[0].Id || i.Id == target[1].Id).Id);
     }
 
     private static IFormFile CreateFile(string fileName, byte[] content, string contentType)
