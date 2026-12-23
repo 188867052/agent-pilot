@@ -17,6 +17,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Issue> Issues => Set<Issue>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<ProjectAttachment> ProjectAttachments => Set<ProjectAttachment>();
     public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -115,6 +116,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.ContentType).HasMaxLength(120).IsRequired();
             entity.HasIndex(x => new { x.IssueId, x.Id });
             entity.HasOne(x => x.Issue).WithMany(x => x.Attachments).HasForeignKey(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Uploader).WithMany().HasForeignKey(x => x.UploaderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProjectAttachment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.ProjectId, x.Id });
+            entity.HasOne(x => x.Project).WithMany(x => x.Attachments).HasForeignKey(x => x.ProjectId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Uploader).WithMany().HasForeignKey(x => x.UploaderId)
                 .OnDelete(DeleteBehavior.Restrict);

@@ -20,7 +20,7 @@ export default function UserBadge({ user, accountEmail, onSignOut }: UserBadgePr
   return (
     <div className="app-header-right">
       <span className="current-user">
-        <Avatar user={avatarUser} size={26} />
+        <Avatar user={avatarUser} size={26} tooltip={user ? undefined : null} />
         <span>{displayName}</span>
       </span>
       <button type="button" className="button ghost small" onClick={onSignOut}>
