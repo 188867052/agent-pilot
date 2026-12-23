@@ -368,6 +368,16 @@ async function main() {
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
     record("JIRA-51 / JIRA-58 项目卡片状态统计", `JIRA 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个 icon，Done/Closed 与看板列分别一致，截图 ${statsShot}`);
 
+    // AP-68: 各项目徽章按 Key 字母计算颜色，不应全部同色
+    const badgeColors = await cdp.eval(`(() => {
+      const pairs = [...document.querySelectorAll('.project-card .project-key')].map(el => [
+        el.textContent.trim(), getComputedStyle(el).backgroundColor
+      ]);
+      return { pairs, distinct: new Set(pairs.map(([, c]) => c)).size };
+    })()`);
+    assert(badgeColors.pairs.length >= 2 && badgeColors.distinct >= 2, `项目徽章颜色未区分：${JSON.stringify(badgeColors)}`);
+    record("AP-68 项目徽章按字母区分颜色", `${badgeColors.pairs.length} 个项目徽章共有 ${badgeColors.distinct} 种颜色，截图 ${statsShot}`);
+
     // 4b2) JIRA-53: 项目名称与所有对应链接、文字改为 Agent Pilot
     const branding = await cdp.eval(`(() => {
       const token = localStorage.getItem('jl_token');

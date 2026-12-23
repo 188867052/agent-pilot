@@ -4,6 +4,7 @@ import { useAuth } from "./app-context";
 import { useProject } from "./hooks/use-project-data";
 import { ROLE_LABEL } from "./lib/enums";
 import UserBadge from "./components/user-badge";
+import { projectAccentStyle } from "./lib/project-color";
 
 const NAV_ITEMS = [
   { to: "board", label: "看板" },
@@ -26,7 +27,7 @@ export default function ProjectLayout() {
           <SiteSwitcher />
           <span className="crumb-divider">/</span>
           <span className="project-crumb">
-            <span className="project-key">{projectKey}</span>
+            <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
             <span className="project-name">{project?.name ?? "加载中…"}</span>
           </span>
           {project ? <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span> : null}

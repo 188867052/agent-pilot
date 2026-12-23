@@ -608,6 +608,12 @@ textarea {
   letter-spacing: 0.4px;
 }
 
+/* AP-68: 项目徽章按 Key 字母计算颜色，各项目区分明显。 */
+.project-key.accent {
+  background: var(--project-accent, var(--primary));
+  color: #fff;
+}
+
 .project-name {
   color: var(--text-soft);
   font-weight: 600;
