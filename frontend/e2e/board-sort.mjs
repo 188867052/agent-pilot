@@ -784,10 +784,19 @@ async function main() {
     const accentShot = await cdp.screenshot("project-accent-badges.png", "AP-68");
     record("AP-68 项目徽章按字母计算颜色", `项目徽章渲染出 ${accentColors.length} 种强调色（${accentColors.join("、")}），截图 ${accentShot}`);
 
-    // 4b9) AP-69: 页面上方入口查看所有项目 issue 列表
+    // 4b9) AP-69 / AP-93: 项目页去掉「全部项目 issue」按钮与链接，统一从首页全局 Tab 进入全局列表
     await cdp.navigate(`${BASE}/p/AP/board`);
-    await cdp.waitFor("!!document.querySelector('.all-issues-link')", "全部项目 issue 入口");
-    await cdp.eval("document.querySelector('.all-issues-link').click()");
+    await cdp.waitFor("!!document.querySelector('.app-header .project-tabs')", "项目页顶部导航");
+    const ap93Header = await cdp.eval(`(() => ({
+      hasLink: !!document.querySelector('.all-issues-link'),
+      hasText: [...document.querySelectorAll('.app-header a, .app-header button')].some(el => el.textContent.includes('全部项目 issue'))
+    }))()`);
+    assert(!ap93Header.hasLink && !ap93Header.hasText, `项目页仍存在「全部项目 issue」入口：${JSON.stringify(ap93Header)}`);
+    const ap93Shot = await cdp.screenshot("no-all-issues-link.png", "AP-93");
+    record("AP-93 移除项目页全部项目 issue 入口", `项目页顶部已无「全部项目 issue」按钮与链接，统一由首页全局 Tab 进入，截图 ${ap93Shot}`);
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("!!document.querySelector('.global-tabs')", "首页全局导航");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
     await cdp.waitFor("location.pathname === '/issues' && document.querySelectorAll('.all-issues-table tbody tr').length > 0", "全局 issue 列表");
     const globalIssues = await cdp.eval(`(() => ({
       rows: document.querySelectorAll('.all-issues-table tbody tr').length,
@@ -795,7 +804,7 @@ async function main() {
     }))()`);
     assert(globalIssues.projects >= 2, `全局 issue 列表未包含多个项目：${JSON.stringify(globalIssues)}`);
     const allIssuesShot = await cdp.screenshot("all-issues.png", "AP-69");
-    record("AP-69 所有项目 issue 列表", `页面上方「全部项目 issue」入口打开全局列表，显示 ${globalIssues.rows} 条 / ${globalIssues.projects} 个项目，截图 ${allIssuesShot}`);
+    record("AP-69 所有项目 issue 列表", `首页全局 Tab「列表」打开全局列表，显示 ${globalIssues.rows} 条 / ${globalIssues.projects} 个项目，截图 ${allIssuesShot}`);
 
     // 4b10) AP-70 / AP-91: 编辑描述时「保存」在富文本右下角
     await cdp.navigate(`${BASE}/p/issues/AP-70`);
