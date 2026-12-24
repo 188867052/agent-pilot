@@ -26,18 +26,31 @@ import {
 } from "../lib/status-config";
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
+import ServiceManagementSettings from "../components/service-management-settings";
 
-type SidebarTab = "all" | "logs" | "performance";
+type SidebarTab = "all" | "logs" | "performance" | "services";
 
-/** AP-134 / AP-151 追评 / AP-159：左侧目录含「全部设置」「API 日志」「API 响应统计」三个独立菜单。 */
+/** AP-134 / AP-151 追评 / AP-159 / AP-161：左侧目录含「全部设置」「API 日志」「API 响应统计」「服务管理」四个独立菜单。 */
 const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarTab }[] = [
   { key: "all", label: "全部设置", anchor: "settings-top", icon: "all" },
   { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" },
   // AP-159: API 日志下面新增「API 响应统计」菜单，独立展示 API 响应速度统计。
-  { key: "performance", label: "API 响应统计", anchor: "settings-api-performance", icon: "performance" }
+  { key: "performance", label: "API 响应统计", anchor: "settings-api-performance", icon: "performance" },
+  // AP-161: 新增独立的「服务管理」菜单，支持服务开关、启动参数、日志与测试服务。
+  { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" }
 ];
 
 function SidebarIcon({ kind }: { kind: SidebarTab }) {
+  if (kind === "services") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="2" y="2.5" width="12" height="4" rx="1" stroke="currentColor" strokeWidth="1.3" />
+        <rect x="2" y="9.5" width="12" height="4" rx="1" stroke="currentColor" strokeWidth="1.3" />
+        <circle cx="4.2" cy="4.5" r="0.8" fill="currentColor" />
+        <circle cx="4.2" cy="11.5" r="0.8" fill="currentColor" />
+      </svg>
+    );
+  }
   if (kind === "performance") {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -189,7 +202,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input

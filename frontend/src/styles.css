@@ -4200,7 +4200,7 @@ a.assignee-name:hover {
 .issue-header-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
   min-width: 0;
   max-width: calc(50vw - 173px);
@@ -4219,14 +4219,13 @@ a.assignee-name:hover {
 }
 .app-header .issue-project-tabs::-webkit-scrollbar { display: none; }
 .app-header .issue-project-tabs .tab {
-  padding: 5px 4px;
+  padding: 5px 5px;
   font-size: 12px;
   white-space: nowrap;
 }
 /* AP-157: 详情页顶部导航为最近访问入口预留完整宽度，避免 1440 宽度下被横向裁切 */
 .app-header .issue-project-tabs {
-  gap: 0;
-  padding: 2px;
+  gap: 1px;
 }
 @media (max-width: 1080px) {
   .issue-header-right {
@@ -4237,4 +4236,80 @@ a.assignee-name:hover {
   .app-header .issue-project-tabs {
     max-width: 42vw;
   }
+}
+
+/* AP-161: 服务管理菜单（开关、启动参数、运行日志、测试服务） */
+#settings-services .nav-settings-toolbar {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+#settings-services .nav-settings-toolbar h2,
+#settings-services .nav-settings-toolbar h3 {
+  margin: 0;
+}
+#settings-services .nav-settings-toolbar p {
+  margin: 4px 0 0;
+}
+.service-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+.service-args-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.service-args-cell input {
+  min-width: 180px;
+  max-width: 320px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.service-add-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 12px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+.service-add-form .field {
+  flex: 1 1 200px;
+  margin: 0;
+}
+.service-logs {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+.service-log-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.service-log-line {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.service-log-time {
+  color: var(--muted);
+}
+.service-log-level {
+  font-weight: 700;
 }

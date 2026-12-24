@@ -46,6 +46,7 @@ function renderAt(path: string, element: React.ReactNode) {
 describe("AP-89 全局仪表盘与设置", () => {
   beforeEach(() => {
     calls.length = 0;
+    localStorage.removeItem("jl:service-management");
     vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input);
       calls.push(`${init?.method ?? "GET"} ${url}` + (init?.body ? " " + String(init.body) : ""));
@@ -103,7 +104,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("全部设置");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 日志");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 响应统计");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志", "API 响应统计"]);
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("服务管理");
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志", "API 响应统计", "服务管理"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
@@ -137,6 +139,42 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.click(screen.getByRole("button", { name: /全部设置/ }));
     expect(await screen.findByRole("region", { name: "项目设置总览" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
+  });
+
+  it("AP-161: 左侧「服务管理」菜单支持开关、启动参数、日志与添加测试服务", async () => {
+    const { container } = renderAt("/settings", <GlobalSettingsPage />);
+    expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "服务管理" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /服务管理/ }));
+
+    const region = await screen.findByRole("region", { name: "服务管理" });
+    expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("服务管理");
+    expect(within(region).getByRole("table", { name: "服务管理列表" })).toBeInTheDocument();
+
+    // 开关：停止后状态文本与日志同步更新。
+    const apiToggle = screen.getByRole("checkbox", { name: "Agent Pilot API 开关" });
+    expect((apiToggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(apiToggle);
+    expect((screen.getByRole("checkbox", { name: "Agent Pilot API 开关" }) as HTMLInputElement).checked).toBe(false);
+    expect(within(region).getByText("服务已停止")).toBeInTheDocument();
+
+    // 启动参数：修改后保存并写入日志。
+    const argsInput = screen.getByRole("textbox", { name: "Agent Pilot API 启动参数" });
+    fireEvent.change(argsInput, { target: { value: "--port 8082 --debug" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存 Agent Pilot API 启动参数" }));
+    expect(within(region).getByText("启动参数已保存：--port 8082 --debug")).toBeInTheDocument();
+
+    // 查看日志：切换到测试服务日志面板。
+    fireEvent.click(screen.getByRole("button", { name: "查看 测试服务 日志" }));
+    expect(within(region).getByRole("region", { name: "测试服务 日志" })).toBeInTheDocument();
+
+    // 添加测试服务。
+    fireEvent.click(screen.getByRole("button", { name: "添加测试服务" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "测试服务名称" }), { target: { value: "本地调试服务" } });
+    fireEvent.click(screen.getByRole("button", { name: "确认添加" }));
+    expect(within(region).getByText("本地调试服务")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "本地调试服务 开关" })).toBeInTheDocument();
   });
 });
 
