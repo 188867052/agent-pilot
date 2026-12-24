@@ -17,6 +17,22 @@ export interface SystemVariableDto {
 const CACHE_KEY = "jl:system-variables";
 const CHANGE_EVENT = "jl:system-variables-change";
 
+/**
+ * AP-176 追评：一次性清理旧实现遗留的本地存储（早期每个变量单独存一份的「老表」）。
+ * 幂等：模块加载时仅删除两个已知旧键，之后统一由后端系统变量表接管。
+ */
+function cleanupLegacyVariableStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem("jl:stats-refresh-ms");
+    window.localStorage.removeItem("jl:recent-issues-limit");
+  } catch {
+    // 隐私模式下忽略清理失败。
+  }
+}
+
+cleanupLegacyVariableStorage();
+
 function readCache(): Record<string, string> {
   if (typeof window === "undefined") return {};
   try {

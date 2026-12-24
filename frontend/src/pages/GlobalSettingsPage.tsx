@@ -191,7 +191,7 @@ export default function GlobalSettingsPage() {
   const visibleProjects = useMemo(() => (projects ?? []).filter((project) =>
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
-  const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量".includes(keyword);
+  const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -266,41 +266,67 @@ export default function GlobalSettingsPage() {
             {systemSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-system" aria-label="系统设置">
                 <h2>系统设置</h2>
-                <p className="muted">顶部状态统计栏（TODO / In Progress / Done）自动刷新间隔默认 3 秒；最近访问的 issue 默认最多显示 5 条。</p>
-                <label className="field nav-settings-interval-field">
-                  <span>状态统计自动刷新间隔（秒）</span>
-                  <input
-                    id="stats-refresh-seconds"
-                    type="number"
-                    min={MIN_STATS_REFRESH_SECONDS}
-                    max={MAX_STATS_REFRESH_SECONDS}
-                    step={1}
-                    aria-label="状态统计自动刷新间隔（秒）"
-                    value={refreshSeconds}
-                    onChange={(event) => {
-                      const next = Number(event.target.value);
-                      setRefreshSeconds(next);
-                      if (Number.isFinite(next)) saveStatsRefreshMs(next * 1000);
-                    }}
-                  />
-                </label>
-                <label className="field nav-settings-interval-field">
-                  <span>最近访问最多显示条数</span>
-                  <input
-                    id="recent-issues-limit"
-                    type="number"
-                    min={MIN_RECENT_LIMIT}
-                    max={MAX_RECENT_LIMIT}
-                    step={1}
-                    aria-label="最近访问最多显示条数"
-                    value={recentLimit}
-                    onChange={(event) => {
-                      const next = Number(event.target.value);
-                      setRecentLimit(next);
-                      saveRecentLimit(next);
-                    }}
-                  />
-                </label>
+                {/* AP-176：两个系统变量统一放进同一张「系统变量表」，不再一个变量一个独立表单块。 */}
+                <p className="muted">系统变量统一维护在下表中（存放于后端系统变量表），修改后立即生效；顶部状态统计栏默认每 3 秒刷新，最近访问的 issue 默认最多显示 5 条。</p>
+                <div className="table-wrap">
+                  <table className="all-issues-table" aria-label="系统变量表">
+                    <thead>
+                      <tr>
+                        <th>变量</th>
+                        <th>变量值</th>
+                        <th>说明</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>状态统计自动刷新间隔（秒）</strong></td>
+                        <td>
+                          <input
+                            id="stats-refresh-seconds"
+                            className="nav-settings-variable-value"
+                            type="number"
+                            min={MIN_STATS_REFRESH_SECONDS}
+                            max={MAX_STATS_REFRESH_SECONDS}
+                            step={1}
+                            aria-label="状态统计自动刷新间隔（秒）"
+                            value={refreshSeconds}
+                            onChange={(event) => {
+                              const next = Number(event.target.value);
+                              setRefreshSeconds(next);
+                              if (Number.isFinite(next)) saveStatsRefreshMs(next * 1000);
+                            }}
+                          />
+                        </td>
+                        <td className="muted">
+                          顶部状态统计栏（TODO / In Progress / Done）的自动刷新间隔，取值范围 {MIN_STATS_REFRESH_SECONDS}–{MAX_STATS_REFRESH_SECONDS} 秒，默认 3 秒。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><strong>最近访问最多显示条数</strong></td>
+                        <td>
+                          <input
+                            id="recent-issues-limit"
+                            className="nav-settings-variable-value"
+                            type="number"
+                            min={MIN_RECENT_LIMIT}
+                            max={MAX_RECENT_LIMIT}
+                            step={1}
+                            aria-label="最近访问最多显示条数"
+                            value={recentLimit}
+                            onChange={(event) => {
+                              const next = Number(event.target.value);
+                              setRecentLimit(next);
+                              saveRecentLimit(next);
+                            }}
+                          />
+                        </td>
+                        <td className="muted">
+                          顶部「最近访问」下拉列表最多展示的 issue 条数，取值范围 {MIN_RECENT_LIMIT}–{MAX_RECENT_LIMIT} 条，默认 5 条。
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </section>
             ) : null}
 

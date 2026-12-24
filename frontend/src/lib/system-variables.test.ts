@@ -32,6 +32,15 @@ describe("AP-176 系统变量表前端读写", () => {
     expect(cached["stats.refreshSeconds"]).toBe("7");
   });
 
+  it("AP-176 追评：加载时一次性清理旧实现遗留的本地变量存储", async () => {
+    window.localStorage.setItem("jl:stats-refresh-ms", "8000");
+    window.localStorage.setItem("jl:recent-issues-limit", "9");
+    vi.resetModules();
+    await import("./system-variables");
+    expect(window.localStorage.getItem("jl:stats-refresh-ms")).toBeNull();
+    expect(window.localStorage.getItem("jl:recent-issues-limit")).toBeNull();
+  });
+
   it("修改变量时乐观更新本地快照并 PUT 到系统变量表对应 key", async () => {
     await loadSystemVariables();
     setSystemVariable("recent.maxItems", "9");

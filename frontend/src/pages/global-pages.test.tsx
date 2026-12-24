@@ -232,6 +232,30 @@ describe("AP-89 全局仪表盘与设置", () => {
     window.localStorage.removeItem("jl:system-variables");
   });
 
+  it("AP-176: 两个系统变量统一展示在同一张系统变量表里", async () => {
+    window.localStorage.removeItem("jl:system-variables");
+    renderAt("/settings", <GlobalSettingsPage />);
+    expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
+
+    // 只有一张系统变量表，两个变量各占一行，而不是各自一个独立表单块。
+    const tables = screen.getAllByRole("table", { name: "系统变量表" });
+    expect(tables).toHaveLength(1);
+    const rows = within(tables[0]).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText("状态统计自动刷新间隔（秒）")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("最近访问最多显示条数")).toBeInTheDocument();
+
+    const refreshInput = within(rows[0]).getByRole("spinbutton", { name: "状态统计自动刷新间隔（秒）" });
+    expect((refreshInput as HTMLInputElement).value).toBe("3");
+    fireEvent.change(refreshInput, { target: { value: "6" } });
+    await waitFor(() =>
+      expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds"))).toBe(true));
+
+    // 旧的「一个变量一个表单块」布局已移除。
+    expect(document.querySelectorAll("#settings-system .nav-settings-interval-field")).toHaveLength(0);
+    window.localStorage.removeItem("jl:system-variables");
+  });
+
   it("AP-168: 设置左侧每个菜单都有独立 URL，可直接分享打开", async () => {
     const renderTab = (path: string) => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
