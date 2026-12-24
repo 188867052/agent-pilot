@@ -4,7 +4,6 @@ import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { SiteSwitcher } from "./components/site-switcher";
 import { useAuth } from "./app-context";
 import { useProject } from "./hooks/use-project-data";
-import { ROLE_LABEL } from "./lib/enums";
 import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
@@ -29,7 +28,7 @@ export default function ProjectLayout() {
             <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
             <span className="project-name">{project?.name ?? "加载中…"}</span>
           </span>
-          {project ? <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span> : null}
+          {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
         </div>
 
         <nav className="project-tabs">
