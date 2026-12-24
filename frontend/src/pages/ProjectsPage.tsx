@@ -13,6 +13,7 @@ import { renderRichText } from "../lib/rich-text";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
+import Modal from "../components/modal";
 import { StatIcon } from "../components/global-status-stats";
 
 export default function ProjectsPage() {
@@ -95,51 +96,62 @@ export default function ProjectsPage() {
             <h1>项目</h1>
             <p className="muted">选择项目进入看板，或新建一个项目开始规划。</p>
           </div>
-          <button type="button" className="button primary" onClick={() => setCreating((value) => !value)}>
-            {creating ? "取消新建" : "新建项目"}
+          <button type="button" className="button primary" onClick={() => setCreating(true)}>
+            新建项目
           </button>
         </section>
 
         {creating ? (
-          <form
-            className="panel create-project"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (key.trim() && name.trim()) createProject.mutate();
-            }}
+          <Modal
+            title="新建项目"
+            subtitle="创建后直接进入项目看板"
+            onClose={() => setCreating(false)}
+            footer={
+              <>
+                <button type="button" className="button ghost" onClick={() => setCreating(false)}>取消</button>
+                <button type="submit" form="create-project-form" className="button primary" disabled={createProject.isPending}>
+                  {createProject.isPending ? "创建中…" : "创建并打开"}
+                </button>
+              </>
+            }
           >
-            <div className="form-grid">
+            {/* AP-124: 新建项目改为弹出框，避免内联表单挤压项目卡片列表 */}
+            <form
+              id="create-project-form"
+              className="create-project"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (key.trim() && name.trim()) createProject.mutate();
+              }}
+            >
+              <div className="form-grid">
+                <label className="field">
+                  <span>项目标识</span>
+                  <input
+                    value={key}
+                    maxLength={10}
+                    placeholder="例如 MOBILE"
+                    onChange={(event) => setKey(event.target.value.toUpperCase())}
+                  />
+                  <small className="muted">作为问题编号前缀，2-10 位大写字母或数字。</small>
+                </label>
+                <label className="field">
+                  <span>项目名称</span>
+                  <input value={name} maxLength={120} placeholder="例如 移动端 App" onChange={(event) => setName(event.target.value)} />
+                </label>
+              </div>
               <label className="field">
-                <span>项目标识</span>
-                <input
-                  value={key}
-                  maxLength={10}
-                  placeholder="例如 MOBILE"
-                  onChange={(event) => setKey(event.target.value.toUpperCase())}
+                <span>项目描述</span>
+                <textarea
+                  rows={2}
+                  value={description}
+                  placeholder="一句话说明这个项目做什么（可选）"
+                  onChange={(event) => setDescription(event.target.value)}
                 />
-                <small className="muted">作为问题编号前缀，2-10 位大写字母或数字。</small>
               </label>
-              <label className="field">
-                <span>项目名称</span>
-                <input value={name} maxLength={120} placeholder="例如 移动端 App" onChange={(event) => setName(event.target.value)} />
-              </label>
-            </div>
-            <label className="field">
-              <span>项目描述</span>
-              <textarea
-                rows={2}
-                value={description}
-                placeholder="一句话说明这个项目做什么（可选）"
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </label>
-            {createProject.isError ? <p className="form-error">{(createProject.error as Error).message}</p> : null}
-            <div className="form-actions">
-              <button type="submit" className="button primary" disabled={createProject.isPending}>
-                {createProject.isPending ? "创建中…" : "创建并打开"}
-              </button>
-            </div>
-          </form>
+              {createProject.isError ? <p className="form-error">{(createProject.error as Error).message}</p> : null}
+            </form>
+          </Modal>
         ) : null}
 
         {isLoading ? <p className="muted">正在加载项目…</p> : null}
