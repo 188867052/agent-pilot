@@ -16,4 +16,5 @@ CREATE TABLE IF NOT EXISTS [ApiLogs] (
 
 CREATE INDEX IF NOT EXISTS [IX_ApiLogs_RequestedAtUnixMs] ON [ApiLogs] ([RequestedAtUnixMs]);
 CREATE INDEX IF NOT EXISTS [IX_ApiLogs_DurationMs] ON [ApiLogs] ([DurationMs]);
-CREATE INDEX IF NOT EXISTS [IX_ApiLogs_McpTool] ON [ApiLogs] ([McpTool]);
+-- AP-192：不在新增列 [McpTool] 上建索引。表脚本会被逐字执行，且执行时机早于
+-- SchemaSynchronizer 补列，老库上列还不存在，建索引会让服务启动即失败。
