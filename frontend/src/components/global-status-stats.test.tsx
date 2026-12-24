@@ -34,6 +34,9 @@ describe("GlobalStatusStats", () => {
 
   it("AP-132: 统计数据默认每 3 秒自动刷新，可按系统设置改为 1 秒", async () => {
     vi.useFakeTimers();
+    // AP-176: 刷新间隔改存到后端系统变量表，写变量会额外发 PUT /api/system-variables/...，这里只统计状态统计接口的请求次数。
+    const statFetches = () =>
+      vi.mocked(fetch).mock.calls.filter((call) => String(call[0]).includes("/api/projects")).length;
     try {
       saveStatsRefreshMs(DEFAULT_STATS_REFRESH_MS);
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -45,11 +48,11 @@ describe("GlobalStatusStats", () => {
         </QueryClientProvider>
       );
       await vi.advanceTimersByTimeAsync(50);
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(statFetches()).toBe(1);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(statFetches()).toBe(1);
       await vi.advanceTimersByTimeAsync(2000);
-      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(statFetches()).toBe(2);
       unmount();
 
       saveStatsRefreshMs(1000);
@@ -62,9 +65,11 @@ describe("GlobalStatusStats", () => {
         </QueryClientProvider>
       );
       await vi.advanceTimersByTimeAsync(50);
-      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(statFetches()).toBe(3);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(statFetches()).toBe(4);
+      // 修改后的刷新间隔已写入系统变量表缓存（PUT /api/system-variables/stats.refreshSeconds）。
+      expect(window.localStorage.getItem("jl:system-variables")).toContain("\"stats.refreshSeconds\":\"1\"");
     } finally {
       saveStatsRefreshMs(DEFAULT_STATS_REFRESH_MS);
       vi.useRealTimers();

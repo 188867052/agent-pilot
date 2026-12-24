@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getSystemVariable, setSystemVariable, subscribeSystemVariables } from "./system-variables";
 
 /** AP-153: 页面上方展示的最近访问 issue（本地保存，跨页面/刷新保留）。 */
 export interface RecentIssue {
@@ -13,7 +14,8 @@ const CHANGE_EVENT = "jl:recent-issues-change";
 export const DEFAULT_RECENT_LIMIT = 5;
 export const MIN_RECENT_LIMIT = 1;
 export const MAX_RECENT_LIMIT = 20;
-const LIMIT_STORAGE_KEY = "jl:recent-issues-limit";
+/** AP-176：最近访问条数存放在后端系统变量表 SystemVariables（单表 key/value），不再单独用 localStorage 存。 */
+export const RECENT_LIMIT_VARIABLE = "recent.maxItems";
 const EMPTY: RecentIssue[] = [];
 
 function clampLimit(value: number): number {
@@ -22,33 +24,21 @@ function clampLimit(value: number): number {
 }
 
 function readLimit(): number {
-  if (typeof window === "undefined") return DEFAULT_RECENT_LIMIT;
-  try {
-    const raw = window.localStorage.getItem(LIMIT_STORAGE_KEY);
-    if (!raw) return DEFAULT_RECENT_LIMIT;
-    return clampLimit(Number(raw));
-  } catch {
-    return DEFAULT_RECENT_LIMIT;
-  }
+  const raw = getSystemVariable(RECENT_LIMIT_VARIABLE, "");
+  if (!raw) return DEFAULT_RECENT_LIMIT;
+  return clampLimit(Number(raw));
 }
 
-let limitSnapshot: number = readLimit();
-
 export function getRecentLimit(): number {
-  return limitSnapshot;
+  return readLimit();
 }
 
 export function saveRecentLimit(value: number): number {
   const clamped = clampLimit(value);
-  limitSnapshot = clamped;
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(LIMIT_STORAGE_KEY, String(clamped));
-    } catch {
-      // 隐私模式下忽略存储失败。
-    }
-    notify();
+  if (getSystemVariable(RECENT_LIMIT_VARIABLE, "") !== String(clamped)) {
+    setSystemVariable(RECENT_LIMIT_VARIABLE, String(clamped));
   }
+  notify();
   return clamped;
 }
 
@@ -62,7 +52,7 @@ function readStorage(): RecentIssue[] {
     return parsed
       .filter((item): item is RecentIssue =>
         Boolean(item) && typeof item.key === "string" && typeof item.title === "string")
-      .slice(0, limitSnapshot);
+      .slice(0, readLimit());
   } catch {
     return EMPTY;
   }
@@ -79,7 +69,7 @@ export function recordRecentIssue(key: string, title: string): void {
   if (typeof window === "undefined" || !key) return;
   const existing = readStorage().filter((item) => item.key !== key);
   const next: RecentIssue[] = [{ key, title, visitedAtUtc: new Date().toISOString() }, ...existing]
-    .slice(0, limitSnapshot);
+    .slice(0, readLimit());
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
@@ -101,15 +91,16 @@ export function clearRecentIssues(): void {
 function subscribe(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   const handler = () => {
-    limitSnapshot = readLimit();
     snapshot = readStorage();
     onChange();
   };
   window.addEventListener(CHANGE_EVENT, handler);
   window.addEventListener("storage", handler);
+  const unsubscribeVariables = subscribeSystemVariables(handler);
   return () => {
     window.removeEventListener(CHANGE_EVENT, handler);
     window.removeEventListener("storage", handler);
+    unsubscribeVariables();
   };
 }
 
@@ -119,5 +110,5 @@ export function useRecentIssues(): RecentIssue[] {
 
 /** AP-160: 当前配置的最近访问最多显示条数，变化时触发订阅组件更新。 */
 export function useRecentLimit(): number {
-  return useSyncExternalStore(subscribe, () => limitSnapshot, () => DEFAULT_RECENT_LIMIT);
+  return useSyncExternalStore(subscribe, () => readLimit(), () => DEFAULT_RECENT_LIMIT);
 }

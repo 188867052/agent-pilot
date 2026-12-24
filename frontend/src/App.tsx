@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
 import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
+import { loadSystemVariables } from "./lib/system-variables";
 import type { UserDto } from "./lib/types";
 import RequireAuth from "./components/require-auth";
 import SsoLogoutPage from "./pages/SsoLogoutPage";
@@ -111,6 +112,11 @@ export default function App() {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
+
+  // AP-176：登录后拉取后端系统变量表（刷新间隔 / 最近访问条数等），供全局设置与各页面读取。
+  useEffect(() => {
+    if (auth.isAuthenticated) void loadSystemVariables();
+  }, [auth.isAuthenticated]);
 
   useEffect(() => {
     if (!auth.isAuthenticated) return undefined;

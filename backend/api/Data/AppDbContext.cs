@@ -21,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
     public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
+    public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -152,6 +153,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        // AP-176：系统变量表（单表 key/value）。
+        modelBuilder.Entity<SystemVariable>(entity =>
+        {
+            entity.HasKey(x => x.Key);
+            entity.Property(x => x.Key).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Value).HasMaxLength(500).IsRequired();
         });
 
         modelBuilder.Entity<AutomationRunLog>(entity =>
