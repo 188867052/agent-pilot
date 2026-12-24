@@ -57,7 +57,7 @@ git branch -d AP-<编号> && git push origin --delete AP-<编号>
 
 **是否自动 merge / 部署，由 issue 的「自动执行」（`autoExecute`）字段决定**（给 AI agent 用的开关，默认 `true`）：
 
-- 处理某个 issue 前先读取它的 `autoExecute`（`GET /api/issues/key/<KEY>` 返回的 `autoExecute` 字段）。
+- 处理某个 issue 前先读取它的 `autoExecute`（MCP `get_issue` 返回的 `autoExecute` 字段，调用方式见 0.4）。
 - `autoExecute = true`：改完代码走完整流程——建分支 → PR → squash merge → 部署 → 按 0.2 三行格式补 comment。
 - `autoExecute = false`：只建分支 + PR 把代码留在分支上，**不要 merge、不要部署**；comment 注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」。
 
@@ -76,7 +76,7 @@ git branch -d AP-<编号> && git push origin --delete AP-<编号>
 - **一开始处理这个 issue（动手改代码）就立刻把状态改成 `In Progress`（进行中）**。
 - **部署完成、health ok 后把状态改成 `Done`（已完成）**，并按 0.2 三行格式补 comment。
 - **不要自己改成 `Close`**；`Close` 只能由人工验收通过后关闭。
-- 更新状态用 `PUT /api/issues/<IssueId>`，body 里带 `columnId`（对应目标列的 id，从 `GET /api/projects/<KEY>` 的 `columns` 取）以及其它必填字段的完整快照，避免覆盖丢失其它字段。
+- **更新状态一律用 MCP `move_issue`**（arguments 带 `issueId`、`issueKey`、`columnId`、`columnName`；目标列 id 从 MCP `get_project` / `get_board` 返回的列信息取）。禁止再用 `PUT /api/issues/<id>` 直接改列。
 - **每次变更 issue 状态都必须同时追加一条 comment 说明状态变更原因与当前处理策略**（如 `To Do` → `In Progress` 时说明已开始处理、`autoExecute` 取值、是否只建分支不部署）；**收尾置 `Done` 的状态说明 comment 结尾统一用「待人工验收」**，不再写「Close 留待人工验收」等措辞。评论作者必须为 Agent（`agent@sso.com`）；不要只改状态不留记录。
 - `Done` 与 `Close` 在统计上都算「完成」（计入完成数/完成点数/迭代完成判定），但 `OpenIssueCount` 会把两者都排除。
 
@@ -111,35 +111,15 @@ git branch -d AP-<编号> && git push origin --delete AP-<编号>
 - **Agent 人工撰写的「修复完成 / 验证收尾」类 comment** 不受上述三行格式限制，但必须使用 HTML 富文本分段、类目加粗（`**需求**` → `**改动**` → `**验证**` → `**关联**`），以需求为主、着重讲改了什么，不要一整段纯文本堆砌；裸 URL 后留空格换行或用 `<a href="...">`。
 - **写 comment / description 时，裸 URL 后面必须留空格或换行，不要紧接着写中文/全角标点**（如 `http://x/y）：说明`）；需要紧贴中文时用显式 `<a href="...">...</a>`。富文本自动链接只识别 URL 合法字符，紧贴中文会让后文被吞进 href、链接打不开。
 - **【禁止假 PR / 假 issue 链接】**（AP-136）：评论里提到 PR、commit 或 ticket 时，必须给出真实可点击的链接（如 `https://github.com/188867052/agent-pilot/pull/204` 或 `<a href="/p/issues/AP-130">AP-130</a>`），**禁止**只写裸编号（如 `PR #200`）或伪造 `/p/issues/<KEY>-<数字>` 链接；前端自动链接 issue key 时必须对照后端真实项目标识白名单，**不能只用正则匹配**，避免 `UTF-8` 这类编码/版本号被误链为 `/p/issues/UTF-8`（UTF 不是项目标识）。
-- **【强制 UTF-8 编码，防止中文变 `?` 乱码】**（AP-130）：在 Windows 上（Git Bash / PowerShell 默认代码页常为 GBK/936），**禁止**把含中文的评论正文直接通过 `python -c "..."`、`python - <<'PY'`、`curl -d '中文'` 或 PowerShell 内联字符串传给看板 API——非 UTF-8 管道会把中文逐字替换成 `?`（AP-123 / AP-125 / AP-131 曾出现整段 `????` 评论，2026-12-24 已用 `PUT /api/comments/<id>` 重写修复）。正确做法二选一：
-  1. 把评论正文写入 UTF-8 编码的 `.py` 脚本文件（如 `ap123_finish.py`），用 `json.dumps(body, ensure_ascii=True)` 发送（默认 `ensure_ascii=True` 会把中文转成 `\uXXXX` ASCII 转义，不受 shell 代码页影响），再执行该脚本；
+- **【强制 UTF-8 编码，防止中文变 `?` 乱码】**（AP-130）：在 Windows 上（Git Bash / PowerShell 默认代码页常为 GBK/936），**禁止**把含中文的评论正文直接通过 `python -c "..."`、`python - <<'PY'`、`curl -d '中文'` 或 PowerShell 内联字符串传给看板接口——非 UTF-8 管道会把中文逐字替换成 `?`（AP-123 / AP-125 / AP-131 曾出现整段 `????` 评论，2026-12-24 已重写修复）。正确做法：
+  1. 把评论正文写入 UTF-8 编码的 `.py` 脚本文件（如 `ap123_finish.py`），脚本内构造 payload 时用 `json.dumps(body, ensure_ascii=True)`（默认 `ensure_ascii=True` 会把中文转成 `\uXXXX` ASCII 转义，不受 shell 代码页影响），再执行该脚本经 MCP 发送（见 0.4）；
   2. 直接用 `\uXXXX` Unicode 转义构造纯 ASCII JSON payload。
   - **Windows PowerShell 5.1 的 `Invoke-RestMethod` / `Invoke-WebRequest` 同样会吞中文**：`-ContentType 'application/json'` 不带 charset 时，PS5 把 `-Body <字符串>` 按 ISO-8859-1/ASCII 编码发出，中文逐字变 `?`（已实测复现）。要用 PowerShell 发请求必须传字节并声明 charset：`-Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8'`，否则改用上面第 1 种 `.py` 脚本方式。
-  提交后必须读回 `GET /api/issues/<id>/comments` 校验最新评论中不含连续 `?`（`????`）；发现乱码立即用作者本人 `PUT /api/comments/<commentId>`（body `{"body":"..."}`）按 UTF-8 重写，而不是追加说明或原样重发。
+  提交后必须读回（MCP `list_comments`）校验最新评论中不含连续 `?`（`????`）；发现乱码立即修正重发，而不是追加说明或原样保留。
 - 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
 - 本仓库即 Agent Pilot 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
 
-完整可执行流程（2026-12-22 已验证）：
-
-```bash
-BASE=http://122.51.32.81:8082
-
-# 1) 登录取 token（演示账号；不要用 GitHub 的 token）
-TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"email":"<演示账号>","password":"<密码>"}' \
-  "$BASE/api/auth/login" | python -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
-
-# 2) 创建 issue：description 只写需求，只写这一次
-#    返回的 id 供下面追加 comment 使用，key（如 AP-3）用于详情页 URL
-curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
-  -d '{"title":"改动说明","description":"一句话需求描述","type":"Story","priority":"Medium"}' \
-  "$BASE/api/projects/AP/issues"
-
-# 3) 追加 comment：严格用上面规定的三行格式（- PR / - 部署 / - 线上校验）
-curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
-  -d '{"body":"- PR：<PR 链接> （状态 Merged）\n- 部署：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {\"status\":\"ok\"}\n- 线上校验：<关键文本>，确认<功能>已上线"}' \
-  "$BASE/api/issues/<IssueId>/comments"
-```
+完整可执行流程见 **0.4 MCP 交互规范**（AP-189 起，工单交互统一走 MCP，不再用 REST 拼 body 操作看板）。
 
 - issue 详情页使用新 URL 格式 `/p/issues/<KEY>-<项目内序号>`（如 `/p/issues/AP-3`）；旧格式 `/p/AP/issues/<数据库 id>` 已废弃，不要再用它定位 issue。
 - 注意：新 URL 里的序号是**项目内序号**，不是数据库全局 id。例如全局 id 38 对应 `WORKSPACE-5`，不能写成 `WORKSPACE-38`。
@@ -158,6 +138,35 @@ curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $T
 2. **测试流程**：可复现的步骤化记录，至少包含测试地址、测试账号、逐步操作、每步预期与实际结果、执行命令、通过 / 失败结论。
 
 **与顺序铁律的衔接**：自动 UI 测试未通过、或 issue comment 未附 test evidence 时，**禁止**将 issue 置为 `Done`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
+
+### 0.4 与 Agent Pilot 平台交互必须走 MCP（AP-189 起强制）
+
+**Agent 对看板 / issue / comment 的一切读写，一律通过平台内置的 MCP 服务完成，禁止再手写 REST 拼 body 调用 `/api/issues`、`/api/comments` 等接口来操作工单。**（附件上传除外，见下）
+
+- **端点**：`POST http://122.51.32.81:8082/api/mcp`（Streamable HTTP，JSON-RPC 2.0）；说明页 <http://122.51.32.81:8082/settings?tab=mcp>（该页提供「一键测试」连通性验证，AP-185）。
+- **认证**：与 REST 相同的 `Authorization: Bearer <accessToken>`（登录/SSO 换票取得；工具以 token 所属用户身份执行，comment 作者即该账号，须为 Agent 账号）。
+- **握手顺序**：`initialize` → 发 `notifications/initialized` 通知（返回 202）→ `tools/list` → `tools/call`。未实现方法（`resources/*`、`prompts/*`）返回 -32601，不要依赖。
+- **常用工具**（`tools/call` 的 `name` + `arguments`）：
+  | 场景 | 工具 | 关键参数 |
+  | --- | --- | --- |
+  | 确认身份/项目 | `whoami`、`list_projects` | — |
+  | 取看板与列 id | `get_project` / `get_board` | `projectKey`（如 `AP`） |
+  | 读工单 | `get_issue` | `issueKey`（如 `AP-189`）或 `issueId` |
+  | 筛选工单 | `list_issues` | `projectKey`、`columnId`、`priority` 等 |
+  | 状态流转 | `move_issue` | `issueId`、`issueKey`、`columnId`、`columnName` |
+  | 追加评论 | `add_comment` | `issueId`、`issueKey`、`body` |
+  | 读评论 | `list_comments` | `issueId`、`issueKey` |
+  | 建单/改字段 | `create_issue` / `update_issue` | 只更新显式传入字段；description 规则见 0.2 |
+- **典型调用**（纯 ASCII payload，中文用 `\uXXXX` 转义，见 0.2 编码规范）：
+
+```bash
+curl -s -X POST http://122.51.32.81:8082/api/mcp \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":{"issueId":2848,"issueKey":"AP-189","body":"- PR：…\n- 部署：…\n- 线上校验：…"}}}'
+```
+
+- **收尾要求不变**：置 `Done` 前必须完成 0.2 顺序铁律；`move_issue` 到 Done 后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。
+- **例外**：测试证据截图上传暂无 MCP 工具，仍用 `POST /api/issues/<IssueId>/attachments`（multipart）；上传得到的附件 id 在 comment 中用 `<img src="/api/attachments/<id>/download">` 内嵌。
 
 ## 1. 项目概览
 
