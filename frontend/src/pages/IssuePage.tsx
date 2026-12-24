@@ -12,7 +12,7 @@ import {
   useRefreshProject,
   useSprints
 } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, ROLE_LABEL } from "../lib/enums";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { projectAccentStyle } from "../lib/project-color";
 import { parseIssueKey } from "../lib/issue-key";
 import { fullTitle, stripTitlePrefix } from "../lib/issue-title";
@@ -403,7 +403,7 @@ export default function IssuePage() {
                 <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
                 <span className="project-name">{project?.name ?? "项目"}</span>
               </Link>
-              {project ? <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span> : null}
+              {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
             </>
           ) : null}
         </div>
