@@ -3,6 +3,7 @@ import { useDashboard, useProject } from "../hooks/use-project-data";
 import { CATEGORY_LABEL, ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
 import { daysUntil, formatMonthDay } from "../lib/format";
 import { Avatar } from "../components/avatar";
+import { DashIcon } from "../components/dash-icon";
 
 function percentage(value: number, total: number): number {
   return total === 0 ? 0 : Math.round((value / total) * 100);
@@ -53,25 +54,27 @@ export default function DashboardPage() {
         </div>
         <div className="completion-badge">
           <span className="completion-value">{Math.round(dashboard.completionRate * 100)}%</span>
-          <span className="muted tiny">完成率</span>
+          <span className="muted tiny completion-label">
+            <DashIcon name="completion" size={13} boxSize={19} /> 完成率
+          </span>
         </div>
       </section>
 
       <section className="kpi-grid">
         <Link className="kpi-card" to={listHref(projectKey, { columnIds: allColumnIds })} title="查看全部问题">
-          <span className="muted">总问题</span>
+          <span className="muted kpi-label"><DashIcon name="total" /> 总问题</span>
           <strong>{dashboard.totalIssues}</strong>
         </Link>
         <Link className="kpi-card" to={listHref(projectKey, { columnIds: openColumnIds })} title="查看未完成问题">
-          <span className="muted">未完成</span>
+          <span className="muted kpi-label"><DashIcon name="open" /> 未完成</span>
           <strong>{dashboard.openIssues}</strong>
         </Link>
         <Link className="kpi-card" to={listHref(projectKey, { columnIds: doneColumnIds })} title="查看已完成问题">
-          <span className="muted">已完成</span>
+          <span className="muted kpi-label"><DashIcon name="done" /> 已完成</span>
           <strong>{dashboard.doneIssues}</strong>
         </Link>
         <Link className="kpi-card" to={listHref(projectKey, { unassigned: 1 })} title="查看未分配问题">
-          <span className="muted">未分配</span>
+          <span className="muted kpi-label"><DashIcon name="unassigned" /> 未分配</span>
           <strong>{dashboard.unassignedIssues}</strong>
         </Link>
       </section>
@@ -79,7 +82,7 @@ export default function DashboardPage() {
       <div className="dashboard-grid">
         <section className="panel">
           <header className="panel-header">
-            <h2>状态分布</h2>
+            <h2 className="panel-title"><DashIcon name="status" /> 状态分布</h2>
             <span className="muted tiny">以看板列统计</span>
           </header>
           <ul className="bar-list">
@@ -105,7 +108,7 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2>优先级分布</h2>
+            <h2 className="panel-title"><DashIcon name="priority" /> 优先级分布</h2>
           </header>
           <ul className="bar-list">
             {[...dashboard.byPriority].reverse().map((item) => (
@@ -129,7 +132,7 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2>类型分布</h2>
+            <h2 className="panel-title"><DashIcon name="type" /> 类型分布</h2>
           </header>
           <ul className="bar-list">
             {dashboard.byType.map((item) => (
@@ -153,7 +156,7 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2>负责人负载</h2>
+            <h2 className="panel-title"><DashIcon name="assignee" /> 负责人负载</h2>
           </header>
           <ul className="assignee-list">
             {dashboard.byAssignee.map((item) => (
@@ -180,7 +183,7 @@ export default function DashboardPage() {
 
         <section className="panel wide">
           <header className="panel-header">
-            <h2>最近 14 天新建问题</h2>
+            <h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>
             <span className="muted tiny">按天统计</span>
           </header>
           <div className="trend-chart">
@@ -196,7 +199,7 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2>进行中的迭代</h2>
+            <h2 className="panel-title"><DashIcon name="sprint" /> 进行中的迭代</h2>
           </header>
           {dashboard.activeSprint ? (
             <div className="sprint-progress">

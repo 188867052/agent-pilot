@@ -11,6 +11,7 @@ import GlobalTabs from "../components/global-tabs";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { Avatar } from "../components/avatar";
+import { DashIcon } from "../components/dash-icon";
 import type { Dashboard } from "../lib/types";
 
 function percentage(value: number, total: number): number {
@@ -131,7 +132,9 @@ export default function GlobalDashboardPage() {
             </div>
             <div className="completion-badge">
               <span className="completion-value">{Math.round(summary.completionRate * 100)}%</span>
-              <span className="muted tiny">完成率</span>
+              <span className="muted tiny completion-label">
+                <DashIcon name="completion" size={13} boxSize={19} /> 完成率
+              </span>
             </div>
           </section>
 
@@ -140,19 +143,19 @@ export default function GlobalDashboardPage() {
 
           <section className="kpi-grid">
             <Link className="kpi-card" to={listHref({ statuses: allStatusNames })} title="查看全部问题">
-              <span className="muted">总问题</span>
+              <span className="muted kpi-label"><DashIcon name="total" /> 总问题</span>
               <strong>{summary.totalIssues}</strong>
             </Link>
             <Link className="kpi-card" to={listHref({ statuses: openStatusNames })} title="查看未完成问题">
-              <span className="muted">未完成</span>
+              <span className="muted kpi-label"><DashIcon name="open" /> 未完成</span>
               <strong>{summary.openIssues}</strong>
             </Link>
             <Link className="kpi-card" to={listHref({ statuses: doneStatusNames })} title="查看已完成问题">
-              <span className="muted">已完成</span>
+              <span className="muted kpi-label"><DashIcon name="done" /> 已完成</span>
               <strong>{summary.doneIssues}</strong>
             </Link>
             <Link className="kpi-card" to={listHref({ unassigned: 1 })} title="查看未分配问题">
-              <span className="muted">未分配</span>
+              <span className="muted kpi-label"><DashIcon name="unassigned" /> 未分配</span>
               <strong>{summary.unassignedIssues}</strong>
             </Link>
           </section>
@@ -160,7 +163,7 @@ export default function GlobalDashboardPage() {
           <div className="dashboard-grid">
             <section className="panel">
               <header className="panel-header">
-                <h2>状态分布</h2>
+                <h2 className="panel-title"><DashIcon name="status" /> 状态分布</h2>
                 <span className="muted tiny">汇总全部项目列</span>
               </header>
               <ul className="bar-list">
@@ -182,7 +185,7 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2>优先级分布</h2></header>
+              <header className="panel-header"><h2 className="panel-title"><DashIcon name="priority" /> 优先级分布</h2></header>
               <ul className="bar-list">
                 {[...summary.byPriority].reverse().map((item) => (
                   <li key={item.priority}>
@@ -199,7 +202,7 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2>类型分布</h2></header>
+              <header className="panel-header"><h2 className="panel-title"><DashIcon name="type" /> 类型分布</h2></header>
               <ul className="bar-list">
                 {summary.byType.map((item) => (
                   <li key={item.type}>
@@ -216,7 +219,7 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2>负责人负载</h2></header>
+              <header className="panel-header"><h2 className="panel-title"><DashIcon name="assignee" /> 负责人负载</h2></header>
               <ul className="assignee-list">
                 {summary.byAssignee.map((item) => (
                   <li key={item.userId ?? "unassigned"}>
@@ -235,7 +238,7 @@ export default function GlobalDashboardPage() {
 
             <section className="panel wide">
               <header className="panel-header">
-                <h2>最近 14 天新建问题</h2>
+                <h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>
                 <span className="muted tiny">按天汇总</span>
               </header>
               <div className="trend-chart">
@@ -250,7 +253,7 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2>进行中的迭代</h2></header>
+              <header className="panel-header"><h2 className="panel-title"><DashIcon name="sprint" /> 进行中的迭代</h2></header>
               {summary.activeSprints.length === 0 ? (
                 <p className="muted">当前没有进行中的迭代，可以去项目 Backlog 开始一个。</p>
               ) : (
