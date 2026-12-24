@@ -179,13 +179,13 @@ async function main() {
     assert(boardLinks.includes(`/p/issues/${ISSUE_KEY}`), `看板最近访问下拉缺少 ${ISSUE_KEY}：${JSON.stringify(boardLinks)}`);
     await cdp.eval(`document.querySelector('.app-header .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]').click()`);
     await cdp.waitFor(`location.pathname === '/p/issues/${ISSUE_KEY}'
-      && !!document.querySelector('.app-header .issue-project-tabs .recent-issues-trigger')
+      && !!document.querySelector('.app-header .issue-header-right > .recent-issues-menu .recent-issues-trigger')
       && !!document.querySelector('.issue-shell .issue-title')`, "从看板进入详情页并加载完成");
     const layout = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
       const right = document.querySelector('.issue-header-right');
       const nav = document.querySelector('.issue-project-tabs');
-      const trigger = nav?.querySelector('.recent-issues-trigger');
+      const trigger = right?.querySelector('.recent-issues-trigger');
       const headerRect = header?.getBoundingClientRect();
       const rightRect = right?.getBoundingClientRect();
       const navRect = nav?.getBoundingClientRect();
@@ -203,27 +203,32 @@ async function main() {
         navScrollWidth: nav?.scrollWidth,
         rightLeft: rightRect?.left,
         rightRight: rightRect?.right,
-        isLastNavItem: nav?.lastElementChild?.contains(trigger) ?? false
+        isAfterNav: nav?.nextElementSibling?.contains(trigger) ?? false
       };
     })()`);
-    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isLastNavItem,
-      `最近访问不在详情页屏幕最上方导航末尾：${JSON.stringify(layout)}`);
-    assert(layout.triggerLeft >= layout.navLeft && layout.triggerRight <= layout.navRight && layout.navScrollWidth <= layout.navClientWidth,
+    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isAfterNav,
+      `最近访问不在详情页屏幕最上方 README 之后：${JSON.stringify(layout)}`);
+    assert(layout.triggerLeft >= layout.rightLeft && layout.triggerRight <= layout.rightRight && layout.navScrollWidth <= layout.navClientWidth,
       `最近访问入口被顶部导航裁切：${JSON.stringify(layout)}`);
-    record("详情页顶部入口", `最近访问完整显示在顶部导航末尾，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
+    record("详情页顶部入口", `最近访问完整显示在顶部 README 之后，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
 
-    await cdp.eval("document.querySelector('.app-header .issue-project-tabs .recent-issues-trigger').click()");
-    await cdp.waitFor(`!!document.querySelector('.app-header .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");
+    await cdp.eval("document.querySelector('.app-header .issue-header-right > .recent-issues-menu .recent-issues-trigger').click()");
+    await cdp.waitFor(`!!document.querySelector('.app-header .issue-header-right .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");
     const dropdown = await cdp.eval(`(() => {
-      const trigger = document.querySelector('.app-header .issue-project-tabs .recent-issues-trigger');
-      const panel = document.querySelector('.app-header .recent-issues-panel');
+      const trigger = document.querySelector('.app-header .issue-header-right > .recent-issues-menu .recent-issues-trigger');
+      const panel = document.querySelector('.app-header .issue-header-right .recent-issues-panel');
+      const rect = panel?.getBoundingClientRect();
+      const center = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + Math.min(rect.height / 2, 20)) : null;
       return {
         expanded: trigger?.getAttribute('aria-expanded'),
-        links: [...(panel?.querySelectorAll('a') ?? [])].map((link) => link.getAttribute('href'))
+        links: [...(panel?.querySelectorAll('a') ?? [])].map((link) => link.getAttribute('href')),
+        panelVisible: !!rect && rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight
+          && rect.right <= innerWidth && !!center?.closest('.recent-issues-panel'),
+        panel: rect ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right } : null
       };
     })()`);
-    assert(dropdown.expanded === "true" && dropdown.links.includes(`/p/issues/${ISSUE_KEY}`),
-      `详情页下拉内容异常：${JSON.stringify(dropdown)}`);
+    assert(dropdown.expanded === "true" && dropdown.links.includes(`/p/issues/${ISSUE_KEY}`) && dropdown.panelVisible,
+      `详情页下拉内容或可见性异常：${JSON.stringify(dropdown)}`);
     await sleep(300);
     const screenshot = await cdp.screenshot("issue-detail-recent-menu.png");
     record("详情页下拉", `下拉已展开并包含 ${ISSUE_KEY}，截图 ${screenshot}`);

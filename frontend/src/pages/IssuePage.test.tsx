@@ -98,15 +98,15 @@ describe("IssuePage 扁平 key 路由", () => {
     }
   });
 
-  it("AP-157: 详情页屏幕最上方的项目导航末尾显示最近访问下拉", async () => {
+  it("AP-157: 详情页屏幕最上方 README 之后显示最近访问下拉", async () => {
     clearRecentIssues();
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "项目导航" });
-    const trigger = within(nav).getByRole("button", { name: "最近访问" });
+    const trigger = screen.getByRole("button", { name: "最近访问" });
     expect(trigger.closest(".app-header")).not.toBeNull();
-    expect(nav.lastElementChild?.contains(trigger)).toBe(true);
+    expect(nav.nextElementSibling?.contains(trigger)).toBe(true);
 
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });

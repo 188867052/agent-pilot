@@ -4256,9 +4256,6 @@ a.assignee-name:hover {
 .app-header .issue-project-tabs {
   gap: 1px;
 }
-.app-header .issue-project-tabs .recent-issues-trigger {
-  padding: 5px 5px;
-}
 @media (max-width: 1080px) {
   .issue-header-right {
     max-width: none;
