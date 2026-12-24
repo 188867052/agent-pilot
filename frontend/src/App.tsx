@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
@@ -52,6 +52,8 @@ export default function App() {
     accountEmail: authStorage.email() ?? "",
     user: null as UserDto | null
   }));
+  const signingOutRef = useRef(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const signIn = (token: string, email: string) => {
     authStorage.save(token, email);
@@ -64,7 +66,12 @@ export default function App() {
   };
 
   // 退出要走 SSO：撤销全局会话并通知所有接入系统，不能只清本站 token。
+  // 关键顺序：先拿到 SSO /logout 地址，再清本地态并跳转；否则 RequireAuth 会抢先跳到
+  // SSO /login?clientId=... 中止 /logout 导航，导致 SSO 会话未撤销、再次进入仍显示「检测到已登录」。
   const signOut = async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
     // 记住退出前所在的项目页面，重新登录后直接回这里，不经过项目选择页。
     const from = `${location.pathname}${location.search}${location.hash}`;
     try {
@@ -72,24 +79,26 @@ export default function App() {
     } catch {
       // 隐私模式下忽略。
     }
-    clearLocalSession();
     try {
       const config = await apiRequest<{ enabled: boolean; loginUrl?: string; logoutUrl?: string }>("/auth/sso/config");
       if (!config.enabled || !config.logoutUrl) {
+        clearLocalSession();
         void redirectToSso(from);
         return;
       }
       // 直接回到 SSO 登录页（带原项目 next），跳过本站 /login，登录后直达原项目。
       const state = Math.random().toString(36).slice(2);
       const returnUrl = buildLogoutReturnUrl(config.loginUrl ?? "", state, from);
+      clearLocalSession();
       window.location.assign(`${config.logoutUrl}?returnUrl=${encodeURIComponent(returnUrl)}`);
     } catch {
+      clearLocalSession();
       void redirectToSso(from);
     }
   };
 
   useEffect(() => {
-    const onUnauthorized = () => clearLocalSession();
+    const onUnauthorized = () => { if (!signingOutRef.current) clearLocalSession(); };
     window.addEventListener("jl:unauthorized", onUnauthorized);
     // SSO 退出页在 iframe 里清了本站 localStorage，其他已打开的标签页要同步退出。
     const onStorage = (event: StorageEvent) => {
@@ -118,7 +127,7 @@ export default function App() {
   }, [auth.isAuthenticated]);
 
   return (
-    <AuthContext.Provider value={{ ...auth, signIn, signOut }}>
+    <AuthContext.Provider value={{ ...auth, signingOut, signIn, signOut }}>
       <Suspense fallback={<div className="page-shell route-loading">页面加载中…</div>}>
         <Routes>
           <Route path="/login" element={<SsoLoginRedirect />} />

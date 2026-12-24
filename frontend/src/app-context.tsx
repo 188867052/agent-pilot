@@ -5,6 +5,8 @@ export interface AuthState {
   isAuthenticated: boolean;
   accountEmail: string;
   user: UserDto | null;
+  /** 正在执行全局登出：期间登录守卫不得抢先跳到 SSO 登录页，否则会中止 /logout 导致会话未撤销。 */
+  signingOut?: boolean;
   signIn: (token: string, email: string) => void;
   signOut: () => void;
 }
