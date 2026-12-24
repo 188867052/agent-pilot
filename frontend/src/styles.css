@@ -4065,3 +4065,41 @@ a.assignee-name:hover {
 
 /* SSO 单点登录入口 */
 .login-card .sso-entry { margin-top: 14px; }
+
+/* AP-151: 全局设置页 API 日志列表 */
+.api-log-row { cursor: pointer; }
+.api-log-method {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: #eef2ff;
+  color: #4338ca;
+}
+.api-log-method.method-post { background: #ecfdf5; color: #047857; }
+.api-log-method.method-put,
+.api-log-method.method-patch { background: #fffbeb; color: #b45309; }
+.api-log-method.method-delete { background: #fef2f2; color: #b91c1c; }
+.api-log-status {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.api-log-status.ok { background: #ecfdf5; color: #047857; }
+.api-log-status.failed { background: #fef2f2; color: #b91c1c; }
+.api-log-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--surface-muted, #f8fafc);
+  font-size: 12px;
+  word-break: break-all;
+}

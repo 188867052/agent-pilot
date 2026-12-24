@@ -1,0 +1,209 @@
+import { FormEvent, useEffect, useState } from "react";
+import { apiRequest } from "../api";
+import { formatDateTime } from "../lib/format";
+import { formatDuration } from "./api-performance-settings";
+
+const RANGES = [
+  { value: "1h", label: "最近 1 小时" },
+  { value: "24h", label: "最近 24 小时" },
+  { value: "7d", label: "最近 7 天" },
+  { value: "30d", label: "最近 30 天" }
+];
+
+const METHODS = ["ALL", "GET", "POST", "PUT", "PATCH", "DELETE"];
+const RESULTS = [
+  { value: "all", label: "全部结果" },
+  { value: "success", label: "成功 (<400)" },
+  { value: "failed", label: "失败 (≥400)" }
+];
+
+type ApiLogItem = {
+  id: number;
+  requestedAtUtc: string;
+  method: string;
+  path: string;
+  queryString: string | null;
+  routeTemplate: string | null;
+  statusCode: number;
+  durationMs: number;
+  succeeded: boolean;
+};
+
+type ApiLogStats = {
+  totalCalls: number;
+  failedCalls: number;
+  averageDurationMs: number;
+  callsToday: number;
+};
+
+type ApiLogPage = {
+  items: ApiLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  stats: ApiLogStats;
+};
+
+/** AP-151：全局设置页下方的 API 日志列表，参考 QuantHub 管理台 /admin/logs。 */
+export default function ApiLogSettings() {
+  const [range, setRange] = useState("24h");
+  const [method, setMethod] = useState("ALL");
+  const [result, setResult] = useState("all");
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [data, setData] = useState<ApiLogPage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({
+      range,
+      method: method === "ALL" ? "" : method,
+      result,
+      search: appliedSearch,
+      page: String(page),
+      pageSize: String(pageSize)
+    });
+    setLoading(true);
+    setError("");
+    apiRequest<ApiLogPage>(`/logs?${query}`, { signal: controller.signal })
+      .then((resultData) => setData(resultData))
+      .catch((requestError: Error) => {
+        if (requestError.name !== "AbortError") setError(requestError.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [range, method, result, appliedSearch, page, pageSize, reloadTick]);
+
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    setAppliedSearch(search.trim());
+    setPage(1);
+  };
+
+  const stats = data?.stats;
+  const items = data?.items ?? [];
+  const metrics = [
+    { label: "请求总数", value: String(stats?.totalCalls ?? 0) },
+    { label: "失败请求", value: String(stats?.failedCalls ?? 0) },
+    { label: "平均耗时", value: formatDuration(stats?.averageDurationMs) },
+    { label: "今日请求", value: String(stats?.callsToday ?? 0) }
+  ];
+
+  return (
+    <section className="panel nav-settings-panel api-performance api-logs" id="settings-api-logs" aria-label="API 日志列表">
+      <div className="api-performance-heading">
+        <div>
+          <h2>API 日志</h2>
+          <p className="muted">所有 /api 请求自动记录，可按方法、结果、路径与时间检索查看调用详情。</p>
+        </div>
+        <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新日志</button>
+      </div>
+
+      <div className="api-performance-summary" aria-label="API 日志摘要">
+        {metrics.map((metric) => (
+          <div className="api-performance-metric" key={metric.label}>
+            <span>{metric.label}</span>
+            <strong>{metric.value}</strong>
+          </div>
+        ))}
+      </div>
+
+      <div className="api-performance-toolbar">
+        <form className="api-performance-search" onSubmit={submitSearch}>
+          <input
+            type="search"
+            value={search}
+            aria-label="搜索 API 日志"
+            placeholder="搜索路径或参数"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+        </form>
+        <label>
+          <span className="sr-only">日志时间范围</span>
+          <select aria-label="日志时间范围" value={range} onChange={(event) => { setRange(event.target.value); setPage(1); }}>
+            {RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">请求方法</span>
+          <select aria-label="请求方法" value={method} onChange={(event) => { setMethod(event.target.value); setPage(1); }}>
+            {METHODS.map((item) => <option key={item} value={item}>{item === "ALL" ? "全部方法" : item}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">请求结果</span>
+          <select aria-label="请求结果" value={result} onChange={(event) => { setResult(event.target.value); setPage(1); }}>
+            {RESULTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {loading ? <p className="muted api-performance-loading">正在加载 API 日志…</p> : null}
+      {!loading && !error && items.length === 0 ? <p className="empty-state api-performance-empty">当前条件下暂无 API 日志。</p> : null}
+
+      {items.length > 0 ? (
+        <div className="api-performance-table-section">
+          <div className="api-performance-table-heading">
+            <h3>请求记录</h3>
+            <span className="muted">共 {data?.total ?? 0} 条记录</span>
+          </div>
+          <div className="table-wrap">
+            <table className="all-issues-table api-performance-table" aria-label="API 日志列表">
+              <thead>
+                <tr><th>时间</th><th>方法</th><th>路径</th><th>状态码</th><th>耗时</th><th>参数</th></tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} className="api-log-row" onClick={() => setExpandedId(expandedId === item.id ? null : item.id)}>
+                    <td title={item.requestedAtUtc}>{formatDateTime(item.requestedAtUtc)}</td>
+                    <td><span className={`api-log-method method-${item.method.toLowerCase()}`}>{item.method}</span></td>
+                    <td><code title={item.path}>{item.routeTemplate ?? item.path}</code></td>
+                    <td><span className={`api-log-status ${item.succeeded ? "ok" : "failed"}`}>{item.statusCode}</span></td>
+                    <td>{formatDuration(item.durationMs)}</td>
+                    <td><code className="api-performance-query" title={item.queryString ?? ""}>{item.queryString || "—"}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {expandedId !== null && items.find((item) => item.id === expandedId) ? (
+            <div className="api-log-detail" role="region" aria-label="日志详情">
+              {(() => {
+                const detail = items.find((item) => item.id === expandedId)!;
+                return (
+                  <>
+                    <strong>日志 #{detail.id} · {detail.method} {detail.path}</strong>
+                    <span>路由模板：{detail.routeTemplate || "—"}</span>
+                    <span>查询参数：{detail.queryString || "—"}</span>
+                    <span>时间：{detail.requestedAtUtc}</span>
+                  </>
+                );
+              })()}
+            </div>
+          ) : null}
+          <div className="api-performance-pagination">
+            <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
+            <label>每页
+              <select aria-label="每页日志数" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+                <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
+              </select>
+            </label>
+            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>上一页</button>
+            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)} onClick={() => setPage((current) => current + 1)}>下一页</button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

@@ -1,0 +1,100 @@
+using JiraLite.Api.Contracts;
+using JiraLite.Api.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace JiraLite.Api.Services;
+
+/// <summary>全局设置页 API 日志列表查询：按时间范围、方法、结果与关键字检索单条请求记录。</summary>
+public sealed class ApiLogService(AppDbContext db)
+{
+    public async Task<ApiLogPageResponse> GetAsync(
+        string? range,
+        string? method,
+        string? result,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var normalizedRange = (range ?? string.Empty).Trim().ToLowerInvariant();
+        var from = normalizedRange switch
+        {
+            "1h" => now.AddHours(-1),
+            "7d" => now.AddDays(-7),
+            "30d" => now.AddDays(-30),
+            _ => now.AddHours(-24)
+        };
+
+        var query = db.ApiLogs.AsNoTracking()
+            .Where(log => log.RequestedAtUnixMs >= from.ToUnixTimeMilliseconds());
+
+        var methodFilter = (method ?? string.Empty).Trim().ToUpperInvariant();
+        if (methodFilter.Length > 0)
+            query = query.Where(log => log.Method == methodFilter);
+
+        switch ((result ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "success":
+                query = query.Where(log => log.Succeeded);
+                break;
+            case "failed":
+                query = query.Where(log => !log.Succeeded);
+                break;
+        }
+
+        var term = (search ?? string.Empty).Trim();
+        if (term.Length > 0)
+            query = query.Where(log => log.Path.Contains(term) ||
+                (log.QueryString != null && log.QueryString.Contains(term)) ||
+                (log.RouteTemplate != null && log.RouteTemplate.Contains(term)));
+
+        // 单次往返拿到筛选后的聚合统计，避免为列表额外再查 4 次库。
+        var stats = await query.GroupBy(_ => 1).Select(group => new
+        {
+            Total = group.LongCount(),
+            Failed = group.LongCount(log => !log.Succeeded),
+            Average = group.Average(log => (double?)log.DurationMs) ?? 0
+        }).FirstOrDefaultAsync(cancellationToken);
+
+        var todayStartMs = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, TimeSpan.Zero)
+            .ToUnixTimeMilliseconds();
+        var callsToday = await db.ApiLogs.AsNoTracking()
+            .CountAsync(log => log.RequestedAtUnixMs >= todayStartMs, cancellationToken);
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var total = stats?.Total ?? 0;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+        page = Math.Min(page, totalPages);
+
+        var items = await query
+            .OrderByDescending(log => log.RequestedAtUnixMs)
+            .ThenByDescending(log => log.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(log => new ApiLogItem(
+                log.Id,
+                log.RequestedAtUtc,
+                log.Method,
+                log.Path,
+                log.QueryString,
+                log.RouteTemplate,
+                log.StatusCode,
+                log.DurationMs,
+                log.Succeeded))
+            .ToListAsync(cancellationToken);
+
+        return new ApiLogPageResponse(
+            items,
+            total,
+            page,
+            pageSize,
+            totalPages,
+            new ApiLogStats(
+                total,
+                stats?.Failed ?? 0,
+                Math.Round(stats?.Average ?? 0, 1),
+                callsToday));
+    }
+}

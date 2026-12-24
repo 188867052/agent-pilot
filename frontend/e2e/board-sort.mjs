@@ -1440,6 +1440,58 @@ async function main() {
     record("AP-149 全局设置 API 响应速度统计",
       `默认最近 24 小时，展示 ${ap149.metrics.length} 项摘要与 ${ap149.endpointRows} 个接口；请求总数 ${ap149.totalCalls}，时间范围、接口搜索和刷新均通过，截图 ${ap149Shot}`);
 
+    // 4b15b3e3) AP-151: 全局设置下方展示 API 日志列表，支持方法/结果/搜索筛选与详情展开
+    await cdp.waitFor(`document.querySelector('#settings-api-logs h2')?.textContent.trim() === 'API 日志'
+      && !document.querySelector('#settings-api-logs .api-performance-loading')`, "AP-151 API 日志加载");
+    let ap151 = await cdp.eval(`(() => {
+      const section = document.querySelector('#settings-api-logs');
+      return {
+        metrics: section ? [...section.querySelectorAll('.api-performance-metric')].map(e => e.textContent.trim()) : [],
+        totalCalls: Number(section?.querySelector('.api-performance-metric strong')?.textContent ?? 0),
+        rows: section ? section.querySelectorAll('table[aria-label="API 日志列表"] tbody tr').length : 0,
+        methods: section ? [...section.querySelectorAll('select[aria-label="请求方法"] option')].map(o => o.value) : []
+      };
+    })()`);
+    if (ap151.totalCalls === 0) {
+      await sleep(800);
+      await cdp.eval("[...document.querySelectorAll('#settings-api-logs button')].find(b => b.textContent.trim() === '刷新日志')?.click()");
+      await cdp.waitFor(`!document.querySelector('#settings-api-logs .api-performance-loading')
+        && Number(document.querySelector('#settings-api-logs .api-performance-metric strong')?.textContent ?? 0) > 0`, "AP-151 日志样本已写入", 10000);
+      ap151 = await cdp.eval(`(() => {
+        const section = document.querySelector('#settings-api-logs');
+        return {
+          metrics: [...section.querySelectorAll('.api-performance-metric')].map(e => e.textContent.trim()),
+          totalCalls: Number(section.querySelector('.api-performance-metric strong')?.textContent ?? 0),
+          rows: section.querySelectorAll('table[aria-label="API 日志列表"] tbody tr').length,
+          methods: [...section.querySelectorAll('select[aria-label="请求方法"] option')].map(o => o.value)
+        };
+      })()`);
+    }
+    assert(ap151.metrics.length === 4 && ap151.totalCalls > 0 && ap151.rows > 0 && ap151.methods.includes('GET'),
+      `AP-151 API 日志列表不完整：${JSON.stringify(ap151)}`);
+    await cdp.eval("document.querySelector('#settings-api-logs')?.scrollIntoView({ block: 'start' })");
+    await sleep(250);
+    const ap151Shot = await cdp.screenshot("api-log-settings.png", "AP-151");
+    await cdp.eval("document.querySelector('#settings-api-logs table[aria-label=\"API 日志列表\"] tbody tr')?.click()");
+    await cdp.waitFor("!!document.querySelector('#settings-api-logs .api-log-detail')", "AP-151 日志详情展开");
+    await cdp.eval(`(() => {
+      const select = document.querySelector('#settings-api-logs select[aria-label="请求结果"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'failed');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await cdp.waitFor("!document.querySelector('#settings-api-logs .api-performance-loading')", "AP-151 结果筛选");
+    const ap151Filtered = await cdp.eval(`(() => {
+      const section = document.querySelector('#settings-api-logs');
+      return {
+        statuses: [...section.querySelectorAll('table[aria-label="API 日志列表"] tbody tr .api-log-status')].map(e => e.textContent.trim()),
+        error: section.querySelector('[role="alert"]')?.textContent ?? ''
+      };
+    })()`);
+    assert(!ap151Filtered.error && ap151Filtered.statuses.every(code => Number(code) >= 400),
+      `AP-151 失败筛选未生效：${JSON.stringify(ap151Filtered)}`);
+    record("AP-151 全局设置 API 日志列表",
+      `设置页下方展示 ${ap151.metrics.length} 项摘要与 ${ap151.rows} 条请求记录，详情展开与失败筛选通过，截图 ${ap151Shot}`);
+
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
     const ap129Tabs = await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].map(e => e.textContent.trim())");
