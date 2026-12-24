@@ -45,7 +45,7 @@ export default function GlobalDashboardPage() {
     const byStatus = new Map<string, { columnId: number; name: string; category: string; count: number }>();
     const byPriority = new Map<string, { priority: string; count: number }>();
     const byType = new Map<string, { type: string; count: number }>();
-    const byAssignee = new Map<string, { userId: number | null; name: string; avatarColor: string; count: number }>();
+    const byAssignee = new Map<string, { userId: number | null; name: string; email: string | null; avatarColor: string; count: number }>();
     const byDay = new Map<string, number>();
     const activeSprints: Array<{ projectKey: string; name: string; total: number; done: number; totalPoints: number; donePoints: number; endDate: string | null }> = [];
     let totalIssues = 0;
@@ -76,7 +76,7 @@ export default function GlobalDashboardPage() {
       });
       dashboard.byAssignee.forEach((item) => {
         const key = item.userId == null ? "unassigned" : String(item.userId);
-        const current = byAssignee.get(key) ?? { userId: item.userId, name: item.name, avatarColor: item.avatarColor, count: 0 };
+        const current = byAssignee.get(key) ?? { userId: item.userId, name: item.name, email: item.email, avatarColor: item.avatarColor, count: 0 };
         current.count += item.count;
         byAssignee.set(key, current);
       });
@@ -220,7 +220,7 @@ export default function GlobalDashboardPage() {
               <ul className="assignee-list">
                 {summary.byAssignee.map((item) => (
                   <li key={item.userId ?? "unassigned"}>
-                    <Avatar user={item.userId == null ? null : { displayName: item.name, avatarColor: item.avatarColor }} size={24} />
+                    <Avatar user={item.userId == null ? null : { displayName: item.name, email: item.email, avatarColor: item.avatarColor }} size={24} />
                     <Link className="assignee-name" to={item.userId == null ? listHref({ unassigned: 1 }) : listHref({ assignees: item.name })}>
                       {item.name}
                     </Link>

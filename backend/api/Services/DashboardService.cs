@@ -44,6 +44,7 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
             .Select(member => new AssigneeCountDto(
                 member.UserId,
                 member.User!.DisplayName,
+                member.User.Email,
                 member.User.AvatarColor,
                 issues.Count(issue => issue.AssigneeId == member.UserId)))
             .OrderByDescending(item => item.Count)
@@ -51,7 +52,7 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
 
         var unassigned = issues.Count(issue => issue.AssigneeId == null);
         if (unassigned > 0)
-            byAssignee.Add(new AssigneeCountDto(null, "未分配", "#94a3b8", unassigned));
+            byAssignee.Add(new AssigneeCountDto(null, "未分配", null, "#94a3b8", unassigned));
 
         var activeSprint = await db.Sprints
             .AsNoTracking()
