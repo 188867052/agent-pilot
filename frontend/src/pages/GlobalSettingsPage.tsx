@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
@@ -106,7 +106,12 @@ export default function GlobalSettingsPage() {
   const [recentLimit, setRecentLimit] = useState(currentRecentLimit);
   const currentStatus = useStatusConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
-  const [activeTab, setActiveTab] = useState<SidebarTab>("all");
+  // AP-168: 每个设置菜单都有独立 URL（/settings?tab=logs 等），便于分享与直达。
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get("tab");
+  const activeTab: SidebarTab = SIDEBAR_ITEMS.some((item) => item.key === rawTab)
+    ? (rawTab as SidebarTab)
+    : "all";
 
   useEffect(() => {
     if (!projects) return;
@@ -208,7 +213,10 @@ export default function GlobalSettingsPage() {
                   className={`nav-settings-side-item${activeTab === item.key ? " active" : ""}`}
                   aria-current={activeTab === item.key ? "page" : undefined}
                   onClick={() => {
-                    setActiveTab(item.key);
+                    const next = new URLSearchParams(params);
+                    if (item.key === "all") next.delete("tab");
+                    else next.set("tab", item.key);
+                    setParams(next);
                     document.querySelector(".nav-settings-main")?.scrollTo({ top: 0 });
                   }}
                 >
