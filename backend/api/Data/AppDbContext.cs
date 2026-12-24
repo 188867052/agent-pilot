@@ -150,9 +150,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             // AP-192：MCP 调用日志列（仅 /api/mcp 有值）。
             entity.Property(x => x.McpMethod).HasMaxLength(50);
             entity.Property(x => x.McpTool).HasMaxLength(80);
+            // AP-192：不为 [McpTool] 建索引——表脚本逐字执行早于补列，老库上该列尚不存在。
             entity.HasIndex(x => x.RequestedAtUnixMs);
             entity.HasIndex(x => x.DurationMs);
-            entity.HasIndex(x => x.McpTool);
         });
 
         modelBuilder.Entity<AutomationSetting>(entity =>

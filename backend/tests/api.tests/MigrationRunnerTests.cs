@@ -96,4 +96,38 @@ public sealed class MigrationRunnerTests
         Assert.Contains("Tables/Issues.sql", names);
         Assert.Contains("Tables/Attachments.sql", names);
     }
+
+    /// <summary>
+    /// AP-192 回归：线上老库的 ApiLogs 没有 MCP 列。表脚本会被逐字执行且早于补列同步，
+    /// 一旦脚本在新增列上建索引，老库启动就会抛 "no such column" 并让服务崩溃循环。
+    /// </summary>
+    [Fact]
+    public async Task ApplyAsync_UpgradesLegacyApiLogsWithoutMcpColumns()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        // 模拟老库：删掉两个 MCP 列（索引已不建在新增列上，因此可删）。
+        await using (var setupContext = database.CreateContext())
+        {
+            await setupContext.Database.ExecuteSqlRawAsync("ALTER TABLE [ApiLogs] DROP COLUMN [McpTool];");
+            await setupContext.Database.ExecuteSqlRawAsync("ALTER TABLE [ApiLogs] DROP COLUMN [McpMethod];");
+            await setupContext.Database.ExecuteSqlRawAsync(
+                "INSERT INTO [ApiLogs] ([RequestedAtUtc],[RequestedAtUnixMs],[Method],[Path],[StatusCode],[DurationMs],[Succeeded]) "
+                + "VALUES ('2026-01-01T00:00:00Z',1,'GET','/api/x',200,1,1);");
+        }
+
+        // 重启路径：必须成功，并自动补齐缺失列。
+        await using (var context = database.CreateContext())
+        {
+            await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
+        }
+
+        await using var verified = database.CreateContext();
+        var columns = await verified.Database
+            .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM pragma_table_info('ApiLogs')")
+            .ToListAsync();
+        Assert.Contains("McpMethod", columns);
+        Assert.Contains("McpTool", columns);
+        Assert.Equal(1, await verified.ApiLogs.CountAsync());
+    }
 }
