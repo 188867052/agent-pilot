@@ -69,20 +69,26 @@ export default function SettingsPage() {
   });
 
   const saveAutoExecute = useMutation({
-    mutationFn: () =>
+    // AP-193: 勾选/取消即自动保存。其余字段一律提交服务端当前值（不用输入框草稿），
+    // 避免把用户尚未点「保存」的基本信息一并写库。
+    mutationFn: (enabled: boolean) =>
       apiRequest(`/projects/${projectKey}`, {
         method: "PUT",
         body: JSON.stringify({
-          name,
-          description: description || null,
-          leadUserId: leadId === "" ? null : Number(leadId),
-          autoMergeAndDeploy
+          name: project?.name,
+          description: project?.description ?? null,
+          leadUserId: project?.lead?.id ?? null,
+          autoMergeAndDeploy: enabled
         })
       }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // 用服务端回包直接确认开关状态，避免刷新往返期间界面闪回旧值。
+      setAutoMergeAndDeploy(saved?.autoMergeAndDeploy ?? autoMergeAndDeploy);
       setAutoNotice("自动执行设置已保存");
       refreshProject();
-    }
+    },
+    // 保存失败回滚到服务端真实值，界面不留假的开关状态。
+    onError: () => setAutoMergeAndDeploy(project?.autoMergeAndDeploy ?? true)
   });
 
   const createColumn = useMutation({
@@ -198,38 +204,32 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {/* AP-75: 项目级自动执行开关（默认开启），关闭时 agent 只留分支不自动合并部署。 */}
+      {/* AP-75: 项目级自动执行开关（默认开启），关闭时 agent 只留分支不自动合并部署。
+          AP-193: 去掉「保存」按钮，勾选/取消即自动保存。 */}
       <section className="panel">
         <header className="panel-header">
           <h2>自动执行</h2>
         </header>
-        <form
-          className="form-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (isAdmin) saveAutoExecute.mutate();
-          }}
-        >
+        <div className="form-stack">
           <label className="checkbox-field">
             <input
               type="checkbox"
               checked={autoMergeAndDeploy}
-              disabled={!isAdmin}
-              onChange={(event) => setAutoMergeAndDeploy(event.target.checked)}
+              disabled={!isAdmin || saveAutoExecute.isPending}
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                setAutoMergeAndDeploy(enabled);
+                setAutoNotice("");
+                if (isAdmin) saveAutoExecute.mutate(enabled);
+              }}
             />
             <span>自动 merge 代码并部署</span>
           </label>
-          <p className="muted tiny">关闭时，agent 只把代码留在分支上，不自动合并与部署。</p>
+          <p className="muted tiny">关闭时，agent 只把代码留在分支上，不自动合并与部署。修改后立即保存，无需点击按钮。</p>
+          {saveAutoExecute.isPending ? <p className="muted tiny">保存中…</p> : null}
           {saveAutoExecute.isError ? <p className="form-error">{(saveAutoExecute.error as Error).message}</p> : null}
           {autoNotice ? <p className="form-success">{autoNotice}</p> : null}
-          {isAdmin ? (
-            <div className="form-actions">
-              <button type="submit" className="button primary" disabled={saveAutoExecute.isPending}>
-                {saveAutoExecute.isPending ? "保存中…" : "保存"}
-              </button>
-            </div>
-          ) : null}
-        </form>
+        </div>
       </section>
 
       <section className="panel">
