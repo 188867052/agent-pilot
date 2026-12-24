@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { apiRequest } from "../api";
+import { useConfirm } from "./confirm-provider";
 import { formatDateTime } from "../lib/format";
 import { formatDuration } from "./api-performance-settings";
 
@@ -8,6 +9,14 @@ const RANGES = [
   { value: "24h", label: "最近 24 小时" },
   { value: "7d", label: "最近 7 天" },
   { value: "30d", label: "最近 30 天" }
+];
+
+/** AP-182：清理日志的可选范围（删除该时间点之前的记录，all 为全部清空）。 */
+const CLEANUP_RANGES = [
+  { value: "all", label: "全部日志" },
+  { value: "24h", label: "24 小时前" },
+  { value: "7d", label: "7 天前" },
+  { value: "30d", label: "30 天前" }
 ];
 
 const METHODS = ["ALL", "GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -71,10 +80,37 @@ export default function ApiLogSettings() {
   const [sortBy, setSortBy] = useState("time");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [reloadTick, setReloadTick] = useState(0);
+  const [cleanupRange, setCleanupRange] = useState("all");
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupMsg, setCleanupMsg] = useState("");
   const [data, setData] = useState<ApiLogPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const confirm = useConfirm();
+
+  // AP-182：按所选范围清理日志，删除前二次确认，完成后提示删除条数并刷新列表。
+  const cleanupLogs = async () => {
+    const label = CLEANUP_RANGES.find((item) => item.value === cleanupRange)?.label ?? cleanupRange;
+    const ok = await confirm({
+      message: `确定删除「${label}」的 API 日志？删除后不可恢复。`,
+      danger: true,
+      confirmLabel: "确认清理"
+    });
+    if (!ok) return;
+    setCleaning(true);
+    setCleanupMsg("");
+    try {
+      const result = await apiRequest<{ deleted: number }>("/logs?range=" + encodeURIComponent(cleanupRange), { method: "DELETE" });
+      setCleanupMsg(`已清理 ${result.deleted} 条日志`);
+      setPage(1);
+      setReloadTick((tick) => tick + 1);
+    } catch (cleanupError) {
+      setCleanupMsg((cleanupError as Error).message || "清理失败，请稍后重试");
+    } finally {
+      setCleaning(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,8 +172,21 @@ export default function ApiLogSettings() {
           <h2>API 日志</h2>
           <p className="muted">所有 /api 请求自动记录，可按方法、结果、路径与时间检索查看调用详情。</p>
         </div>
-        <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新日志</button>
+        <div className="api-log-actions">
+          <label>
+            <span className="sr-only">清理范围</span>
+            <select aria-label="清理范围" value={cleanupRange} onChange={(event) => setCleanupRange(event.target.value)}>
+              {CLEANUP_RANGES.map((item) => <option key={item.value} value={item.value}>清理{item.label}</option>)}
+            </select>
+          </label>
+          <button type="button" className="button ghost small" disabled={loading || cleaning} onClick={cleanupLogs}>
+            {cleaning ? "正在清理…" : "清理日志"}
+          </button>
+          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新日志</button>
+        </div>
       </div>
+
+      {cleanupMsg ? <p className="notice api-log-cleanup-msg" role="status">{cleanupMsg}</p> : null}
 
       <div className="api-performance-summary" aria-label="API 日志摘要">
         {metrics.map((metric) => (

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ApiLogSettings from "./api-log-settings";
+import { ConfirmProvider } from "./confirm-provider";
 
 const payload = {
   items: [{
@@ -32,8 +33,15 @@ describe("ApiLogSettings", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  // AP-182：组件依赖 useConfirm，需在 ConfirmProvider 内渲染。
+  const renderLogs = () => render(
+    <ConfirmProvider>
+      <ApiLogSettings />
+    </ConfirmProvider>
+  );
+
   it("AP-151: 展示 API 日志摘要与请求记录列表", async () => {
-    render(<ApiLogSettings />);
+    renderLogs();
     const section = await screen.findByRole("region", { name: "API 日志列表" });
     expect(within(section).getAllByText("42 ms").length).toBeGreaterThan(0);
     expect(within(section).getByText("/api/issues/{issueId:int}")).toBeInTheDocument();
@@ -42,7 +50,7 @@ describe("ApiLogSettings", () => {
   });
 
   it("AP-151: 筛选方法与结果会重新查询日志接口", async () => {
-    render(<ApiLogSettings />);
+    renderLogs();
     await screen.findByText("/api/issues/{issueId:int}");
 
     fireEvent.change(screen.getByRole("combobox", { name: "请求方法" }), { target: { value: "POST" } });
@@ -55,7 +63,7 @@ describe("ApiLogSettings", () => {
   });
 
   it("AP-170: 点击表头列可切换升/降序排序并带上 sortBy/sortDir 重新查询", async () => {
-    render(<ApiLogSettings />);
+    renderLogs();
     await screen.findByText("/api/issues/{issueId:int}");
 
     // 默认按时间倒序。
@@ -82,5 +90,45 @@ describe("ApiLogSettings", () => {
 
     ["时间", "方法", "路径", "状态码", "耗时", "参数"].forEach((label) =>
       expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument());
+  });
+
+  it("AP-182: 清理日志需二次确认，确认后按所选范围调用 DELETE 并提示删除条数", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { method?: string }) => {
+      calls.push(`${options?.method ?? "GET"} ${url}`);
+      if (options?.method === "DELETE") {
+        return { ok: true, status: 200, json: async () => ({ range: "all", deleted: 128 }) };
+      }
+      return { ok: true, status: 200, json: async () => payload };
+    }));
+    renderLogs();
+    await screen.findByText("/api/issues/{issueId:int}");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "清理范围" }), { target: { value: "7d" } });
+    fireEvent.click(screen.getByRole("button", { name: "清理日志" }));
+
+    // 未确认前不发请求
+    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
+
+    fireEvent.click(await screen.findByRole("button", { name: "确认清理" }));
+    await waitFor(() => expect(calls.some((call) => call.startsWith("DELETE"))).toBe(true));
+    expect(calls.find((call) => call.startsWith("DELETE"))).toContain("range=7d");
+    await screen.findByText("已清理 128 条日志");
+  });
+
+  it("AP-182: 取消确认弹窗不会调用清理接口", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { method?: string }) => {
+      calls.push(`${options?.method ?? "GET"} ${url}`);
+      return { ok: true, status: 200, json: async () => payload };
+    }));
+    renderLogs();
+    await screen.findByText("/api/issues/{issueId:int}");
+
+    fireEvent.click(screen.getByRole("button", { name: "清理日志" }));
+    const cancel = await screen.findByRole("button", { name: "取消" });
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "取消" })).not.toBeInTheDocument());
+    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
   });
 });

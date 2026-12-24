@@ -1,5 +1,6 @@
 using JiraLite.Api.Models;
 using JiraLite.Api.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace JiraLite.Api.Tests;
 
@@ -69,6 +70,31 @@ public sealed class ApiLogServiceTests
 
         var byTimeAsc = await service.GetAsync("24h", null, null, null, "time", "asc", 1, 20, CancellationToken.None);
         Assert.Equal("/api/issues", byTimeAsc.Items[0].Path);
+    }
+
+    [Fact]
+    public async Task ClearAsync_AP182_DeletesOnlyOlderThanRangeAndAllClearsEverything()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        context.ApiLogs.AddRange(
+            Log(now.AddMinutes(-30), "GET", "/api/recent", null, 10, 200),
+            Log(now.AddHours(-3), "GET", "/api/middle", null, 20, 200),
+            Log(now.AddDays(-2), "GET", "/api/old", null, 30, 500),
+            Log(now.AddDays(-40), "GET", "/api/ancient", null, 40, 200));
+        await context.SaveChangesAsync();
+        var service = new ApiLogService(context);
+
+        var byRange = await service.ClearAsync("24h", CancellationToken.None);
+        Assert.Equal("24h", byRange.Range);
+        Assert.Equal(2, byRange.Deleted);
+        Assert.Equal(2, await context.ApiLogs.CountAsync());
+
+        var all = await service.ClearAsync("all", CancellationToken.None);
+        Assert.Equal("all", all.Range);
+        Assert.Equal(2, all.Deleted);
+        Assert.Equal(0, await context.ApiLogs.CountAsync());
     }
 
     private static ApiLog Log(

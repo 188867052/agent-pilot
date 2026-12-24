@@ -1114,6 +1114,17 @@ textarea {
   margin-bottom: 6px;
 }
 
+/* AP-182: API 日志面板头部的清理范围选择与清理/刷新按钮组。 */
+.api-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.api-log-cleanup-msg {
+  margin: 8px 0 0;
+}
+
 /* AP-158: 设置页「MCP」菜单的说明表格与配置片段。 */
 .mcp-settings-heading {
   margin-top: 20px;

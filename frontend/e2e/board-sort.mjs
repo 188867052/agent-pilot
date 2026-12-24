@@ -1614,7 +1614,8 @@ async function main() {
         metrics: section ? [...section.querySelectorAll('.api-performance-metric')].map(e => e.textContent.trim()) : [],
         totalCalls: Number(section?.querySelector('.api-performance-metric strong')?.textContent ?? 0),
         rows: section ? section.querySelectorAll('table[aria-label="API 日志列表"] tbody tr').length : 0,
-        methods: section ? [...section.querySelectorAll('select[aria-label="请求方法"] option')].map(o => o.value) : []
+        methods: section ? [...section.querySelectorAll('select[aria-label="请求方法"] option')].map(o => o.value) : [],
+        cleanup: section ? [...section.querySelectorAll('select[aria-label="清理范围"] option')].map(o => o.value).join(",") + "|" + [...section.querySelectorAll('button')].some(b => b.textContent.trim() === '清理日志') : ""
       };
     })()`);
     if (ap151.totalCalls === 0) {
@@ -1628,12 +1629,15 @@ async function main() {
           metrics: [...section.querySelectorAll('.api-performance-metric')].map(e => e.textContent.trim()),
           totalCalls: Number(section.querySelector('.api-performance-metric strong')?.textContent ?? 0),
           rows: section.querySelectorAll('table[aria-label="API 日志列表"] tbody tr').length,
-          methods: [...section.querySelectorAll('select[aria-label="请求方法"] option')].map(o => o.value)
+          methods: [...section.querySelectorAll('select[aria-label="请求方法"] option')].map(o => o.value),
+          cleanup: [...section.querySelectorAll('select[aria-label="清理范围"] option')].map(o => o.value).join(",") + "|" + [...section.querySelectorAll('button')].some(b => b.textContent.trim() === '清理日志')
         };
       })()`);
     }
     assert(ap151.metrics.length === 4 && ap151.totalCalls > 0 && ap151.rows > 0 && ap151.methods.includes('GET'),
       `AP-151 API 日志列表不完整：${JSON.stringify(ap151)}`);
+    // AP-182: 日志面板头部提供清理范围下拉（全部/24h/7d/30d）与「清理日志」按钮
+    assert(ap151.cleanup === "all,24h,7d,30d|true", `AP-182 清理日志入口不完整：${ap151.cleanup}`);
     await cdp.eval("document.querySelector('#settings-api-logs')?.scrollIntoView({ block: 'start' })");
     await sleep(250);
     const ap151Shot = await cdp.screenshot("api-log-settings.png", "AP-151");

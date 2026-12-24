@@ -21,4 +21,11 @@ public sealed class ApiLogsController(ApiLogService logs) : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
         => Ok(await logs.GetAsync(range, method, result, search, sortBy, sortDir, page, pageSize, cancellationToken));
+
+    /// <summary>AP-182：清理 API 日志，range=all 清空全部，或按 1h/24h/7d/30d 删除更早的历史记录。</summary>
+    [HttpDelete("api/logs")]
+    public async Task<ActionResult<ApiLogCleanupResult>> Clear(
+        [FromQuery] string? range,
+        CancellationToken cancellationToken = default)
+        => Ok(await logs.ClearAsync(range, cancellationToken));
 }
