@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { statusNameLabel } from "./enums";
 import type { ColumnCategory } from "./types";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
@@ -78,6 +79,21 @@ export function resolveStatusLabel(
 export function resolveStatLabel(config: StatusConfig, category: ColumnCategory): string {
   const label = resolveStatusLabel(config, category);
   return category === "Todo" && label === DEFAULT_STATUS_LABELS.Todo ? "TODO" : label;
+}
+
+/** AP-141: 设置里自定义的状态显示文字；未自定义时返回 undefined，交给默认中文映射兜底。 */
+export function customStatusLabel(config: StatusConfig, category: ColumnCategory): string | undefined {
+  const label = config.labels[category]?.trim();
+  return label && label !== DEFAULT_STATUS_LABELS[category] ? label : undefined;
+}
+
+/** AP-141: 状态显示文字统一解析——设置里的自定义文字 > 默认中文映射 > 列原名。 */
+export function resolveDisplayStatusLabel(
+  config: StatusConfig,
+  category: ColumnCategory,
+  fallback?: string
+): string {
+  return customStatusLabel(config, category) ?? statusNameLabel(fallback ?? DEFAULT_STATUS_LABELS[category], category);
 }
 
 export function isStatusEnabled(category: ColumnCategory): boolean {

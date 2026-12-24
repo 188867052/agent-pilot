@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, statusNameLabel } from "../lib/enums";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
@@ -79,6 +80,8 @@ export default function ListPage() {
   const openIssue = useOpenIssue();
   const { data: project } = useProject(projectKey);
   const { data: sprints } = useSprints(projectKey);
+  // AP-141: 状态显示文字优先使用设置页配置的文字。
+  const statusConfig = useStatusConfig();
 
   const [params, setParams] = useSearchParams();
   const paramString = params.toString();
@@ -246,7 +249,7 @@ export default function ListPage() {
         />
         <MultiSelect
           label="状态"
-          options={(project?.columns ?? []).map((column) => ({ value: String(column.id), label: statusNameLabel(column.name, column.category) }))}
+          options={(project?.columns ?? []).map((column) => ({ value: String(column.id), label: resolveDisplayStatusLabel(statusConfig, column.category, column.name) }))}
           selected={selectedColumns}
           onChange={(values) => setMultiParam("columnIds", "columnId", values)}
         />
