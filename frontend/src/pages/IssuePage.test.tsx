@@ -498,6 +498,47 @@ describe("IssuePage 评论操作区", () => {
     expect(screen.getByRole("button", { name: "发布评论" })).toBeEnabled();
   });
 
+  it("AP-166: 标题下方状态显示中文并可直接下拉修改，右侧栏不再有状态下拉", async () => {
+    window.localStorage.setItem("jl:status-config", JSON.stringify({
+      labels: { InProgress: "进行中", Done: "已完成" },
+      enabled: { InProgress: true, Done: true }
+    }));
+    const columns = [
+      { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
+      { id: 8, name: "Done", category: "Done", sortOrder: 3, wipLimit: null }
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/issues/25")) {
+        const body = JSON.parse(String(options.body));
+        return { ok: true, status: 200, json: async () => ({ ...detail, column: { ...detail.column, id: body.columnId } }) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    const { container } = renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+
+    const badges = container.querySelector(".issue-badges");
+    const statusSelect = badges?.querySelector('select[aria-label="状态"]') as HTMLSelectElement | null;
+    expect(statusSelect).not.toBeNull();
+    expect(statusSelect?.value).toBe("6");
+    expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(["进行中", "已完成"]);
+    expect(container.querySelector(".issue-side")?.textContent).not.toContain("状态");
+
+    fireEvent.change(statusSelect!, { target: { value: "8" } });
+    await waitFor(() => {
+      const putCall = vi.mocked(fetch).mock.calls.find((call) => call[1]?.method === "PUT" && String(call[0]).includes("/issues/25"));
+      expect(putCall).toBeTruthy();
+      expect(JSON.parse(String(putCall![1]?.body)).columnId).toBe(8);
+    });
+    window.localStorage.removeItem("jl:status-config");
+  });
+
   it("AP-133: 去掉状态操作功能，详情页不再显示状态操作下拉", async () => {
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },

@@ -1944,8 +1944,9 @@ async function main() {
     })()`);
     await cdp.waitFor("JSON.parse(localStorage.getItem('jl:status-config') || '{}')?.labels?.Todo === '待处理'", "AP-138 状态配置已保存", 5000);
     await cdp.navigate(`${BASE}/p/issues/AP-138`);
-    await cdp.waitFor("document.querySelector('.issue-side select')?.options.length > 0", "AP-138 issue 状态选择");
-    const ap138Options = await cdp.eval(`[...document.querySelector('.issue-side select').options].map(o => o.textContent.trim())`);
+    // AP-166: 状态下拉已移到标题下方状态徽章处，右侧栏不再有状态下拉
+    await cdp.waitFor("document.querySelector('.issue-badges select.status-select')?.options.length > 0", "AP-138 issue 状态选择");
+    const ap138Options = await cdp.eval(`[...document.querySelector('.issue-badges select.status-select').options].map(o => o.textContent.trim())`);
     await cdp.navigate(`${BASE}/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column').length >= 4", "AP-138 全局看板状态列");
     const ap138Columns = await cdp.eval(`[...document.querySelectorAll('.board-column .board-column-title strong')].map(e => e.textContent.trim())`);
