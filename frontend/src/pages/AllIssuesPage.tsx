@@ -289,13 +289,13 @@ export default function AllIssuesPage() {
             <ColumnCustomizer value={columnConfig} onChange={setColumnConfig} />
             <button
               type="button"
-              className="button"
+              className="button ghost small"
               aria-label="导出 Excel"
               disabled={filteredIssues.length === 0}
               title="导出当前筛选结果为 Excel 文件"
               onClick={() => void downloadIssuesExcel(sortedIssues, "ALL")}
             >
-              <ExcelIcon /> 导出
+              导出 <ExcelIcon />
             </button>
             <Link className="button ghost small" to="/">返回项目列表</Link>
           </div>

@@ -209,13 +209,13 @@ export default function ListPage() {
         <div className="heading-actions">
           <button
             type="button"
-            className="button"
+            className="button ghost small"
             aria-label="导出 Excel"
             disabled={isLoading || !issues || issues.length === 0}
             title="导出当前筛选结果为 Excel 文件"
             onClick={() => issues && void downloadIssuesExcel(issues, projectKey)}
           >
-            <ExcelIcon /> 导出
+            导出 <ExcelIcon />
           </button>
           {canWrite ? (
             <button type="button" className="button primary" onClick={() => setCreating(true)}>
