@@ -1037,7 +1037,8 @@ async function main() {
     const menuItems = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
     assert(menuItems.join(",") === "导航设置", `设置二级菜单应仅有【导航设置】一项：${JSON.stringify(menuItems)}`);
     await cdp.eval("document.querySelector('.settings-menu a').click()");
-    await cdp.waitFor("location.pathname === '/settings/navigation'", "导航设置页");
+    await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-panel').length >= 2", "导航设置页");
+    await cdp.waitFor("[...document.querySelectorAll('a')].some(a => a.textContent.trim() === '项目设置总览')", "项目设置总览入口");
     await cdp.eval("[...document.querySelectorAll('a')].find(a => a.textContent.trim() === '项目设置总览').click()");
     await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "全局设置");
     const ap89Settings = await cdp.eval(`(() => ({

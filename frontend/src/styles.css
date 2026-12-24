@@ -887,6 +887,13 @@ textarea {
   position: relative;
 }
 
+.settings-menu-trigger {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
 .settings-menu-trigger::after {
   content: "▾";
   margin-left: 5px;
