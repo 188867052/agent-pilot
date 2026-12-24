@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
@@ -46,7 +46,7 @@ export default function IssueCreateDialog({
   const canSelectProject = Boolean(selectableProjects?.length);
   const [selectedKey, setSelectedKey] = useState(projectKey);
   const effectiveKey = canSelectProject ? selectedKey : projectKey;
-  const { data: selectedProject, isLoading: selectedProjectLoading } = useProject(canSelectProject ? effectiveKey : "");
+  const { data: selectedProject, isLoading: selectedProjectLoading } = useProject(effectiveKey);
   const { data: selectedSprints } = useSprints(canSelectProject ? effectiveKey : "");
   const refreshProject = useRefreshProject(effectiveKey);
   const effectiveColumns = canSelectProject ? (selectedProject?.columns ?? []) : columns;
@@ -62,7 +62,12 @@ export default function IssueCreateDialog({
   const [sprintId, setSprintId] = useState<number | "">(defaultSprintId ?? "");
   const [assigneeId, setAssigneeId] = useState<number | "">("");
   const [storyPoints, setStoryPoints] = useState("");
-  const [autoExecute, setAutoExecute] = useState(true);
+  // AP-177: 「自动执行」默认值取项目配置（项目设置里的「自动 merge 代码并部署」），不再固定勾选。
+  const projectAutoExecute = selectedProject?.autoMergeAndDeploy ?? true;
+  const [autoExecute, setAutoExecute] = useState(projectAutoExecute);
+  useEffect(() => {
+    setAutoExecute(projectAutoExecute);
+  }, [projectAutoExecute, effectiveKey]);
   const editorApiRef = useRef<RichTextEditorApi | null>(null);
 
   const createIssue = useMutation({
