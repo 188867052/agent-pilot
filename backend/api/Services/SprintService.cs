@@ -13,7 +13,8 @@ namespace AgentPilot.Api.Services;
 /// </summary>
 public sealed class SprintService(AppDbContext db, ProjectAccessService access)
 {
-    private sealed record IssueStat(int? SprintId, int Points, bool Done);
+    /// <summary>AP-202：迭代统计在数据库端聚合，不再把整个项目的工单行拉进内存。</summary>
+    private sealed record SprintStatRow(int? SprintId, int IssueCount, int DoneCount, int TotalPoints, int DonePoints);
 
     public async Task<IReadOnlyList<SprintDto>> GetSprintsAsync(Project project, CancellationToken cancellationToken)
     {
@@ -32,7 +33,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
                 _ => 2
             })
             .ThenByDescending(sprint => sprint.StartDate ?? sprint.CreatedAtUtc)
-            .Select(sprint => ToDto(sprint, stats.Where(stat => stat.SprintId == sprint.Id)))
+            .Select(sprint => ToDto(sprint, stats))
             .ToList();
     }
 
@@ -107,7 +108,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
 
         await db.SaveChangesAsync(cancellationToken);
         var stats = await LoadStatsAsync(sprint.ProjectId, cancellationToken);
-        return ToDto(sprint, stats.Where(stat => stat.SprintId == sprint.Id));
+        return ToDto(sprint, stats);
     }
 
     public async Task<SprintDto> StartAsync(int sprintId, int userId, CancellationToken cancellationToken)
@@ -131,7 +132,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         await db.SaveChangesAsync(cancellationToken);
 
         var stats = await LoadStatsAsync(sprint.ProjectId, cancellationToken);
-        return ToDto(sprint, stats.Where(stat => stat.SprintId == sprint.Id));
+        return ToDto(sprint, stats);
     }
 
     public async Task<SprintDto> CompleteAsync(int sprintId, int userId, CancellationToken cancellationToken)
@@ -157,7 +158,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         await db.SaveChangesAsync(cancellationToken);
 
         var stats = await LoadStatsAsync(sprint.ProjectId, cancellationToken);
-        return ToDto(sprint, stats.Where(stat => stat.SprintId == sprint.Id));
+        return ToDto(sprint, stats);
     }
 
     public async Task DeleteAsync(int sprintId, int userId, CancellationToken cancellationToken)
@@ -189,20 +190,32 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         return (sprint, membership);
     }
 
-    private async Task<List<IssueStat>> LoadStatsAsync(int projectId, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// 一次 GROUP BY 拿全项目的迭代统计。
+    /// EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，这里用可翻译的枚举比较。
+    /// </summary>
+    private async Task<List<SprintStatRow>> LoadStatsAsync(int projectId, CancellationToken cancellationToken) =>
         await db.Issues
             .AsNoTracking()
             .Where(issue => issue.ProjectId == projectId)
-            .Select(issue => new IssueStat(
-                issue.SprintId,
-                issue.StoryPoints ?? 0,
-                issue.Column != null &&
-                (issue.Column.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed)))
+            .GroupBy(issue => issue.SprintId)
+            .Select(group => new SprintStatRow(
+                group.Key,
+                group.Count(),
+                group.Count(issue => issue.Column != null &&
+                                    (issue.Column.Category == ColumnCategory.Done ||
+                                     issue.Column.Category == ColumnCategory.Closed)),
+                group.Sum(issue => issue.StoryPoints ?? 0),
+                group.Sum(issue => issue.Column != null &&
+                                  (issue.Column.Category == ColumnCategory.Done ||
+                                   issue.Column.Category == ColumnCategory.Closed)
+                    ? issue.StoryPoints ?? 0
+                    : 0)))
             .ToListAsync(cancellationToken);
 
-    private static SprintDto ToDto(Sprint sprint, IEnumerable<IssueStat> stats)
+    private static SprintDto ToDto(Sprint sprint, IReadOnlyList<SprintStatRow> stats)
     {
-        var list = stats.ToList();
+        var stat = stats.FirstOrDefault(item => item.SprintId == sprint.Id);
         return new SprintDto(
             sprint.Id,
             sprint.Name,
@@ -210,10 +223,10 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
             sprint.State,
             sprint.StartDate,
             sprint.EndDate,
-            list.Count,
-            list.Count(stat => stat.Done),
-            list.Sum(stat => stat.Points),
-            list.Where(stat => stat.Done).Sum(stat => stat.Points));
+            stat?.IssueCount ?? 0,
+            stat?.DoneCount ?? 0,
+            stat?.TotalPoints ?? 0,
+            stat?.DonePoints ?? 0);
     }
 
     private static string? TextOrNull(string? value)
