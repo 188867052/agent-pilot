@@ -778,6 +778,13 @@ textarea {
   background: var(--surface-muted);
 }
 
+.issue-project-tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
 .tab {
   padding: 6px 12px;
   border-radius: 8px;
