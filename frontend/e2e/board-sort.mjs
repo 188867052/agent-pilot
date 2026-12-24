@@ -1367,7 +1367,7 @@ async function main() {
 
     // 4b15b3e) AP-121 / AP-126 / AP-134: 统一设置页左侧目录只保留「全部设置」，仅内容区滚动
     await cdp.navigate(`${BASE}/settings`);
-    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length === 3 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-134 统一设置页");
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length === 4 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-134 统一设置页");
     const ap121 = await cdp.eval(`(() => {
       const sidebar = document.querySelector('.nav-settings-sidebar');
       const active = document.querySelector('.nav-settings-side-item.active');
@@ -1388,9 +1388,9 @@ async function main() {
         mainOverflow: main ? getComputedStyle(main).overflowY : ''
       };
     })()`);
-    assert(ap121.sidebarWidth >= 180 && ap121.sidebarItems.join(",") === "全部设置,API 日志,API 响应统计"
+    assert(ap121.sidebarWidth >= 180 && ap121.sidebarItems.join(",") === "全部设置,API 日志,API 响应统计,服务管理"
       && ap121.activeText === "全部设置" && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
-      && ap121.icons === 3 && ap121.searchPlaceholder === "搜索设置"
+      && ap121.icons === 4 && ap121.searchPlaceholder === "搜索设置"
       && ap121.checkboxes === 10 && ap121.panels.includes("系统设置")
       && ap121.panels.includes("全局导航链接") && ap121.panels.includes("项目导航链接")
       && ap121.panels.includes("项目设置总览") && !ap121.panels.includes("API 响应速度统计")
@@ -1398,7 +1398,7 @@ async function main() {
       `AP-121 / AP-126 / AP-134 统一设置侧边栏风格与滚动不符：${JSON.stringify(ap121)}`);
     const ap121Shot = await cdp.screenshot("nav-settings-sidebar.png", "AP-121");
     record("AP-121 / AP-126 / AP-134 统一设置侧边栏与局部滚动",
-      `左侧 ${ap121.sidebarWidth}px 目录含「全部设置」（蓝色 2px 选中态）、「API 日志」与「API 响应统计」三个菜单，右侧「搜索设置」与 4 组内容同页展示（API 响应统计已独立成页），无全局滚动条且仅内容区滚动，截图 ${ap121Shot}`);
+      `左侧 ${ap121.sidebarWidth}px 目录含「全部设置」（蓝色 2px 选中态）、「API 日志」「API 响应统计」与「服务管理」四个菜单，右侧「搜索设置」与 4 组内容同页展示（API 响应统计与服务管理已独立成页），无全局滚动条且仅内容区滚动，截图 ${ap121Shot}`);
 
     // 4b15b3e2) AP-127 / AP-128: 项目设置总览与导航统一为左侧目录/右侧条目，URL 统一为 /settings
     const ap127 = await cdp.eval(`(() => ({
@@ -1480,7 +1480,7 @@ async function main() {
       logsIndex: [...document.querySelectorAll('.nav-settings-side-item')].findIndex(e => e.textContent.trim() === 'API 日志'),
       performanceIndex: [...document.querySelectorAll('.nav-settings-side-item')].findIndex(e => e.textContent.trim() === 'API 响应统计')
     }))()`);
-    assert(!ap159Before.performanceInAllTab && ap159Before.menuItems.join(",") === "全部设置,API 日志,API 响应统计"
+    assert(!ap159Before.performanceInAllTab && ap159Before.menuItems.join(",") === "全部设置,API 日志,API 响应统计,服务管理"
       && ap159Before.performanceIndex === ap159Before.logsIndex + 1,
       `AP-159：API 响应统计应为「API 日志」下方的新菜单且不在全部设置 tab 内：${JSON.stringify(ap159Before)}`);
     await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === 'API 响应统计')?.click()");
@@ -1557,7 +1557,7 @@ async function main() {
       menuItems: [...document.querySelectorAll('.nav-settings-side-item')].map(e => e.textContent.trim())
     }))()`);
     assert(!ap151TabBefore.logsInAllTab && ap151TabBefore.active === "全部设置"
-      && ap151TabBefore.menuItems.join(",") === "全部设置,API 日志,API 响应统计",
+      && ap151TabBefore.menuItems.join(",") === "全部设置,API 日志,API 响应统计,服务管理",
       `AP-151 追评：API 日志应独立于「全部设置」tab 且左侧含新菜单：${JSON.stringify(ap151TabBefore)}`);
     await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === 'API 日志')?.click()");
     await cdp.waitFor(`document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === 'API 日志'
@@ -1612,6 +1612,60 @@ async function main() {
       `AP-151 失败筛选未生效：${JSON.stringify(ap151Filtered)}`);
     record("AP-151 全局设置 API 日志列表",
       `点击左侧「API 日志」菜单进入独立 tab 展示 ${ap151.metrics.length} 项摘要与 ${ap151.rows} 条请求记录（全部设置 tab 不显示日志），详情展开与失败筛选通过，截图 ${ap151Shot}`);
+
+    // 4b15b3e3b) AP-161: 独立「服务管理」菜单，支持服务开关、启动参数、查看日志与添加测试服务
+    await cdp.eval("localStorage.removeItem('jl:service-management')");
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-side-item').length === 4", "AP-161 服务管理菜单存在");
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === '服务管理')?.click()");
+    await cdp.waitFor("document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === '服务管理' && !!document.querySelector('#settings-services')", "AP-161 打开服务管理");
+    await cdp.eval(`(() => {
+      const checkbox = document.querySelector('input[aria-label="Agent Pilot API 开关"]');
+      checkbox?.click();
+    })()`);
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="Agent Pilot API 启动参数"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '--port 8082 --e2e');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.waitFor("!!document.querySelector('button[aria-label=\"保存 Agent Pilot API 启动参数\"]')", "AP-161 启动参数可编辑");
+    await cdp.eval("document.querySelector('button[aria-label=\"保存 Agent Pilot API 启动参数\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('启动参数已保存：--port 8082 --e2e')", "AP-161 启动参数保存并写入日志");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="Agent Pilot API 定时表达式"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '*/10 * * * *');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("document.querySelector('button[aria-label=\"保存 Agent Pilot API 定时表达式\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('定时表达式已保存：*/10 * * * *')", "AP-161 定时表达式保存");
+    await cdp.eval("document.querySelector('button[aria-label=\"立即运行 Agent Pilot API\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('手动触发定时任务运行')", "AP-161 立即运行");
+    await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '查看日志')?.click()");
+    await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '添加测试服务')?.click()");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="测试服务名称"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'E2E 测试服务');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '确认添加')?.click()");
+    await cdp.waitFor("!!document.querySelector('input[aria-label=\"E2E 测试服务 开关\"]')", "AP-161 添加测试服务");
+    const ap161 = await cdp.eval(`(() => {
+      const section = document.querySelector('#settings-services');
+      return {
+        rows: section.querySelectorAll('table[aria-label="服务管理列表"] tbody tr').length,
+        stopped: !document.querySelector('input[aria-label="Agent Pilot API 开关"]')?.checked,
+        argsSaved: (JSON.parse(localStorage.getItem('jl:service-management') || '[]')).some(s => s.startArgs === '--port 8082 --e2e' && s.schedule === '*/10 * * * *'),
+        added: !!document.querySelector('input[aria-label="E2E 测试服务 开关"]'),
+        logPanel: !!section.querySelector('.service-logs')
+      };
+    })()`);
+    assert(ap161.rows === 4 && ap161.stopped && ap161.argsSaved && ap161.added && ap161.logPanel,
+      `AP-161 服务管理交互不符：${JSON.stringify(ap161)}`);
+    await cdp.eval("document.querySelector('#settings-services')?.scrollIntoView({ block: 'start' })");
+    await sleep(250);
+    const ap161Shot = await cdp.screenshot("service-management-settings.png", "AP-161");
+    record("AP-161 全局设置服务管理",
+      `左侧「服务管理」菜单独立展示服务列表（${ap161.rows} 项），开关、启动参数保存、查看日志与添加测试服务均通过，截图 ${ap161Shot}`);
 
     // 4b15b3e4) AP-153 追评: 顶部导航栏「设置」右侧展示最近访问下拉，鼠标悬停展开列表，可跳转、清空与收起
     await cdp.eval("localStorage.removeItem('jl:recent-issues')");
