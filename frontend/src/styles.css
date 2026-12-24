@@ -4240,30 +4240,11 @@ a.assignee-name:hover {
   align-items: center;
   flex: none;
 }
+/* AP-173: 触发按钮复用 .tab，字体、内边距、颜色、圆角与顶部其它导航按钮完全一致，不再带下拉箭头。 */
 .recent-issues-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 9px;
   border: 0;
-  border-radius: 7px;
   background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
   cursor: pointer;
-}
-.recent-issues-trigger::after {
-  content: "▾";
-  font-size: 10px;
-  color: var(--muted);
-}
-.recent-issues-trigger:hover,
-.recent-issues-trigger[aria-expanded="true"] {
-  background: var(--surface);
-  color: var(--primary);
 }
 .recent-issues-dropdown {
   position: absolute;

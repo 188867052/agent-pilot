@@ -152,7 +152,7 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-tabs .tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘", "设置"]);
+    expect([...container.querySelectorAll(".global-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘", "设置"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
     const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
