@@ -1,0 +1,652 @@
+using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using JiraLite.Api.Contracts;
+using JiraLite.Api.Data;
+using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace JiraLite.Api.Services;
+
+/// <summary>工具调用自身的参数 / 业务错误，转成 MCP isError 结果而不是 JSON-RPC 协议错误。</summary>
+public sealed class McpToolException(string message) : Exception(message);
+
+/// <summary>
+/// AP-158: Agent Pilot MCP 服务端核心逻辑（JSON-RPC 2.0，Streamable HTTP）。
+/// 只依赖现有领域服务，工具执行身份即当前 JWT 用户，权限与 REST API 完全一致。
+/// </summary>
+public sealed class McpService(
+    AppDbContext db,
+    ProjectService projects,
+    ProjectAccessService access,
+    IssueService issues,
+    CommentService comments,
+    BoardService board,
+    DashboardService dashboard,
+    SprintService sprints)
+{
+    public const string ServerName = "agent-pilot";
+    public const string ServerVersion = "1.0.0";
+    public const string LatestProtocolVersion = "2025-06-18";
+
+    public static readonly string[] SupportedProtocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private const string Instructions =
+        "Agent Pilot（Jira Lite）MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
+        "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
+
+    /// <summary>
+    /// 处理单条 JSON-RPC 2.0 消息。通知（没有 id 的消息）返回 null，调用方不应输出响应体。
+    /// </summary>
+    public async Task<JsonObject?> HandleAsync(JsonElement message, int userId, CancellationToken cancellationToken)
+    {
+        if (message.ValueKind != JsonValueKind.Object)
+            return ErrorResponse(null, -32600, "Invalid Request：JSON-RPC 消息必须是对象。");
+
+        var hasId = message.TryGetProperty("id", out var idElement);
+        JsonNode? id = hasId && idElement.ValueKind != JsonValueKind.Null
+            ? JsonNode.Parse(idElement.GetRawText())
+            : null;
+
+        if (!message.TryGetProperty("jsonrpc", out var version) || version.ValueKind != JsonValueKind.String
+            || version.GetString() != "2.0")
+            return ErrorResponse(id, -32600, "Invalid Request：jsonrpc 必须为 \"2.0\"。");
+
+        if (!message.TryGetProperty("method", out var methodElement) || methodElement.ValueKind != JsonValueKind.String)
+            return ErrorResponse(id, -32600, "Invalid Request：缺少 method。");
+
+        var method = methodElement.GetString()!;
+
+        // JSON-RPC 通知没有 id，按规范不返回任何响应。
+        if (!hasId)
+            return null;
+
+        var hasParams = message.TryGetProperty("params", out var paramsElement)
+            && paramsElement.ValueKind == JsonValueKind.Object;
+
+        try
+        {
+            switch (method)
+            {
+                case "initialize":
+                    return ResultResponse(id, BuildInitializeResult(paramsElement, hasParams));
+                case "ping":
+                    return ResultResponse(id, new JsonObject());
+                case "tools/list":
+                    return ResultResponse(id, new JsonObject { ["tools"] = BuildToolDefinitions() });
+                case "tools/call":
+                    return ResultResponse(id, await CallToolAsync(paramsElement, hasParams, userId, cancellationToken));
+                case "resources/list":
+                    return ResultResponse(id, new JsonObject { ["resources"] = new JsonArray() });
+                case "resources/templates/list":
+                    return ResultResponse(id, new JsonObject { ["resourceTemplates"] = new JsonArray() });
+                case "prompts/list":
+                    return ResultResponse(id, new JsonObject { ["prompts"] = new JsonArray() });
+                default:
+                    return ErrorResponse(id, -32601, $"Method not found：{method}。");
+            }
+        }
+        catch (Exception exception)
+        {
+            return ErrorResponse(id, -32603, $"Internal error：{exception.Message}");
+        }
+    }
+
+    public static JsonObject ErrorResponse(JsonNode? id, int code, string message, object? data = null)
+    {
+        var error = new JsonObject { ["code"] = code, ["message"] = message };
+        if (data is not null)
+            error["data"] = JsonSerializer.SerializeToNode(data, JsonOptions);
+        return new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["error"] = error };
+    }
+
+    private static JsonObject ResultResponse(JsonNode? id, JsonNode? result)
+        => new() { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result ?? new JsonObject() };
+
+    private static JsonObject BuildInitializeResult(JsonElement paramsElement, bool hasParams)
+    {
+        var requested = hasParams && paramsElement.TryGetProperty("protocolVersion", out var protocolElement)
+            && protocolElement.ValueKind == JsonValueKind.String
+            ? protocolElement.GetString()
+            : null;
+        var negotiated = requested is not null && SupportedProtocolVersions.Contains(requested)
+            ? requested
+            : LatestProtocolVersion;
+
+        return new JsonObject
+        {
+            ["protocolVersion"] = negotiated,
+            ["capabilities"] = new JsonObject
+            {
+                ["tools"] = new JsonObject { ["listChanged"] = false }
+            },
+            ["serverInfo"] = new JsonObject
+            {
+                ["name"] = ServerName,
+                ["title"] = "Agent Pilot MCP",
+                ["version"] = ServerVersion
+            },
+            ["instructions"] = Instructions
+        };
+    }
+
+    // ---------------- tools ----------------
+
+    private async Task<JsonObject> CallToolAsync(
+        JsonElement paramsElement,
+        bool hasParams,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        if (!hasParams || !paramsElement.TryGetProperty("name", out var nameElement)
+            || nameElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(nameElement.GetString()))
+            return ToolError("缺少工具名称 name。");
+
+        var name = nameElement.GetString()!.Trim();
+        var args = paramsElement.TryGetProperty("arguments", out var argumentsElement)
+            && argumentsElement.ValueKind == JsonValueKind.Object
+                ? argumentsElement
+                : default;
+
+        try
+        {
+            var payload = await ExecuteToolAsync(name, args, userId, cancellationToken);
+            return ToolSuccess(payload);
+        }
+        catch (DomainException exception)
+        {
+            return ToolError(exception.Message);
+        }
+        catch (McpToolException exception)
+        {
+            return ToolError(exception.Message);
+        }
+        catch (Exception exception)
+        {
+            return ToolError($"工具执行失败：{exception.Message}");
+        }
+    }
+
+    private async Task<object?> ExecuteToolAsync(
+        string name,
+        JsonElement args,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        switch (name)
+        {
+            case "whoami":
+                return await WhoAmIAsync(userId, cancellationToken);
+            case "list_projects":
+                return await projects.ListAsync(userId, cancellationToken);
+            case "get_project":
+                return await projects.GetAsync(RequireString(args, "projectKey"), userId, cancellationToken);
+            case "get_board":
+                return await board.GetAsync(
+                    RequireString(args, "projectKey"), userId, GetInt(args, "sprintId"), cancellationToken);
+            case "list_issues":
+                return await ListIssuesAsync(args, userId, cancellationToken);
+            case "get_issue":
+                return await ResolveIssueAsync(args, userId, cancellationToken);
+            case "create_issue":
+                return await CreateIssueAsync(args, userId, cancellationToken);
+            case "update_issue":
+                return await UpdateIssueAsync(args, userId, cancellationToken);
+            case "move_issue":
+                return await MoveIssueAsync(args, userId, cancellationToken);
+            case "add_comment":
+                return await AddCommentAsync(args, userId, cancellationToken);
+            case "list_comments":
+                return await ListCommentsAsync(args, userId, cancellationToken);
+            case "list_sprints":
+                return await ListSprintsAsync(args, userId, cancellationToken);
+            case "get_dashboard":
+                return await dashboard.GetAsync(RequireString(args, "projectKey"), userId, cancellationToken);
+            case "list_issue_history":
+                return await ListIssueHistoryAsync(args, userId, cancellationToken);
+            default:
+                throw new McpToolException($"未知工具：{name}。可调用 tools/list 查看可用工具。");
+        }
+    }
+
+    private async Task<object?> WhoAmIAsync(int userId, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == userId, cancellationToken)
+            ?? throw new McpToolException("当前登录用户不存在。");
+        var projectList = await projects.ListAsync(userId, cancellationToken);
+        return new
+        {
+            user = new UserDto(user.Id, user.Email, user.DisplayName, user.AvatarColor),
+            projects = projectList.Select(item => new { item.Key, item.Name, item.MyRole }).ToList()
+        };
+    }
+
+    private async Task<object?> ListIssuesAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var projectKey = RequireString(args, "projectKey");
+        var query = new IssueQuery
+        {
+            Search = GetString(args, "search"),
+            Type = GetEnum<IssueType>(args, "type"),
+            Priority = GetEnum<IssuePriority>(args, "priority"),
+            ColumnId = GetInt(args, "columnId"),
+            SprintId = GetInt(args, "sprintId"),
+            AssigneeId = GetInt(args, "assigneeId"),
+            Unassigned = GetBool(args, "unassigned"),
+            Backlog = GetBool(args, "backlog"),
+            Sort = GetString(args, "sort")
+        };
+        var all = await issues.QueryAsync(projectKey, userId, query, cancellationToken);
+        var page = Math.Max(1, GetInt(args, "page") ?? 1);
+        var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 50, 1, 200);
+        var items = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return new { total = all.Count, page, pageSize, items };
+    }
+
+    private async Task<object?> CreateIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var request = new CreateIssueRequest(
+            RequireString(args, "title"),
+            GetString(args, "description"),
+            GetEnum<IssueType>(args, "type"),
+            GetEnum<IssuePriority>(args, "priority"),
+            GetInt(args, "columnId"),
+            GetInt(args, "sprintId"),
+            GetInt(args, "assigneeId"),
+            GetInt(args, "storyPoints"),
+            GetDate(args, "dueDate"),
+            GetBool(args, "autoExecute"));
+        return await issues.CreateAsync(RequireString(args, "projectKey"), userId, request, cancellationToken);
+    }
+
+    private async Task<object?> UpdateIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+
+        // REST 的 PUT 是“全量快照”：未传的字段会被清空。MCP 的 update_issue 是“按需修改”，
+        // 因此先从当前 issue 详情补齐未显式传入的字段，再交给 IssueService 做校验与历史记录。
+        var title = Has(args, "title") ? GetString(args, "title") : current.Title;
+        var description = Has(args, "description") ? GetString(args, "description") : current.Description;
+        var type = Has(args, "type") ? GetEnum<IssueType>(args, "type") ?? current.Type : current.Type;
+        var priority = Has(args, "priority") ? GetEnum<IssuePriority>(args, "priority") ?? current.Priority : current.Priority;
+        var columnId = Has(args, "columnId") ? GetInt(args, "columnId") : current.Column.Id;
+        var sprintId = Has(args, "sprintId") ? GetInt(args, "sprintId") : current.SprintId;
+        var assigneeId = Has(args, "assigneeId") ? GetInt(args, "assigneeId") : current.Assignee?.Id;
+        var storyPoints = Has(args, "storyPoints") ? GetInt(args, "storyPoints") : current.StoryPoints;
+        var dueDate = Has(args, "dueDate") ? GetDate(args, "dueDate") : current.DueDate;
+        var autoExecute = Has(args, "autoExecute") ? GetBool(args, "autoExecute") ?? current.AutoExecute : current.AutoExecute;
+
+        var request = new UpdateIssueRequest(
+            title,
+            description,
+            type,
+            priority,
+            columnId,
+            sprintId,
+            assigneeId,
+            storyPoints,
+            dueDate,
+            autoExecute);
+        return await issues.UpdateAsync(current.Id, userId, request, cancellationToken);
+    }
+
+    private async Task<object?> MoveIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+        var columnId = GetInt(args, "columnId");
+        if (columnId is null && Has(args, "columnName"))
+        {
+            var columnName = GetString(args, "columnName")?.Trim();
+            if (!string.IsNullOrWhiteSpace(columnName))
+            {
+                var project = await projects.GetAsync(current.ProjectKey, userId, cancellationToken);
+                var match = project.Columns.FirstOrDefault(item =>
+                    string.Equals(item.Name, columnName, StringComparison.OrdinalIgnoreCase));
+                if (match is not null)
+                    columnId = match.Id;
+                else
+                {
+                    var available = string.Join(" / ", project.Columns.OrderBy(item => item.SortOrder).Select(item => $"{item.Name}(id={item.Id})"));
+                    throw new McpToolException($"项目 {current.ProjectKey} 不存在状态列「{columnName}」。可用列：{available}。");
+                }
+            }
+        }
+        if (columnId is null)
+            throw new McpToolException("必须提供 columnId 或 columnName。");
+
+        return await issues.MoveAsync(
+            current.Id, userId, new MoveIssueRequest(columnId.Value, GetInt(args, "beforeIssueId")), cancellationToken);
+    }
+
+    private async Task<object?> AddCommentAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+        var body = RequireString(args, "body");
+        return await comments.AddAsync(current.Id, userId, new AddCommentRequest(body), cancellationToken);
+    }
+
+    private async Task<object?> ListCommentsAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+        return await comments.ListAsync(current.Id, userId, cancellationToken);
+    }
+
+    private async Task<object?> ListSprintsAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var projectKey = RequireString(args, "projectKey");
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
+        return await sprints.GetSprintsAsync(project, cancellationToken);
+    }
+
+    private async Task<object?> ListIssueHistoryAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+        var page = Math.Max(1, GetInt(args, "page") ?? 1);
+        var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 20, 1, 100);
+        return await issues.ListHistoryAsync(current.Id, userId, page, pageSize, cancellationToken);
+    }
+
+    /// <summary>按 issueKey（如 AP-1）或 issueId 定位 issue，二者至少提供一个。</summary>
+    private async Task<IssueDetailDto> ResolveIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var key = GetString(args, "issueKey");
+        if (!string.IsNullOrWhiteSpace(key))
+            return await issues.GetByKeyAsync(key.Trim(), userId, cancellationToken);
+
+        var id = GetInt(args, "issueId");
+        if (id is int value)
+            return await issues.GetAsync(value, userId, cancellationToken);
+
+        throw new McpToolException("必须提供 issueKey（如 AP-1）或 issueId。");
+    }
+
+    // ---------------- tool result ----------------
+
+    private static JsonObject ToolSuccess(object? payload)
+    {
+        var node = payload is null ? null : JsonSerializer.SerializeToNode(payload, JsonOptions);
+        var text = node is null ? "null" : node.ToJsonString(JsonOptions);
+        var result = new JsonObject
+        {
+            ["content"] = new JsonArray
+            {
+                new JsonObject { ["type"] = "text", ["text"] = text }
+            },
+            ["isError"] = false
+        };
+        if (node is not null)
+            result["structuredContent"] = node.DeepClone();
+        return result;
+    }
+
+    private static JsonObject ToolError(string message) => new()
+    {
+        ["content"] = new JsonArray
+        {
+            new JsonObject { ["type"] = "text", ["text"] = message }
+        },
+        ["isError"] = true
+    };
+
+    // ---------------- argument helpers ----------------
+
+    private static bool Has(JsonElement args, string name)
+        => args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out _);
+
+    private static bool TryGet(JsonElement args, string name, out JsonElement value)
+    {
+        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out value))
+            return true;
+        value = default;
+        return false;
+    }
+
+    private static string? GetString(JsonElement args, string name)
+    {
+        if (!TryGet(args, name, out var element) || element.ValueKind == JsonValueKind.Null)
+            return null;
+        return element.ValueKind == JsonValueKind.String ? element.GetString() : element.ToString();
+    }
+
+    private static string RequireString(JsonElement args, string name)
+    {
+        var value = GetString(args, name);
+        if (string.IsNullOrWhiteSpace(value))
+            throw new McpToolException($"缺少必填参数 {name}。");
+        return value.Trim();
+    }
+
+    private static int? GetInt(JsonElement args, string name)
+    {
+        if (!TryGet(args, name, out var element) || element.ValueKind == JsonValueKind.Null)
+            return null;
+        if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number))
+            return number;
+        if (element.ValueKind == JsonValueKind.String && int.TryParse(element.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+            return number;
+        throw new McpToolException($"参数 {name} 需要整数。");
+    }
+
+    private static bool? GetBool(JsonElement args, string name)
+    {
+        if (!TryGet(args, name, out var element) || element.ValueKind == JsonValueKind.Null)
+            return null;
+        if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            return element.GetBoolean();
+        if (element.ValueKind == JsonValueKind.String && bool.TryParse(element.GetString(), out var parsed))
+            return parsed;
+        throw new McpToolException($"参数 {name} 需要布尔值 true / false。");
+    }
+
+    private static DateTime? GetDate(JsonElement args, string name)
+    {
+        if (!TryGet(args, name, out var element) || element.ValueKind == JsonValueKind.Null)
+            return null;
+        var text = element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+        if (DateTime.TryParse(text, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed))
+            return parsed;
+        throw new McpToolException($"参数 {name} 需要日期格式（YYYY-MM-DD）。");
+    }
+
+    private static TEnum? GetEnum<TEnum>(JsonElement args, string name) where TEnum : struct, Enum
+    {
+        if (!TryGet(args, name, out var element) || element.ValueKind == JsonValueKind.Null)
+            return null;
+        var text = element.ValueKind == JsonValueKind.String ? element.GetString() : element.ToString();
+        if (!string.IsNullOrWhiteSpace(text)
+            && Enum.TryParse<TEnum>(text.Trim(), ignoreCase: true, out var parsed)
+            && Enum.IsDefined(parsed))
+            return parsed;
+        throw new McpToolException(
+            $"参数 {name} 取值无效：{text}。可选值：{string.Join(" / ", Enum.GetNames<TEnum>())}。");
+    }
+
+    // ---------------- tool definitions ----------------
+
+    private static JsonObject Prop(string type, string description, params string[] enumValues)
+    {
+        var property = new JsonObject { ["type"] = type, ["description"] = description };
+        if (enumValues.Length > 0)
+        {
+            var values = new JsonArray();
+            foreach (var value in enumValues) values.Add(value);
+            property["enum"] = values;
+        }
+        return property;
+    }
+
+    private static JsonObject IssueRefProperties(JsonObject into)
+    {
+        into["issueKey"] = Prop("string", "问题编号（如 AP-1），与 issueId 二选一。");
+        into["issueId"] = Prop("integer", "问题数据库 id，与 issueKey 二选一。");
+        return into;
+    }
+
+    private static JsonObject Tool(string name, string description, JsonObject properties, params string[] required)
+    {
+        var schema = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = properties,
+            ["additionalProperties"] = false
+        };
+        if (required.Length > 0)
+        {
+            var requiredArray = new JsonArray();
+            foreach (var item in required) requiredArray.Add(item);
+            schema["required"] = requiredArray;
+        }
+        return new JsonObject { ["name"] = name, ["description"] = description, ["inputSchema"] = schema };
+    }
+
+    private static JsonArray BuildToolDefinitions()
+    {
+        var tools = new JsonArray();
+
+        tools.Add(Tool(
+            "whoami",
+            "查看当前 MCP 登录身份（用户 id / 邮箱 / 显示名）以及可访问的项目列表。",
+            new JsonObject()));
+
+        tools.Add(Tool(
+            "list_projects",
+            "列出当前用户可见的所有项目（含 key、名称、描述、我的角色与各状态数量统计）。",
+            new JsonObject()));
+
+        tools.Add(Tool(
+            "get_project",
+            "查看单个项目详情：工作流列（含列 id）、成员列表与我的角色。",
+            new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
+            "projectKey"));
+
+        tools.Add(Tool(
+            "get_board",
+            "查看项目看板：按工作流列分组的 issue 卡片，可附带迭代信息与进行中的迭代。",
+            new JsonObject
+            {
+                ["projectKey"] = Prop("string", "项目标识，如 AP。"),
+                ["sprintId"] = Prop("integer", "可选，只看某个迭代内的 issue。")
+            },
+            "projectKey"));
+
+        tools.Add(Tool(
+            "list_issues",
+            "按条件查询项目 issue 列表，支持搜索标题/描述/评论与按类型、优先级、状态列、迭代、负责人筛选及排序分页。",
+            new JsonObject
+            {
+                ["projectKey"] = Prop("string", "项目标识，如 AP。"),
+                ["search"] = Prop("string", "可选，关键词，匹配标题、描述与评论。"),
+                ["type"] = Prop("string", "可选，问题类型。", "Task", "Bug", "Story", "Epic", "SubTask"),
+                ["priority"] = Prop("string", "可选，优先级。", "Lowest", "Low", "Medium", "High", "Highest"),
+                ["columnId"] = Prop("integer", "可选，状态列 id。"),
+                ["sprintId"] = Prop("integer", "可选，迭代 id。"),
+                ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
+                ["unassigned"] = Prop("boolean", "可选，true 时只看未分配的问题。"),
+                ["backlog"] = Prop("boolean", "可选，true 时只看未进入迭代的 Backlog 问题。"),
+                ["sort"] = Prop("string", "可选，排序方式：rank（默认）/ updated / created / priority。"),
+                ["page"] = Prop("integer", "可选，页码，从 1 开始，默认 1。"),
+                ["pageSize"] = Prop("integer", "可选，每页条数，默认 50，最大 200。")
+            },
+            "projectKey"));
+
+        tools.Add(Tool(
+            "get_issue",
+            "按 issueKey 或 issueId 查看问题详情（含描述、状态列、负责人、评论与附件）。",
+            IssueRefProperties(new JsonObject())));
+
+        tools.Add(Tool(
+            "create_issue",
+            "在指定项目创建 issue。标题必填，其余字段可选；默认进入项目默认列（通常是 To Do/Draft）。",
+            new JsonObject
+            {
+                ["projectKey"] = Prop("string", "项目标识，如 AP。"),
+                ["title"] = Prop("string", "问题标题（必填，最多 255 字符）。"),
+                ["description"] = Prop("string", "可选，问题描述（支持 HTML 富文本）。"),
+                ["type"] = Prop("string", "可选，问题类型，默认 Task。", "Task", "Bug", "Story", "Epic", "SubTask"),
+                ["priority"] = Prop("string", "可选，优先级，默认 Medium。", "Lowest", "Low", "Medium", "High", "Highest"),
+                ["columnId"] = Prop("integer", "可选，初始状态列 id（见 get_project）。"),
+                ["sprintId"] = Prop("integer", "可选，所属迭代 id（见 list_sprints）。"),
+                ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
+                ["storyPoints"] = Prop("integer", "可选，故事点。"),
+                ["dueDate"] = Prop("string", "可选，截止日期（YYYY-MM-DD）。"),
+                ["autoExecute"] = Prop("boolean", "可选，是否允许 Agent 自动执行（autoExecute），默认 true。")
+            },
+            "projectKey", "title"));
+
+        tools.Add(Tool(
+            "update_issue",
+            "按需修改 issue 字段（标题、描述、类型、优先级、状态列、迭代、负责人、故事点、截止日期、autoExecute）。只更新显式传入的字段。",
+            IssueRefProperties(new JsonObject
+            {
+                ["title"] = Prop("string", "新标题。"),
+                ["description"] = Prop("string", "新描述（HTML）。"),
+                ["type"] = Prop("string", "问题类型。", "Task", "Bug", "Story", "Epic", "SubTask"),
+                ["priority"] = Prop("string", "优先级。", "Lowest", "Low", "Medium", "High", "Highest"),
+                ["columnId"] = Prop("integer", "目标状态列 id（见 get_project）。"),
+                ["sprintId"] = Prop("integer", "迭代 id；显式传 null 表示移出迭代。"),
+                ["assigneeId"] = Prop("integer", "负责人用户 id；显式传 null 表示取消分配。"),
+                ["storyPoints"] = Prop("integer", "故事点；显式传 null 表示清空。"),
+                ["dueDate"] = Prop("string", "截止日期（YYYY-MM-DD）；显式传 null 表示清空。"),
+                ["autoExecute"] = Prop("boolean", "是否允许 Agent 自动执行。")
+            })));
+
+        tools.Add(Tool(
+            "move_issue",
+            "把 issue 移动到指定状态列（看板拖拽），可用 columnId 或 columnName 指定目标列，可选 beforeIssueId 调整列内顺序。",
+            IssueRefProperties(new JsonObject
+            {
+                ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
+                ["columnName"] = Prop("string", "目标状态列名称，如 To Do / In Progress / Done（与 columnId 二选一）。"),
+                ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。")
+            })));
+
+        tools.Add(Tool(
+            "add_comment",
+            "在 issue 下追加一条评论（支持 HTML 富文本）。",
+            IssueRefProperties(new JsonObject
+            {
+                ["body"] = Prop("string", "评论正文（必填，最多 4000 字符）。")
+            }),
+            "body"));
+
+        tools.Add(Tool(
+            "list_comments",
+            "查看 issue 的全部评论（按时间升序）。",
+            IssueRefProperties(new JsonObject())));
+
+        tools.Add(Tool(
+            "list_sprints",
+            "列出项目的迭代（Sprint）及其状态、起止日期与完成度统计。",
+            new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
+            "projectKey"));
+
+        tools.Add(Tool(
+            "get_dashboard",
+            "查看项目仪表盘统计：按状态/类型/优先级/负责人分布、迭代进度与趋势。",
+            new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
+            "projectKey"));
+
+        tools.Add(Tool(
+            "list_issue_history",
+            "查看 issue 的字段变更历史（分页，最新在前）。",
+            IssueRefProperties(new JsonObject
+            {
+                ["page"] = Prop("integer", "可选，页码，默认 1。"),
+                ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
+            })));
+
+        return tools;
+    }
+}

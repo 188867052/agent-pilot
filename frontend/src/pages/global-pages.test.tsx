@@ -168,7 +168,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 日志");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 响应统计");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("服务管理");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志", "API 响应统计", "服务管理"]);
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志", "API 响应统计", "服务管理", "MCP"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
@@ -280,6 +281,14 @@ describe("AP-89 全局仪表盘与设置", () => {
     const performance = renderTab("/settings?tab=performance");
     expect(await screen.findByRole("region", { name: "API 响应速度统计" })).toBeInTheDocument();
     expect(performance.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 响应统计");
+    performance.unmount();
+
+    // AP-158: 「MCP」菜单独立展示 MCP 端点、认证与工具说明。
+    const mcp = renderTab("/settings?tab=mcp");
+    const mcpRegion = await screen.findByRole("region", { name: "MCP" });
+    expect(within(mcpRegion).getAllByText(/\/api\/mcp/).length).toBeGreaterThan(0);
+    expect(mcp.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("MCP");
+    expect(within(mcpRegion).getByRole("table", { name: "MCP 工具" })).toBeInTheDocument();
   });
 
   it("AP-149 / AP-159: 左侧「API 响应统计」菜单独立展示 API 响应速度统计", async () => {
