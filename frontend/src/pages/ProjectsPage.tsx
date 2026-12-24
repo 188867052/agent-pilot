@@ -10,6 +10,7 @@ import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
 import { renderRichText } from "../lib/rich-text";
+import { useStatusConfig } from "../lib/status-config";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
@@ -20,6 +21,7 @@ export default function ProjectsPage() {
   const { user, accountEmail, signOut } = useAuth();
   const navigate = useNavigate();
   const { data: projects, isLoading, error } = useProjects();
+  const statusConfig = useStatusConfig();
   const queryClient = useQueryClient();
 
   /** AP-64: 首页项目卡片拖拽排序并持久化到后端。 */
@@ -217,19 +219,19 @@ export default function ProjectsPage() {
               <div className="project-stats">
                 <span className="stat-todo">
                   <StatIcon kind="todo" />
-                  <strong>{project.todoCount}</strong> TODO
+                  <strong>{project.todoCount}</strong> {statusConfig.labels.Todo === "To Do" ? "TODO" : statusConfig.labels.Todo}
                 </span>
                 <span className="stat-in-progress">
                   <StatIcon kind="progress" />
-                  <strong>{project.inProgressCount}</strong> In Progress
+                  <strong>{project.inProgressCount}</strong> {statusConfig.labels.InProgress}
                 </span>
                 <span className="stat-done">
                   <StatIcon kind="done" />
-                  <strong>{project.doneCount}</strong> Done
+                  <strong>{project.doneCount}</strong> {statusConfig.labels.Done}
                 </span>
                 <span className="stat-close">
                   <StatIcon kind="close" />
-                  <strong>{project.closeCount}</strong> Closed
+                  <strong>{project.closeCount}</strong> {statusConfig.labels.Closed}
                 </span>
               </div>
               <div className="project-card-foot">
