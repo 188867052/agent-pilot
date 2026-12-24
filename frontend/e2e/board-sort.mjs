@@ -1176,6 +1176,40 @@ async function main() {
     const ap109Shot = await cdp.screenshot("export-excel-button.png", "AP-109");
     record("AP-109 导出显示导出与 Excel 图标", `全局列表导出按钮文案为「${ap109.text}」并附带绿色 Excel SVG 图标（aria-label 仍为「导出 Excel」），截图 ${ap109Shot}`);
 
+    // 4b15b3a) AP-116: 导出按钮与「自定义列 / 返回项目列表」同款，图标置于文案之后
+    const ap116 = await cdp.eval(`(() => {
+      const btn = document.querySelector('.heading-actions button[aria-label="导出 Excel"]');
+      if (!btn) return null;
+      const links = [...document.querySelectorAll('.heading-actions button, .heading-actions a')];
+      const custom = links.find(el => el.textContent.trim() === '自定义列');
+      const back = links.find(el => el.textContent.trim() === '返回项目列表');
+      const style = (el) => {
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { background: cs.backgroundColor, borderColor: cs.borderTopColor, color: cs.color, height: cs.height, fontSize: cs.fontSize };
+      };
+      const icon = btn.querySelector('svg.excel-icon');
+      const textNode = [...btn.childNodes].find(n => n.nodeType === 3 && n.textContent.includes('导出'));
+      const textRect = textNode ? (() => { const r = document.createRange(); r.selectNodeContents(textNode); return r.getBoundingClientRect(); })() : null;
+      const iconRect = icon?.getBoundingClientRect();
+      return {
+        classes: btn.className,
+        style: style(btn), customStyle: style(custom), backStyle: style(back),
+        iconAfterText: !!(textRect && iconRect && iconRect.left >= textRect.right - 1)
+      };
+    })()`);
+    assert(ap116 && ap116.classes.includes("ghost") && ap116.classes.includes("small")
+      && ap116.iconAfterText
+      && ap116.style.background === ap116.customStyle?.background
+      && ap116.style.borderColor === ap116.customStyle?.borderColor
+      && ap116.style.color === ap116.customStyle?.color
+      && ap116.style.height === ap116.backStyle?.height
+      && ap116.style.fontSize === ap116.backStyle?.fontSize,
+      `AP-116 导出按钮样式或图标位置不符：${JSON.stringify(ap116)}`);
+    const ap116Shot = await cdp.screenshot("export-button-style.png", "AP-116");
+    record("AP-116 导出样式与自定义列/返回项目列表一致且图标在后",
+      `导出按钮使用 button ghost small，背景/边框/字色/高度/字号与「自定义列 / 返回项目列表」一致，Excel 图标位于文案之后，截图 ${ap116Shot}`);
+
     // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
     const offPause = cdp.on("Fetch.requestPaused", (params) => {
       setTimeout(() => {

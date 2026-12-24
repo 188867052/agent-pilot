@@ -666,11 +666,11 @@ textarea {
   box-shadow: var(--shadow-lg);
 }
 
-/* AP-109: 导出按钮内 Excel 图标与文案对齐 */
+/* AP-109 / AP-116: 导出按钮内 Excel 图标置于文案之后并与文案对齐 */
 .excel-icon {
   display: inline-block;
   vertical-align: -3px;
-  margin-right: 5px;
+  margin-left: 5px;
   flex: none;
 }
 
