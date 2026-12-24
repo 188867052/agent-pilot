@@ -20,9 +20,9 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const MembersPage = lazy(() => import("./pages/MembersPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AllIssuesPage = lazy(() => import("./pages/AllIssuesPage"));
+const GlobalBoardPage = lazy(() => import("./pages/GlobalBoardPage"));
 const GlobalDashboardPage = lazy(() => import("./pages/GlobalDashboardPage"));
 const GlobalSettingsPage = lazy(() => import("./pages/GlobalSettingsPage"));
-const NavigationSettingsPage = lazy(() => import("./pages/NavigationSettingsPage"));
 
 function NotFoundPage() {
   return (
@@ -138,8 +138,10 @@ export default function App() {
             <Route path="/" element={<ProjectsPage />} />
             <Route path="/issues" element={<AllIssuesPage />} />
             <Route path="/dashboard" element={<GlobalDashboardPage />} />
+            <Route path="/board" element={<GlobalBoardPage />} />
             <Route path="/settings" element={<GlobalSettingsPage />} />
-            <Route path="/settings/navigation" element={<NavigationSettingsPage />} />
+            {/* AP-128: 设置页统一到 /settings，旧 /settings/navigation 兼容重定向 */}
+            <Route path="/settings/navigation" element={<Navigate to="/settings" replace />} />
             {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
             <Route path="/p/issues/:issueKey" element={<IssuePage />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>

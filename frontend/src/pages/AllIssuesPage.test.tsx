@@ -97,7 +97,7 @@ describe("AllIssuesPage", () => {
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
 
     const tabs = [...container.querySelectorAll(".global-tabs .tab")].map((node) => node.textContent);
-    expect(tabs).toEqual(["项目", "列表", "仪表盘", "设置"]);
+    expect(tabs).toEqual(["项目", "列表", "仪表盘", "看板", "设置"]);
     expect(container.querySelector('.global-tabs .tab.active')?.textContent).toBe("列表");
 
     const typeFilter = container.querySelectorAll(".multi-select")[1];
