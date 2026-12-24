@@ -91,7 +91,7 @@ describe("IssuePage 扁平 key 路由", () => {
       ["仪表盘", "dashboard"],
       ["成员", "members"],
       ["设置", "settings"],
-      ["README", "readme"]
+      ["关于", "readme"]
     ];
     for (const [label, to] of items) {
       expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", `/p/WORKSPACE/${to}`);
@@ -107,9 +107,9 @@ describe("IssuePage 扁平 key 路由", () => {
     const trigger = screen.getByRole("button", { name: "最近访问" });
     expect(trigger.closest(".app-header")).not.toBeNull();
     expect(nav.contains(trigger)).toBe(true);
-    // AP-153 追评：最近访问紧贴「设置」右侧（位于「设置」与「README」之间）
+    // AP-153 追评：最近访问紧贴「设置」右侧（位于「设置」与「关于」之间）
     expect(within(nav).getByRole("link", { name: "设置" }).nextElementSibling?.contains(trigger)).toBe(true);
-    expect(within(nav).getByRole("link", { name: "README" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "关于" })).toBeInTheDocument();
 
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });
@@ -125,9 +125,9 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(nav.parentElement).toBe(header);
     expect(nav.previousElementSibling?.classList.contains("app-header-left")).toBe(true);
     expect(document.querySelector(".issue-header-right")).toBeNull();
-    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 最近访问 / README / 状态统计
+    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 最近访问 / 关于 / 状态统计
     const order = [...nav.children].map((el) => (el.classList.contains("global-stats") ? "状态统计" : el.classList.contains("recent-issues-menu") ? "最近访问" : (el as HTMLElement).textContent?.trim()));
-    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "最近访问", "README", "状态统计"]);
+    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "最近访问", "关于", "状态统计"]);
     const stats = nav.lastElementChild!;
     expect(stats.classList.contains("global-stats")).toBe(true);
     expect(stats.querySelectorAll("a")).toHaveLength(3);

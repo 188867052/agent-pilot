@@ -7,7 +7,7 @@ export const PROJECT_NAV_ITEMS = [
   { to: "dashboard", label: "仪表盘", key: "project:dashboard" },
   { to: "members", label: "成员", key: "project:members" },
   { to: "settings", label: "设置", key: null },
-  { to: "readme", label: "README", key: "project:readme" }
+  { to: "readme", label: "关于", key: "project:readme" }
 ] as const;
 
 /** AP-117: 用户可配置顶部导航链接的显示与隐藏。设置入口始终保留，避免无法返回导航设置。 */
@@ -29,7 +29,7 @@ export const NAV_LINK_GROUPS = [
       { key: "project:backlog", label: "Backlog" },
       { key: "project:dashboard", label: "仪表盘" },
       { key: "project:members", label: "成员" },
-      { key: "project:readme", label: "README" }
+      { key: "project:readme", label: "关于" }
     ]
   }
 ] as const;

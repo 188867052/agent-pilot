@@ -1328,7 +1328,7 @@ async function main() {
     const ap117ProjectHidden = await cdp.eval("(() => { const v = JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}'); v['project:readme'] = false; localStorage.setItem('jl:nav-visibility', JSON.stringify(v)); return true; })()");
     assert(ap117ProjectHidden, "写入项目导航隐藏设置失败");
     await cdp.navigate(`${BASE}/p/AP/board`);
-    await cdp.waitFor("!document.body.textContent.includes('README') || ![...document.querySelectorAll('.project-tabs .tab')].some(el => el.textContent.trim() === 'README')", "项目导航按设置隐藏 README");
+    await cdp.waitFor("![...document.querySelectorAll('.project-tabs .tab')].some(el => el.textContent.trim() === '关于')", "项目导航按设置隐藏「关于」");
     await cdp.navigate(`${BASE}/settings`);
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
@@ -2057,12 +2057,12 @@ async function main() {
     await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a.tab').length === 7", "AP-140 项目导航");
     // AP-154: 项目导航已移入顶部栏，故可见性判定改为位于顶部栏内（top >= 0 且 bottom <= 60）
     const ap140Nav = await cdp.eval(`[...document.querySelectorAll('.issue-project-tabs a.tab')].map(a => { const r = a.getBoundingClientRect(); return { label: a.textContent.trim(), path: new URL(a.href).pathname, visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= 60 }; })`);
-    const ap140Expected = [["看板", "board"], ["列表", "list"], ["Backlog", "backlog"], ["仪表盘", "dashboard"], ["成员", "members"], ["设置", "settings"], ["README", "readme"]];
+    const ap140Expected = [["看板", "board"], ["列表", "list"], ["Backlog", "backlog"], ["仪表盘", "dashboard"], ["成员", "members"], ["设置", "settings"], ["关于", "readme"]];
     assert(ap140Nav.length === ap140Expected.length && ap140Nav.every(item => item.visible) && ap140Expected.every(([label, to], index) =>
       ap140Nav[index]?.label === label && ap140Nav[index]?.path === `/p/AP/${to}`),
       `AP-140 项目导航不完整：${JSON.stringify(ap140Nav)}`);
     const ap140Shot = await cdp.screenshot("issue-project-nav.png", "AP-140");
-    await cdp.eval("[...document.querySelectorAll('.issue-project-tabs a.tab')].find(a => a.textContent.trim() === 'README').click()");
+    await cdp.eval("[...document.querySelectorAll('.issue-project-tabs a.tab')].find(a => a.textContent.trim() === '关于').click()");
     await cdp.waitFor("location.pathname === '/p/AP/readme'", "AP-140 README 导航");
     record("AP-140 issue 详情页项目导航",
       `详情页顶部显示 ${ap140Nav.map(item => item.label).join(" / ")}，链接均指向当前 AP 项目；点击 README 可进入项目 README；截图 ${ap140Shot}`);
@@ -2076,7 +2076,7 @@ async function main() {
       if (!header || !nav || !stats) return null;
       const hr = header.getBoundingClientRect(), nr = nav.getBoundingClientRect(), sr = stats.getBoundingClientRect();
       const tabs = [...nav.querySelectorAll('a.tab')];
-      const readme = tabs.find((a) => a.textContent.trim() === 'README');
+      const readme = tabs.find((a) => a.textContent.trim() === '关于');
       const settings = tabs.find((a) => a.textContent.trim() === '设置');
       const trigger = nav.querySelector('.recent-issues-trigger');
       const tr = trigger?.getBoundingClientRect(), rr = readme?.getBoundingClientRect();
@@ -2096,7 +2096,7 @@ async function main() {
     })()`);
     assert(ap154 && ap154.inHeader && ap154.afterCrumb && ap154.navTop >= ap154.headerTop
       && ap154.navBottom <= ap154.headerBottom
-      && ap154.labels.join(",") === "看板,列表,Backlog,仪表盘,成员,设置,README"
+      && ap154.labels.join(",") === "看板,列表,Backlog,仪表盘,成员,设置,关于"
       && ap154.recentAfterSettings && ap154.recentBeforeReadme && ap154.statsAfterReadme
       && ap154.triggerVisible && ap154.noOverflow,
       `AP-157 详情页顶部导航不符合预期：${JSON.stringify(ap154)}`);
@@ -2402,16 +2402,16 @@ async function main() {
       })()`);
     }
 
-    // 4b15e) AP-95: 项目设置旁 README 按钮与 Markdown 格式渲染
+    // 4b15e) AP-95: 项目设置旁「关于」按钮与 Markdown 格式渲染（AP-179 起标签由 README 改为「关于」）
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("document.querySelectorAll('.project-tabs .tab').length >= 6", "项目顶部导航");
     const ap95Nav = await cdp.eval(`(() => {
       const tabs = [...document.querySelectorAll('.project-tabs .tab')].map(el => el.textContent.trim());
-      const readme = [...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === 'README');
-      return { tabs, readmeText: readme?.textContent?.trim() ?? '', lastIsReadme: tabs[tabs.length - 1] === 'README' };
+      const readme = [...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === '关于');
+      return { tabs, readmeText: readme?.textContent?.trim() ?? '', lastIsReadme: tabs[tabs.length - 1] === '关于' };
     })()`);
-    assert(ap95Nav.readmeText === 'README' && ap95Nav.lastIsReadme, `README 导航未位于设置旁：${JSON.stringify(ap95Nav)}`);
-    await cdp.eval("[...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === 'README').click()");
+    assert(ap95Nav.readmeText === '关于' && ap95Nav.lastIsReadme, `「关于」导航未位于设置旁：${JSON.stringify(ap95Nav)}`);
+    await cdp.eval("[...document.querySelectorAll('.project-tabs .tab')].find(el => el.textContent.trim() === '关于').click()");
     await cdp.waitFor("location.pathname === '/p/AP/readme' && !!document.querySelector('.readme-content h1')", "独立 README 页面与 Markdown 内容");
     const ap95Readme = await cdp.eval(`(() => {
       const box = document.querySelector('.readme-content');
@@ -2428,7 +2428,7 @@ async function main() {
         text: (box.textContent || '').slice(0, 300)
       };
     })()`);
-    assert(!ap95Readme.hasModal && ap95Readme.title === 'AP · README'
+    assert(!ap95Readme.hasModal && ap95Readme.title === 'AP · 关于'
       && ap95Readme.hasH1 && ap95Readme.hasStrong && ap95Readme.hasInlineCode && ap95Readme.hasList
       && ap95Readme.hasQuote && ap95Readme.hasCodeBlock && ap95Readme.hasLink
       && ap95Readme.text.includes('Agent Pilot'), `README 独立页面或 Markdown 渲染不完整：${JSON.stringify(ap95Readme)}`);
