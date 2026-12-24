@@ -241,12 +241,17 @@ async function main() {
     assert(layout.floatComment, "悬浮「发表评论」按钮丢失");
     record("底部「返回 / 保存修改」操作栏已移除", "无 .issue-actions、无 保存修改 / 返回 按钮；顶部 ← 返回 与悬浮评论按钮保留");
 
-    // 4) 标题：改值 + 失焦即保存
+    // 4) 标题：改值 + 失焦即保存（模拟真实操作：输入与失焦分两步，中间让 React 完成一次渲染）
     await cdp.eval(`(() => {
       const input = document.querySelector('input.issue-title');
       input.focus();
       (${nativeSet})(input, 'AP-174 自动保存后的标题');
-      input.blur();
+      return input.value;
+    })()`);
+    await sleep(200);
+    // headless 下页面未必持有系统焦点，直接派发与真实失焦等价的 focusout（React onBlur 监听它）。
+    await cdp.eval(`(() => {
+      document.querySelector('input.issue-title').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
       return true;
     })()`);
     await waitIssue(cdp, tempIssueId, (issue) => issue.title === "AP-174 自动保存后的标题", "标题");
@@ -294,7 +299,12 @@ async function main() {
       const el = [...document.querySelectorAll('aside input')].find((i) => i.type === 'number');
       el.focus();
       (${nativeSet})(el, '5');
-      el.blur();
+      return el.value;
+    })()`);
+    await sleep(200);
+    await cdp.eval(`(() => {
+      const el = [...document.querySelectorAll('aside input')].find((i) => i.type === 'number');
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
       return true;
     })()`);
     await waitIssue(cdp, tempIssueId, (issue) => issue.storyPoints === 5, "故事点");
@@ -338,8 +348,7 @@ async function main() {
     await sleep(300);
     // 点击页面其他区域（标题区），焦点移出编辑器触发 blur
     await cdp.eval(`(() => {
-      document.querySelector('.issue-badges').click();
-      document.activeElement?.blur?.();
+      document.querySelector('.description-editor-wrap [contenteditable="true"]').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.querySelector('.issue-badges') }));
       return true;
     })()`);
     await waitIssue(cdp, tempIssueId, (issue) => String(issue.description ?? "").includes("AP-174 失焦自动保存补充说明"), "描述");
