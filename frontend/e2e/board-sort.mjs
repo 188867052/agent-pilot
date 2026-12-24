@@ -1798,6 +1798,29 @@ async function main() {
     await cdp.waitFor("location.pathname === '/p/AP/readme'", "AP-140 README 导航");
     record("AP-140 issue 详情页项目导航",
       `详情页顶部显示 ${ap140Nav.map(item => item.label).join(" / ")}，链接均指向当前 AP 项目；点击 README 可进入项目 README；截图 ${ap140Shot}`);
+    // 4b15b3f3b) AP-154: 项目导航置于页面最上面的顶部栏，不与居中状态统计重叠
+    const ap154 = await cdp.eval(`(() => {
+      const header = document.querySelector('.app-header');
+      const nav = document.querySelector('.issue-project-tabs');
+      const stats = header?.querySelector('.global-stats');
+      if (!header || !nav || !stats) return null;
+      const hr = header.getBoundingClientRect(), nr = nav.getBoundingClientRect(), sr = stats.getBoundingClientRect();
+      return {
+        inHeader: header.contains(nav),
+        navTop: Math.round(nr.top), navBottom: Math.round(nr.bottom),
+        headerTop: Math.round(hr.top), headerBottom: Math.round(hr.bottom),
+        navLeft: Math.round(nr.left), statsRight: Math.round(sr.right),
+        labels: [...nav.querySelectorAll('a')].map(a => a.textContent.trim())
+      };
+    })()`);
+    assert(ap154 && ap154.inHeader && ap154.navTop >= ap154.headerTop
+      && ap154.navBottom <= ap154.headerBottom && ap154.navLeft >= ap154.statsRight - 2
+      && ap154.labels.join(",") === "看板,列表,Backlog,仪表盘,成员,设置,README",
+      `AP-154 项目导航未置于顶部栏或与统计重叠：${JSON.stringify(ap154)}`);
+    const ap154Shot = await cdp.screenshot("issue-nav-at-top.png", "AP-154");
+    record("AP-154 项目导航置于页面最上面",
+      `【${ap154.labels.join(" ")}】位于 .app-header 顶部栏内且与居中统计无重叠，截图 ${ap154Shot}`);
+
     // 4b15b3f4) AP-141: 顶部全局状态统计与项目卡片统计使用全局状态配置显示文字
     await cdp.navigate(`${BASE}/settings`);
     await cdp.waitFor("document.querySelectorAll('#settings-status tbody tr').length === 5", "AP-141 状态设置表");
