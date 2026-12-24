@@ -217,6 +217,32 @@ describe("AP-89 全局仪表盘与设置", () => {
     window.localStorage.removeItem("jl:recent-issues-limit");
   });
 
+  it("AP-168: 设置左侧每个菜单都有独立 URL，可直接分享打开", async () => {
+    const renderTab = (path: string) => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      return render(
+        <QueryClientProvider client={queryClient}>
+          <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
+            <MemoryRouter initialEntries={[path]}>
+              <Routes>
+                <Route path="/settings" element={<GlobalSettingsPage />} />
+              </Routes>
+            </MemoryRouter>
+          </AuthContext.Provider>
+        </QueryClientProvider>
+      );
+    };
+
+    const services = renderTab("/settings?tab=services");
+    expect(await screen.findByRole("region", { name: "服务管理" })).toBeInTheDocument();
+    expect(services.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("服务管理");
+    services.unmount();
+
+    const performance = renderTab("/settings?tab=performance");
+    expect(await screen.findByRole("region", { name: "API 响应速度统计" })).toBeInTheDocument();
+    expect(performance.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 响应统计");
+  });
+
   it("AP-149 / AP-159: 左侧「API 响应统计」菜单独立展示 API 响应速度统计", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
