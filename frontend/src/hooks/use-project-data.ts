@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, toQuery } from "../api";
 import { useDebouncedValue } from "./use-debounced-value";
 import { useStatsRefreshMs } from "../lib/stats-refresh";
+import { useActiveTab } from "../lib/active-tab";
 import type {
   Backlog,
   Board,
@@ -23,11 +24,14 @@ export const projectQueryKey = (projectKey: string) => ["project", projectKey] a
 
 export function useProjects() {
   // AP-132: 顶部状态统计自动刷新间隔可配置，默认 3 秒（原 AP-110 固定 1 秒）
+  // AP-155: 仅在 Tab 可见且窗口处于焦点时轮询，后台/非当前 Tab 不发起刷新请求。
   const refreshMs = useStatsRefreshMs();
+  const active = useActiveTab();
   return useQuery({
     queryKey: ["projects"],
     queryFn: () => apiRequest<ProjectSummary[]>("/projects"),
-    refetchInterval: refreshMs
+    refetchInterval: active ? refreshMs : false,
+    refetchIntervalInBackground: false
   });
 }
 
