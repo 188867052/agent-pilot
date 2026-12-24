@@ -1,1 +1,93 @@
-dXNpbmcgU3lzdGVtLlRleHQuSnNvbjsKCm5hbWVzcGFjZSBBZ2VudFBpbG90LkFwaS5NaWRkbGV3YXJlOwoKLy8vIDxzdW1tYXJ5PgovLy8gQVAtMTky77ya5LuOIE1DUO+8iEpTT04tUlBDIDIuMO+8ieivt+axguS9k+S4reaPkOWPluOAjOaWueazleWQjSArIOiiq+iwg+eUqOeahOW3peWFt+WQjeOAje+8jAovLy8g55So5LqO5oqKIC9hcGkvbWNwIOeahOavj+S4gOasoeiwg+eUqOiQveWIsCBBUEkg5pel5b+X6YeM77yM6K6pIE1DUCDorr7nva7pobXlj6/ku6XmjInlt6XlhbfmjpLmn6XjgIIKLy8vIOWPquWBmuWPquivu+ino+aekO+8jOS4jeaUueWPmOivt+axguS9k+WGheWuue+8m+ino+aekOWksei0peS4gOW+i+i/lOWbnuepuu+8jOS4jeW9seWTjeato+W4uOivt+axguOAggovLy8gPC9zdW1tYXJ5PgpwdWJsaWMgc3RhdGljIGNsYXNzIE1jcFJlcXVlc3RQcm9iZQp7CiAgICBwdWJsaWMgY29uc3Qgc3RyaW5nIFRvb2xzQ2FsbE1ldGhvZCA9ICJ0b29scy9jYWxsIjsKCiAgICAvLy8gPHN1bW1hcnk+5pyA5aSa6Kej5p6Q55qE6K+35rGC5L2T5a2X56ym5pWw77yM6YG/5YWN6LaF5aSnIGJvZHkg5ouW5oWi6K+35rGC44CCPC9zdW1tYXJ5PgogICAgcHVibGljIGNvbnN0IGludCBNYXhQcm9iZUNoYXJzID0gMzIgKiAxMDI0OwoKICAgIC8vLyA8c3VtbWFyeT7mibnph4/or7fmsYLmnIDlpJrmjqLmtYvnmoTlhYPntKDkuKrmlbDjgII8L3N1bW1hcnk+CiAgICBwdWJsaWMgY29uc3QgaW50IE1heEJhdGNoSXRlbXMgPSAxNjsKCiAgICBwdWJsaWMgc3RhdGljIChzdHJpbmc/IE1ldGhvZCwgc3RyaW5nPyBUb29sKSBQcm9iZShzdHJpbmc/IGpzb24pCiAgICB7CiAgICAgICAgaWYgKHN0cmluZy5Jc051bGxPcldoaXRlU3BhY2UoanNvbikpCiAgICAgICAgICAgIHJldHVybiAobnVsbCwgbnVsbCk7CgogICAgICAgIHRyeQogICAgICAgIHsKICAgICAgICAgICAgdXNpbmcgdmFyIGRvY3VtZW50ID0gSnNvbkRvY3VtZW50LlBhcnNlKGpzb24pOwogICAgICAgICAgICB2YXIgcm9vdCA9IGRvY3VtZW50LlJvb3RFbGVtZW50OwoKICAgICAgICAgICAgaWYgKHJvb3QuVmFsdWVLaW5kID09IEpzb25WYWx1ZUtpbmQuQXJyYXkpCiAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgIHZhciBtZXRob2RzID0gbmV3IExpc3Q8c3RyaW5nPigpOwogICAgICAgICAgICAgICAgdmFyIHRvb2xzID0gbmV3IExpc3Q8c3RyaW5nPigpOwogICAgICAgICAgICAgICAgZm9yZWFjaCAodmFyIGl0ZW0gaW4gcm9vdC5FbnVtZXJhdGVBcnJheSgpKQogICAgICAgICAgICAgICAgewogICAgICAgICAgICAgICAgICAgIGlmIChtZXRob2RzLkNvdW50ID49IE1heEJhdGNoSXRlbXMpCiAgICAgICAgICAgICAgICAgICAgICAgIGJyZWFrOwogICAgICAgICAgICAgICAgICAgIENvbGxlY3QoaXRlbSwgbWV0aG9kcywgdG9vbHMpOwogICAgICAgICAgICAgICAgfQoKICAgICAgICAgICAgICAgIHJldHVybiAoSm9pbihtZXRob2RzKSwgSm9pbih0b29scykpOwogICAgICAgICAgICB9CgogICAgICAgICAgICB2YXIgc2luZ2xlID0gbmV3IExpc3Q8c3RyaW5nPigpOwogICAgICAgICAgICB2YXIgc2luZ2xlVG9vbHMgPSBuZXcgTGlzdDxzdHJpbmc+KCk7CiAgICAgICAgICAgIENvbGxlY3Qocm9vdCwgc2luZ2xlLCBzaW5nbGVUb29scyk7CiAgICAgICAgICAgIHJldHVybiAoSm9pbihzaW5nbGUpLCBKb2luKHNpbmdsZVRvb2xzKSk7CiAgICAgICAgfQogICAgICAgIGNhdGNoIChKc29uRXhjZXB0aW9uKQogICAgICAgIHsKICAgICAgICAgICAgcmV0dXJuIChudWxsLCBudWxsKTsKICAgICAgICB9CiAgICB9CgogICAgcHJpdmF0ZSBzdGF0aWMgdm9pZCBDb2xsZWN0KEpzb25FbGVtZW50IGl0ZW0sIExpc3Q8c3RyaW5nPiBtZXRob2RzLCBMaXN0PHN0cmluZz4gdG9vbHMpCiAgICB7CiAgICAgICAgaWYgKGl0ZW0uVmFsdWVLaW5kICE9IEpzb25WYWx1ZUtpbmQuT2JqZWN0KQogICAgICAgICAgICByZXR1cm47CgogICAgICAgIHZhciBtZXRob2QgPSBSZWFkU3RyaW5nKGl0ZW0sICJtZXRob2QiKTsKICAgICAgICBpZiAoc3RyaW5nLklzTnVsbE9yV2hpdGVTcGFjZShtZXRob2QpKQogICAgICAgICAgICByZXR1cm47CgogICAgICAgIEFkZFVuaXF1ZShtZXRob2RzLCBtZXRob2QpOwoKICAgICAgICBpZiAoIXN0cmluZy5FcXVhbHMobWV0aG9kLCBUb29sc0NhbGxNZXRob2QsIFN0cmluZ0NvbXBhcmlzb24uT3JkaW5hbCkpCiAgICAgICAgICAgIHJldHVybjsKCiAgICAgICAgaWYgKCFpdGVtLlRyeUdldFByb3BlcnR5KCJwYXJhbXMiLCBvdXQgdmFyIHBhcmFtZXRlcnMpCiAgICAgICAgICAgIHx8IHBhcmFtZXRlcnMuVmFsdWVLaW5kICE9IEpzb25WYWx1ZUtpbmQuT2JqZWN0KQogICAgICAgIHsKICAgICAgICAgICAgcmV0dXJuOwogICAgICAgIH0KCiAgICAgICAgdmFyIHRvb2wgPSBSZWFkU3RyaW5nKHBhcmFtZXRlcnMsICJuYW1lIik7CiAgICAgICAgaWYgKCFzdHJpbmcuSXNOdWxsT3JXaGl0ZVNwYWNlKHRvb2wpKQogICAgICAgICAgICBBZGRVbmlxdWUodG9vbHMsIHRvb2wpOwogICAgfQoKICAgIHByaXZhdGUgc3RhdGljIHN0cmluZz8gUmVhZFN0cmluZyhKc29uRWxlbWVudCBlbGVtZW50LCBzdHJpbmcgcHJvcGVydHlOYW1lKQogICAgICAgID0+IGVsZW1lbnQuVHJ5R2V0UHJvcGVydHkocHJvcGVydHlOYW1lLCBvdXQgdmFyIHZhbHVlKSAmJiB2YWx1ZS5WYWx1ZUtpbmQgPT0gSnNvblZhbHVlS2luZC5TdHJpbmcKICAgICAgICAgICAgPyB2YWx1ZS5HZXRTdHJpbmcoKQogICAgICAgICAgICA6IG51bGw7CgogICAgcHJpdmF0ZSBzdGF0aWMgdm9pZCBBZGRVbmlxdWUoTGlzdDxzdHJpbmc+IHZhbHVlcywgc3RyaW5nIHZhbHVlKQogICAgewogICAgICAgIGlmICghdmFsdWVzLkNvbnRhaW5zKHZhbHVlLCBTdHJpbmdDb21wYXJlci5PcmRpbmFsKSkKICAgICAgICAgICAgdmFsdWVzLkFkZCh2YWx1ZSk7CiAgICB9CgogICAgcHJpdmF0ZSBzdGF0aWMgc3RyaW5nPyBKb2luKExpc3Q8c3RyaW5nPiB2YWx1ZXMpCiAgICAgICAgPT4gdmFsdWVzLkNvdW50ID09IDAgPyBudWxsIDogc3RyaW5nLkpvaW4oIiwiLCB2YWx1ZXMpOwp9Cg==
+using System.Text.Json;
+
+namespace AgentPilot.Api.Middleware;
+
+/// <summary>
+/// AP-192：从 MCP（JSON-RPC 2.0）请求体中提取「方法名 + 被调用的工具名」，
+/// 用于把 /api/mcp 的每一次调用落到 API 日志里，让 MCP 设置页可以按工具排查。
+/// 只做只读解析，不改变请求体内容；解析失败一律返回空，不影响正常请求。
+/// </summary>
+public static class McpRequestProbe
+{
+    public const string ToolsCallMethod = "tools/call";
+
+    /// <summary>最多解析的请求体字符数，避免超大 body 拖慢请求。</summary>
+    public const int MaxProbeChars = 32 * 1024;
+
+    /// <summary>批量请求最多探测的元素个数。</summary>
+    public const int MaxBatchItems = 16;
+
+    public static (string? Method, string? Tool) Probe(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return (null, null);
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                var methods = new List<string>();
+                var tools = new List<string>();
+                foreach (var item in root.EnumerateArray())
+                {
+                    if (methods.Count >= MaxBatchItems)
+                        break;
+                    Collect(item, methods, tools);
+                }
+
+                return (Join(methods), Join(tools));
+            }
+
+            var single = new List<string>();
+            var singleTools = new List<string>();
+            Collect(root, single, singleTools);
+            return (Join(single), Join(singleTools));
+        }
+        catch (JsonException)
+        {
+            return (null, null);
+        }
+    }
+
+    private static void Collect(JsonElement item, List<string> methods, List<string> tools)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+            return;
+
+        var method = ReadString(item, "method");
+        if (string.IsNullOrWhiteSpace(method))
+            return;
+
+        AddUnique(methods, method);
+
+        if (!string.Equals(method, ToolsCallMethod, StringComparison.Ordinal))
+            return;
+
+        if (!item.TryGetProperty("params", out var parameters)
+            || parameters.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        var tool = ReadString(parameters, "name");
+        if (!string.IsNullOrWhiteSpace(tool))
+            AddUnique(tools, tool);
+    }
+
+    private static string? ReadString(JsonElement element, string propertyName)
+        => element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static void AddUnique(List<string> values, string value)
+    {
+        if (!values.Contains(value, StringComparer.Ordinal))
+            values.Add(value);
+    }
+
+    private static string? Join(List<string> values)
+        => values.Count == 0 ? null : string.Join(",", values);
+}

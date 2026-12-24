@@ -1,1 +1,33 @@
-dXNpbmcgQWdlbnRQaWxvdC5BcGkuQ29udHJhY3RzOwp1c2luZyBBZ2VudFBpbG90LkFwaS5TZXJ2aWNlczsKdXNpbmcgTWljcm9zb2Z0LkFzcE5ldENvcmUuQXV0aG9yaXphdGlvbjsKdXNpbmcgTWljcm9zb2Z0LkFzcE5ldENvcmUuTXZjOwoKbmFtZXNwYWNlIEFnZW50UGlsb3QuQXBpLkNvbnRyb2xsZXJzOwoKW0FwaUNvbnRyb2xsZXJdCltBdXRob3JpemVdCnB1YmxpYyBzZWFsZWQgY2xhc3MgQXBpTG9nc0NvbnRyb2xsZXIoQXBpTG9nU2VydmljZSBsb2dzKSA6IENvbnRyb2xsZXJCYXNlCnsKICAgIFtIdHRwR2V0KCJhcGkvbG9ncyIpXQogICAgcHVibGljIGFzeW5jIFRhc2s8QWN0aW9uUmVzdWx0PEFwaUxvZ1BhZ2VSZXNwb25zZT4+IEdldCgKICAgICAgICBbRnJvbVF1ZXJ5XSBzdHJpbmc/IHJhbmdlLAogICAgICAgIFtGcm9tUXVlcnldIHN0cmluZz8gbWV0aG9kLAogICAgICAgIFtGcm9tUXVlcnldIHN0cmluZz8gcmVzdWx0LAogICAgICAgIFtGcm9tUXVlcnldIHN0cmluZz8gc2VhcmNoLAogICAgICAgIFtGcm9tUXVlcnldIHN0cmluZz8gc29ydEJ5LAogICAgICAgIFtGcm9tUXVlcnldIHN0cmluZz8gc29ydERpciwKICAgICAgICBbRnJvbVF1ZXJ5XSBpbnQgcGFnZSA9IDEsCiAgICAgICAgW0Zyb21RdWVyeV0gaW50IHBhZ2VTaXplID0gMjAsCiAgICAgICAgW0Zyb21RdWVyeV0gc3RyaW5nPyBtY3AgPSBudWxsLAogICAgICAgIENhbmNlbGxhdGlvblRva2VuIGNhbmNlbGxhdGlvblRva2VuID0gZGVmYXVsdCkKICAgICAgICAvLyBBUC0xOTLvvJptY3A9dHJ1ZSDlj6rnnIsgTUNQIOiwg+eUqOaXpeW/l++8jG1jcD10b29scyDlj6rnnIvlrp7pmYXosIPnlKjlt6XlhbfvvIh0b29scy9jYWxs77yJ55qE6K6w5b2V44CCCiAgICAgICAgPT4gT2soYXdhaXQgbG9ncy5HZXRBc3luYyhyYW5nZSwgbWV0aG9kLCByZXN1bHQsIHNlYXJjaCwgc29ydEJ5LCBzb3J0RGlyLCBwYWdlLCBwYWdlU2l6ZSwgY2FuY2VsbGF0aW9uVG9rZW4sIG1jcCkpOwoKICAgIC8vLyA8c3VtbWFyeT5BUC0xODLvvJrmuIXnkIYgQVBJIOaXpeW/l++8jHJhbmdlPWFsbCDmuIXnqbrlhajpg6jvvIzmiJbmjIkgMWgvMjRoLzdkLzMwZCDliKDpmaTmm7Tml6nnmoTljoblj7LorrDlvZXjgII8L3N1bW1hcnk+CiAgICBbSHR0cERlbGV0ZSgiYXBpL2xvZ3MiKV0KICAgIHB1YmxpYyBhc3luYyBUYXNrPEFjdGlvblJlc3VsdDxBcGlMb2dDbGVhbnVwUmVzdWx0Pj4gQ2xlYXIoCiAgICAgICAgW0Zyb21RdWVyeV0gc3RyaW5nPyByYW5nZSwKICAgICAgICBDYW5jZWxsYXRpb25Ub2tlbiBjYW5jZWxsYXRpb25Ub2tlbiA9IGRlZmF1bHQpCiAgICAgICAgPT4gT2soYXdhaXQgbG9ncy5DbGVhckFzeW5jKHJhbmdlLCBjYW5jZWxsYXRpb25Ub2tlbikpOwp9Cg==
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AgentPilot.Api.Controllers;
+
+[ApiController]
+[Authorize]
+public sealed class ApiLogsController(ApiLogService logs) : ControllerBase
+{
+    [HttpGet("api/logs")]
+    public async Task<ActionResult<ApiLogPageResponse>> Get(
+        [FromQuery] string? range,
+        [FromQuery] string? method,
+        [FromQuery] string? result,
+        [FromQuery] string? search,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? mcp = null,
+        CancellationToken cancellationToken = default)
+        // AP-192：mcp=true 只看 MCP 调用日志，mcp=tools 只看实际调用工具（tools/call）的记录。
+        => Ok(await logs.GetAsync(range, method, result, search, sortBy, sortDir, page, pageSize, cancellationToken, mcp));
+
+    /// <summary>AP-182：清理 API 日志，range=all 清空全部，或按 1h/24h/7d/30d 删除更早的历史记录。</summary>
+    [HttpDelete("api/logs")]
+    public async Task<ActionResult<ApiLogCleanupResult>> Clear(
+        [FromQuery] string? range,
+        CancellationToken cancellationToken = default)
+        => Ok(await logs.ClearAsync(range, cancellationToken));
+}
