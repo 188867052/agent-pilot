@@ -220,6 +220,58 @@ async function verifyBoardOrder(cdp, projectKey, screenshotName) {
   record(`${projectKey} 看板按最新修改时间倒序`, `核对 ${dom.columns.length} 列 / ${checkedCards} 张卡片顺序与后端 UpdatedAtUtc 倒序一致，分页条上边距 ${paginationTop}px，截图 ${shot}`);
 }
 
+async function verifyGlobalBoardOrder(cdp) {
+  await cdp.navigate(`${BASE}/board`);
+  await cdp.waitFor("document.querySelectorAll('.board-column .issue-card').length > 0", "全部项目看板卡片渲染");
+
+  const expected = await cdp.eval(`(async () => {
+    const token = localStorage.getItem('jl_token');
+    const headers = { Authorization: 'Bearer ' + token };
+    const projectsResponse = await fetch('/api/projects', { headers });
+    if (!projectsResponse.ok) throw new Error('projects api ' + projectsResponse.status);
+    const projects = await projectsResponse.json();
+    const names = { Draft: 'Draft', Todo: 'To Do', InProgress: 'In Progress', Done: 'Done', Closed: 'Closed' };
+    const grouped = Object.fromEntries(Object.values(names).map(name => [name, []]));
+    for (const project of projects) {
+      const response = await fetch('/api/projects/' + encodeURIComponent(project.key) + '/issues?sort=updated', { headers });
+      if (!response.ok) throw new Error(project.key + ' issues api ' + response.status);
+      const issues = await response.json();
+      for (const issue of issues) grouped[names[issue.columnCategory] ?? 'Draft'].push(issue);
+    }
+    return Object.fromEntries(Object.entries(grouped).map(([name, issues]) => {
+      issues.sort((a, b) => String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc)) || a.rank - b.rank);
+      return [name, { total: issues.length, keys: issues.slice(0, 5).map(issue => issue.key) }];
+    }));
+  })()`);
+
+  await cdp.waitFor(`(() => {
+    const expected = ${JSON.stringify(expected)};
+    return [...document.querySelectorAll('.board-column')].every(column => {
+      const name = column.getAttribute('aria-label')?.replace(/ \\d+$/, '') ?? '';
+      const want = expected[name];
+      return !want || column.querySelectorAll('.issue-card').length === want.keys.length;
+    });
+  })()`, "全部项目看板异步数据渲染");
+
+  const dom = await cdp.eval(`(() => [...document.querySelectorAll('.board-column')].map(column => ({
+    name: column.getAttribute('aria-label')?.replace(/ \\d+$/, '') ?? '',
+    keys: [...column.querySelectorAll('.issue-card .issue-key')].map(element => element.textContent.trim()),
+    total: Number(column.querySelector('.count-pill')?.textContent ?? -1)
+  })))()`);
+  let checkedCards = 0;
+  for (const column of dom) {
+    const want = expected[column.name];
+    assert(want, `全部项目看板出现未知列：${column.name}`);
+    assert(JSON.stringify(column.keys) === JSON.stringify(want.keys),
+      `全部项目看板 [${column.name}] 顺序错误：实际 ${JSON.stringify(column.keys)}，期望 ${JSON.stringify(want.keys)}`);
+    assert(column.total === want.total,
+      `全部项目看板 [${column.name}] 总数错误：实际 ${column.total}，期望 ${want.total}`);
+    checkedCards += column.keys.length;
+  }
+  const shot = await cdp.screenshot("global-board-latest-first.png", "AP-152");
+  record("AP-152 全部项目看板按最近更新倒序", `核对 ${dom.length} 列 / ${checkedCards} 张首页卡片，各列均按 UpdatedAtUtc 倒序且最新卡片置顶，截图 ${shot}`);
+}
+
 async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9400 + Math.floor(Math.random() * 400);
@@ -250,6 +302,9 @@ async function main() {
     await cdp.navigate(`${BASE}/api/auth/sso/callback?ticket=${encodeURIComponent(ticket)}&state=e2e-jira-45&next=/`);
     await cdp.waitFor("!!localStorage.getItem('jl_token')", "SSO 回调建立 Jira 登录态");
     record("SSO 登录", `账号 ${EMAIL} 通过 ticket 回调建立登录态`);
+
+    // AP-152: 全部项目看板按最近更新倒序
+    await verifyGlobalBoardOrder(cdp);
 
     // 2) SSO 看板排序（需求主路径）
     await verifyBoardOrder(cdp, "SSO", "sso-board.png");

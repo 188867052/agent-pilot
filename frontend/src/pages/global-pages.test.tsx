@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import GlobalBoardPage from "./GlobalBoardPage";
 import GlobalDashboardPage from "./GlobalDashboardPage";
 import GlobalSettingsPage from "./GlobalSettingsPage";
 import { AuthContext } from "../app-context";
@@ -91,5 +92,49 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.click(apToggle);
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/projects/AP") && call.includes('"autoMergeAndDeploy":false'))).toBe(true));
+  });
+});
+
+describe("AP-152 全部项目看板排序", () => {
+  beforeEach(() => {
+    localStorage.removeItem("jl:status-config");
+    const issues = [
+      {
+        id: 1, key: "AP-1", title: "较早更新", type: "Task", priority: "Medium", columnId: 5,
+        columnName: "Closed", columnCategory: "Closed", sprintId: null, assignee: null, storyPoints: null,
+        commentCount: 0, attachmentCount: 0, updatedAtUtc: "2026-12-24T08:00:00Z", dueDate: null,
+        rank: 999, autoExecute: true
+      },
+      {
+        id: 2, key: "AP-2", title: "最新更新", type: "Task", priority: "Medium", columnId: 5,
+        columnName: "Closed", columnCategory: "Closed", sprintId: null, assignee: null, storyPoints: null,
+        commentCount: 0, attachmentCount: 0, updatedAtUtc: "2026-12-24T09:00:00Z", dueDate: null,
+        rank: 1, autoExecute: true
+      }
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/api/projects")) {
+        return { ok: true, status: 200, json: async () => [projects[0]] };
+      }
+      if (url.includes("/projects/AP/issues?sort=updated")) {
+        return { ok: true, status: 200, json: async () => issues };
+      }
+      if (url.endsWith("/projects/AP")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ...projects[0], columns: [{ id: 5, name: "Closed", category: "Closed", sortOrder: 5, wipLimit: null }], members: [] })
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  it("最近更新的卡片排在最上面，不被更高的 rank 覆盖", async () => {
+    const { container } = renderAt("/board", <GlobalBoardPage />);
+    expect(await screen.findByText("最新更新")).toBeInTheDocument();
+    const keys = [...container.querySelectorAll(".issue-card .issue-key")].map((element) => element.textContent);
+    expect(keys).toEqual(["AP-2", "AP-1"]);
   });
 });

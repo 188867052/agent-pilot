@@ -111,7 +111,7 @@ export default function GlobalBoardPage() {
       bucket.push(issue);
     }
     for (const bucket of map.values()) {
-      bucket.sort((a, b) => b.rank - a.rank || b.updatedAtUtc.localeCompare(a.updatedAtUtc));
+      bucket.sort((a, b) => b.updatedAtUtc.localeCompare(a.updatedAtUtc) || a.rank - b.rank);
     }
     return map;
   }, [filtered]);
