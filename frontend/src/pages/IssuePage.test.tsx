@@ -132,7 +132,7 @@ describe("IssuePage 扁平 key 路由", () => {
     }
   });
 
-  it("AP-157: 详情页顶部导航紧跟面包屑，状态统计内联在导航胶囊尾部", async () => {
+  it("AP-157 / AP-178: 详情页顶部导航紧跟面包屑，状态统计为独立居中胶囊", async () => {
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     const header = document.querySelector(".app-header")!;
