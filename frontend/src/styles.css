@@ -924,8 +924,10 @@ textarea {
 
 /* AP-121 / AP-134: 统一设置页左侧目录 + 右侧内容区；仅内容区滚动，不出现全局滚动条 */
 .nav-settings-shell {
+  flex: none;
   padding: 0;
   height: calc(100vh - var(--header-height));
+  min-height: 0;
   overflow: hidden;
 }
 
