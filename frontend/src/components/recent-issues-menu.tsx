@@ -34,7 +34,7 @@ export default function RecentIssuesMenu() {
     >
       <button
         type="button"
-        className="recent-issues-trigger"
+        className="tab recent-issues-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}

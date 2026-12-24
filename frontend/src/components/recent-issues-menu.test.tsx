@@ -22,6 +22,8 @@ describe("RecentIssuesMenu", () => {
 
     render(<MemoryRouter><RecentIssuesMenu /></MemoryRouter>);
     const trigger = screen.getByRole("button", { name: "最近访问" });
+    // AP-173: 触发按钮复用 .tab 样式，与顶部其它导航按钮完全一致。
+    expect(trigger).toHaveClass("tab");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("menu")).toBeNull();
 

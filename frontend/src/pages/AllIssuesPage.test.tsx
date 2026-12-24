@@ -136,7 +136,7 @@ describe("AllIssuesPage", () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
 
-    const tabs = [...container.querySelectorAll(".global-tabs .tab")].map((node) => node.textContent);
+    const tabs = [...container.querySelectorAll(".global-tabs a.tab")].map((node) => node.textContent);
     expect(tabs).toEqual(["项目", "看板", "列表", "仪表盘", "设置"]);
     expect(container.querySelector('.global-tabs .tab.active')?.textContent).toBe("列表");
 
