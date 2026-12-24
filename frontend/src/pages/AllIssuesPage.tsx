@@ -19,7 +19,6 @@ import { projectAccentStyle } from "../lib/project-color";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
-import { ApKeyBadge } from "../components/robot-icon";
 import ColumnCustomizer from "../components/column-customizer";
 import ExcelIcon from "../components/excel-icon";
 import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
@@ -92,7 +91,8 @@ export default function AllIssuesPage() {
   const renderCell = (key: IssueColumnKey, issue: GlobalIssue) => {
     switch (key) {
       case "project":
-        return <ApKeyBadge projectKey={issue.projectKey} accentStyle={projectAccentStyle(issue.projectKey)} />;
+        {/* AP-122 返工：全局列表中的 AP 项目徽章同样改为与其他项目一致的 Key 文本徽章 */}
+        return <span className="project-key accent" style={projectAccentStyle(issue.projectKey)}>{issue.projectKey}</span>;
       case "key":
         return issue.key;
       case "title":
