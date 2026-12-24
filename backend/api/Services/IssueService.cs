@@ -44,23 +44,23 @@ public sealed class IssueService(
         }
 
         // 多选参数与旧的单值参数取并集：新前端传 types=Task,Story，旧链接仍可用 type=Task。
-        var types = ParseEnumList<IssueType>(query.Types);
+        var types = QueryValueParser.ParseEnumList<IssueType>(query.Types);
         if (query.Type is IssueType type) types.Add(type);
         if (types.Count > 0) issues = issues.Where(issue => types.Contains(issue.Type));
 
-        var priorities = ParseEnumList<IssuePriority>(query.Priorities);
+        var priorities = QueryValueParser.ParseEnumList<IssuePriority>(query.Priorities);
         if (query.Priority is IssuePriority priority) priorities.Add(priority);
         if (priorities.Count > 0) issues = issues.Where(issue => priorities.Contains(issue.Priority));
 
-        var columnIds = ParseIdList(query.ColumnIds);
+        var columnIds = QueryValueParser.ParseIdList(query.ColumnIds);
         if (query.ColumnId is int columnId) columnIds.Add(columnId);
         if (columnIds.Count > 0) issues = issues.Where(issue => columnIds.Contains(issue.ColumnId));
 
-        var sprintIds = ParseIdList(query.SprintIds);
+        var sprintIds = QueryValueParser.ParseIdList(query.SprintIds);
         if (query.SprintId is int sprintId) sprintIds.Add(sprintId);
         if (sprintIds.Count > 0) issues = issues.Where(issue => issue.SprintId != null && sprintIds.Contains(issue.SprintId.Value));
 
-        var assigneeIds = ParseIdList(query.AssigneeIds);
+        var assigneeIds = QueryValueParser.ParseIdList(query.AssigneeIds);
         if (query.AssigneeId is int assigneeId) assigneeIds.Add(assigneeId);
         if (assigneeIds.Count > 0) issues = issues.Where(issue => issue.AssigneeId != null && assigneeIds.Contains(issue.AssigneeId.Value));
         if (query.Unassigned == true)
@@ -112,18 +112,13 @@ public sealed class IssueService(
         CancellationToken cancellationToken)
     {
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Member, cancellationToken);
-        var title = (request.Title ?? string.Empty).Trim();
-        if (title.Length == 0)
-            throw new DomainException("请输入问题标题。");
+        var title = RequireTitle(request.Title);
 
         var column = await ResolveColumnAsync(project, request.ColumnId, cancellationToken);
         var sprintId = await ResolveSprintIdAsync(project.Id, request.SprintId, cancellationToken);
 
-        if (request.AssigneeId is int assigneeId)
-            await access.EnsureMemberAsync(project.Id, assigneeId, cancellationToken);
-
-        if (request.StoryPoints is < 0)
-            throw new DomainException("故事点不能为负数。");
+        await ValidateAssigneeAsync(project.Id, request.AssigneeId, cancellationToken);
+        ValidateStoryPoints(request.StoryPoints);
 
         var now = DateTime.UtcNow;
         var number = (await db.Issues
@@ -179,12 +174,7 @@ public sealed class IssueService(
         string? newColumnName = issue.Column?.Name;
 
         if (request.Title is not null)
-        {
-            var title = request.Title.Trim();
-            if (title.Length == 0)
-                throw new DomainException("请输入问题标题。");
-            issue.Title = title;
-        }
+            issue.Title = RequireTitle(request.Title);
 
         if (request.Description is not null)
             issue.Description = TextOrNull(request.Description);
@@ -193,8 +183,7 @@ public sealed class IssueService(
         if (request.Priority is IssuePriority priority)
             issue.Priority = priority;
 
-        if (request.AssigneeId is int assigneeId)
-            await access.EnsureMemberAsync(project.Id, assigneeId, cancellationToken);
+        await ValidateAssigneeAsync(project.Id, request.AssigneeId, cancellationToken);
         issue.AssigneeId = request.AssigneeId;
         newAssigneeName = issue.AssigneeId is int resolvedAssigneeId
             ? await db.Users.AsNoTracking()
@@ -203,8 +192,7 @@ public sealed class IssueService(
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
-        if (request.StoryPoints is < 0)
-            throw new DomainException("故事点不能为负数。");
+        ValidateStoryPoints(request.StoryPoints);
         issue.StoryPoints = request.StoryPoints;
         issue.DueDate = request.DueDate;
         if (request.AutoExecute is bool autoExecute)
@@ -472,25 +460,25 @@ public sealed class IssueService(
     private static string? TextOrNull(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static HashSet<T> ParseEnumList<T>(string? raw) where T : struct, Enum
+    /// <summary>AP-143: 创建/编辑共用的标题与字段校验，避免两处规则漂移。</summary>
+    private static string RequireTitle(string? value)
     {
-        var result = new HashSet<T>();
-        if (string.IsNullOrWhiteSpace(raw)) return result;
-        foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (Enum.TryParse<T>(part, ignoreCase: true, out var value)) result.Add(value);
-        }
-        return result;
+        var title = (value ?? string.Empty).Trim();
+        if (title.Length == 0)
+            throw new DomainException("请输入问题标题。");
+        return title;
     }
 
-    private static HashSet<int> ParseIdList(string? raw)
+    private static void ValidateStoryPoints(int? storyPoints)
     {
-        var result = new HashSet<int>();
-        if (string.IsNullOrWhiteSpace(raw)) return result;
-        foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (int.TryParse(part, out var id)) result.Add(id);
-        }
-        return result;
+        if (storyPoints is < 0)
+            throw new DomainException("故事点不能为负数。");
     }
+
+    private async Task ValidateAssigneeAsync(int projectId, int? assigneeId, CancellationToken cancellationToken)
+    {
+        if (assigneeId is int id)
+            await access.EnsureMemberAsync(projectId, id, cancellationToken);
+    }
+
 }

@@ -19,7 +19,7 @@ import { copyText } from "../lib/clipboard";
 import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
-import { useStatusConfig } from "../lib/status-config";
+import { resolveStatusLabel, useStatusConfig } from "../lib/status-config";
 import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "../lib/nav-visibility";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
@@ -802,7 +802,7 @@ export default function IssuePage() {
                     .filter((column) => statusConfig.enabled[column.category] !== false)
                     .map((column) => (
                       <option key={column.id} value={column.id}>
-                        {statusConfig.labels[column.category]?.trim() || column.name}
+                        {resolveStatusLabel(statusConfig, column.category, column.name)}
                       </option>
                     ))}
                 </select>
