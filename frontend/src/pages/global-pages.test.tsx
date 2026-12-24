@@ -201,6 +201,22 @@ describe("AP-89 全局仪表盘与设置", () => {
     window.localStorage.removeItem("jl:status-config");
   });
 
+  it("AP-160: 系统设置可配置最近访问最多显示条数，默认 5 并即时持久化", async () => {
+    window.localStorage.removeItem("jl:recent-issues-limit");
+    renderAt("/settings", <GlobalSettingsPage />);
+    expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
+
+    const input = screen.getByRole("spinbutton", { name: "最近访问最多显示条数" });
+    expect((input as HTMLInputElement).value).toBe("5");
+    fireEvent.change(input, { target: { value: "8" } });
+    await waitFor(() => expect(window.localStorage.getItem("jl:recent-issues-limit")).toBe("8"));
+
+    // 恢复默认后重新回到 5。
+    fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
+    await waitFor(() => expect(window.localStorage.getItem("jl:recent-issues-limit")).toBe("5"));
+    window.localStorage.removeItem("jl:recent-issues-limit");
+  });
+
   it("AP-149 / AP-159: 左侧「API 响应统计」菜单独立展示 API 响应速度统计", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
