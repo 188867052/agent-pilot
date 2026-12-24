@@ -13,7 +13,6 @@ import { renderRichText } from "../lib/rich-text";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
-import { ApKeyBadge } from "../components/robot-icon";
 import { StatIcon } from "../components/global-status-stats";
 
 export default function ProjectsPage() {
@@ -190,7 +189,8 @@ export default function ProjectsPage() {
               }}
             >
               <div className="project-card-top">
-                <ApKeyBadge projectKey={project.key} accentStyle={projectAccentStyle(project.key)} />
+                {/* AP-122: 首页项目卡片徽章改为与其他项目一致的 Key 文本徽章 */}
+                <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
                 <span className="project-member-count">
                   <StatIcon kind="members" />
                   <strong>{project.memberCount}</strong> 成员

@@ -8,7 +8,6 @@ import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
 import GlobalStatusStats from "./components/global-status-stats";
-import { ApKeyBadge } from "./components/robot-icon";
 import { isNavVisible, useNavVisibility } from "./lib/nav-visibility";
 
 const NAV_ITEMS = [
@@ -34,7 +33,8 @@ export default function ProjectLayout() {
           <SiteSwitcher />
           <span className="crumb-divider">/</span>
           <span className="project-crumb">
-            <ApKeyBadge projectKey={projectKey} accentStyle={projectAccentStyle(projectKey)} />
+            {/* AP-122: 项目页顶部面包屑徽章改为与首页项目卡片一致的 Key 文本徽章 */}
+            <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
             <span className="project-name">{project?.name ?? "加载中…"}</span>
           </span>
           {project ? <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span> : null}
