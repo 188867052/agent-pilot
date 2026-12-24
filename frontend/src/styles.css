@@ -4329,9 +4329,25 @@ a.assignee-name:hover {
   background: var(--surface-muted);
   font-size: 13px;
 }
+/* AP-157: issue 详情页的统计仍内联在导航胶囊尾部（不受 AP-190 项目页居中调整影响） */
+.app-header .issue-project-tabs .global-stats {
+  position: static;
+  transform: none;
+  flex-wrap: nowrap;
+  margin-left: 6px;
+  padding: 8px 10px 8px 14px;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
 @media (max-width: 1500px) {
   .app-header > .project-tabs .tab {
     padding: 8px 10px;
+  }
+  .app-header .issue-project-tabs .global-stats {
+    padding: 8px 6px 8px 12px;
+    gap: 5px 11px;
   }
 }
 @media (max-width: 1440px) {
@@ -4342,6 +4358,33 @@ a.assignee-name:hover {
   .app-header > .project-tabs .tab {
     padding: 7px 7px;
     font-size: 13px;
+  }
+  .app-header .issue-project-tabs .global-stats {
+    margin-left: 4px;
+    padding: 7px 2px 7px 9px;
+    gap: 4px 8px;
+    font-size: 12px;
+  }
+  .app-header .issue-project-tabs .global-stats .stat-icon {
+    width: 14px;
+    height: 14px;
+  }
+  /* AP-190: 项目页让导航胶囊在居中统计胶囊左侧完整展示，避免横向遮挡。 */
+  .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) {
+    gap: 8px;
+  }
+  .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) > .project-tabs {
+    margin-right: 330px;
+  }
+
+  /* AP-190: 顶栏保留项目标识，导航胶囊只需避开居中的统计胶囊 */
+  .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .app-header-left {
+    max-width: 200px;
+    gap: 6px;
+  }
+  .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .crumb-divider,
+  .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .project-name {
+    display: none;
   }
 }
 @media (max-width: 1280px) {
