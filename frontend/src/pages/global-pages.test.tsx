@@ -289,6 +289,7 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(within(mcpRegion).getAllByText(/\/api\/mcp/).length).toBeGreaterThan(0);
     expect(mcp.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("MCP");
     expect(within(mcpRegion).getByRole("table", { name: "MCP 工具" })).toBeInTheDocument();
+    expect(within(mcpRegion).getByText(/未实现方法返回 -32601 Method not found/)).toBeInTheDocument();
   });
 
   it("AP-149 / AP-159: 左侧「API 响应统计」菜单独立展示 API 响应速度统计", async () => {

@@ -85,12 +85,6 @@ public sealed class McpService(
                     return ResultResponse(id, new JsonObject { ["tools"] = BuildToolDefinitions() });
                 case "tools/call":
                     return ResultResponse(id, await CallToolAsync(paramsElement, hasParams, userId, cancellationToken));
-                case "resources/list":
-                    return ResultResponse(id, new JsonObject { ["resources"] = new JsonArray() });
-                case "resources/templates/list":
-                    return ResultResponse(id, new JsonObject { ["resourceTemplates"] = new JsonArray() });
-                case "prompts/list":
-                    return ResultResponse(id, new JsonObject { ["prompts"] = new JsonArray() });
                 default:
                     return ErrorResponse(id, -32601, $"Method not found：{method}。");
             }
