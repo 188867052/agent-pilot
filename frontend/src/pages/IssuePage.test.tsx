@@ -667,7 +667,63 @@ describe("IssuePage AP-96 分配给我", () => {
   });
 });
 
+describe("IssuePage AP-172 待验证状态一键关闭", () => {
+  function stub(columnName: string, columnCategory: string) {
+    const calls: string[] = [];
+    const payload = {
+      ...detail,
+      column: { id: 8, name: columnName, category: columnCategory, sortOrder: 3, wipLimit: null }
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        calls.push(`${init.method} ${url} ${String(init.body ?? "")}`);
+        return { ok: true, status: 200, json: async () => payload };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => payload };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            key: "WORKSPACE",
+            name: "Workspace",
+            myRole: "Admin",
+            members: [],
+            columns: [
+              { id: 8, name: "待验证", category: "Done", sortOrder: 3, wipLimit: null },
+              { id: 9, name: "Closed", category: "Closed", sortOrder: 4, wipLimit: null }
+            ]
+          })
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+    return calls;
+  }
+
+  it("「待验证」状态显示【关闭】按钮，点击后状态改为已关闭", async () => {
+    const calls = stub("待验证", "Done");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes('"columnId":9'))).toBe(true));
+  });
+
+  it("非「待验证」状态不显示【关闭】按钮", async () => {
+    stub("In Progress", "InProgress");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "关闭" })).toBeNull();
+  });
+});
+
 describe("IssuePage AP-165 已关闭不再提示逾期", () => {
+
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
   function stubIssue(columnCategory: string, columnName: string) {
