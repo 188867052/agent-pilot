@@ -14,8 +14,9 @@ public sealed class ApiPerformanceController(ApiPerformanceService performance) 
         [FromQuery] string? range,
         [FromQuery] string? search,
         [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)
-        => Ok(await performance.GetAsync(range, search, sortBy, page, pageSize, cancellationToken));
+        => Ok(await performance.GetAsync(range, search, sortBy, sortDir, page, pageSize, cancellationToken));
 }

@@ -59,4 +59,37 @@ describe("ApiPerformanceSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "刷新统计" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
   });
+
+  it("AP-169: 点击表头列可切换升/降序排序并带上 sortBy/sortDir 重新查询", async () => {
+    render(<ApiPerformanceSettings />);
+    await screen.findByText("/api/issues/{issueId:int}");
+
+    // 默认按 P95 倒序。
+    expect(screen.getByRole("columnheader", { name: /P95/ }).getAttribute("aria-sort")).toBe("descending");
+
+    fireEvent.click(screen.getByRole("button", { name: "按调用次数排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    let url = String(vi.mocked(fetch).mock.calls[1][0]);
+    expect(url).toContain("sortBy=calls");
+    expect(url).toContain("sortDir=desc");
+    expect(screen.getByRole("columnheader", { name: /调用次数/ }).getAttribute("aria-sort")).toBe("descending");
+
+    fireEvent.click(screen.getByRole("button", { name: "按调用次数排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    url = String(vi.mocked(fetch).mock.calls[2][0]);
+    expect(url).toContain("sortBy=calls");
+    expect(url).toContain("sortDir=asc");
+    expect(screen.getByRole("columnheader", { name: /调用次数/ }).getAttribute("aria-sort")).toBe("ascending");
+
+    // 文本列首次点击默认升序。
+    fireEvent.click(screen.getByRole("button", { name: "按API 接口排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    url = String(vi.mocked(fetch).mock.calls[3][0]);
+    expect(url).toContain("sortBy=path");
+    expect(url).toContain("sortDir=asc");
+
+    // 每列都提供可点击排序表头。
+    const headers = ["API 接口", "方法", "调用次数", "失败", "平均", "P50", "P95", "P99", "最大", "最近调用"];
+    headers.forEach((label) => expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument());
+  });
 });

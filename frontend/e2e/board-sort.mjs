@@ -1551,6 +1551,22 @@ async function main() {
     record("AP-149 全局设置 API 响应速度统计",
       `「API 日志」下方新增「API 响应统计」菜单独立展示响应速度统计（全部设置 tab 不再包含）；默认最近 24 小时，展示 ${ap149.metrics.length} 项摘要与 ${ap149.endpointRows} 个接口；请求总数 ${ap149.totalCalls}，时间范围、接口搜索和刷新均通过，截图 ${ap149Shot}`);
 
+    // AP-169: API 响应统计表格所有列表头可点击排序（升/降序切换）
+    const ap169Headers = await cdp.eval("[...document.querySelectorAll('#settings-api-performance table thead th button.th-sort')].map(b => b.getAttribute('aria-label'))");
+    assert(ap169Headers.length === 10, `AP-169 API 响应统计表头排序按钮数量异常：${JSON.stringify(ap169Headers)}`);
+    const ap169Sort = async (label, expected) => {
+      await cdp.eval(`document.querySelector('#settings-api-performance table thead button[aria-label="${label}"]')?.click()`);
+      await cdp.waitFor(`document.querySelector('#settings-api-performance table thead th[aria-sort="${expected}"]') !== null`, `AP-169 表头 ${label} 排序 ${expected}`);
+    };
+    const ap169Query = async () => cdp.eval(`(() => { const th = document.querySelector('#settings-api-performance table thead th[aria-sort="ascending"], #settings-api-performance table thead th[aria-sort="descending"]'); return th ? { label: th.textContent.trim(), sort: th.getAttribute('aria-sort') } : null; })()`);
+    await ap169Sort("按调用次数排序", "descending");
+    const ap169First = await ap169Query();
+    await ap169Sort("按调用次数排序", "ascending");
+    const ap169Second = await ap169Query();
+    const ap169Shot = await cdp.screenshot("api-performance-column-sort.png", "AP-169");
+    record("AP-169 API 响应统计表格列排序",
+      `表格 10 列表头均渲染排序按钮（${ap169Headers.join(" / ")}）；点击「调用次数」列先降序（${ap169First?.label} ${ap169First?.sort}）再点击升序（${ap169Second?.label} ${ap169Second?.sort}），重新请求后端排序并更新指示箭头，截图 ${ap169Shot}`);
+
     // AP-159 校验后切回「全部设置」，继续验证 API 日志独立 tab。
     await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === '全部设置')?.click()");
     await cdp.waitFor(`document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === '全部设置'
@@ -1618,6 +1634,21 @@ async function main() {
       `AP-151 失败筛选未生效：${JSON.stringify(ap151Filtered)}`);
     record("AP-151 全局设置 API 日志列表",
       `点击左侧「API 日志」菜单进入独立 tab 展示 ${ap151.metrics.length} 项摘要与 ${ap151.rows} 条请求记录（全部设置 tab 不显示日志），详情展开与失败筛选通过，截图 ${ap151Shot}`);
+
+    // AP-170: API 日志表格所有列表头可点击排序（升/降序切换）
+    const ap170Headers = await cdp.eval("[...document.querySelectorAll('#settings-api-logs table thead th button.th-sort')].map(b => b.getAttribute('aria-label'))");
+    assert(ap170Headers.length === 6, `AP-170 API 日志表头排序按钮数量异常：${JSON.stringify(ap170Headers)}`);
+    const ap170Sort = async (label, expected) => {
+      await cdp.eval(`document.querySelector('#settings-api-logs table thead button[aria-label="${label}"]')?.click()`);
+      await cdp.waitFor(`document.querySelector('#settings-api-logs table thead th[aria-sort="${expected}"]') !== null`, `AP-170 表头 ${label} 排序 ${expected}`);
+    };
+    await ap170Sort("按耗时排序", "descending");
+    const ap170First = await cdp.eval(`(() => { const th = document.querySelector('#settings-api-logs table thead th[aria-sort="descending"]'); return th?.textContent.trim() ?? ''; })()`);
+    await ap170Sort("按耗时排序", "ascending");
+    const ap170Second = await cdp.eval(`(() => { const th = document.querySelector('#settings-api-logs table thead th[aria-sort="ascending"]'); return th?.textContent.trim() ?? ''; })()`);
+    const ap170Shot = await cdp.screenshot("api-log-column-sort.png", "AP-170");
+    record("AP-170 API 日志表格列排序",
+      `表格 6 列表头均渲染排序按钮（${ap170Headers.join(" / ")}）；点击「耗时」列先降序（${ap170First}）再点击升序（${ap170Second}），重新请求后端排序并更新指示箭头，截图 ${ap170Shot}`);
 
     // 4b15b3e3b) AP-164: 「服务管理」只保留一个定时任务——超时未更新的 In Progress issue 自动刷回 To Do
     // （可设置小时数、开关、手动触发、运行日志，不再有本地假服务/启动参数/定时表达式）。

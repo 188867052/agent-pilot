@@ -53,4 +53,34 @@ describe("ApiLogSettings", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(String(vi.mocked(fetch).mock.calls[2][0])).toContain("result=failed");
   });
+
+  it("AP-170: 点击表头列可切换升/降序排序并带上 sortBy/sortDir 重新查询", async () => {
+    render(<ApiLogSettings />);
+    await screen.findByText("/api/issues/{issueId:int}");
+
+    // 默认按时间倒序。
+    expect(screen.getByRole("columnheader", { name: /时间/ }).getAttribute("aria-sort")).toBe("descending");
+
+    fireEvent.click(screen.getByRole("button", { name: "按耗时排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    let url = String(vi.mocked(fetch).mock.calls[1][0]);
+    expect(url).toContain("sortBy=duration");
+    expect(url).toContain("sortDir=desc");
+    expect(screen.getByRole("columnheader", { name: /耗时/ }).getAttribute("aria-sort")).toBe("descending");
+
+    fireEvent.click(screen.getByRole("button", { name: "按耗时排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    url = String(vi.mocked(fetch).mock.calls[2][0]);
+    expect(url).toContain("sortBy=duration");
+    expect(url).toContain("sortDir=asc");
+
+    fireEvent.click(screen.getByRole("button", { name: "按路径排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    url = String(vi.mocked(fetch).mock.calls[3][0]);
+    expect(url).toContain("sortBy=path");
+    expect(url).toContain("sortDir=asc");
+
+    ["时间", "方法", "路径", "状态码", "耗时", "参数"].forEach((label) =>
+      expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument());
+  });
 });

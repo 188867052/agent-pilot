@@ -15,8 +15,10 @@ public sealed class ApiLogsController(ApiLogService logs) : ControllerBase
         [FromQuery] string? method,
         [FromQuery] string? result,
         [FromQuery] string? search,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
-        => Ok(await logs.GetAsync(range, method, result, search, page, pageSize, cancellationToken));
+        => Ok(await logs.GetAsync(range, method, result, search, sortBy, sortDir, page, pageSize, cancellationToken));
 }

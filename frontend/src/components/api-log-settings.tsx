@@ -11,6 +11,20 @@ const RANGES = [
 ];
 
 const METHODS = ["ALL", "GET", "POST", "PUT", "PATCH", "DELETE"];
+
+/** AP-170: 日志表格列均支持点击表头排序。 */
+const COLUMNS: { key: string; label: string }[] = [
+  { key: "time", label: "时间" },
+  { key: "method", label: "方法" },
+  { key: "path", label: "路径" },
+  { key: "status", label: "状态码" },
+  { key: "duration", label: "耗时" },
+  { key: "query", label: "参数" }
+];
+
+function defaultSortDir(key: string): "asc" | "desc" {
+  return key === "time" || key === "status" || key === "duration" ? "desc" : "asc";
+}
 const RESULTS = [
   { value: "all", label: "全部结果" },
   { value: "success", label: "成功 (<400)" },
@@ -54,6 +68,8 @@ export default function ApiLogSettings() {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [sortBy, setSortBy] = useState("time");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [reloadTick, setReloadTick] = useState(0);
   const [data, setData] = useState<ApiLogPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +83,8 @@ export default function ApiLogSettings() {
       method: method === "ALL" ? "" : method,
       result,
       search: appliedSearch,
+      sortBy,
+      sortDir,
       page: String(page),
       pageSize: String(pageSize)
     });
@@ -81,7 +99,20 @@ export default function ApiLogSettings() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [range, method, result, appliedSearch, page, pageSize, reloadTick]);
+  }, [range, method, result, appliedSearch, page, pageSize, sortBy, sortDir, reloadTick]);
+
+  const toggleSort = (key: string) => {
+    if (sortBy === key) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(key);
+      setSortDir(defaultSortDir(key));
+    }
+    setPage(1);
+  };
+
+  const sortIndicator = (key: string): string =>
+    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -161,7 +192,21 @@ export default function ApiLogSettings() {
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="API 日志列表">
               <thead>
-                <tr><th>时间</th><th>方法</th><th>路径</th><th>状态码</th><th>耗时</th><th>参数</th></tr>
+                <tr>
+                  {COLUMNS.map((column) => (
+                    <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button
+                        type="button"
+                        className={`th-sort${sortBy === column.key ? " active" : ""}`}
+                        aria-label={`按${column.label}排序`}
+                        onClick={() => toggleSort(column.key)}
+                      >
+                        {column.label}
+                        <span aria-hidden="true">{sortIndicator(column.key)}</span>
+                      </button>
+                    </th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
                 {items.map((item) => (

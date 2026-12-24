@@ -13,6 +13,7 @@ public sealed class ApiPerformanceService(AppDbContext db)
         string? range,
         string? search,
         string? sortBy,
+        string? sortDir,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -88,13 +89,21 @@ public sealed class ApiPerformanceService(AppDbContext db)
             })
             .ToList();
 
+        // AP-169: 表格所有列均支持点击表头排序（sortBy 指定列、sortDir 指定升/降序）。
+        var descending = !string.Equals((sortDir ?? "desc").Trim(), "asc", StringComparison.OrdinalIgnoreCase);
         var ordered = (sortBy ?? string.Empty).Trim().ToLowerInvariant() switch
         {
-            "avg" => endpoints.OrderByDescending(item => item.AverageMs).ThenByDescending(item => item.P95Ms),
-            "max" => endpoints.OrderByDescending(item => item.MaxMs).ThenByDescending(item => item.P95Ms),
-            "p50" => endpoints.OrderByDescending(item => item.P50Ms).ThenByDescending(item => item.P95Ms),
-            "count" => endpoints.OrderByDescending(item => item.Calls).ThenByDescending(item => item.P95Ms),
-            _ => endpoints.OrderByDescending(item => item.P95Ms).ThenByDescending(item => item.Calls)
+            "path" => OrderBy(endpoints, item => item.Path, descending, StringComparer.OrdinalIgnoreCase),
+            "method" => OrderBy(endpoints, item => item.Method, descending, StringComparer.OrdinalIgnoreCase),
+            "calls" or "count" => OrderBy(endpoints, item => item.Calls, descending),
+            "failed" or "failedcalls" => OrderBy(endpoints, item => item.FailedCalls, descending),
+            "avg" or "average" => OrderBy(endpoints, item => item.AverageMs, descending),
+            "p50" => OrderBy(endpoints, item => item.P50Ms, descending),
+            "max" => OrderBy(endpoints, item => item.MaxMs, descending),
+            "p99" => OrderBy(endpoints, item => item.P99Ms, descending),
+            "lastseen" or "lastseenatutc" => OrderBy(endpoints, item => item.LastSeenAtUtc, descending),
+            "p95" => OrderBy(endpoints, item => item.P95Ms, descending),
+            _ => OrderBy(endpoints, item => item.P95Ms, true)
         };
         var allEndpoints = ordered.ThenBy(item => item.Method).ThenBy(item => item.Path).ToArray();
 
@@ -115,6 +124,13 @@ public sealed class ApiPerformanceService(AppDbContext db)
             pageSize,
             totalPages);
     }
+
+    private static IOrderedEnumerable<ApiPerformanceEndpoint> OrderBy<TKey>(
+        IEnumerable<ApiPerformanceEndpoint> items,
+        Func<ApiPerformanceEndpoint, TKey> keySelector,
+        bool descending,
+        IComparer<TKey>? comparer = null)
+        => descending ? items.OrderByDescending(keySelector, comparer) : items.OrderBy(keySelector, comparer);
 
     private static long Percentile(IReadOnlyList<long> sorted, double fraction)
     {

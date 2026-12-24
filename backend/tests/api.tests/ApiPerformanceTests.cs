@@ -20,7 +20,7 @@ public sealed class ApiPerformanceTests
         await context.SaveChangesAsync();
         var service = new ApiPerformanceService(context);
 
-        var result = await service.GetAsync("24h", null, "p95", 1, 10, CancellationToken.None);
+        var result = await service.GetAsync("24h", null, "p95", null, 1, 10, CancellationToken.None);
 
         Assert.Equal(4, result.Summary.TotalCalls);
         Assert.Equal(1, result.Summary.FailedCalls);
@@ -54,7 +54,7 @@ public sealed class ApiPerformanceTests
         await context.SaveChangesAsync();
         var service = new ApiPerformanceService(context);
 
-        var result = await service.GetAsync("1h", "issues", "count", 2, 1, CancellationToken.None);
+        var result = await service.GetAsync("1h", "issues", "count", null, 2, 1, CancellationToken.None);
 
         Assert.Equal(3, result.Summary.TotalCalls);
         Assert.Equal(2, result.Total);
@@ -73,7 +73,7 @@ public sealed class ApiPerformanceTests
         await using var context = database.CreateContext();
         var service = new ApiPerformanceService(context);
 
-        var result = await service.GetAsync("1h", null, null, 1, 10, CancellationToken.None);
+        var result = await service.GetAsync("1h", null, null, null, 1, 10, CancellationToken.None);
 
         Assert.Equal(0, result.Summary.TotalCalls);
         Assert.Equal(0, result.Summary.AverageMs);
@@ -81,6 +81,52 @@ public sealed class ApiPerformanceTests
         Assert.Empty(result.Endpoints);
         Assert.Empty(result.SlowRequests);
         Assert.Equal(1, result.TotalPages);
+    }
+
+    [Fact]
+    public async Task GetAsync_AP169_SortsByEveryColumnAscendingAndDescending()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        context.ApiLogs.AddRange(
+            Log(now.AddMinutes(-4), "POST", "/api/issues", null, 900, 500),
+            Log(now.AddMinutes(-3), "GET", "/api/projects", null, 100, 200),
+            Log(now.AddMinutes(-2), "GET", "/api/issues/1", "/api/issues/{issueId:int}", 500, 200),
+            Log(now.AddMinutes(-1), "GET", "/api/issues/2", "/api/issues/{issueId:int}", 300, 200));
+        await context.SaveChangesAsync();
+        var service = new ApiPerformanceService(context);
+
+        var byPathAsc = await service.GetAsync("24h", null, "path", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(new[] { "/api/issues", "/api/issues/{issueId:int}", "/api/projects" }, byPathAsc.Endpoints.Select(item => item.Path).ToArray());
+
+        var byMethodDesc = await service.GetAsync("24h", null, "method", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal("POST", byMethodDesc.Endpoints[0].Method);
+
+        var byCallsAsc = await service.GetAsync("24h", null, "calls", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(1, byCallsAsc.Endpoints[0].Calls);
+
+        var byFailedDesc = await service.GetAsync("24h", null, "failed", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal(1, byFailedDesc.Endpoints[0].FailedCalls);
+        Assert.Equal("POST", byFailedDesc.Endpoints[0].Method);
+
+        var byAvgDesc = await service.GetAsync("24h", null, "avg", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal("POST", byAvgDesc.Endpoints[0].Method);
+
+        var byP50Asc = await service.GetAsync("24h", null, "p50", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(100, byP50Asc.Endpoints[0].P50Ms);
+
+        var byP95Desc = await service.GetAsync("24h", null, "p95", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal(900, byP95Desc.Endpoints[0].P95Ms);
+
+        var byP99Desc = await service.GetAsync("24h", null, "p99", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal(900, byP99Desc.Endpoints[0].P99Ms);
+
+        var byMaxDesc = await service.GetAsync("24h", null, "max", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal(900, byMaxDesc.Endpoints[0].MaxMs);
+
+        var byLastSeenAsc = await service.GetAsync("24h", null, "lastseen", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal("POST", byLastSeenAsc.Endpoints[0].Method);
     }
 
     private static ApiLog Log(
