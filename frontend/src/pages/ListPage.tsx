@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "../api";
 import { useOpenIssue } from "../hooks/use-open-issue";
-import { useIssues, useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
+import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { downloadIssuesExcel } from "../lib/export-excel";
@@ -132,8 +130,6 @@ export default function ListPage() {
   const { data: issues, isLoading, error } = useIssues(projectKey, filters);
   const [searchText, setSearchText] = useState(filters.search ?? "");
   const [creating, setCreating] = useState(false);
-  const [selectedIssueIds, setSelectedIssueIds] = useState<Set<number>>(new Set());
-  const [targetColumnId, setTargetColumnId] = useState("");
 
   const page = normalizePage(params.get("page"));
   const pageSize = normalizePageSize(params.get("pageSize"));
@@ -198,41 +194,6 @@ export default function ListPage() {
 
   const activeFilterCount = Object.values(filters).filter((value) => value !== undefined && value !== "").length;
   const canWrite = Boolean(project) && project!.myRole !== "Viewer";
-  const refreshProject = useRefreshProject(projectKey);
-  const pageIssueIds = paged.items.map((issue) => issue.id);
-  const allPageSelected = pageIssueIds.length > 0 && pageIssueIds.every((id) => selectedIssueIds.has(id));
-  const somePageSelected = pageIssueIds.some((id) => selectedIssueIds.has(id));
-
-  useEffect(() => {
-    setSelectedIssueIds(new Set());
-    setTargetColumnId("");
-  }, [projectKey]);
-
-  const bulkUpdate = useMutation({
-    mutationFn: async ({ issueIds, columnId }: { issueIds: number[]; columnId: number }) => {
-      for (const issueId of issueIds) {
-        await apiRequest(`/issues/${issueId}/move`, {
-          method: "POST",
-          body: JSON.stringify({ columnId, beforeIssueId: null })
-        });
-      }
-      return issueIds.length;
-    },
-    onSuccess: () => {
-      setSelectedIssueIds(new Set());
-      setTargetColumnId("");
-    },
-    onSettled: () => refreshProject()
-  });
-
-  const toggleIssue = (issueId: number, selected: boolean) => {
-    setSelectedIssueIds((current) => {
-      const next = new Set(current);
-      if (selected) next.add(issueId);
-      else next.delete(issueId);
-      return next;
-    });
-  };
 
   return (
     <div className="list-page">
@@ -344,74 +305,15 @@ export default function ListPage() {
       </section>
 
       {error ? <p className="form-error">{(error as Error).message}</p> : null}
-      {bulkUpdate.isError ? <p className="form-error">{(bulkUpdate.error as Error).message}</p> : null}
-      {bulkUpdate.isSuccess ? <p className="form-success" role="status">已批量更新 {bulkUpdate.data} 个问题的状态</p> : null}
-
-      {canWrite && selectedIssueIds.size > 0 ? (
-        <section className="bulk-status-bar panel" aria-label="批量更新状态">
-          <strong>已选 {selectedIssueIds.size} 项</strong>
-          <label>
-            <span className="muted">目标状态</span>
-            <select
-              aria-label="批量目标状态"
-              value={targetColumnId}
-              disabled={bulkUpdate.isPending}
-              onChange={(event) => setTargetColumnId(event.target.value)}
-            >
-              <option value="">选择目标状态</option>
-              {(project?.columns ?? []).map((column) => (
-                <option key={column.id} value={column.id}>{column.name}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="button primary small"
-            disabled={!targetColumnId || bulkUpdate.isPending}
-            onClick={() => bulkUpdate.mutate({ issueIds: [...selectedIssueIds], columnId: Number(targetColumnId) })}
-          >
-            {bulkUpdate.isPending ? "更新中…" : "批量更新状态"}
-          </button>
-          <button
-            type="button"
-            className="button ghost small"
-            disabled={bulkUpdate.isPending}
-            onClick={() => setSelectedIssueIds(new Set())}
-          >
-            取消选择
-          </button>
-        </section>
-      ) : null}
 
       <div className="table-wrap panel">
         <table className="issue-table">
           <thead>
             <tr>
               <th className="col-key">
-                <div className="issue-key-control">
-                  <input
-                    type="checkbox"
-                    aria-label="选择本页全部问题"
-                    checked={allPageSelected}
-                    disabled={!canWrite || pageIssueIds.length === 0 || bulkUpdate.isPending}
-                    ref={(input) => {
-                      if (input) input.indeterminate = somePageSelected && !allPageSelected;
-                    }}
-                    onChange={(event) => {
-                      setSelectedIssueIds((current) => {
-                        const next = new Set(current);
-                        pageIssueIds.forEach((id) => {
-                          if (event.target.checked) next.add(id);
-                          else next.delete(id);
-                        });
-                        return next;
-                      });
-                    }}
-                  />
-                  <button type="button" className={`th-sort ${sortBy === "key" ? "active" : ""}`} onClick={() => toggleSort("key")}>
-                    编号 <span aria-hidden="true">{sortIndicator("key")}</span>
-                  </button>
-                </div>
+                <button type="button" className={`th-sort ${sortBy === "key" ? "active" : ""}`} onClick={() => toggleSort("key")}>
+                  编号 <span aria-hidden="true">{sortIndicator("key")}</span>
+                </button>
               </th>
               <th>
                 <button type="button" className={`th-sort ${sortBy === "title" ? "active" : ""}`} onClick={() => toggleSort("title")}>
@@ -447,23 +349,9 @@ export default function ListPage() {
           </thead>
           <tbody>
             {paged.items.map((issue) => (
-              <tr
-                key={issue.id}
-                className={selectedIssueIds.has(issue.id) ? "issue-selected" : undefined}
-                onClick={() => openIssue(issue.key)}
-              >
+              <tr key={issue.id} onClick={() => openIssue(issue.key)}>
                 <td className="col-key">
-                  <div className="issue-key-control">
-                    <input
-                      type="checkbox"
-                      aria-label={`选择 ${issue.key}`}
-                      checked={selectedIssueIds.has(issue.id)}
-                      disabled={!canWrite || bulkUpdate.isPending}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={(event) => toggleIssue(issue.id, event.target.checked)}
-                    />
-                    <span className="issue-key">{issue.key}</span>
-                  </div>
+                  <span className="issue-key">{issue.key}</span>
                 </td>
                 <td>
                   <div className="table-title">
