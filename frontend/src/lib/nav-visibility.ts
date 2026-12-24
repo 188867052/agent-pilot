@@ -1,0 +1,89 @@
+import { useSyncExternalStore } from "react";
+
+/** AP-117: 用户可配置顶部导航链接的显示与隐藏。设置入口始终保留，避免无法返回导航设置。 */
+export const NAV_LINK_GROUPS = [
+  {
+    title: "全局导航链接",
+    items: [
+      { key: "global:projects", label: "项目" },
+      { key: "global:issues", label: "列表" },
+      { key: "global:dashboard", label: "仪表盘" },
+      { key: "global:stats", label: "顶部状态统计" }
+    ]
+  },
+  {
+    title: "项目导航链接",
+    items: [
+      { key: "project:board", label: "看板" },
+      { key: "project:list", label: "列表" },
+      { key: "project:backlog", label: "Backlog" },
+      { key: "project:dashboard", label: "仪表盘" },
+      { key: "project:members", label: "成员" },
+      { key: "project:readme", label: "README" }
+    ]
+  }
+] as const;
+
+export type NavVisibility = Record<string, boolean>;
+
+const STORAGE_KEY = "jl:nav-visibility";
+const CHANGE_EVENT = "jl:nav-visibility-change";
+
+export const DEFAULT_NAV_VISIBILITY: NavVisibility = Object.fromEntries(
+  NAV_LINK_GROUPS.flatMap((group) => group.items.map((item) => [item.key, true]))
+);
+
+let snapshot: NavVisibility = { ...DEFAULT_NAV_VISIBILITY };
+
+function readStorage(): NavVisibility {
+  if (typeof window === "undefined") return { ...DEFAULT_NAV_VISIBILITY };
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_NAV_VISIBILITY };
+    const parsed = JSON.parse(raw) as NavVisibility;
+    const result: NavVisibility = { ...DEFAULT_NAV_VISIBILITY };
+    for (const key of Object.keys(DEFAULT_NAV_VISIBILITY)) {
+      if (typeof parsed[key] === "boolean") result[key] = parsed[key];
+    }
+    return result;
+  } catch {
+    return { ...DEFAULT_NAV_VISIBILITY };
+  }
+}
+
+snapshot = readStorage();
+
+export function saveNavVisibility(next: NavVisibility): NavVisibility {
+  const cleaned: NavVisibility = { ...DEFAULT_NAV_VISIBILITY };
+  for (const key of Object.keys(DEFAULT_NAV_VISIBILITY)) {
+    cleaned[key] = next[key] !== false;
+  }
+  snapshot = cleaned;
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned)); } catch { /* 忽略存储不可用 */ }
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  }
+  return cleaned;
+}
+
+function subscribe(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const handler = () => {
+    snapshot = readStorage();
+    onChange();
+  };
+  window.addEventListener(CHANGE_EVENT, handler);
+  window.addEventListener("storage", handler);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, handler);
+    window.removeEventListener("storage", handler);
+  };
+}
+
+export function useNavVisibility(): NavVisibility {
+  return useSyncExternalStore(subscribe, () => snapshot, () => DEFAULT_NAV_VISIBILITY);
+}
+
+export function isNavVisible(visibility: NavVisibility, key: string): boolean {
+  return visibility[key] !== false;
+}

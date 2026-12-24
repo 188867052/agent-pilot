@@ -1033,6 +1033,12 @@ async function main() {
       `全局仪表盘不符合预期：${JSON.stringify(ap89Dashboard)}`);
     const ap89DashboardShot = await cdp.screenshot("global-dashboard.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
+    await cdp.waitFor("document.querySelectorAll('.settings-menu .settings-menu-link, .settings-menu a').length > 0", "设置二级菜单");
+    const menuItems = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
+    assert(menuItems.join(",") === "导航设置", `设置二级菜单应仅有【导航设置】一项：${JSON.stringify(menuItems)}`);
+    await cdp.eval("document.querySelector('.settings-menu a').click()");
+    await cdp.waitFor("location.pathname === '/settings/navigation'", "导航设置页");
+    await cdp.eval("[...document.querySelectorAll('a')].find(a => a.textContent.trim() === '项目设置总览').click()");
     await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "全局设置");
     const ap89Settings = await cdp.eval(`(() => ({
       active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
@@ -1209,6 +1215,42 @@ async function main() {
     const ap116Shot = await cdp.screenshot("export-button-style.png", "AP-116");
     record("AP-116 导出样式与自定义列/返回项目列表一致且图标在后",
       `导出按钮使用 button ghost small，背景/边框/字色/高度/字号与「自定义列 / 返回项目列表」一致，Excel 图标位于文案之后，截图 ${ap116Shot}`);
+
+    // 4b15b3b) AP-117: 首页「设置」二级菜单仅含导航设置，可显示/隐藏导航链接并持久化
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelector('.global-tabs .settings-menu-trigger') !== null", "首页设置二级菜单入口");
+    await cdp.eval("document.querySelector('.global-tabs .settings-menu-trigger').click()");
+    await cdp.waitFor("document.querySelectorAll('.settings-menu a').length === 1", "设置菜单仅一项");
+    const ap117Items = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
+    assert(ap117Items.join(",") === "导航设置", `设置二级菜单项不符：${JSON.stringify(ap117Items)}`);
+    const ap117MenuShot = await cdp.screenshot("settings-submenu.png", "AP-117");
+    await cdp.eval("document.querySelector('.settings-menu a').click()");
+    await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "导航设置页");
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]')].find(i => i.getAttribute('aria-label') === '全局导航链接：显示仪表盘').click()");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
+    await cdp.waitFor("document.querySelector('[role=\"status\"]')?.textContent.includes('已保存')", "导航设置保存提示");
+    const ap117Hidden = await cdp.eval(`(() => ({
+      globalHasDashboard: [...document.querySelectorAll('.global-tabs .tab')].some(el => el.textContent.trim() === '仪表盘'),
+      storage: JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}')
+    }))()`);
+    assert(!ap117Hidden.globalHasDashboard && ap117Hidden.storage["global:dashboard"] === false,
+      `隐藏全局导航链接未生效：${JSON.stringify(ap117Hidden)}`);
+    const ap117Shot = await cdp.screenshot("navigation-settings-hidden.png", "AP-117");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
+    await cdp.waitFor("[...document.querySelectorAll('.global-tabs .tab')].some(el => el.textContent.trim() === '仪表盘')", "恢复默认导航链接");
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.project-tabs .tab').length >= 2", "项目导航链接");
+    const ap117ProjectHidden = await cdp.eval("(() => { const v = JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}'); v['project:readme'] = false; localStorage.setItem('jl:nav-visibility', JSON.stringify(v)); return true; })()");
+    assert(ap117ProjectHidden, "写入项目导航隐藏设置失败");
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!document.body.textContent.includes('README') || ![...document.querySelectorAll('.project-tabs .tab')].some(el => el.textContent.trim() === 'README')", "项目导航按设置隐藏 README");
+    await cdp.navigate(`${BASE}/settings/navigation`);
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
+    await cdp.waitFor("JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}')['project:readme'] === true", "还原全部导航链接");
+    record("AP-117 设置二级菜单与导航链接显示/隐藏",
+      `首页「设置」下拉仅含【导航设置】，可在导航设置页勾选隐藏/显示全局与项目导航链接并持久化（截图 ${ap117MenuShot}、${ap117Shot}）`);
 
     // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
     const offPause = cdp.on("Fetch.requestPaused", (params) => {

@@ -9,21 +9,23 @@ import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
 import GlobalStatusStats from "./components/global-status-stats";
 import { ApKeyBadge } from "./components/robot-icon";
+import { isNavVisible, useNavVisibility } from "./lib/nav-visibility";
 
 const NAV_ITEMS = [
-  { to: "board", label: "看板" },
-  { to: "list", label: "列表" },
-  { to: "backlog", label: "Backlog" },
-  { to: "dashboard", label: "仪表盘" },
-  { to: "members", label: "成员" },
-  { to: "settings", label: "设置" },
-  { to: "readme", label: "README" }
+  { to: "board", label: "看板", key: "project:board" },
+  { to: "list", label: "列表", key: "project:list" },
+  { to: "backlog", label: "Backlog", key: "project:backlog" },
+  { to: "dashboard", label: "仪表盘", key: "project:dashboard" },
+  { to: "members", label: "成员", key: "project:members" },
+  { to: "settings", label: "设置", key: null },
+  { to: "readme", label: "README", key: "project:readme" }
 ];
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
   const { user, accountEmail, signOut } = useAuth();
   const { data: project, isLoading, error } = useProject(projectKey);
+  const visibility = useNavVisibility();
 
   return (
     <div className="app-shell">
@@ -39,7 +41,7 @@ export default function ProjectLayout() {
         </div>
 
         <nav className="project-tabs">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.key || isNavVisible(visibility, item.key)).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -48,8 +50,8 @@ export default function ProjectLayout() {
               {item.label}
             </NavLink>
           ))}
-          {/* AP-94 返工：所有页面顶部均显示全项目状态统计 */}
-          <GlobalStatusStats />
+          {/* AP-94 返工：所有页面顶部均显示全项目状态统计；AP-117 支持导航设置隐藏 */}
+          {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
         </nav>
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
