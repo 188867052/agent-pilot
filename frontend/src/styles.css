@@ -1047,6 +1047,17 @@ textarea {
   margin-bottom: 18px;
 }
 
+/* AP-144: 搜索框所在工具条固定在内容区顶部，不随内容滚动，始终可见。 */
+.nav-settings-toolbar:has(.nav-settings-search) {
+  position: sticky;
+  top: -18px;
+  z-index: 8;
+  margin: 0 -28px 18px;
+  padding: 18px 28px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
 .nav-settings-search {
   width: min(360px, 100%);
   padding: 8px 12px;

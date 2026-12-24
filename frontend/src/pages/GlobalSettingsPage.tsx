@@ -109,14 +109,17 @@ export default function GlobalSettingsPage() {
     });
   }, [projects]);
 
-  const saveNav = () => {
+  // AP-144: 取消「保存设置」按钮，导航显隐、刷新间隔与状态配置修改后立即持久化。
+  useEffect(() => {
     saveNavVisibility(navDraft);
+  }, [navDraft]);
+  useEffect(() => {
     const seconds = Math.min(MAX_STATS_REFRESH_SECONDS, Math.max(MIN_STATS_REFRESH_SECONDS, Number(refreshSeconds) || 3));
     saveStatsRefreshMs(seconds * 1000);
+  }, [refreshSeconds]);
+  useEffect(() => {
     saveStatusConfig(statusDraft);
-    setRefreshSeconds(seconds);
-    setNotice(`系统设置已保存，状态统计每 ${seconds} 秒自动刷新，Ticket 状态配置已生效`);
-  };
+  }, [statusDraft]);
 
   const resetNav = () => {
     setNavDraft({ ...DEFAULT_NAV_VISIBILITY });
@@ -125,7 +128,7 @@ export default function GlobalSettingsPage() {
       labels: { ...DEFAULT_STATUS_CONFIG.labels },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled }
     });
-    setNotice("已恢复默认显示，点击「保存设置」生效");
+    setNotice("已恢复默认设置并立即生效");
   };
 
   const saveAutoExecute = useMutation({
@@ -215,7 +218,6 @@ export default function GlobalSettingsPage() {
               />
               <div className="heading-actions">
                 <button type="button" className="button ghost small" onClick={resetNav}>恢复默认</button>
-                <button type="button" className="button primary small" onClick={saveNav}>保存设置</button>
               </div>
             </div>
 
@@ -255,7 +257,7 @@ export default function GlobalSettingsPage() {
             {statusSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-status" aria-label="状态配置">
                 <h2>状态配置</h2>
-                <p className="muted">全局配置 Ticket 状态的下拉显示名称与是否启用，保存后 issue 状态选择与全局看板同步生效。</p>
+                <p className="muted">全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效，issue 状态选择与全局看板同步。</p>
                 <div className="table-wrap">
                   <table className="all-issues-table" aria-label="Ticket 状态配置">
                     <thead>

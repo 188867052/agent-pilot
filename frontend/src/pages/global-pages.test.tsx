@@ -173,6 +173,34 @@ describe("AP-89 全局仪表盘与设置", () => {
     await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/projects/AP") && call.includes('"autoMergeAndDeploy":false'))).toBe(true));
   });
 
+  it("AP-144: 设置页移除保存设置按钮，搜索框固定常显，修改立即生效", async () => {
+    window.localStorage.removeItem("jl:nav-visibility");
+    window.localStorage.removeItem("jl:status-config");
+    const { container } = renderAt("/settings", <GlobalSettingsPage />);
+    expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
+
+    expect(screen.queryByRole("button", { name: "保存设置" })).toBeNull();
+    const search = screen.getByRole("searchbox", { name: "搜索设置" });
+    expect(search).toHaveClass("nav-settings-search");
+    expect(container.querySelector(".nav-settings-toolbar .nav-settings-search")).toBe(search);
+
+    // 取消勾选导航链接后无需点击保存，立即写入本地配置。
+    fireEvent.click(screen.getByRole("checkbox", { name: "全局导航链接：显示项目" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("jl:nav-visibility") ?? "{}");
+      expect(saved["global:projects"]).toBe(false);
+    });
+
+    // 状态显示名称修改同样立即生效。
+    fireEvent.change(screen.getByLabelText("状态名称：Todo"), { target: { value: "待处理" } });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("jl:status-config") ?? "{}");
+      expect(saved.labels.Todo).toBe("待处理");
+    });
+    window.localStorage.removeItem("jl:nav-visibility");
+    window.localStorage.removeItem("jl:status-config");
+  });
+
   it("AP-149 / AP-159: 左侧「API 响应统计」菜单独立展示 API 响应速度统计", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
