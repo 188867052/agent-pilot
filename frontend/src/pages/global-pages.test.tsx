@@ -9,7 +9,7 @@ import { AuthContext } from "../app-context";
 
 const projects = [
   { id: 1, key: "AP", name: "Agent Pilot", description: null, lead: null, issueCount: 10, openIssueCount: 4, todoCount: 1, inProgressCount: 3, doneCount: 1, closeCount: 5, memberCount: 2, myRole: "Admin", autoMergeAndDeploy: true },
-  { id: 2, key: "QUANT", name: "QuantFold", description: null, lead: null, issueCount: 3, openIssueCount: 1, todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 2, memberCount: 1, myRole: "Viewer", autoMergeAndDeploy: false }
+  { id: 2, key: "QUANT", name: "Quant Hub", description: null, lead: null, issueCount: 3, openIssueCount: 1, todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 2, memberCount: 1, myRole: "Viewer", autoMergeAndDeploy: false }
 ];
 
 const dashboard = (total: number, done: number) => ({

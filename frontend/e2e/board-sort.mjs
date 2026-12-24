@@ -525,9 +525,11 @@ async function main() {
       mark: document.querySelector('.site-switcher-item.current .site-switcher-icon')?.textContent?.trim() ?? '',
       hasOld: document.querySelector('.site-switcher-menu').textContent.includes('Jira Lite'),
       hasSsoTitle: document.querySelector('.site-switcher-menu').textContent.includes('SSO 站点'),
-      hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('对账项目') && a.getAttribute('href') === 'http://122.51.32.81:8081')
+      hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('收支账簿') && a.getAttribute('href') === 'http://122.51.32.81:8081'),
+      hasQuantHub: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Quant Hub') && a.getAttribute('href') === 'http://122.51.32.81:8080'),
+      hasOldNames: ['QuantFold', '对账项目'].some(name => document.querySelector('.site-switcher-menu').textContent.includes(name))
     }))()`);
-    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && siteMenu.hasLedger, `站点下拉仍含旧名称/SSO 站点标题或缺少对账项目：${JSON.stringify(siteMenu)}`);
+    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && !siteMenu.hasOldNames && siteMenu.hasLedger && siteMenu.hasQuantHub, `站点下拉仍含旧名称/SSO 站点标题或缺少收支账簿、Quant Hub：${JSON.stringify(siteMenu)}`);
     // AP-76 返工: 按 Admin 要求撤回探测，Workspace 入口默认显示。
     const ap76 = await cdp.eval(`(() => ({
       shown: [...document.querySelectorAll('.site-switcher-item')].some(a => a.getAttribute('href') === 'http://localhost:8000')
@@ -880,20 +882,20 @@ async function main() {
       await cdp.waitFor(`parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10) === ${ap110Before}`, "统计自动还原", 3000);
     }
 
-    // 4b8b) AP-67: 站点下拉包含「对账项目」快捷链接
+    // 4b8b) AP-67 / AP-162: 站点下拉包含「收支账簿」快捷链接
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("!!document.querySelector('.site-switcher-toggle')", "站点切换按钮");
     await cdp.eval("document.querySelector('.site-switcher-toggle').click()");
     await cdp.waitFor("!!document.querySelector('.site-switcher-menu')", "站点下拉菜单");
     const reconcileSite = await cdp.eval(`(() => {
       const item = [...document.querySelectorAll('.site-switcher-menu .site-switcher-item')]
-        .find(el => el.querySelector('.site-switcher-label')?.textContent?.trim() === '对账项目');
+        .find(el => el.querySelector('.site-switcher-label')?.textContent?.trim() === '收支账簿');
       return item ? { label: item.querySelector('.site-switcher-label').textContent.trim(), href: item.getAttribute('href') } : null;
     })()`);
     assert(reconcileSite && reconcileSite.href === "http://122.51.32.81:8081",
-      `站点下拉缺少对账项目：${JSON.stringify(reconcileSite)}`);
+      `站点下拉缺少收支账簿：${JSON.stringify(reconcileSite)}`);
     const siteShot = await cdp.screenshot("site-switcher-reconcile.png", "AP-67");
-    record("AP-67 站点快捷链接加入对账项目", `站点下拉包含「${reconcileSite.label}」→ ${reconcileSite.href}，截图 ${siteShot}`);
+    record("AP-67 / AP-162 站点快捷链接「收支账簿」与「Quant Hub」", `站点下拉包含「${reconcileSite.label}」→ ${reconcileSite.href}，截图 ${siteShot}`);
 
     // 4b8c) AP-68: 项目徽章按项目 Key 呈现不同颜色
     await cdp.navigate(`${BASE}/`);

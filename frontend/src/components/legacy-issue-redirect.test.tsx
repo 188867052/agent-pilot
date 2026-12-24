@@ -20,7 +20,7 @@ describe("AP-84 旧 JIRA 链接目标项目 Key 从数据库获取", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       calls.push(String(url));
       if (String(url).endsWith("/api/projects")) {
-        return { ok: true, status: 200, json: async () => [{ id: 1, key: "QUANT", name: "QuantFold" }] };
+        return { ok: true, status: 200, json: async () => [{ id: 1, key: "QUANT", name: "Quant Hub" }] };
       }
       if (String(url).includes("/issues/key/QUANT-53")) {
         return { ok: true, status: 200, json: async () => ({ id: 53, key: "QUANT-53" }) };
