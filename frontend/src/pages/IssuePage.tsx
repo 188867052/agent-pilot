@@ -35,6 +35,7 @@ import GlobalStatusStats from "../components/global-status-stats";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
 import { recordRecentIssue } from "../lib/recent-issues";
+import RecentIssuesMenu from "../components/recent-issues-menu";
 
 interface CommentComposerProps {
   value: string;
@@ -351,6 +352,8 @@ export default function IssuePage() {
                   {item.label}
                 </NavLink>
               ))}
+              {/* AP-157: 详情页同样在屏幕最上方项目导航末尾提供最近访问下拉 */}
+              <RecentIssuesMenu />
             </nav>
           ) : null}
           <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
