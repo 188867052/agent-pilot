@@ -22,6 +22,7 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AllIssuesPage = lazy(() => import("./pages/AllIssuesPage"));
 const GlobalDashboardPage = lazy(() => import("./pages/GlobalDashboardPage"));
 const GlobalSettingsPage = lazy(() => import("./pages/GlobalSettingsPage"));
+const NavigationSettingsPage = lazy(() => import("./pages/NavigationSettingsPage"));
 
 function NotFoundPage() {
   return (
@@ -138,6 +139,7 @@ export default function App() {
             <Route path="/issues" element={<AllIssuesPage />} />
             <Route path="/dashboard" element={<GlobalDashboardPage />} />
             <Route path="/settings" element={<GlobalSettingsPage />} />
+            <Route path="/settings/navigation" element={<NavigationSettingsPage />} />
             {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
             <Route path="/p/issues/:issueKey" element={<IssuePage />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>

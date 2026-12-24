@@ -882,6 +882,67 @@ textarea {
   box-shadow: var(--shadow-sm);
 }
 
+/* AP-117: 首页「设置」二级菜单，下拉仅保留【导航设置】一项 */
+.settings-menu-wrap {
+  position: relative;
+}
+
+.settings-menu-trigger::after {
+  content: "▾";
+  margin-left: 5px;
+  font-size: 10px;
+  vertical-align: 1px;
+}
+
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 132px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.settings-menu a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-menu a:hover {
+  background: var(--surface-muted);
+  color: var(--primary-dark);
+}
+
+.nav-settings-panel {
+  margin-top: 16px;
+  padding: 18px 20px;
+}
+
+.nav-settings-panel h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.nav-settings-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.nav-settings-footer {
+  margin-top: 16px;
+  font-size: 13px;
+}
+
 .current-user {
   display: inline-flex;
   align-items: center;
