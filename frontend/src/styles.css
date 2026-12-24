@@ -1585,10 +1585,12 @@ textarea {
   background-position: right 10px center;
   background-size: 11px 11px;
 }
-/* AP-171: 下拉选项同步放大。 */
+/* AP-171: 下拉选项同步放大，且不带状态背景色（管理员追评：options 不要有背景颜色）。 */
 .status-select option {
   padding: 8px 12px;
   font-size: 14px;
+  background-color: #ffffff;
+  color: #1f2937;
 }
 .status-select:disabled {
   cursor: default;
