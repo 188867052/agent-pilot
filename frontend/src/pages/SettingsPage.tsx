@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
-import { useProject, useRefreshProject } from "../hooks/use-project-data";
+import { projectQueryKey, useProject, useRefreshProject } from "../hooks/use-project-data";
 import { CATEGORY_LABEL } from "../lib/enums";
 import { useConfirm } from "../components/confirm-provider";
 import { RichTextEditor } from "../components/rich-text-editor";
@@ -14,9 +14,12 @@ export default function SettingsPage() {
   const { projectKey = "" } = useParams();
   const { data: project } = useProject(projectKey);
   const refreshProject = useRefreshProject(projectKey);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const confirm = useConfirm();
   const isAdmin = project?.myRole === "Admin";
 
+  const [keyDraft, setKeyDraft] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [leadId, setLeadId] = useState<number | "">("");
@@ -30,17 +33,22 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!project) return;
+    setKeyDraft(project.key);
     setName(project.name);
     setDescription(project.description ?? "");
     setLeadId(project.lead?.id ?? "");
     setAutoMergeAndDeploy(project.autoMergeAndDeploy ?? true);
-  }, [project?.id, project?.name, project?.description, project?.lead?.id, project?.autoMergeAndDeploy]);
+  }, [project?.id, project?.key, project?.name, project?.description, project?.lead?.id, project?.autoMergeAndDeploy]);
+
+  const nextKey = keyDraft.trim().toUpperCase();
+  const keyValid = /^[A-Z][A-Z0-9]{0,9}$/.test(nextKey);
 
   const saveProject = useMutation({
     mutationFn: () =>
       apiRequest(`/projects/${projectKey}`, {
         method: "PUT",
         body: JSON.stringify({
+          key: nextKey,
           name,
           description: description || null,
           leadUserId: leadId === "" ? null : Number(leadId),
@@ -48,6 +56,13 @@ export default function SettingsPage() {
         })
       }),
     onSuccess: () => {
+      // TANKBATTLE-30: 项目标识变更后 URL 里的 key 同步切换，避免停留在已失效的旧地址。
+      if (nextKey !== projectKey) {
+        queryClient.invalidateQueries({ queryKey: projectQueryKey(projectKey) });
+        queryClient.invalidateQueries({ queryKey: ["projects"] });
+        navigate(`/p/${nextKey}/settings`, { replace: true });
+        return;
+      }
       setNotice("项目信息已保存");
       refreshProject();
     }
@@ -124,13 +139,20 @@ export default function SettingsPage() {
           className="form-stack"
           onSubmit={(event) => {
             event.preventDefault();
-            if (name.trim()) saveProject.mutate();
+            if (name.trim() && keyValid) saveProject.mutate();
           }}
         >
           <div className="form-grid">
             <label className="field">
               <span>项目标识</span>
-              <input value={project?.key ?? ""} readOnly />
+              <input
+                value={isAdmin ? keyDraft : project?.key ?? ""}
+                readOnly={!isAdmin}
+                maxLength={10}
+                placeholder="1-10 位大写字母或数字"
+                onChange={(event) => setKeyDraft(event.target.value.toUpperCase())}
+              />
+              {isAdmin ? <span className="muted tiny">修改后 issue 编号同步变为「新标识-序号」。</span> : null}
             </label>
             <label className="field">
               <span>项目名称</span>
@@ -168,7 +190,7 @@ export default function SettingsPage() {
           {notice ? <p className="form-success">{notice}</p> : null}
           {isAdmin ? (
             <div className="form-actions">
-              <button type="submit" className="button primary" disabled={saveProject.isPending}>
+              <button type="submit" className="button primary" disabled={saveProject.isPending || !keyValid}>
                 {saveProject.isPending ? "保存中…" : "保存"}
               </button>
             </div>

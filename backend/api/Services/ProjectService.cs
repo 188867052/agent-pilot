@@ -181,6 +181,21 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
 
         project.Name = name;
         project.Description = TextOrNull(request.Description);
+
+        // TANKBATTLE-30: 项目标识支持管理员重命名，issue key 由 Project.Key + 序号实时拼出，无需迁移。
+        if (!string.IsNullOrWhiteSpace(request.Key))
+        {
+            var key = request.Key.Trim().ToUpperInvariant();
+            if (!ProjectKeyPattern().IsMatch(key))
+                throw new DomainException("项目标识需为 1-10 位大写字母或数字，且以字母开头。");
+            if (key != project.Key)
+            {
+                if (await db.Projects.AnyAsync(item => item.Id != project.Id && item.Key == key, cancellationToken))
+                    throw new DomainException("项目标识已被使用。", StatusCodes.Status409Conflict);
+                project.Key = key;
+            }
+        }
+
         if (request.AutoMergeAndDeploy is bool autoMergeAndDeploy)
             project.AutoMergeAndDeploy = autoMergeAndDeploy;
 

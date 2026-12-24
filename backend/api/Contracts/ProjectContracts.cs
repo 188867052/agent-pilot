@@ -41,7 +41,8 @@ public sealed record UpdateProjectRequest(
     [Required, MaxLength(120)] string Name,
     [MaxLength(1000)] string? Description,
     int? LeadUserId,
-    bool? AutoMergeAndDeploy = null);
+    bool? AutoMergeAndDeploy = null,
+    [MaxLength(10)] string? Key = null);
 
 public sealed record MemberDto(UserDto User, ProjectRole Role, DateTime JoinedAtUtc);
 
