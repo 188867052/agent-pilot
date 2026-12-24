@@ -4348,7 +4348,7 @@ a.assignee-name:hover {
     gap: 8px;
   }
   .app-header:has(> .project-tabs:not(.global-tabs)) > .project-tabs {
-    margin-right: 330px;
+    margin-right: 470px;
   }
 
   /* AP-190: 顶栏保留项目标识，导航胶囊只需避开居中的统计胶囊 */
