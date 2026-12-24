@@ -34,20 +34,32 @@ import {
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
+import McpSettings from "../components/mcp-settings";
 
-type SidebarTab = "all" | "logs" | "performance" | "services";
+type SidebarTab = "all" | "logs" | "performance" | "services" | "mcp";
 
-/** AP-134 / AP-151 追评 / AP-159 / AP-161：左侧目录含「全部设置」「API 日志」「API 响应统计」「服务管理」四个独立菜单。 */
+/** AP-134 / AP-151 追评 / AP-159 / AP-161 / AP-158：左侧目录含「全部设置」「API 日志」「API 响应统计」「服务管理」「MCP」五个独立菜单。 */
 const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarTab }[] = [
   { key: "all", label: "全部设置", anchor: "settings-top", icon: "all" },
   { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" },
   // AP-159: API 日志下面新增「API 响应统计」菜单，独立展示 API 响应速度统计。
   { key: "performance", label: "API 响应统计", anchor: "settings-api-performance", icon: "performance" },
   // AP-161: 新增独立的「服务管理」菜单，支持服务开关、启动参数、日志与测试服务。
-  { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" }
+  { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" },
+  // AP-158: 新增「MCP」菜单，说明 Agent 通过 MCP 接入 Agent Pilot 的端点、认证与工具。
+  { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" }
 ];
 
 function SidebarIcon({ kind }: { kind: SidebarTab }) {
+  if (kind === "mcp") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M5.5 10.5 10.5 5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M4 8 2.8 9.2a2.4 2.4 0 0 0 3.4 3.4L7.5 11.3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M12 8 13.2 6.8a2.4 2.4 0 0 0-3.4-3.4L8.5 4.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (kind === "services") {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -234,7 +246,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input

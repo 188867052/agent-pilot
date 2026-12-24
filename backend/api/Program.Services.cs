@@ -188,5 +188,7 @@ public partial class Program
         builder.Services.AddScoped<DashboardService>();
         builder.Services.AddScoped<ApiPerformanceService>();
         builder.Services.AddScoped<ApiLogService>();
+        // AP-158: MCP 服务端（JSON-RPC 2.0 / Streamable HTTP），工具复用上述领域服务。
+        builder.Services.AddScoped<McpService>();
     }
 }

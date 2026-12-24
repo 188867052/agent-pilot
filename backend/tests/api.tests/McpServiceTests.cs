@@ -1,0 +1,321 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using JiraLite.Api.Data;
+using JiraLite.Api.Services;
+
+namespace JiraLite.Api.Tests;
+
+/// <summary>AP-158: MCP 服务端协议处理与工具调用（使用真实 SQLite 迁移种子库）。</summary>
+public sealed class McpServiceTests
+{
+    private static async Task<(McpService Mcp, AppDbContext Context, int AdminId)> CreateAsync(TestDatabase database)
+    {
+        var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var mapper = TestDatabase.CreateMapper();
+        var sprints = new SprintService(context, access);
+        var mcp = new McpService(
+            context,
+            new ProjectService(context, access, mapper),
+            access,
+            new IssueService(context, access, mapper),
+            new CommentService(context, access, mapper),
+            new BoardService(context, access, sprints, mapper),
+            new DashboardService(context, access),
+            sprints);
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        return (mcp, context, adminId);
+    }
+
+    private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    private static JsonElement ToolRequest(string tool, object? arguments = null)
+    {
+        var json = JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 1,
+            method = "tools/call",
+            @params = new { name = tool, arguments = arguments ?? new { } }
+        });
+        return Parse(json);
+    }
+
+    private static JsonObject ToolPayload(JsonObject response)
+    {
+        var result = response["result"]?.AsObject()
+            ?? throw new InvalidOperationException("响应缺少 result。");
+        return result;
+    }
+
+    private static string ToolText(JsonObject response)
+        => ToolPayload(response)["content"]![0]!["text"]!.GetValue<string>();
+
+    private static JsonNode? Structured(JsonObject response)
+        => ToolPayload(response)["structuredContent"];
+
+    [Fact]
+    public async Task Initialize_EchoesSupportedProtocolVersion_AndAdvertisesTools()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(Parse(
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"""),
+            adminId, CancellationToken.None);
+
+        Assert.NotNull(response);
+        Assert.Equal("2.0", response!["jsonrpc"]!.GetValue<string>());
+        Assert.Equal(1, response["id"]!.GetValue<int>());
+        var result = response["result"]!;
+        Assert.Equal("2025-03-26", result["protocolVersion"]!.GetValue<string>());
+        Assert.Equal("agent-pilot", result["serverInfo"]!["name"]!.GetValue<string>());
+        Assert.NotNull(result["capabilities"]!["tools"]);
+        Assert.False(string.IsNullOrWhiteSpace(result["instructions"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Initialize_UnknownProtocolVersion_FallsBackToLatest()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(Parse(
+            """{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}"""),
+            adminId, CancellationToken.None);
+
+        Assert.Equal(McpService.LatestProtocolVersion, response!["result"]!["protocolVersion"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ToolsList_ContainsAllAgentPilotTools()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(
+            Parse("""{"jsonrpc":"2.0","id":"list","method":"tools/list","params":{}}"""),
+            adminId, CancellationToken.None);
+
+        var tools = response!["result"]!["tools"]!.AsArray();
+        var names = tools.Select(tool => tool!["name"]!.GetValue<string>()).ToList();
+        foreach (var expected in new[]
+                 {
+                     "whoami", "list_projects", "get_project", "get_board", "list_issues", "get_issue",
+                     "create_issue", "update_issue", "move_issue", "add_comment", "list_comments",
+                     "list_sprints", "get_dashboard", "list_issue_history"
+                 })
+            Assert.Contains(expected, names);
+
+        var getIssue = tools.Single(tool => tool!["name"]!.GetValue<string>() == "get_issue")!;
+        Assert.Equal("object", getIssue["inputSchema"]!["type"]!.GetValue<string>());
+        Assert.True(getIssue["inputSchema"]!["properties"]!.AsObject().ContainsKey("issueKey"));
+    }
+
+    [Fact]
+    public async Task Notification_WithoutId_ReturnsNoResponse()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(
+            Parse("""{"jsonrpc":"2.0","method":"notifications/initialized"}"""),
+            adminId, CancellationToken.None);
+
+        Assert.Null(response);
+    }
+
+    [Fact]
+    public async Task UnknownMethod_ReturnsMethodNotFoundError()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(
+            Parse("""{"jsonrpc":"2.0","id":7,"method":"does/not/exist"}"""),
+            adminId, CancellationToken.None);
+
+        Assert.Equal(7, response!["id"]!.GetValue<int>());
+        Assert.Equal(-32601, response["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task InvalidRequest_MissingJsonRpc_ReturnsInvalidRequestError()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(
+            Parse("""{"id":1,"method":"ping"}"""),
+            adminId, CancellationToken.None);
+
+        Assert.Equal(-32600, response!["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task ListProjects_ReturnsProjectsVisibleToCurrentUser()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(ToolRequest("list_projects"), adminId, CancellationToken.None);
+
+        Assert.NotNull(response);
+        Assert.False(ToolPayload(response!).IsError());
+        var projects = Structured(response!)!.AsArray();
+        Assert.Contains(projects, project => project!["key"]!.GetValue<string>() == "DEMO");
+        Assert.Contains("DEMO", ToolText(response!));
+    }
+
+    [Fact]
+    public async Task CreateUpdateMoveComment_RoundTripThroughTools()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        // 1) create_issue
+        var created = await mcp.HandleAsync(ToolRequest("create_issue", new
+        {
+            projectKey = "DEMO",
+            title = "MCP 创建测试",
+            description = "<p>通过 MCP 创建</p>",
+            type = "Bug",
+            priority = "High",
+            autoExecute = false
+        }), adminId, CancellationToken.None);
+        Assert.NotNull(created);
+        Assert.False(ToolPayload(created!).IsError());
+        var createdNode = Structured(created!)!;
+        var issueKey = createdNode["key"]!.GetValue<string>();
+        Assert.StartsWith("DEMO-", issueKey);
+        Assert.Equal("MCP 创建测试", createdNode["title"]!.GetValue<string>());
+        Assert.False(createdNode["autoExecute"]!.GetValue<bool>());
+
+        // 2) get_issue by key
+        var fetched = await mcp.HandleAsync(
+            ToolRequest("get_issue", new { issueKey }), adminId, CancellationToken.None);
+        Assert.Equal(issueKey, Structured(fetched!)!["key"]!.GetValue<string>());
+
+        // 3) add_comment + list_comments
+        var commented = await mcp.HandleAsync(
+            ToolRequest("add_comment", new { issueKey, body = "MCP 评论测试" }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(commented!).IsError());
+        Assert.Equal("MCP 评论测试", Structured(commented!)!["body"]!.GetValue<string>());
+
+        var listedComments = await mcp.HandleAsync(
+            ToolRequest("list_comments", new { issueKey }), adminId, CancellationToken.None);
+        Assert.Contains("MCP 评论测试", ToolText(listedComments!));
+
+        // 4) update_issue：只改显式传入的字段，其余保持原值
+        var updated = await mcp.HandleAsync(ToolRequest("update_issue", new
+        {
+            issueKey,
+            title = "MCP 更新标题",
+            priority = "Lowest"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(updated!).IsError());
+        var updatedNode = Structured(updated!)!;
+        Assert.Equal("MCP 更新标题", updatedNode["title"]!.GetValue<string>());
+        Assert.Equal("Lowest", updatedNode["priority"]!.GetValue<string>());
+        Assert.Equal("Bug", updatedNode["type"]!.GetValue<string>());
+        Assert.False(updatedNode["autoExecute"]!.GetValue<bool>());
+        Assert.NotNull(updatedNode["description"]);
+
+        // 5) move_issue by columnName
+        var moved = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey,
+            columnName = "Done"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(moved!).IsError());
+        Assert.Equal("Done", Structured(moved!)!["columnCategory"]!.GetValue<string>());
+
+        // 6) list_issue_history 能看到字段变更
+        var history = await mcp.HandleAsync(ToolRequest("list_issue_history", new
+        {
+            issueKey,
+            pageSize = 10
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(history!).IsError());
+        Assert.True(Structured(history!)!["total"]!.GetValue<int>() >= 1);
+    }
+
+    [Fact]
+    public async Task ListIssues_SupportsFiltersAndPagination()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(ToolRequest("list_issues", new
+        {
+            projectKey = "DEMO",
+            page = 1,
+            pageSize = 3,
+            sort = "updated"
+        }), adminId, CancellationToken.None);
+
+        Assert.False(ToolPayload(response!).IsError());
+        var node = Structured(response!)!;
+        Assert.Equal(1, node["page"]!.GetValue<int>());
+        Assert.Equal(3, node["pageSize"]!.GetValue<int>());
+        Assert.True(node["total"]!.GetValue<int>() >= 1);
+        Assert.True(node["items"]!.AsArray().Count <= 3);
+    }
+
+    [Fact]
+    public async Task ToolCall_MissingRequiredArgument_ReturnsToolErrorInsteadOfProtocolError()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(ToolRequest("get_issue"), adminId, CancellationToken.None);
+
+        Assert.Null(response!["error"]);
+        Assert.True(ToolPayload(response!).IsError());
+        Assert.Contains("issueKey", ToolText(response!));
+    }
+
+    [Fact]
+    public async Task ToolCall_BusinessError_ReturnsToolError()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(
+            ToolRequest("get_project", new { projectKey = "NO_SUCH_PROJECT" }), adminId, CancellationToken.None);
+
+        Assert.NotNull(response);
+        Assert.True(ToolPayload(response!).IsError());
+        Assert.Contains("项目不存在", ToolText(response!));
+    }
+
+    [Fact]
+    public async Task ToolCall_UnknownTool_ReturnsToolError()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(ToolRequest("no_such_tool"), adminId, CancellationToken.None);
+
+        Assert.True(ToolPayload(response!).IsError());
+        Assert.Contains("未知工具", ToolText(response!));
+    }
+}
+
+internal static class McpTestJsonExtensions
+{
+    public static bool IsError(this JsonObject payload)
+        => payload["isError"]?.GetValue<bool>() == true;
+}

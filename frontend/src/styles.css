@@ -1114,6 +1114,29 @@ textarea {
   margin-bottom: 6px;
 }
 
+/* AP-158: 设置页「MCP」菜单的说明表格与配置片段。 */
+.mcp-settings-heading {
+  margin-top: 20px;
+}
+
+.mcp-settings-heading h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.mcp-settings-code {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+}
+
 .api-performance-summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
