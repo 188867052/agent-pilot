@@ -163,7 +163,9 @@ public sealed class IssueService(
         UpdateIssueRequest request,
         CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        // 编辑需要写回字段并记变更历史，必须跟踪；附件与编辑无关，用 Light 跳过。
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
         var project = issue.Project!;
 
         // 变更历史：在改动前拍一份快照，保存后逐字段 diff 写历史。
@@ -236,7 +238,8 @@ public sealed class IssueService(
         int pageSize,
         CancellationToken cancellationToken)
     {
-        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken);
+        // 这里只用于鉴权，变更历史本身另有查询，Light 足够。
+        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
 
         var current = page < 1 ? 1 : page;
         var maxSize = Math.Max(1, _runtime.MaxHistoryPageSize);
@@ -343,7 +346,8 @@ public sealed class IssueService(
         MoveIssueRequest request,
         CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
         var column = await db.BoardColumns
             .FirstOrDefaultAsync(item => item.Id == request.ColumnId && item.ProjectId == issue.ProjectId, cancellationToken)
             ?? throw new DomainException("目标列不存在。", StatusCodes.Status404NotFound);
@@ -365,7 +369,8 @@ public sealed class IssueService(
         int? sprintId,
         CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
         issue.SprintId = await ResolveSprintIdAsync(issue.ProjectId, sprintId, cancellationToken);
         issue.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -374,10 +379,13 @@ public sealed class IssueService(
 
     public async Task DeleteAsync(int issueId, int userId, CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        // 只需要项目归属来鉴权，Light + 不跟踪；随后按主键级联删除子表，避免把附件 BLOB 读进内存。
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light);
         var issueKey = $"{issue.Project!.Key}-{issue.Number}";
-        db.Issues.Remove(issue);
-        await db.SaveChangesAsync(cancellationToken);
+
+        await access.DeleteIssueCascadeAsync(issueId, cancellationToken);
+
         _logger?.LogInformation(
             "Business event: IssueDeleted {IssueKey} actor={UserId}",
             issueKey, userId);

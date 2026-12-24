@@ -132,6 +132,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.OldValue).HasMaxLength(8000);
             entity.Property(x => x.NewValue).HasMaxLength(8000);
             entity.HasIndex(x => new { x.IssueId, x.Id });
+            // AP-167：与变更历史分页排序（IssueId + CreatedAtUtc + Id 倒序）对齐。
+            entity.HasIndex(x => new { x.IssueId, x.CreatedAtUtc, x.Id });
             entity.HasOne(x => x.Issue).WithMany(x => x.Histories).HasForeignKey(x => x.IssueId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId)
