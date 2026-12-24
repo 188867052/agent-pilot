@@ -1428,6 +1428,19 @@ async function main() {
     record("QH-38 QH 项目 README 文档",
       `QH 项目页 README 渲染 QuantHub README（${qh38.heading}），截图 ${qh38Shot}`);
 
+    // 4b15b3e6) SSO-19: SSO 项目添加 README 文档并在项目页可阅读
+    await cdp.navigate(`${BASE}/p/SSO/readme`);
+    await cdp.waitFor("document.querySelectorAll('.readme-page-body h1').length > 0", "SSO-19 README 内容");
+    const sso19 = await cdp.eval(`(() => ({
+      heading: document.querySelector('.readme-page-body h1')?.textContent?.trim() ?? '',
+      body: document.querySelector('.readme-page-body')?.textContent ?? ''
+    }))()`);
+    assert(sso19.heading.includes("SSO 统一身份认证") && sso19.body.includes("sso.service"),
+      `SSO-19 README 渲染异常：${JSON.stringify(sso19)}`);
+    const sso19Shot = await cdp.screenshot("sso19-readme.png", "SSO-19");
+    record("SSO-19 SSO 项目 README 文档",
+      `SSO 项目页 README 渲染 SSO README（${sso19.heading}），截图 ${sso19Shot}`);
+
     // 4b15b3f2) AP-137: 全局看板补齐与项目看板一致的分页、拖拽与卡片元素
     await cdp.navigate(`${BASE}/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column .issue-card').length > 0 && !!document.querySelector('.board-filter-bar')", "AP-137 全局看板筛选栏与卡片");
