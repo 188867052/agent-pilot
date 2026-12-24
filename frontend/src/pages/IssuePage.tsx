@@ -352,10 +352,10 @@ export default function IssuePage() {
                   {item.label}
                 </NavLink>
               ))}
-              {/* AP-157: 详情页同样在屏幕最上方项目导航末尾提供最近访问下拉 */}
-              <RecentIssuesMenu />
             </nav>
           ) : null}
+          {/* AP-157: 菜单放在导航容器外，避免导航横向裁切；视觉上仍紧跟 README 之后 */}
+          <RecentIssuesMenu />
           <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
         </div>
       </header>
