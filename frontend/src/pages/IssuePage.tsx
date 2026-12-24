@@ -307,6 +307,8 @@ export default function IssuePage() {
   // AP-165: 已关闭（Close）/ 已完成（Done）的 issue 不再提示逾期。
   const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "Done";
   const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
+  // AP-172: 「待验证」状态提供一键关闭的目标列（已关闭）。
+  const closedColumn = project?.columns.find((column) => column.category === "Closed");
   const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
   const sortedComments = useMemo(() => {
     const list = [...(issue?.comments ?? [])];
@@ -477,6 +479,22 @@ export default function IssuePage() {
                     </option>
                   ))}
               </select>
+              {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
+              {issue.column.name === "待验证" && closedColumn ? (
+                <button
+                  type="button"
+                  className="button small ghost status-close-quick"
+                  disabled={!canWrite || saveIssue.isPending}
+                  title="把状态直接改为已关闭"
+                  onClick={() => {
+                    const base = form ?? toFormState(issue);
+                    update("columnId", closedColumn.id);
+                    saveIssue.mutate({ ...base, columnId: closedColumn.id });
+                  }}
+                >
+                  关闭
+                </button>
+              ) : null}
               {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
               {deadlineDays != null ? (
                 <span className={`due-chip ${overdue ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
