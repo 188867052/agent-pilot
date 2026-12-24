@@ -1428,7 +1428,7 @@ async function main() {
         cardCount: cards.length,
         metaCount: cards.filter(c => (c.querySelector('.issue-card-meta')?.textContent ?? '').includes('更新于')).length,
         footCount: cards.filter(c => c.querySelector('.issue-card-foot')).length,
-        selectCount: document.querySelectorAll('.board-filter-bar .multi-select-trigger').length
+        selectCount: document.querySelectorAll('.board-filter-bar .multi-select').length
       };
     })()`);
     assert(ap137.paginations >= 1 && ap137.rangeInfo === 5 && ap137.draggable === ap137.cardCount
