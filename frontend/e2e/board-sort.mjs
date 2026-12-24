@@ -976,7 +976,7 @@ async function main() {
       tabs: [...document.querySelectorAll('.global-tabs .tab')].map(el => el.textContent.trim()),
       active: document.querySelector('.global-tabs .tab.active')?.textContent.trim()
     }))()`);
-    assert(ap89Tabs.tabs.join(",") === "项目,列表,仪表盘,看板,设置" && ap89Tabs.active === "项目",
+    assert(ap89Tabs.tabs.join(",") === "项目,看板,列表,仪表盘,设置" && ap89Tabs.active === "项目",
       `首页全局 Tab 不符合预期：${JSON.stringify(ap89Tabs)}`);
     const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
@@ -1382,8 +1382,8 @@ async function main() {
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
     const ap129Tabs = await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].map(e => e.textContent.trim())");
-    assert(ap129Tabs.indexOf("看板") >= 0 && ap129Tabs.indexOf("设置") === ap129Tabs.indexOf("看板") + 1,
-      `AP-129 看板入口未紧邻设置：${JSON.stringify(ap129Tabs)}`);
+    assert(ap129Tabs.join(",") === "项目,看板,列表,仪表盘,设置",
+      `AP-129 全局 Tab 顺序与项目页不一致：${JSON.stringify(ap129Tabs)}`);
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(e => e.textContent.trim() === '看板').click()");
     await cdp.waitFor("location.pathname === '/board' && document.querySelectorAll('.board-column').length >= 5", "AP-129 全部项目看板");
     const ap129 = await cdp.eval(`(() => ({
@@ -1395,7 +1395,7 @@ async function main() {
       `AP-129 全部项目看板分组或卡片异常：${JSON.stringify(ap129)}`);
     const ap129Shot = await cdp.screenshot("global-board-all-projects.png", "AP-129");
     record("AP-129 首页新增全部项目看板",
-      `首页「设置」旁新增「看板」入口，/board 按 ${ap129.columns.join(" / ")} 分组展示 ${ap129.cards} 张跨 ${ap129.projectKeys} 个项目的卡片，截图 ${ap129Shot}`);
+      `首页全局 Tab 顺序为「${ap129Tabs.join(" / ")}」（与项目页共享 Tab 顺序一致），/board 按 ${ap129.columns.join(" / ")} 分组展示 ${ap129.cards} 张跨 ${ap129.projectKeys} 个项目的卡片，截图 ${ap129Shot}`);
 
     // 4b15b3f) AP-122: 首页项目卡片、项目页面包屑与全局列表的 AP 机器人 icon 改为 AP 文本徽章
     await cdp.navigate(`${BASE}/`);
