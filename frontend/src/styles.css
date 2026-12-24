@@ -1792,6 +1792,11 @@ textarea {
   gap: 14px;
 }
 
+/* AP-124: 弹出框中的新建项目表单去掉多余底部留白 */
+.modal .create-project {
+  margin-bottom: 0;
+}
+
 .empty-state {
   padding: 48px 24px;
   border-radius: var(--radius-lg);

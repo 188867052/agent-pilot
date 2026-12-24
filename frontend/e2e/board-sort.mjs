@@ -1646,6 +1646,28 @@ async function main() {
     }))()`);
     assert(!noCreateAttachment.hasInput && !noCreateAttachment.hasText, `新建项目表单仍含项目附件控件：${JSON.stringify(noCreateAttachment)}`);
     const createShot = await cdp.screenshot("no-project-attachments.png", "JIRA-55");
+    // 4c1) AP-124: 新建项目使用弹出框而非内联表单
+    const ap124Modal = await cdp.eval(`(() => {
+      const dialog = document.querySelector('.modal[role="dialog"][aria-label="新建项目"]');
+      const form = dialog?.querySelector('.create-project');
+      const backdrop = document.querySelector('.modal-backdrop');
+      return {
+        hasDialog: !!dialog,
+        hasFormInDialog: !!form,
+        hasInlineForm: !!document.querySelector('.page-shell > .create-project'),
+        backdropPosition: backdrop ? getComputedStyle(backdrop).position : '',
+        footerSubmit: [...(dialog?.querySelectorAll('.modal-footer button') ?? [])].some(b => b.textContent.trim() === '创建并打开'),
+        fields: [...(form?.querySelectorAll('input, textarea') ?? [])].length
+      };
+    })()`);
+    assert(ap124Modal.hasDialog && ap124Modal.hasFormInDialog && !ap124Modal.hasInlineForm
+      && ap124Modal.backdropPosition === "fixed" && ap124Modal.footerSubmit && ap124Modal.fields === 3,
+      `AP-124 新建项目弹出框异常：${JSON.stringify(ap124Modal)}`);
+    const ap124Shot = await cdp.screenshot("create-project-modal.png", "AP-124");
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await cdp.waitFor("!document.querySelector('.modal[aria-label=\"新建项目\"]')", "AP-124 弹窗按 Esc 关闭");
+    record("AP-124 新建项目使用弹出框",
+      `点击「新建项目」弹出居中 modal（fixed 遮罩、含项目标识/名称/描述 3 个字段与「创建并打开」页脚按钮），不再内联展开表单，Esc 可关闭，截图 ${ap124Shot}`);
     await cdp.navigate(`${BASE}/p/AP/settings`);
     await cdp.waitFor("[...document.querySelectorAll('.panel-header h2')].some(h => h.textContent.includes('工作流'))", "设置页工作流区块");
     const noSettingsAttachment = await cdp.eval(`(() => ({
@@ -1701,7 +1723,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
