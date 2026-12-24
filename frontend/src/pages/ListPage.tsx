@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, statusNameLabel } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
@@ -246,7 +246,7 @@ export default function ListPage() {
         />
         <MultiSelect
           label="状态"
-          options={(project?.columns ?? []).map((column) => ({ value: String(column.id), label: column.name }))}
+          options={(project?.columns ?? []).map((column) => ({ value: String(column.id), label: statusNameLabel(column.name, column.category) }))}
           selected={selectedColumns}
           onChange={(values) => setMultiParam("columnIds", "columnId", values)}
         />

@@ -4,7 +4,8 @@ import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { projectQueryKey, useProjects } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, statusNameLabel } from "../lib/enums";
+import { STATUS_CATEGORIES } from "../lib/status-config";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
   DEFAULT_PAGE_SIZE,
@@ -102,7 +103,7 @@ export default function AllIssuesPage() {
       case "priority":
         return <PriorityBadge priority={issue.priority} compact />;
       case "column":
-        return <span className={`status-chip status-${issue.columnCategory.toLowerCase()}`}>{issue.columnName}</span>;
+        return <span className={`status-chip status-${issue.columnCategory.toLowerCase()}`}>{statusNameLabel(issue.columnName, issue.columnCategory)}</span>;
       case "assignee":
         return <Avatar user={issue.assignee} size={22} />;
       case "points":
@@ -176,10 +177,17 @@ export default function AllIssuesPage() {
     return rows.sort((a, b) => String(b.updatedAtUtc).localeCompare(String(a.updatedAtUtc)));
   }, [results, projectKeys]);
 
-  const statusOptions = useMemo(
-    () => [...new Set(allIssues.map((issue) => issue.columnName))].sort((a, b) => a.localeCompare(b, "zh-CN")),
-    [allIssues]
-  );
+  // AP-163: 状态筛选项按工作流顺序展示中文名称（提交值仍为后端 columnName）
+  const statusOptions = useMemo(() => {
+    const seen = new Map<string, IssueSummary["columnCategory"]>();
+    for (const issue of allIssues) {
+      if (!seen.has(issue.columnName)) seen.set(issue.columnName, issue.columnCategory);
+    }
+    return [...seen.entries()].sort((a, b) =>
+      STATUS_CATEGORIES.indexOf(a[1]) - STATUS_CATEGORIES.indexOf(b[1])
+      || statusNameLabel(a[0], a[1]).localeCompare(statusNameLabel(b[0], b[1]), "zh-CN")
+    );
+  }, [allIssues]);
   const assigneeOptions = useMemo(
     () => [...new Set(allIssues.map((issue) => issue.assignee?.displayName).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b, "zh-CN")),
     [allIssues]
@@ -329,7 +337,7 @@ export default function AllIssuesPage() {
           />
           <MultiSelect
             label="状态"
-            options={statusOptions.map((name) => ({ value: name, label: name }))}
+            options={statusOptions.map(([name, category]) => ({ value: name, label: statusNameLabel(name, category) }))}
             selected={selectedStatuses}
             onChange={(values) => setMultiParam("statuses", "status", values)}
           />

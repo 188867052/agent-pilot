@@ -43,6 +43,21 @@ export const CATEGORY_LABEL: Record<ColumnCategory, string> = {
   Closed: "已关闭"
 };
 
+/** AP-163: 列表页状态筛选与状态徽章统一以中文展示（接口值仍沿用后端列名 / 列 ID）。 */
+export const STATUS_NAME_LABEL: Record<string, string> = {
+  Draft: "草稿",
+  "To Do": "待办",
+  "In Progress": "进行中",
+  Done: "已完成",
+  Closed: "已关闭"
+};
+
+/** 后端默认英文状态名转中文；自定义列名保持原样。 */
+export function statusNameLabel(name: string, category?: ColumnCategory): string {
+  const mapped = STATUS_NAME_LABEL[name.trim()] ?? (category ? CATEGORY_LABEL[category] : undefined);
+  return mapped ?? name;
+}
+
 export const SPRINT_STATE_LABEL: Record<SprintState, string> = {
   Future: "待开始",
   Active: "进行中",

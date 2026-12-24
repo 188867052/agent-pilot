@@ -1,5 +1,5 @@
-import { ISSUE_TYPE_GLYPH, ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
-import type { IssuePriority, IssueType } from "../lib/types";
+import { ISSUE_TYPE_GLYPH, ISSUE_TYPE_LABEL, PRIORITY_LABEL, statusNameLabel } from "../lib/enums";
+import type { ColumnCategory, IssuePriority, IssueType } from "../lib/types";
 
 const PRIORITY_GLYPH: Record<IssuePriority, string> = {
   Lowest: "▼▼",
@@ -27,6 +27,7 @@ export function PriorityBadge({ priority, compact = false }: { priority: IssuePr
   );
 }
 
-export function StatusChip({ name, category }: { name: string; category: string }) {
-  return <span className={`status-chip status-${category.toLowerCase()}`}>{name}</span>;
+export function StatusChip({ name, category }: { name: string; category: ColumnCategory }) {
+  // AP-163: 列表状态徽章使用中文展示（默认英文列名映射为草稿/待办/进行中/已完成/已关闭）
+  return <span className={`status-chip status-${category.toLowerCase()}`}>{statusNameLabel(name, category)}</span>;
 }
