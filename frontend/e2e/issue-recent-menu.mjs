@@ -165,6 +165,9 @@ async function main() {
     await cdp.waitFor("!!localStorage.getItem('jl_token')", "SSO 回调建立登录态");
     record("SSO 登录", `账号 ${EMAIL} 通过 ticket 回调建立登录态`);
 
+    // AP-157: 与管理员期望图一致，隐藏居中状态统计，核对顶部导航与项目页布局一致
+    await cdp.eval("localStorage.setItem('jl:nav-visibility', JSON.stringify({'global:stats': false}))");
+
     await cdp.navigate(`${BASE}/p/issues/${ISSUE_KEY}`);
     await cdp.waitFor(`location.pathname === '/p/issues/${ISSUE_KEY}'
       && JSON.parse(localStorage.getItem('jl:recent-issues') ?? '[]').some((item) => item.key === '${ISSUE_KEY}')`, "详情访问记录");
@@ -179,13 +182,14 @@ async function main() {
     assert(boardLinks.includes(`/p/issues/${ISSUE_KEY}`), `看板最近访问下拉缺少 ${ISSUE_KEY}：${JSON.stringify(boardLinks)}`);
     await cdp.eval(`document.querySelector('.app-header .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]').click()`);
     await cdp.waitFor(`location.pathname === '/p/issues/${ISSUE_KEY}'
-      && !!document.querySelector('.app-header .issue-header-right > .recent-issues-menu .recent-issues-trigger')
+      && !!document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger')
       && !!document.querySelector('.issue-shell .issue-title')`, "从看板进入详情页并加载完成");
     const layout = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
       const right = document.querySelector('.issue-header-right');
       const nav = document.querySelector('.issue-project-tabs');
-      const trigger = right?.querySelector('.recent-issues-trigger');
+      const trigger = nav?.querySelector('.recent-issues-trigger');
+      const readme = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === 'README');
       const headerRect = header?.getBoundingClientRect();
       const rightRect = right?.getBoundingClientRect();
       const navRect = nav?.getBoundingClientRect();
@@ -203,20 +207,20 @@ async function main() {
         navScrollWidth: nav?.scrollWidth,
         rightLeft: rightRect?.left,
         rightRight: rightRect?.right,
-        isAfterNav: nav?.nextElementSibling?.contains(trigger) ?? false
+        isInNavAfterReadme: nav?.contains(trigger) && readme?.nextElementSibling?.contains(trigger) ?? false
       };
     })()`);
-    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isAfterNav,
+    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isInNavAfterReadme,
       `最近访问不在详情页屏幕最上方 README 之后：${JSON.stringify(layout)}`);
     assert(layout.triggerLeft >= layout.rightLeft && layout.triggerRight <= layout.rightRight && layout.navScrollWidth <= layout.navClientWidth,
       `最近访问入口被顶部导航裁切：${JSON.stringify(layout)}`);
-    record("详情页顶部入口", `最近访问完整显示在顶部 README 之后，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
+    record("详情页顶部入口", `最近访问完整显示在顶部导航 README 之后，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
 
-    await cdp.eval("document.querySelector('.app-header .issue-header-right > .recent-issues-menu .recent-issues-trigger').click()");
-    await cdp.waitFor(`!!document.querySelector('.app-header .issue-header-right .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");
+    await cdp.eval("document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger').click()");
+    await cdp.waitFor(`!!document.querySelector('.app-header .issue-project-tabs .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");
     const dropdown = await cdp.eval(`(() => {
-      const trigger = document.querySelector('.app-header .issue-header-right > .recent-issues-menu .recent-issues-trigger');
-      const panel = document.querySelector('.app-header .issue-header-right .recent-issues-panel');
+      const trigger = document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger');
+      const panel = document.querySelector('.app-header .issue-project-tabs .recent-issues-panel');
       const rect = panel?.getBoundingClientRect();
       const center = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + Math.min(rect.height / 2, 20)) : null;
       return {
@@ -241,8 +245,12 @@ async function main() {
       // 忽略关闭异常。
     }
     chrome.kill("SIGKILL");
-    await sleep(300);
-    rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await sleep(500);
+    try {
+      rmSync(profileDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+    } catch {
+      // Windows 上浏览器进程可能短暂占用 profile 文件，忽略清理失败。
+    }
   }
 }
 
