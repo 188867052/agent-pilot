@@ -490,11 +490,11 @@ async function main() {
     const ap107 = await cdp.eval(`(() => ({
       brand: !!document.querySelector('.brand-mark .ap-robot-icon'),
       siteItem: !!document.querySelector('.site-switcher-item.current .ap-robot-icon'),
-      keyBadges: document.querySelectorAll('.project-key.accent.ap-robot-badge .ap-robot-icon').length
+      cardKeyBadge: document.querySelector('.project-card-top .project-key.accent')?.textContent?.trim() ?? ''
     }))()`);
-    assert(ap107.brand && ap107.siteItem && ap107.keyBadges > 0, `AP-107 AP 项目机器人图标缺失：${JSON.stringify(ap107)}`);
+    assert(ap107.brand && ap107.siteItem && ap107.cardKeyBadge === "AP", `AP-107 / AP-122 品牌与 AP 徽章异常：${JSON.stringify(ap107)}`);
     const ap107Shot = await cdp.screenshot("robot-icon.png", "AP-107");
-    record("AP-107 AP 项目图标统一改为机器人", `首页品牌徽标、站点下拉当前项与 AP 项目 Key 徽章（${ap107.keyBadges} 处）均渲染与站点一致的机器人 SVG，截图 ${ap107Shot}`);
+    record("AP-107 / AP-122 AP 项目图标", `首页品牌徽标与站点下拉当前项保留机器人 SVG，AP 项目卡片徽章按 AP-122 改为文本「AP」，截图 ${ap107Shot}`);
     const brandShot = await cdp.screenshot("agent-pilot-brand.png", "JIRA-53");
     // AP-100: 移出后保留缓冲时间，避免鼠标尚未移动到菜单就消失。
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1200, y: 400 });
@@ -1332,6 +1332,74 @@ async function main() {
     record("AP-120 issue 详情页状态统计置于屏幕上方",
       `统计块位于 .app-header 顶部栏内（top ${ap120Top.statsTop}px，顶部栏底 ${ap120Top.headerBottom}px ≤ 次行顶 ${ap120Top.topbarTop}px，水平居中偏差 ${ap120Top.centerOffset}px，3 个状态筛选链接保留），截图 ${ap120Shot}`);
 
+    // 4b15b3e) AP-121: 导航设置页改为左侧分类导航 + 右侧内容区风格
+    await cdp.navigate(`${BASE}/settings/navigation`);
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length >= 4 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-121 侧边栏导航设置");
+    const ap121 = await cdp.eval(`(() => {
+      const sidebar = document.querySelector('.nav-settings-sidebar');
+      const active = document.querySelector('.nav-settings-side-item.active');
+      const search = document.querySelector('.nav-settings-search');
+      const items = [...document.querySelectorAll('.nav-settings-side-item')];
+      return {
+        sidebarWidth: sidebar ? Math.round(sidebar.getBoundingClientRect().width) : 0,
+        activeText: active?.textContent?.trim() ?? '',
+        activeBorder: active ? getComputedStyle(active).borderTopWidth : '',
+        activeColor: active ? getComputedStyle(active).borderTopColor : '',
+        icons: items.filter(e => e.querySelector('svg')).length,
+        searchPlaceholder: search?.getAttribute('placeholder') ?? '',
+        checkboxes: document.querySelectorAll('.nav-settings-list input[type="checkbox"]').length,
+        panels: document.querySelectorAll('.nav-settings-panel').length
+      };
+    })()`);
+    assert(ap121.sidebarWidth >= 180 && ap121.activeText === "全部导航"
+      && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
+      && ap121.icons >= 4 && ap121.searchPlaceholder === "搜索设置"
+      && ap121.checkboxes === 10 && ap121.panels === 2,
+      `AP-121 导航设置侧边栏风格不符：${JSON.stringify(ap121)}`);
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全局导航链接').click()");
+    await sleep(150);
+    const ap121Filtered = await cdp.eval("document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length");
+    assert(ap121Filtered === 4, `AP-121 侧边栏分类筛选失效：${ap121Filtered}`);
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全部导航').click()");
+    await sleep(150);
+    const ap121Shot = await cdp.screenshot("nav-settings-sidebar.png", "AP-121");
+    record("AP-121 导航设置改为侧边栏分类风格",
+      `左侧 ${ap121.sidebarWidth}px 分类导航含 ${ap121.icons} 个图标与蓝色 2px 选中态，右侧含「搜索设置」搜索框与 2 组共 10 个开关，点击「全局导航链接」筛选为 4 项，截图 ${ap121Shot}`);
+
+    // 4b15b3f) AP-122: 首页项目卡片与项目页面包屑的 AP 机器人 icon 改为 AP 文本徽章，其他位置不动
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card-top .project-key.accent').length >= 8", "AP-122 首页项目卡片徽章");
+    const ap122Home = await cdp.eval(`(() => {
+      const cards = [...document.querySelectorAll('.project-card')];
+      const apCard = cards.find(c => c.textContent.includes('agent-pilot'));
+      const apBadge = apCard?.querySelector('.project-card-top .project-key.accent');
+      return {
+        apText: apBadge?.textContent?.trim() ?? '',
+        apHasRobot: !!apBadge?.querySelector('.ap-robot-icon'),
+        otherBadges: cards.map(c => c.querySelector('.project-card-top .project-key.accent')?.textContent?.trim() ?? '').filter(Boolean),
+        brandRobot: !!document.querySelector('.brand-mark .ap-robot-icon')
+      };
+    })()`);
+    assert(ap122Home.apText === "AP" && !ap122Home.apHasRobot
+      && ap122Home.otherBadges.includes("QH") && ap122Home.otherBadges.includes("SSO")
+      && ap122Home.brandRobot,
+      `AP-122 首页项目卡片徽章异常：${JSON.stringify(ap122Home)}`);
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("document.querySelectorAll('.board-column').length >= 5", "AP-122 AP 看板");
+    const ap122Crumb = await cdp.eval(`(() => {
+      const b = document.querySelector('.project-crumb .project-key.accent');
+      return { text: b?.textContent?.trim() ?? '', hasRobot: !!b?.querySelector('.ap-robot-icon'), brandRobot: !!document.querySelector('.brand-mark .ap-robot-icon') };
+    })()`);
+    assert(ap122Crumb.text === "AP" && !ap122Crumb.hasRobot && ap122Crumb.brandRobot,
+      `AP-122 项目页面包屑徽章异常：${JSON.stringify(ap122Crumb)}`);
+    await cdp.navigate(`${BASE}/issues`);
+    await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "AP-122 全局列表");
+    const ap122ListRobots = await cdp.eval("document.querySelectorAll('.all-issues-table .ap-robot-icon').length");
+    assert(ap122ListRobots > 0, `AP-122 其他位置机器人图标被误改：${ap122ListRobots}`);
+    const ap122Shot = await cdp.screenshot("ap-icon-text-badge.png", "AP-122");
+    record("AP-122 AP 项目两处机器人 icon 改为 AP 文本徽章",
+      `首页项目卡片与项目页顶部面包屑均显示文本「AP」（其他项目徽章、站点品牌与全局列表机器人图标保持不变），截图 ${ap122Shot}`);
+
     // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
     const offPause = cdp.on("Fetch.requestPaused", (params) => {
       setTimeout(() => {
@@ -1633,7 +1701,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

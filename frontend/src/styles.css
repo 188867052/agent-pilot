@@ -922,6 +922,105 @@ textarea {
   color: var(--primary-dark);
 }
 
+/* AP-121: 导航设置改为左侧分类导航 + 右侧内容区的浏览器设置风格 */
+.nav-settings-shell {
+  padding: 0;
+}
+
+.nav-settings-layout {
+  display: flex;
+  align-items: stretch;
+  min-height: calc(100vh - var(--header-height));
+}
+
+.nav-settings-sidebar {
+  flex: none;
+  width: 232px;
+  padding: 18px 12px;
+  background: var(--surface-muted);
+  border-right: 1px solid var(--border);
+}
+
+.nav-settings-sidebar-heading {
+  padding: 0 12px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.nav-settings-side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-settings-side-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 11px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-settings-side-item svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.nav-settings-side-item:hover {
+  background: var(--surface);
+}
+
+.nav-settings-side-item.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.nav-settings-side-item.active svg {
+  color: var(--primary);
+}
+
+.nav-settings-main {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 28px 32px;
+}
+
+.nav-settings-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.nav-settings-search {
+  width: min(360px, 100%);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.nav-settings-heading {
+  margin-top: 0;
+}
+
 .nav-settings-panel {
   margin-top: 16px;
   padding: 18px 20px;
@@ -3637,6 +3736,26 @@ a.assignee-name:hover {
     order: 3;
     width: 100%;
     overflow-x: auto;
+  }
+
+  /* AP-121: 窄屏下设置分类导航收起为顶部横向列表 */
+  .nav-settings-layout {
+    flex-direction: column;
+  }
+
+  .nav-settings-sidebar {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-settings-side-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .nav-settings-side-item {
+    width: auto;
   }
 
   /* AP-115 / AP-119 / AP-120: 窄屏下统计块在所有页面一致地回到顶部导航流内，避免与换行后的标签栏重叠 */
