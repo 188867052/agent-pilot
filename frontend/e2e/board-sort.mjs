@@ -1217,41 +1217,43 @@ async function main() {
     record("AP-116 导出样式与自定义列/返回项目列表一致且图标在后",
       `导出按钮使用 button ghost small，背景/边框/字色/高度/字号与「自定义列 / 返回项目列表」一致，Excel 图标位于文案之后，截图 ${ap116Shot}`);
 
-    // 4b15b3b) AP-117: 首页「设置」二级菜单仅含导航设置，可显示/隐藏导航链接并持久化
+    // 4b15b3b) AP-117 / AP-121: 首页「设置」去掉二级菜单，与其他 Tab 同款并直达导航设置，可显示/隐藏导航链接并持久化
     await cdp.navigate(`${BASE}/`);
-    await cdp.waitFor("document.querySelector('.global-tabs .settings-menu-trigger') !== null", "首页设置二级菜单入口");
-    await cdp.eval("document.querySelector('.global-tabs .settings-menu-trigger').click()");
-    await cdp.waitFor("document.querySelectorAll('.settings-menu a').length === 1", "设置菜单仅一项");
-    const ap117Items = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
-    assert(ap117Items.join(",") === "导航设置", `设置二级菜单项不符：${JSON.stringify(ap117Items)}`);
-    // AP-117 返工：设置按钮的字体、颜色、内边距与其他未激活 Tab 完全一致，且无下拉箭头
+    await cdp.waitFor("[...document.querySelectorAll('.global-tabs .tab')].some(el => el.textContent.trim() === '设置')", "首页设置 Tab");
     const ap117Style = await cdp.eval(`(() => {
       const pick = (el) => { const s = getComputedStyle(el); return {
         fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color,
         background: s.backgroundColor, padding: s.padding, borderRadius: s.borderRadius,
-        after: getComputedStyle(el, '::after').content
+        after: getComputedStyle(el, '::after').content,
+        href: el.getAttribute('href')
       }; };
       const tabs = [...document.querySelectorAll('.global-tabs .tab')];
-      return { settings: pick(tabs.find(el => el.classList.contains('settings-menu-trigger'))),
-               others: tabs.filter(el => !el.classList.contains('settings-menu-trigger') && !el.classList.contains('active')).map(pick) };
+      const settings = tabs.find(el => el.textContent.trim() === '设置');
+      return { settings: pick(settings),
+               others: tabs.filter(el => el !== settings && !el.classList.contains('active')).map(pick),
+               hasSubmenu: !!document.querySelector('.settings-menu, .settings-menu-trigger') };
     })()`);
-    for (const key of ["fontSize", "fontWeight", "color", "background", "padding", "borderRadius"]) {
+    assert(!ap117Style.hasSubmenu && ap117Style.settings.href === '/settings/navigation',
+      `AP-121 设置不应有二级菜单且应直达导航设置：${JSON.stringify(ap117Style)}`);
+    for (const key of ["fontSize", "fontWeight", "color", "background", "padding", "borderRadius", "after"]) {
       assert(ap117Style.others.every(o => o[key] === ap117Style.settings[key]),
-        `AP-117 设置样式与其他 Tab 不一致（${key}）：${JSON.stringify(ap117Style)}`);
+        `AP-117 / AP-121 设置样式与其他 Tab 不一致（${key}）：${JSON.stringify(ap117Style)}`);
     }
-    assert(ap117Style.settings.after === "none", `AP-117 设置不应显示下拉箭头：${JSON.stringify(ap117Style.settings)}`);
     const ap117MenuShot = await cdp.screenshot("settings-submenu.png", "AP-117");
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
+    await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "导航设置页");
     await sleep(250); // 等待 .tab 的 0.15s 过渡结束再读取激活态计算样式
     const ap117ActiveStyle = await cdp.eval(`(() => {
-      const el = document.querySelector('.global-tabs .settings-menu-trigger');
+      const el = [...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置');
       const s = getComputedStyle(el);
-      return { active: el.classList.contains('active'), background: s.backgroundColor, color: s.color };
+      const otherActive = [...document.querySelectorAll('.global-tabs .tab.active')].find(e => e !== el);
+      return { active: el.classList.contains('active'), background: s.backgroundColor, color: s.color,
+               otherActiveBackground: otherActive ? getComputedStyle(otherActive).backgroundColor : null,
+               otherActiveColor: otherActive ? getComputedStyle(otherActive).color : null };
     })()`);
     assert(ap117ActiveStyle.active && ap117ActiveStyle.background === "rgb(255, 255, 255)" &&
       ap117ActiveStyle.color === "rgb(29, 78, 216)",
-      `AP-117 设置激活态与其他 Tab 不一致：${JSON.stringify(ap117ActiveStyle)}`);
-    await cdp.eval("document.querySelector('.settings-menu a').click()");
-    await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "导航设置页");
+      `AP-117 / AP-121 设置激活态与其他 Tab 不一致：${JSON.stringify(ap117ActiveStyle)}`);
     await cdp.eval("[...document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]')].find(i => i.getAttribute('aria-label') === '全局导航链接：显示仪表盘').click()");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
     await cdp.waitFor("document.querySelector('[role=\"status\"]')?.textContent.includes('已保存')", "导航设置保存提示");
@@ -1275,8 +1277,8 @@ async function main() {
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
     await cdp.waitFor("JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}')['project:readme'] === true", "还原全部导航链接");
-    record("AP-117 设置二级菜单与导航链接显示/隐藏",
-      `首页「设置」下拉仅含【导航设置】，可在导航设置页勾选隐藏/显示全局与项目导航链接并持久化（截图 ${ap117MenuShot}、${ap117Shot}）`);
+    record("AP-117 / AP-121 设置直达导航设置与导航链接显示/隐藏",
+      `首页「设置」去掉二级菜单，与其他 Tab 同款并直达 /settings/navigation，可在导航设置页勾选隐藏/显示全局与项目导航链接并持久化（截图 ${ap117MenuShot}、${ap117Shot}）`);
 
     // 4b15b3c) AP-119: issue 详情页统计块与首页统计块保持完全一致的居中胶囊样式
     await cdp.navigate(`${BASE}/`);
@@ -1366,7 +1368,7 @@ async function main() {
     record("AP-121 导航设置改为侧边栏分类风格",
       `左侧 ${ap121.sidebarWidth}px 分类导航含 ${ap121.icons} 个图标与蓝色 2px 选中态，右侧含「搜索设置」搜索框与 2 组共 10 个开关，点击「全局导航链接」筛选为 4 项，截图 ${ap121Shot}`);
 
-    // 4b15b3f) AP-122: 首页项目卡片与项目页面包屑的 AP 机器人 icon 改为 AP 文本徽章，其他位置不动
+    // 4b15b3f) AP-122: 首页项目卡片、项目页面包屑与全局列表的 AP 机器人 icon 改为 AP 文本徽章
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card-top .project-key.accent').length >= 8", "AP-122 首页项目卡片徽章");
     const ap122Home = await cdp.eval(`(() => {
@@ -1394,11 +1396,15 @@ async function main() {
       `AP-122 项目页面包屑徽章异常：${JSON.stringify(ap122Crumb)}`);
     await cdp.navigate(`${BASE}/issues`);
     await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "AP-122 全局列表");
-    const ap122ListRobots = await cdp.eval("document.querySelectorAll('.all-issues-table .ap-robot-icon').length");
-    assert(ap122ListRobots > 0, `AP-122 其他位置机器人图标被误改：${ap122ListRobots}`);
+    const ap122List = await cdp.eval(`(() => ({
+      apTexts: [...document.querySelectorAll('.all-issues-table tbody tr .project-key.accent')].filter(e => e.textContent.trim() === 'AP').length,
+      robots: document.querySelectorAll('.all-issues-table .ap-robot-icon').length
+    }))()`);
+    assert(ap122List.apTexts > 0 && ap122List.robots === 0,
+      `AP-122 全局列表 AP 徽章返工未生效：${JSON.stringify(ap122List)}`);
     const ap122Shot = await cdp.screenshot("ap-icon-text-badge.png", "AP-122");
-    record("AP-122 AP 项目两处机器人 icon 改为 AP 文本徽章",
-      `首页项目卡片与项目页顶部面包屑均显示文本「AP」（其他项目徽章、站点品牌与全局列表机器人图标保持不变），截图 ${ap122Shot}`);
+    record("AP-122 AP 项目机器人 icon 改为 AP 文本徽章",
+      `首页项目卡片、项目页顶部面包屑与全局列表均显示文本「AP」（其他项目徽章与站点品牌机器人图标保持不变），截图 ${ap122Shot}`);
 
     // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
     const offPause = cdp.on("Fetch.requestPaused", (params) => {
