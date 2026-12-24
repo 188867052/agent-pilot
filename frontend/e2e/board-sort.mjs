@@ -1441,6 +1441,42 @@ async function main() {
     record("SSO-19 SSO 项目 README 文档",
       `SSO 项目页 README 渲染 SSO README（${sso19.heading}），截图 ${sso19Shot}`);
 
+    // 4b15b3e7) 批次 README 文档：WS / PR / TB / LEDGER / CLOUD 项目页可阅读
+    for (const [key, expectedTitle, folder, shotName] of [
+      ["WS", "我的工作台", "WS-22", "ws22-readme.png"],
+      ["PR", "Playwright.Xml", "PR-3", "pr3-readme.png"],
+      ["TB", "坦克大战", "TB-31", "tb31-readme.png"],
+      ["LEDGER", "收支账簿", "LEDGER-16", "ledger16-readme.png"],
+      ["CLOUD", "云算力平台", "CLOUD-3", "cloud3-readme.png"]
+    ]) {
+      await cdp.navigate(`${BASE}/p/${key}/readme`);
+      await cdp.waitFor("document.querySelectorAll('.readme-page-body h1').length > 0", `${key} README 内容`);
+      const info = await cdp.eval(`(() => ({
+        heading: document.querySelector('.readme-page-body h1')?.textContent?.trim() ?? '',
+        body: document.querySelector('.readme-page-body')?.textContent ?? ''
+      }))()`);
+      assert(info.heading.includes(expectedTitle) && info.body.length > 100,
+        `${key} README 渲染异常：${JSON.stringify(info)}`);
+      const shot = await cdp.screenshot(shotName, folder);
+      record(`${key} 项目 README 文档`,
+        `${key} 项目页 README 渲染「${info.heading}」（${info.body.length} 字符），截图 ${shot}`);
+    }
+
+    // 4b15b3e8) AP-139: 新建项目弹窗宽度调大
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length >= 8", "AP-139 首页项目卡片");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新建项目')?.click()");
+    await cdp.waitFor("!!document.querySelector('.modal[role=\"dialog\"]')", "AP-139 新建项目弹窗");
+    const ap139 = await cdp.eval(`(() => {
+      const m = document.querySelector('.modal[role="dialog"]');
+      return { width: Math.round(m.getBoundingClientRect().width), title: m.querySelector('h2')?.textContent?.trim() ?? '' };
+    })()`);
+    assert(ap139.title === "新建项目" && ap139.width >= 660,
+      `AP-139 新建项目弹窗宽度未调大：${JSON.stringify(ap139)}`);
+    const ap139Shot = await cdp.screenshot("create-project-modal-wide.png", "AP-139");
+    record("AP-139 新建项目弹窗调大", `弹窗标题「${ap139.title}」，宽度 ${ap139.width}px（原 520px），截图 ${ap139Shot}`);
+    await cdp.eval("[...document.querySelectorAll('.modal button')].find(b => b.textContent.trim() === '取消')?.click()");
+
     // 4b15b3f2) AP-137: 全局看板补齐与项目看板一致的分页、拖拽与卡片元素
     await cdp.navigate(`${BASE}/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column .issue-card').length > 0 && !!document.querySelector('.board-filter-bar')", "AP-137 全局看板筛选栏与卡片");

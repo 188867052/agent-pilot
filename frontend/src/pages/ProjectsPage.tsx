@@ -105,6 +105,7 @@ export default function ProjectsPage() {
           <Modal
             title="新建项目"
             subtitle="创建后直接进入项目看板"
+            wide
             onClose={() => setCreating(false)}
             footer={
               <>
