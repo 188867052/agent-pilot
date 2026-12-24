@@ -29,10 +29,6 @@ function readLimit(): number {
   return clampLimit(Number(raw));
 }
 
-export function getRecentLimit(): number {
-  return readLimit();
-}
-
 export function saveRecentLimit(value: number): number {
   const clamped = clampLimit(value);
   if (getSystemVariable(RECENT_LIMIT_VARIABLE, "") !== String(clamped)) {

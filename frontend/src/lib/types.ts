@@ -11,11 +11,6 @@ export interface UserDto {
   avatarColor: string;
 }
 
-export interface AuthResponse {
-  accessToken: string;
-  user: UserDto;
-}
-
 export interface ProjectSummary {
   id: number;
   key: string;
@@ -225,14 +220,3 @@ export interface IssueFilters {
   sort?: string;
 }
 
-export interface IssuePayload {
-  title?: string;
-  description?: string | null;
-  type?: IssueType;
-  priority?: IssuePriority;
-  columnId?: number | null;
-  sprintId?: number | null;
-  assigneeId?: number | null;
-  storyPoints?: number | null;
-  dueDate?: string | null;
-}
