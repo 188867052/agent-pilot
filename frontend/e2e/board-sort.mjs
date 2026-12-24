@@ -384,6 +384,44 @@ async function main() {
     const statsShot = await cdp.screenshot("project-card-stats.png", "JIRA-51");
     record("JIRA-51 / JIRA-58 / AP-73 项目卡片状态统计", `AP 卡片显示「${jiraStats.text}」并带 ${jiraStats.icons} 个统计 icon，顶部行含「${jiraStats.topText}」，Done/Closed 与看板列分别一致，截图 ${statsShot}`);
 
+    // 4b1) AP-115: 顶部全局状态统计块在屏幕水平居中显示
+    const ap115Centered = await cdp.eval(`(() => {
+      const el = document.querySelector('.app-header .global-stats');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        center: r.left + r.width / 2,
+        viewportCenter: window.innerWidth / 2,
+        position: getComputedStyle(el).position,
+        text: el.textContent.replace(/\\s+/g, ' ').trim(),
+        links: [...el.querySelectorAll('a')].map(a => a.getAttribute('href'))
+      };
+    })()`);
+    assert(ap115Centered && ap115Centered.position === 'absolute'
+      && Math.abs(ap115Centered.center - ap115Centered.viewportCenter) <= 2
+      && ap115Centered.links.length === 3,
+      `AP-115 首页顶部统计块未居中：${JSON.stringify(ap115Centered)}`);
+    const ap115Shot = await cdp.screenshot("global-stats-centered.png", "AP-115");
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!!document.querySelector('.app-header .global-stats') && document.querySelectorAll('.board-column').length >= 5", "AP 看板顶部统计块");
+    const ap115Board = await cdp.eval(`(() => {
+      const r = document.querySelector('.app-header .global-stats').getBoundingClientRect();
+      return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2 };
+    })()`);
+    assert(Math.abs(ap115Board.center - ap115Board.viewportCenter) <= 2, `AP-115 项目页顶部统计块未居中：${JSON.stringify(ap115Board)}`);
+    const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
+    await cdp.navigate(`${BASE}/p/issues/AP-115`);
+    await cdp.waitFor("!!document.querySelector('.issue-topbar .global-stats')", "AP-115 详情顶部统计块");
+    const ap115Detail = await cdp.eval(`(() => {
+      const r = document.querySelector('.issue-topbar .global-stats').getBoundingClientRect();
+      return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2 };
+    })()`);
+    assert(Math.abs(ap115Detail.center - ap115Detail.viewportCenter) <= 2, `AP-115 详情页顶部统计块未居中：${JSON.stringify(ap115Detail)}`);
+    const ap115DetailShot = await cdp.screenshot("global-stats-centered-detail.png", "AP-115");
+    record("AP-115 顶部状态统计居中", `首页/项目看板/issue 详情页顶部统计块中心与视口中心偏差均 ≤2px（首页「${ap115Centered.text}」，3 个状态筛选链接保留），截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
+
     // AP-68: 各项目徽章按 Key 字母计算颜色，不应全部同色
     const badgeColors = await cdp.eval(`(() => {
       const pairs = [...document.querySelectorAll('.project-card .project-key')].map(el => [
@@ -1439,7 +1477,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
