@@ -140,7 +140,8 @@ public sealed class IssueService(
             Rank = await NextRankAsync(column.Id, null, cancellationToken),
             StoryPoints = request.StoryPoints,
             DueDate = request.DueDate,
-            AutoExecute = request.AutoExecute ?? true,
+            // AP-177: 未显式指定 autoExecute 时跟随项目配置（自动 merge 代码并部署）。
+            AutoExecute = request.AutoExecute ?? project.AutoMergeAndDeploy,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             CompletedAtUtc = column.Category.IsDone() ? now : null
