@@ -1091,9 +1091,18 @@ async function main() {
     for (const path of ['/issues', '/p/AP/board', '/p/issues/AP-94']) {
       await cdp.navigate(`${BASE}${path}`);
       await cdp.waitFor("document.querySelectorAll('.global-stats .stat-icon').length === 3", "全局统计 " + path);
-      const visible = await cdp.eval(`document.querySelector('.global-stats')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`);
-      assert(visible.includes(`${ap94.todo} TODO`) && visible.includes(`${ap94.inProgress} In Progress`) && visible.includes(`${ap94.done} Done`),
-        `AP-94 页面 ${path} 统计不一致：${visible} vs ${ap94.text}`);
+      // 后台可能有并行会话变更 ticket 状态，按当前页面实时后端汇总等待轮询同步（最多 6 秒）。
+      const expected = await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        const r = await fetch('/'+'api/projects', { headers: { Authorization: 'Bearer ' + token } });
+        const projects = await r.json();
+        const sum = (field) => projects.reduce((acc, item) => acc + (item[field] || 0), 0);
+        return { todo: sum('todoCount'), inProgress: sum('inProgressCount'), done: sum('doneCount') };
+      })()`);
+      await cdp.waitFor(`(() => {
+        const visible = document.querySelector('.global-stats')?.textContent.replace(/\\s+/g, ' ') ?? '';
+        return visible.includes('${expected.todo} TODO') && visible.includes('${expected.inProgress} In Progress') && visible.includes('${expected.done} Done');
+      })()`, "AP-94 统计轮询同步 " + path, 6000);
       ap94Pages.push(path);
     }
     record("AP-94 所有页面显示全局统计", `全局列表、项目看板与 issue 详情页均显示与后端一致的 TODO/In Progress/Done 统计与 icon：${ap94Pages.join('、')}`);
@@ -1454,8 +1463,9 @@ async function main() {
     const ap155Focused = await cdp.eval("window.__ap155Count");
     assert(ap155Focused > 0, "AP-155 恢复焦点后未恢复定时刷新");
     await cdp.eval("window.fetch = window.__ap155Fetch; delete window.__ap155Fetch; delete window.__ap155Count;");
+    const ap155Shot = await cdp.screenshot("active-tab-refresh.png", "AP-155");
     record("AP-155 非活动 Tab 停止刷新数据",
-      `窗口失焦 4 秒内 /api/projects 请求 0 次，恢复焦点 4 秒内请求 ${ap155Focused} 次；Tab 隐藏同样暂停轮询`);
+      `窗口失焦 4 秒内 /api/projects 请求 0 次，恢复焦点 4 秒内请求 ${ap155Focused} 次；Tab 隐藏同样暂停轮询，截图 ${ap155Shot}`);
 
     // 4b15b3e2c) AP-149: 全局设置展示真实 API 响应速度统计，支持范围、搜索与刷新
     await cdp.waitFor(`document.querySelector('#settings-api-performance h2')?.textContent.trim() === 'API 响应速度统计'
