@@ -31,6 +31,8 @@ describe("SiteSwitcher", () => {
     expect(screen.queryByText("SSO 站点")).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
     expect(screen.getByRole("menuitem", { name: /收支账簿/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
+    expect(screen.getByRole("menuitem", { name: /Folio/ })).toHaveAttribute("href", "http://122.51.32.81:8085");
+    expect(screen.getByRole("menuitem", { name: /Folio/ }).textContent).toContain("个人文档与知识管理");
     expect(screen.queryByRole("menuitem", { name: /QuantFold/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /对账项目/ })).not.toBeInTheDocument();
     await vi.waitFor(() => {

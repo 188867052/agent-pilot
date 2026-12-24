@@ -28,6 +28,12 @@ export const SSO_SITES: SsoSite[] = [
     mark: "LG"
   },
   {
+    label: "Folio",
+    description: "个人文档与知识管理",
+    url: "http://122.51.32.81:8085",
+    mark: "FO"
+  },
+  {
     label: "Workspace",
     description: "定时任务管理（本机服务）",
     url: "http://localhost:8000",

@@ -544,9 +544,10 @@ async function main() {
       hasSsoTitle: document.querySelector('.site-switcher-menu').textContent.includes('SSO 站点'),
       hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('收支账簿') && a.getAttribute('href') === 'http://122.51.32.81:8081'),
       hasQuantHub: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Quant Hub') && a.getAttribute('href') === 'http://122.51.32.81:8080'),
+      hasFolio: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Folio') && a.getAttribute('href') === 'http://122.51.32.81:8085'),
       hasOldNames: ['QuantFold', '对账项目'].some(name => document.querySelector('.site-switcher-menu').textContent.includes(name))
     }))()`);
-    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && !siteMenu.hasOldNames && siteMenu.hasLedger && siteMenu.hasQuantHub, `站点下拉仍含旧名称/SSO 站点标题或缺少收支账簿、Quant Hub：${JSON.stringify(siteMenu)}`);
+    assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && !siteMenu.hasOldNames && siteMenu.hasLedger && siteMenu.hasQuantHub && siteMenu.hasFolio, `站点下拉仍含旧名称/SSO 站点标题或缺少收支账簿、Quant Hub、Folio：${JSON.stringify(siteMenu)}`);
     // AP-76 返工: 按 Admin 要求撤回探测，Workspace 入口默认显示。
     const ap76 = await cdp.eval(`(() => ({
       shown: [...document.querySelectorAll('.site-switcher-item')].some(a => a.getAttribute('href') === 'http://localhost:8000')
