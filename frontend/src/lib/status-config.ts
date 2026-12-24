@@ -65,6 +65,21 @@ export function statusLabel(category: ColumnCategory, fallback?: string): string
   return label || fallback || DEFAULT_STATUS_LABELS[category];
 }
 
+/** AP-143: 统一「配置标签优先、列原名兜底」解析，供看板列标题与状态下拉共用。 */
+export function resolveStatusLabel(
+  config: StatusConfig,
+  category: ColumnCategory,
+  fallback?: string
+): string {
+  return config.labels[category]?.trim() || fallback || DEFAULT_STATUS_LABELS[category];
+}
+
+/** AP-143: 顶部全局统计与项目卡片统计共用同一套显示文案（默认 To Do 显示大写 TODO）。 */
+export function resolveStatLabel(config: StatusConfig, category: ColumnCategory): string {
+  const label = resolveStatusLabel(config, category);
+  return category === "Todo" && label === DEFAULT_STATUS_LABELS.Todo ? "TODO" : label;
+}
+
 export function isStatusEnabled(category: ColumnCategory): boolean {
   return getStatusConfig().enabled[category] !== false;
 }

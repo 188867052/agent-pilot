@@ -4,6 +4,8 @@ import {
   STATUS_CATEGORIES,
   getStatusConfig,
   isStatusEnabled,
+  resolveStatLabel,
+  resolveStatusLabel,
   saveStatusConfig,
   statusLabel
 } from "./status-config";
@@ -40,5 +42,18 @@ describe("status-config", () => {
     saveStatusConfig(DEFAULT_STATUS_CONFIG);
     expect(statusLabel("Draft")).toBe("Draft");
     expect(isStatusEnabled("Draft")).toBe(true);
+  });
+
+  it("AP-143: resolveStatusLabel 配置标签优先，缺省时回退列原名", () => {
+    expect(resolveStatusLabel(DEFAULT_STATUS_CONFIG, "Todo", "待办")).toBe("To Do");
+    expect(resolveStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo", "待办")).toBe("待处理");
+    expect(resolveStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "  " } }, "Todo", "待办")).toBe("待办");
+  });
+
+  it("AP-143: resolveStatLabel 默认 To Do 显示 TODO，自定义后跟随配置", () => {
+    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Todo")).toBe("TODO");
+    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "InProgress")).toBe("In Progress");
+    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Closed")).toBe("Closed");
+    expect(resolveStatLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo")).toBe("待处理");
   });
 });

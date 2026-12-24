@@ -10,7 +10,7 @@ import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
 import { renderRichText } from "../lib/rich-text";
-import { useStatusConfig } from "../lib/status-config";
+import { resolveStatLabel, useStatusConfig } from "../lib/status-config";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
@@ -219,19 +219,19 @@ export default function ProjectsPage() {
               <div className="project-stats">
                 <span className="stat-todo">
                   <StatIcon kind="todo" />
-                  <strong>{project.todoCount}</strong> {statusConfig.labels.Todo === "To Do" ? "TODO" : statusConfig.labels.Todo}
+                  <strong>{project.todoCount}</strong> {resolveStatLabel(statusConfig, "Todo")}
                 </span>
                 <span className="stat-in-progress">
                   <StatIcon kind="progress" />
-                  <strong>{project.inProgressCount}</strong> {statusConfig.labels.InProgress}
+                  <strong>{project.inProgressCount}</strong> {resolveStatLabel(statusConfig, "InProgress")}
                 </span>
                 <span className="stat-done">
                   <StatIcon kind="done" />
-                  <strong>{project.doneCount}</strong> {statusConfig.labels.Done}
+                  <strong>{project.doneCount}</strong> {resolveStatLabel(statusConfig, "Done")}
                 </span>
                 <span className="stat-close">
                   <StatIcon kind="close" />
-                  <strong>{project.closeCount}</strong> {statusConfig.labels.Closed}
+                  <strong>{project.closeCount}</strong> {resolveStatLabel(statusConfig, "Closed")}
                 </span>
               </div>
               <div className="project-card-foot">
