@@ -92,6 +92,24 @@ describe("AllIssuesPage", () => {
     expect(rows()).toEqual(["AP-1", "QUANT-2"]);
   });
 
+  it("AP-163: 状态筛选选项与状态徽章展示为中文", async () => {
+    const { container } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+
+    const statusFilter = container.querySelectorAll(".multi-select")[3];
+    expect(statusFilter.querySelector("summary")?.textContent).toContain("全部状态");
+    fireEvent.click(statusFilter.querySelector("summary")!);
+    const menuText = statusFilter.querySelector(".multi-select-menu")?.textContent ?? "";
+    expect(menuText).toContain("待办");
+    expect(menuText).toContain("已完成");
+    expect(menuText).not.toContain("To Do");
+    expect(menuText).not.toContain("Done");
+
+    const chips = [...container.querySelectorAll(".status-chip")].map((node) => node.textContent);
+    expect(chips).toContain("待办");
+    expect(chips).toContain("已完成");
+  });
+
   it("AP-89: 顶部展示全局 Tab，并支持按类型/状态/优先级多选筛选与每页条数", async () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
