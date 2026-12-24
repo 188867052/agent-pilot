@@ -24,10 +24,11 @@ public sealed class ApiLogsController(ApiLogService logs) : ControllerBase
         // AP-192：mcp=true 只看 MCP 调用日志，mcp=tools 只看实际调用工具（tools/call）的记录。
         => Ok(await logs.GetAsync(range, method, result, search, sortBy, sortDir, page, pageSize, cancellationToken, mcp));
 
-    /// <summary>AP-182：清理 API 日志，range=all 清空全部，或按 1h/24h/7d/30d 删除更早的历史记录。</summary>
+    /// <summary>AP-182：清理 API 日志，range=all 清空全部，或按 1h/24h/7d/30d 删除更早的历史记录。AP-198：mcp=true 只清理 MCP 调用日志。</summary>
     [HttpDelete("api/logs")]
     public async Task<ActionResult<ApiLogCleanupResult>> Clear(
         [FromQuery] string? range,
+        [FromQuery] string? mcp,
         CancellationToken cancellationToken = default)
-        => Ok(await logs.ClearAsync(range, cancellationToken));
+        => Ok(await logs.ClearAsync(range, cancellationToken, mcp));
 }
