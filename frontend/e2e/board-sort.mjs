@@ -466,14 +466,14 @@ async function main() {
       const nr = nav.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, headerCenter: hr.left + hr.width / 2,
         overlapNav: r.left < nr.right && r.right > nr.left,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
     assert(ap115Board && ap115Board.outsidePill && ap115Board.inHeaderTop
       && ap115Board.position === 'absolute'
-      && Math.abs(ap115Board.center - ap115Board.viewportCenter) <= 2
+      && Math.abs(ap115Board.center - ap115Board.headerCenter) <= 2
       && !ap115Board.overlapNav && ap115Board.text.includes('TODO'),
       `AP-178 / AP-190 项目页顶部统计块未移出导航并独立居中：${JSON.stringify(ap115Board)}`);
     const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
@@ -485,13 +485,13 @@ async function main() {
       if (!nav || !el) return null;
       const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, headerCenter: hr.left + hr.width / 2,
         overlapNav: r.left < nr.right && r.right > nr.left,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
     assert(ap115Detail && ap115Detail.outsidePill && ap115Detail.position === 'absolute'
-      && Math.abs(ap115Detail.center - ap115Detail.viewportCenter) <= 2
+      && Math.abs(ap115Detail.center - ap115Detail.headerCenter) <= 2
       && !ap115Detail.overlapNav && ap115Detail.inHeaderTop && ap115Detail.text.includes('TODO'),
       `AP-178 详情页顶部统计块未移出导航并独立居中或与导航重叠：${JSON.stringify(ap115Detail)}`);
     const ap115DetailShot = await cdp.screenshot("global-stats-centered-detail.png", "AP-115");
