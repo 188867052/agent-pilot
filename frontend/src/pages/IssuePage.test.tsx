@@ -461,19 +461,12 @@ describe("IssuePage 评论操作区", () => {
     expect(screen.getByRole("button", { name: "发布评论" })).toBeEnabled();
   });
 
-  it("AP-63: 状态操作下拉选择目标后弹出必填评论框，填写评论后才变更状态", async () => {
+  it("AP-133: 去掉状态操作功能，详情页不再显示状态操作下拉", async () => {
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
       { id: 8, name: "Done", category: "Done", sortOrder: 3, wipLimit: null }
     ];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "POST" && url.includes("/issues/25/comments")) {
-        return { ok: true, status: 201, json: async () => ({ id: 99 }) };
-      }
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 200, json: async () => ({ ...detail, columnId: body.columnId }) };
-      }
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
       if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
       if (url.includes("/projects/WORKSPACE")) {
@@ -482,26 +475,12 @@ describe("IssuePage 评论操作区", () => {
       return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
     }));
 
-    renderIssue();
+    const { container } = renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
-    fireEvent.click(screen.getByText(/状态操作/));
-    fireEvent.click(screen.getByRole("menuitem", { name: "转为 Done" }));
-    expect(await screen.findByText("变更状态到「Done」")).toBeInTheDocument();
-    const confirmButton = screen.getByRole("button", { name: "确认变更" });
-    expect(confirmButton).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText("状态变更评论"), { target: { value: "验收通过，状态改为 Done" } });
-    expect(confirmButton).toBeEnabled();
-    fireEvent.click(confirmButton);
-
-    await waitFor(() => {
-      const calls = vi.mocked(fetch).mock.calls;
-      expect(calls.some(([u, init]) => String(u).includes("/issues/25/comments") && init?.method === "POST")).toBe(true);
-      const put = calls.find(([u, init]) => String(u).endsWith("/api/issues/25") && init?.method === "PUT");
-      expect(put).toBeTruthy();
-      expect(JSON.parse(String(put![1].body)).columnId).toBe(8);
-    });
+    expect(screen.queryByText(/状态操作/)).not.toBeInTheDocument();
+    expect(container.querySelector(".status-action-dropdown")).toBeNull();
+    expect(screen.getByRole("button", { name: /复制问题/ })).toBeInTheDocument();
   });
 
   it("AP-70 / AP-91: 编辑描述时「保存」位于富文本编辑器右下角", async () => {

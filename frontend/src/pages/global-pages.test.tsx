@@ -79,7 +79,8 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("设置页展示所有项目，管理员可修改自动执行并保存", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
-    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("项目设置总览");
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("全部设置");
+    expect(container.querySelectorAll(".nav-settings-side-item")).toHaveLength(1);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 

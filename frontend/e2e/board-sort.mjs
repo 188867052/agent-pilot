@@ -589,50 +589,18 @@ async function main() {
     const editShot = await cdp.screenshot("backlog-sprint-edit.png", "JIRA-62");
     record("JIRA-62 编辑迭代", `打开「编辑迭代」表单保存目标为「自动 UI 测试编辑目标」并校验后端已持久化，随后还原原目标，截图 ${editShot}`);
 
-    // 4b6) AP-63: 标题上方状态操作下拉 + 必填评论弹窗
+    // 4b6) AP-133: 去掉状态操作功能，仅保留复制问题
     await cdp.navigate(`${BASE}/p/issues/AP-63`);
-    await cdp.waitFor("!!document.querySelector('.status-action-dropdown')", "状态操作下拉");
-    await cdp.eval("document.querySelector('.status-action-dropdown summary').click()");
-    await cdp.waitFor("document.querySelectorAll('.status-action-option').length > 0", "状态操作菜单");
-    const ap63Before = await cdp.eval(`(async () => {
-      const token = localStorage.getItem('jl_token');
-      const d = await (await fetch('/api/issues/key/AP-63', { headers: { Authorization: 'Bearer ' + token } })).json();
-      return { id: d.id, columnId: d.column.id, column: d.column.name };
-    })()`);
-    const statusOption = await cdp.eval(`(() => {
-      const btn = document.querySelector('.status-action-option');
-      const label = btn.textContent.trim();
-      btn.click();
-      return label;
-    })()`);
-    await cdp.waitFor("!!document.querySelector('textarea[aria-label=\"状态变更评论\"]')", "状态变更评论弹窗");
-    const disabledBefore = await cdp.eval(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '确认变更').disabled`);
-    assert(disabledBefore === true, "未填写评论时确认变更按钮应禁用");
-    const statusShot = await cdp.screenshot("status-change-comment.png", "AP-63");
-    await cdp.eval(`(() => {
-      const input = document.querySelector('textarea[aria-label="状态变更评论"]');
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-      setter.call(input, '自动 UI 测试：状态变更必填评论校验');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '确认变更').click()");
-    await cdp.waitFor("!document.querySelector('textarea[aria-label=\"状态变更评论\"]')", "状态变更提交完成");
-    const afterStatus = await cdp.eval(`(async () => {
-      const token = localStorage.getItem('jl_token');
-      const d = await (await fetch('/api/issues/key/AP-63', { headers: { Authorization: 'Bearer ' + token } })).json();
-      return { column: d.column.name, hasComment: d.comments.some(c => c.body.includes('状态变更必填评论校验')) };
-    })()`);
-    assert(afterStatus.hasComment, `状态变更评论未写入：${JSON.stringify(afterStatus)}`);
-    // 回归测试后恢复 AP-63 原状态，避免测试改变真实需求的状态。
-    await cdp.eval(`(async () => {
-      const token = localStorage.getItem('jl_token');
-      await fetch('/api/issues/${ap63Before.id}/move', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ columnId: ${ap63Before.columnId}, beforeIssueId: null })
-      });
-    })()`);
-    record("AP-63 状态操作下拉与必填评论", `点击「${statusOption}」弹出必填评论框，空评论禁用确认，填写后评论写入且状态变更为 ${afterStatus.column}（随后还原为 ${ap63Before.column}），截图 ${statusShot}`);
+    await cdp.waitFor("!!document.querySelector('.issue-action-toolbar')", "issue 操作栏");
+    const ap133 = await cdp.eval(`(() => ({
+      hasStatusDropdown: !!document.querySelector('.status-action-dropdown'),
+      statusText: document.body.textContent.includes('状态操作'),
+      hasCopy: [...document.querySelectorAll('.issue-action-toolbar button')].some(b => b.textContent.includes('复制问题'))
+    }))()`);
+    assert(!ap133.hasStatusDropdown && !ap133.statusText && ap133.hasCopy,
+      `AP-133 状态操作功能仍存在：${JSON.stringify(ap133)}`);
+    const ap133Shot = await cdp.screenshot("status-action-removed.png", "AP-133");
+    record("AP-133 去掉状态操作功能", `issue 详情页已无「状态操作」下拉与必填评论弹窗，仅保留「复制问题」，截图 ${ap133Shot}`);
 
     // 4b7) AP-80: 看板始终按最近更新倒序（清理旧的手动排序偏好并验证最新更新排在最前）
     await cdp.eval("localStorage.removeItem('jl:board-sort:AP')");
@@ -831,7 +799,7 @@ async function main() {
     })()`);
     record("AP-65 复制问题确认弹窗", `弹出「复制问题」确认框（可选择项目、仅预填标题与描述），确认后生成 ${clone.key}（${clone.column}，默认 Task/Medium/未分配），校验后清理测试副本，截图 ${cloneShot}、${cloneCreatedShot}`);
 
-    // 4b9b) AP-110: 全站顶部统计数据每秒自动刷新一次
+    // 4b9b) AP-110 / AP-132: 全站顶部统计数据默认每 3 秒自动刷新（间隔可在系统设置配置）
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.global-stats .stat-todo')", "首页全局统计");
     const ap110Before = await cdp.eval("parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10)");
@@ -840,15 +808,15 @@ async function main() {
       const r = await fetch('/api/projects/AP/issues', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'AP-110 e2e 每秒刷新临时校验', columnId: 14 })
+        body: JSON.stringify({ title: 'AP-110 e2e 自动刷新临时校验', columnId: 14 })
       });
       if (!r.ok) throw new Error('create ' + r.status);
       return r.json();
     })()`);
     try {
-      await cdp.waitFor(`parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10) === ${ap110Before + 1}`, "统计数据 1 秒内自动刷新", 3000);
+      await cdp.waitFor(`parseInt(document.querySelector('.global-stats .stat-todo').textContent, 10) === ${ap110Before + 1}`, "统计数据 3 秒内自动刷新", 5000);
       const ap110Shot = await cdp.screenshot("stats-auto-refresh.png", "AP-110");
-      record("AP-110 数据每秒刷新一次", `不刷新页面，创建 To Do 临时问题 ${ap110Issue.key} 后顶部 TODO 统计 ${ap110Before}→${ap110Before + 1} 自动更新，截图 ${ap110Shot}`);
+      record("AP-110 / AP-132 状态统计默认 3 秒自动刷新", `不刷新页面，创建 To Do 临时问题 ${ap110Issue.key} 后顶部 TODO 统计 ${ap110Before}→${ap110Before + 1} 自动更新，截图 ${ap110Shot}`);
     } finally {
       await cdp.eval(`(async () => {
         const token = localStorage.getItem('jl_token');
@@ -1328,39 +1296,39 @@ async function main() {
     record("AP-120 issue 详情页状态统计置于屏幕上方",
       `统计块位于 .app-header 顶部栏内（top ${ap120Top.statsTop}px，顶部栏底 ${ap120Top.headerBottom}px ≤ 次行顶 ${ap120Top.topbarTop}px，水平居中偏差 ${ap120Top.centerOffset}px，3 个状态筛选链接保留），截图 ${ap120Shot}`);
 
-    // 4b15b3e) AP-121: 导航设置页改为左侧分类导航 + 右侧内容区风格
+    // 4b15b3e) AP-121 / AP-126 / AP-134: 统一设置页左侧目录只保留「全部设置」，仅内容区滚动
     await cdp.navigate(`${BASE}/settings`);
-    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length >= 4 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-121 侧边栏统一设置");
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length === 1 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-134 统一设置页");
     const ap121 = await cdp.eval(`(() => {
       const sidebar = document.querySelector('.nav-settings-sidebar');
       const active = document.querySelector('.nav-settings-side-item.active');
       const search = document.querySelector('.nav-settings-search');
       const items = [...document.querySelectorAll('.nav-settings-side-item')];
+      const main = document.querySelector('.nav-settings-main');
       return {
         sidebarWidth: sidebar ? Math.round(sidebar.getBoundingClientRect().width) : 0,
+        sidebarItems: items.map(e => e.textContent.trim()),
         activeText: active?.textContent?.trim() ?? '',
         activeBorder: active ? getComputedStyle(active).borderTopWidth : '',
         activeColor: active ? getComputedStyle(active).borderTopColor : '',
         icons: items.filter(e => e.querySelector('svg')).length,
         searchPlaceholder: search?.getAttribute('placeholder') ?? '',
         checkboxes: document.querySelectorAll('.nav-settings-list input[type="checkbox"]').length,
-        panels: document.querySelectorAll('.nav-settings-panel').length
+        panels: [...document.querySelectorAll('.nav-settings-panel h2')].map(h => h.textContent.trim()),
+        docScroll: document.documentElement.scrollHeight > window.innerHeight + 1,
+        mainOverflow: main ? getComputedStyle(main).overflowY : ''
       };
     })()`);
-    assert(ap121.sidebarWidth >= 180 && ap121.activeText === "全部设置"
-      && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
-      && ap121.icons >= 4 && ap121.searchPlaceholder === "搜索设置"
-      && ap121.checkboxes === 10 && ap121.panels === 3,
-      `AP-121 / AP-126 统一设置侧边栏风格不符：${JSON.stringify(ap121)}`);
-    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全局导航链接').click()");
-    await sleep(150);
-    const ap121OnePage = await cdp.eval("document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length");
-    assert(ap121OnePage === 10, `AP-126 三个导航分类应在同一页面展示：${ap121OnePage}`);
-    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全部设置').click()");
-    await sleep(150);
+    assert(ap121.sidebarWidth >= 180 && ap121.sidebarItems.join(",") === "全部设置"
+      && ap121.activeText === "全部设置" && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
+      && ap121.icons === 1 && ap121.searchPlaceholder === "搜索设置"
+      && ap121.checkboxes === 10 && ap121.panels.includes("系统设置")
+      && ap121.panels.includes("全局导航链接") && ap121.panels.includes("项目导航链接")
+      && ap121.panels.includes("项目设置总览") && !ap121.docScroll && ap121.mainOverflow === "auto",
+      `AP-121 / AP-126 / AP-134 统一设置侧边栏风格与滚动不符：${JSON.stringify(ap121)}`);
     const ap121Shot = await cdp.screenshot("nav-settings-sidebar.png", "AP-121");
-    record("AP-121 / AP-126 统一设置侧边栏分类风格",
-      `左侧 ${ap121.sidebarWidth}px 分类导航含 ${ap121.icons} 个图标与蓝色 2px 选中态，右侧「搜索设置」与 3 组内容（10 个导航开关 + 项目设置总览）同页展示，截图 ${ap121Shot}`);
+    record("AP-121 / AP-126 / AP-134 统一设置侧边栏与局部滚动",
+      `左侧 ${ap121.sidebarWidth}px 目录仅保留「全部设置」（蓝色 2px 选中态），右侧「搜索设置」与 4 组内容同页展示，无全局滚动条且仅内容区滚动，截图 ${ap121Shot}`);
 
     // 4b15b3e2) AP-127 / AP-128: 项目设置总览与导航统一为左侧目录/右侧条目，URL 统一为 /settings
     const ap127 = await cdp.eval(`(() => ({
@@ -1368,18 +1336,48 @@ async function main() {
       main: !!document.querySelector('.nav-settings-main'),
       sidebarItems: [...document.querySelectorAll('.nav-settings-side-item')].map(e => e.textContent.trim()),
       overviewTable: !!document.querySelector('.nav-settings-main table[aria-label="全局项目设置"]'),
-      navGroups: [...document.querySelectorAll('.nav-settings-panel h2')].map(h => h.textContent.trim())
+      navGroups: [...document.querySelectorAll('.nav-settings-panel h2')].map(h => h.textContent.trim()),
+      projectLinks: [...document.querySelectorAll('.settings-project-link')].map(a => a.getAttribute('href')),
+      apBadgeInOverview: (() => {
+        const row = [...document.querySelectorAll('.nav-settings-main table[aria-label="全局项目设置"] tbody tr')].find(r => r.textContent.includes('Agent Pilot'));
+        const badge = row?.querySelector('.project-key.accent');
+        return { text: badge?.textContent?.trim() ?? '', hasRobot: !!badge?.querySelector('.ap-robot-icon') };
+      })()
     }))()`);
     assert(ap127.sidebar && ap127.main && ap127.overviewTable
-      && ap127.sidebarItems.includes("项目设置总览")
-      && ap127.navGroups.includes("全局导航链接") && ap127.navGroups.includes("项目导航链接")
-      && ap127.navGroups.includes("项目设置总览"),
-      `AP-127 统一设置布局不符：${JSON.stringify(ap127)}`);
+      && ap127.navGroups.includes("系统设置") && ap127.navGroups.includes("全局导航链接")
+      && ap127.navGroups.includes("项目导航链接") && ap127.navGroups.includes("项目设置总览")
+      && ap127.projectLinks.length > 0 && ap127.projectLinks.every(h => h && h.startsWith('/p/'))
+      && ap127.apBadgeInOverview.text === "AP" && !ap127.apBadgeInOverview.hasRobot,
+      `AP-122 / AP-127 / AP-135 统一设置布局不符：${JSON.stringify(ap127)}`);
     await cdp.navigate(`${BASE}/settings/navigation`);
     await cdp.waitFor("location.pathname === '/settings'", "AP-128 旧导航设置 URL 重定向", 8000);
     const ap127Shot = await cdp.screenshot("settings-unified.png", "AP-127");
-    record("AP-127 / AP-128 项目设置总览与导航统一且 URL 更新",
-      `左侧目录 ${ap127.sidebarItems.join(" / ")}，右侧含 ${ap127.navGroups.join(" / ")} 与项目自动执行表格；/settings/navigation 重定向至 /settings，截图 ${ap127Shot}`);
+    record("AP-122 / AP-127 / AP-128 / AP-135 设置总览与项目链接",
+      `左侧目录 ${ap127.sidebarItems.join(" / ")}，右侧含 ${ap127.navGroups.join(" / ")}；项目列 AP 为文本徽章且项目名称均带链接；/settings/navigation 重定向至 /settings，截图 ${ap127Shot}`);
+
+    // 4b15b3e2b) AP-132: 系统设置中可配置状态统计自动刷新间隔，默认 3 秒
+    const ap132Default = await cdp.eval("document.querySelector('#stats-refresh-seconds')?.value");
+    assert(ap132Default === "3", `AP-132 默认刷新间隔应为 3 秒：${ap132Default}`);
+    await cdp.eval(`(() => {
+      const input = document.querySelector('#stats-refresh-seconds');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '5');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
+    await cdp.waitFor("localStorage.getItem('jl:stats-refresh-ms') === '5000'", "AP-132 刷新间隔已保存", 5000);
+    const ap132Shot = await cdp.screenshot("stats-refresh-setting.png", "AP-132");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('#stats-refresh-seconds');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '3');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click();
+    })()`);
+    await cdp.waitFor("localStorage.getItem('jl:stats-refresh-ms') === '3000'", "AP-132 刷新间隔恢复默认", 5000);
+    record("AP-132 状态统计自动刷新间隔可配置",
+      `系统设置默认 3 秒，改为 5 秒保存后 localStorage 为 5000ms，恢复默认后为 3000ms，截图 ${ap132Shot}`);
 
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
@@ -1760,7 +1758,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 / AP-132 / AP-133 / AP-134 / AP-135 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
