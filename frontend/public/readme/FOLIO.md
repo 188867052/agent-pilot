@@ -5,7 +5,7 @@ Folio 是一个基于 **FastAPI + Vue 3 + SQLite** 的轻量文档管理平台�
 - 在线地址：<http://122.51.32.81:8085>
 - 健康检查：<http://122.51.32.81:8085/api/health> → `{"status":"ok","service":"folio","version":"1.0.0",...}`
 
-![Folio 写作台](https://raw.githubusercontent.com/188867052/folio/main/docs/screenshots/workspace.png)
+![Folio 写作台](/readme/assets/folio/workspace.png)
 
 ## 功能特性
 
@@ -21,11 +21,11 @@ Folio 是一个基于 **FastAPI + Vue 3 + SQLite** 的轻量文档管理平台�
 
 ### 版本历史
 
-![版本历史](https://raw.githubusercontent.com/188867052/folio/main/docs/screenshots/versions.png)
+![版本历史](/readme/assets/folio/versions.png)
 
 ### 欢迎页
 
-![欢迎页](https://raw.githubusercontent.com/188867052/folio/main/docs/screenshots/welcome.png)
+![欢迎页](/readme/assets/folio/welcome.png)
 
 ## 技术架构
 
