@@ -309,9 +309,14 @@ export default function IssuePage() {
   const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
   // AP-172: 「待验证」状态（设置里对某状态的显示文字）提供一键关闭的目标列（已关闭）。
   const closedColumn = project?.columns.find((column) => column.category === "Closed");
-  const currentStatusLabel = issue
-    ? resolveDisplayStatusLabel(statusConfig, issue.column.category, issue.column.name)
-    : "";
+  const selectedColumn = form
+    ? project?.columns.find((column) => String(column.id) === String(form.columnId))
+    : undefined;
+  const currentStatusLabel = selectedColumn
+    ? resolveDisplayStatusLabel(statusConfig, selectedColumn.category, selectedColumn.name)
+    : issue
+      ? resolveDisplayStatusLabel(statusConfig, issue.column.category, issue.column.name)
+      : "";
   const showQuickClose = currentStatusLabel === "待验证" && Boolean(closedColumn);
   const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
   const sortedComments = useMemo(() => {
