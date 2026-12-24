@@ -411,9 +411,9 @@ async function main() {
     assert(Math.abs(ap115Board.center - ap115Board.viewportCenter) <= 2, `AP-115 项目页顶部统计块未居中：${JSON.stringify(ap115Board)}`);
     const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
     await cdp.navigate(`${BASE}/p/issues/AP-115`);
-    await cdp.waitFor("!!document.querySelector('.issue-topbar .global-stats')", "AP-115 详情顶部统计块");
+    await cdp.waitFor("!!document.querySelector('.app-header .global-stats')", "AP-115 详情顶部统计块");
     const ap115Detail = await cdp.eval(`(() => {
-      const r = document.querySelector('.issue-topbar .global-stats').getBoundingClientRect();
+      const r = document.querySelector('.app-header .global-stats').getBoundingClientRect();
       return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2 };
     })()`);
     assert(Math.abs(ap115Detail.center - ap115Detail.viewportCenter) <= 2, `AP-115 详情页顶部统计块未居中：${JSON.stringify(ap115Detail)}`);
@@ -1289,9 +1289,9 @@ async function main() {
                background: s.backgroundColor, borderRadius: s.borderRadius, position: s.position };
     })()`);
     await cdp.navigate(`${BASE}/p/issues/AP-119`);
-    await cdp.waitFor("document.querySelector('.issue-topbar .global-stats') !== null", "issue 详情页统计块");
+    await cdp.waitFor("document.querySelector('.app-header .global-stats') !== null", "issue 详情页统计块");
     const ap119Detail = await cdp.eval(`(() => {
-      const el = document.querySelector('.issue-topbar .global-stats');
+      const el = document.querySelector('.app-header .global-stats');
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       return { centerOffset: Math.round((r.left + r.width / 2) - window.innerWidth / 2),
                width: Math.round(r.width), height: Math.round(r.height),
@@ -1306,6 +1306,31 @@ async function main() {
     const ap119Shot = await cdp.screenshot("issue-stats-same-as-home.png", "AP-119");
     record("AP-119 issue 详情页统计块与首页一致",
       `首页与 issue 详情页统计块均为居中胶囊（宽 ${ap119Home.width}px / 高 ${ap119Home.height}px，居中偏差 ${ap119Home.centerOffset}/${ap119Detail.centerOffset}px，背景与圆角一致），截图 ${ap119Shot}`);
+
+    // 4b15b3d) AP-120: issue 详情页 ticket 状态统计移到屏幕最上方顶部栏
+    const ap120Top = await cdp.eval(`(() => {
+      const header = document.querySelector('.app-header');
+      const topbar = document.querySelector('.issue-topbar');
+      const stats = header?.querySelector('.global-stats');
+      if (!header || !topbar || !stats) return null;
+      const hr = header.getBoundingClientRect(), tr = topbar.getBoundingClientRect(), sr = stats.getBoundingClientRect();
+      return {
+        inHeader: true,
+        inTopbar: !!document.querySelector('.issue-topbar .global-stats'),
+        statsTop: Math.round(sr.top), statsBottom: Math.round(sr.bottom),
+        headerBottom: Math.round(hr.bottom), topbarTop: Math.round(tr.top),
+        centerOffset: Math.round((sr.left + sr.width / 2) - window.innerWidth / 2),
+        links: [...stats.querySelectorAll('a')].map(a => a.getAttribute('href'))
+      };
+    })()`);
+    assert(ap120Top && ap120Top.inHeader && !ap120Top.inTopbar
+      && ap120Top.statsTop >= 0 && ap120Top.statsBottom <= ap120Top.headerBottom
+      && ap120Top.headerBottom <= ap120Top.topbarTop
+      && Math.abs(ap120Top.centerOffset) <= 2 && ap120Top.links.length === 3,
+      `AP-120 状态统计未置于屏幕顶部栏：${JSON.stringify(ap120Top)}`);
+    const ap120Shot = await cdp.screenshot("issue-stats-at-screen-top.png", "AP-120");
+    record("AP-120 issue 详情页状态统计置于屏幕上方",
+      `统计块位于 .app-header 顶部栏内（top ${ap120Top.statsTop}px，顶部栏底 ${ap120Top.headerBottom}px ≤ 次行顶 ${ap120Top.topbarTop}px，水平居中偏差 ${ap120Top.centerOffset}px，3 个状态筛选链接保留），截图 ${ap120Shot}`);
 
     // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
     const offPause = cdp.on("Fetch.requestPaused", (params) => {
@@ -1608,7 +1633,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
