@@ -8,12 +8,12 @@ import { redirectToSso } from "../lib/sso";
  * 登录成功后由 SSO 回调按 next 参数回跳原地址。
  */
 export default function RequireAuth() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, signingOut } = useAuth();
   const location = useLocation();
   const [redirecting, setRedirecting] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated) return;
+    if (isAuthenticated || signingOut) return;
     const next = `${location.pathname}${location.search}${location.hash}`;
     try {
       if (next.startsWith("/p/")) sessionStorage.setItem("jl:login-next", next);
@@ -22,10 +22,12 @@ export default function RequireAuth() {
     }
     setRedirecting(true);
     void redirectToSso(next);
-  }, [isAuthenticated, location.pathname, location.search, location.hash]);
+  }, [isAuthenticated, signingOut, location.pathname, location.search, location.hash]);
 
   if (!isAuthenticated) {
-    return <div className="page-shell route-loading">{redirecting ? "正在跳转统一身份认证…" : "正在检查登录状态…"}</div>;
+    return <div className="page-shell route-loading">
+      {signingOut ? "正在退出所有系统…" : (redirecting ? "正在跳转统一身份认证…" : "正在检查登录状态…")}
+    </div>;
   }
 
   return <Outlet />;

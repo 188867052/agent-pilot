@@ -9,13 +9,14 @@ vi.mock("../lib/sso", () => ({
   redirectToSso: vi.fn(async () => undefined)
 }));
 
-function renderGuard(isAuthenticated: boolean, initialPath = "/p/DEMO/board") {
+function renderGuard(isAuthenticated: boolean, initialPath = "/p/DEMO/board", signingOut = false) {
   return render(
     <AuthContext.Provider
       value={{
         isAuthenticated,
         accountEmail: isAuthenticated ? "admin@jira.local" : "",
         user: null,
+        signingOut,
         signIn: vi.fn(),
         signOut: vi.fn()
       }}
@@ -45,5 +46,11 @@ describe("RequireAuth", () => {
     renderGuard(true);
     expect(screen.getByText("board page")).toBeInTheDocument();
     expect(redirectToSso).not.toHaveBeenCalled();
+  });
+
+  it("全局登出过程中不抢先跳转 SSO 登录页，避免中止 /logout", () => {
+    renderGuard(false, "/p/DEMO/board", true);
+    expect(redirectToSso).not.toHaveBeenCalled();
+    expect(screen.getByText(/正在退出所有系统/)).toBeInTheDocument();
   });
 });
