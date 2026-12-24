@@ -207,7 +207,18 @@ export default function IssuePage() {
     setDraft(null);
     setFormError("");
     setNotice("");
-  }, [issue?.id, issue?.updatedAtUtc]);
+  }, [issue?.id]);
+
+  // AP-174: 自动保存后服务端快照会刷新（updatedAtUtc 变化）。若用户此刻正有未落库的输入（草稿与服务端不一致），
+  // 保留草稿，避免上一次保存的回包把正在编辑的字段冲掉；草稿与服务端一致时才回落到服务端值。
+  useEffect(() => {
+    setDraft((current) => {
+      if (!current || !issue) return null;
+      return sameForm(current, toFormState(issue)) ? null : current;
+    });
+    setFormError("");
+    setNotice("");
+  }, [issue?.updatedAtUtc]);
 
   const goBack = () => {
     const from = (location.state as IssueLocationState | null)?.from;
