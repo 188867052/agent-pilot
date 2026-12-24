@@ -773,7 +773,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   border-radius: 10px;
   background: var(--surface-muted);
 }
@@ -786,10 +786,10 @@ textarea {
 }
 
 .tab {
-  padding: 6px 12px;
+  padding: 8px 15px;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -1974,6 +1974,7 @@ textarea {
 }
 
 /* AP-115 / AP-119 / AP-120: 全局状态统计块在首页、项目页与 issue 详情页均置于屏幕顶部并保持一致的水平居中胶囊样式 */
+/* AP-146: 状态统计文字与上下内边距加大，图标同步放大。 */
 .app-header .global-stats,
 .global-tabs .global-stats {
   position: absolute;
@@ -1982,10 +1983,17 @@ textarea {
   transform: translate(-50%, -50%);
   flex-wrap: nowrap;
   margin-left: 0;
-  padding: 6px 14px;
+  padding: 9px 18px;
   border-left: 0;
   border-radius: 10px;
   background: var(--surface-muted);
+  font-size: 13px;
+}
+
+.app-header .global-stats .stat-icon,
+.global-tabs .global-stats .stat-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .project-stats strong {
