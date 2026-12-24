@@ -1492,6 +1492,31 @@ async function main() {
     record("AP-151 全局设置 API 日志列表",
       `设置页下方展示 ${ap151.metrics.length} 项摘要与 ${ap151.rows} 条请求记录，详情展开与失败筛选通过，截图 ${ap151Shot}`);
 
+    // 4b15b3e4) AP-153: 页面上方显示最近访问的 issue，可跳转并清空
+    await cdp.eval("localStorage.removeItem('jl:recent-issues')");
+    await cdp.navigate(`${BASE}/p/issues/AP-151`);
+    await cdp.waitFor("!!document.querySelector('.issue-topbar-key')", "AP-153 打开 issue 详情");
+    await cdp.waitFor("!!document.querySelector('.recent-issues-bar .recent-issue-chip')", "AP-153 记录最近访问");
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!!document.querySelector('.recent-issues-bar .recent-issue-chip')", "AP-153 项目页顶部快捷条");
+    const ap153 = await cdp.eval(`(() => {
+      const bar = document.querySelector('.recent-issues-bar');
+      return {
+        label: bar?.querySelector('.recent-issues-label')?.textContent?.trim() ?? '',
+        chips: bar ? [...bar.querySelectorAll('.recent-issue-chip')].map(a => ({ href: a.getAttribute('href'), text: a.textContent.trim() })) : [],
+        inTop: bar ? Math.round(bar.getBoundingClientRect().top) : -1,
+        headerBottom: Math.round(document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? -1)
+      };
+    })()`);
+    assert(ap153.label === "最近访问" && ap153.chips.length > 0 && ap153.chips[0].href === "/p/issues/AP-151"
+      && ap153.chips[0].text.includes("AP-151") && ap153.inTop >= ap153.headerBottom - 2,
+      `AP-153 最近访问条不符合预期：${JSON.stringify(ap153)}`);
+    await cdp.screenshot("recent-issues-bar.png", "AP-153");
+    await cdp.eval("document.querySelector('.recent-issues-clear')?.click()");
+    await cdp.waitFor("!document.querySelector('.recent-issues-bar')", "AP-153 清空最近访问");
+    record("AP-153 页面上方显示最近访问的 issue",
+      `打开 /p/issues/AP-151 后项目页/全局页顶部展示「最近访问」快捷条（首个链接 ${ap153.chips[0].href}，位于顶部栏下方），点击清空后消失，截图 recent-issues-bar.png`);
+
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
     const ap129Tabs = await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].map(e => e.textContent.trim())");

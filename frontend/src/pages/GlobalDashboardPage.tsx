@@ -12,6 +12,7 @@ import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { Avatar } from "../components/avatar";
 import type { Dashboard } from "../lib/types";
+import RecentIssuesBar from "../components/recent-issues-bar";
 
 function percentage(value: number, total: number): number {
   return total === 0 ? 0 : Math.round((value / total) * 100);
@@ -121,6 +122,7 @@ export default function GlobalDashboardPage() {
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
+      <RecentIssuesBar />
       <main className="page-shell">
         <div className="dashboard-page">
           <section className="page-heading compact">

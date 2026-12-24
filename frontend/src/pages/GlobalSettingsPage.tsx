@@ -26,6 +26,7 @@ import {
 } from "../lib/status-config";
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
+import RecentIssuesBar from "../components/recent-issues-bar";
 
 /** AP-134: 设置目录只保留「全部设置」一个 item，所有设置项在同一内容区滚动查看。 */
 const SIDEBAR_ITEMS = [{ key: "all", label: "全部设置", anchor: "settings-top", icon: "all" as const }];
@@ -164,6 +165,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
+            <RecentIssuesBar />
             <div className="nav-settings-toolbar">
               <input
                 type="search"

@@ -34,6 +34,8 @@ import ScrollControls from "../components/scroll-controls";
 import GlobalStatusStats from "../components/global-status-stats";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
+import RecentIssuesBar from "../components/recent-issues-bar";
+import { recordRecentIssue } from "../lib/recent-issues";
 
 interface CommentComposerProps {
   value: string;
@@ -320,6 +322,10 @@ export default function IssuePage() {
   const historyQuery = useIssueHistory(issueId, historyPage, historyPageSize, activeTab === "history");
   const historyResult = historyQuery.data;
 
+  useEffect(() => {
+    if (issue?.key && issue.title) recordRecentIssue(issue.key, issue.title);
+  }, [issue?.key, issue?.title]);
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -339,6 +345,7 @@ export default function IssuePage() {
         {/* AP-120: ticket 状态统计放在屏幕最上方的顶部栏居中位置，与首页/项目页一致 */}
         <GlobalStatusStats />
       </header>
+      <RecentIssuesBar />
       <main className="page-shell">
       {projectKey ? (
         <nav className="project-tabs issue-project-tabs" aria-label="项目导航">

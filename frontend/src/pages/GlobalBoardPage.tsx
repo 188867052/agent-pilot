@@ -18,6 +18,7 @@ import GlobalTabs from "../components/global-tabs";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import type { ColumnCategory, IssueSummary, ProjectDetail } from "../lib/types";
+import RecentIssuesBar from "../components/recent-issues-bar";
 
 type GlobalIssue = IssueSummary & { projectKey: string };
 
@@ -174,6 +175,7 @@ export default function GlobalBoardPage() {
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
+      <RecentIssuesBar />
       <main className="page-shell">
         <section className="page-heading compact">
           <div>
