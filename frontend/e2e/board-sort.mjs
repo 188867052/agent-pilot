@@ -1241,6 +1241,7 @@ async function main() {
     }
     assert(ap117Style.settings.after === "none", `AP-117 设置不应显示下拉箭头：${JSON.stringify(ap117Style.settings)}`);
     const ap117MenuShot = await cdp.screenshot("settings-submenu.png", "AP-117");
+    await sleep(250); // 等待 .tab 的 0.15s 过渡结束再读取激活态计算样式
     const ap117ActiveStyle = await cdp.eval(`(() => {
       const el = document.querySelector('.global-tabs .settings-menu-trigger');
       const s = getComputedStyle(el);
