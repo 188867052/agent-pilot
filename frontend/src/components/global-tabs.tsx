@@ -6,7 +6,9 @@ const GLOBAL_TABS = [
   { to: "/", label: "项目", end: true, key: "global:projects" },
   { to: "/issues", label: "列表", key: "global:issues" },
   { to: "/dashboard", label: "仪表盘", key: "global:dashboard" },
-  { to: "/settings/navigation", label: "设置", key: null }
+  // AP-129: 全部项目看板入口放在「设置」旁边
+  { to: "/board", label: "看板", key: null },
+  { to: "/settings", label: "设置", key: null }
 ];
 
 /** AP-89: 未选择具体项目时的全局顶部导航，与项目内 Tab 样式保持一致。

@@ -1034,10 +1034,7 @@ async function main() {
     const ap89DashboardShot = await cdp.screenshot("global-dashboard.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
     assert(await cdp.eval("!document.querySelector('.settings-menu, .settings-menu-trigger')"), "AP-121 设置不应再显示二级菜单");
-    await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-panel').length >= 2", "导航设置页");
-    await cdp.waitFor("[...document.querySelectorAll('a')].some(a => a.textContent.trim() === '项目设置总览')", "项目设置总览入口");
-    await cdp.eval("[...document.querySelectorAll('a')].find(a => a.textContent.trim() === '项目设置总览').click()");
-    await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "全局设置");
+    await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('.nav-settings-panel').length >= 3 && document.querySelectorAll('table[aria-label=\"全局项目设置\"] tbody tr').length > 0", "统一设置页");
     const ap89Settings = await cdp.eval(`(() => ({
       active: document.querySelector('.global-tabs .tab.active')?.textContent.trim(),
       rows: document.querySelectorAll('table[aria-label="全局项目设置"] tbody tr').length,
@@ -1230,15 +1227,15 @@ async function main() {
                others: tabs.filter(el => el !== settings && !el.classList.contains('active')).map(pick),
                hasSubmenu: !!document.querySelector('.settings-menu, .settings-menu-trigger') };
     })()`);
-    assert(!ap117Style.hasSubmenu && ap117Style.settings.href === '/settings/navigation',
-      `AP-121 设置不应有二级菜单且应直达导航设置：${JSON.stringify(ap117Style)}`);
+    assert(!ap117Style.hasSubmenu && ap117Style.settings.href === '/settings',
+      `AP-121 / AP-128 设置不应有二级菜单且应直达 /settings：${JSON.stringify(ap117Style)}`);
     for (const key of ["fontSize", "fontWeight", "color", "background", "padding", "borderRadius", "after"]) {
       assert(ap117Style.others.every(o => o[key] === ap117Style.settings[key]),
         `AP-117 / AP-121 设置样式与其他 Tab 不一致（${key}）：${JSON.stringify(ap117Style)}`);
     }
     const ap117MenuShot = await cdp.screenshot("settings-submenu.png", "AP-117");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
-    await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "导航设置页");
+    await cdp.waitFor("location.pathname === '/settings' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "统一设置页");
     await sleep(250); // 等待 .tab 的 0.15s 过渡结束再读取激活态计算样式
     const ap117ActiveStyle = await cdp.eval(`(() => {
       const el = [...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置');
@@ -1270,7 +1267,7 @@ async function main() {
     assert(ap117ProjectHidden, "写入项目导航隐藏设置失败");
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("!document.body.textContent.includes('README') || ![...document.querySelectorAll('.project-tabs .tab')].some(el => el.textContent.trim() === 'README')", "项目导航按设置隐藏 README");
-    await cdp.navigate(`${BASE}/settings/navigation`);
+    await cdp.navigate(`${BASE}/settings`);
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
     await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
     await cdp.waitFor("JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}')['project:readme'] === true", "还原全部导航链接");
@@ -1332,8 +1329,8 @@ async function main() {
       `统计块位于 .app-header 顶部栏内（top ${ap120Top.statsTop}px，顶部栏底 ${ap120Top.headerBottom}px ≤ 次行顶 ${ap120Top.topbarTop}px，水平居中偏差 ${ap120Top.centerOffset}px，3 个状态筛选链接保留），截图 ${ap120Shot}`);
 
     // 4b15b3e) AP-121: 导航设置页改为左侧分类导航 + 右侧内容区风格
-    await cdp.navigate(`${BASE}/settings/navigation`);
-    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length >= 4 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-121 侧边栏导航设置");
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length >= 4 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-121 侧边栏统一设置");
     const ap121 = await cdp.eval(`(() => {
       const sidebar = document.querySelector('.nav-settings-sidebar');
       const active = document.querySelector('.nav-settings-side-item.active');
@@ -1350,20 +1347,57 @@ async function main() {
         panels: document.querySelectorAll('.nav-settings-panel').length
       };
     })()`);
-    assert(ap121.sidebarWidth >= 180 && ap121.activeText === "全部导航"
+    assert(ap121.sidebarWidth >= 180 && ap121.activeText === "全部设置"
       && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
       && ap121.icons >= 4 && ap121.searchPlaceholder === "搜索设置"
-      && ap121.checkboxes === 10 && ap121.panels === 2,
-      `AP-121 导航设置侧边栏风格不符：${JSON.stringify(ap121)}`);
+      && ap121.checkboxes === 10 && ap121.panels === 3,
+      `AP-121 / AP-126 统一设置侧边栏风格不符：${JSON.stringify(ap121)}`);
     await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全局导航链接').click()");
     await sleep(150);
-    const ap121Filtered = await cdp.eval("document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length");
-    assert(ap121Filtered === 4, `AP-121 侧边栏分类筛选失效：${ap121Filtered}`);
-    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全部导航').click()");
+    const ap121OnePage = await cdp.eval("document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length");
+    assert(ap121OnePage === 10, `AP-126 三个导航分类应在同一页面展示：${ap121OnePage}`);
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(e => e.textContent.trim() === '全部设置').click()");
     await sleep(150);
     const ap121Shot = await cdp.screenshot("nav-settings-sidebar.png", "AP-121");
-    record("AP-121 导航设置改为侧边栏分类风格",
-      `左侧 ${ap121.sidebarWidth}px 分类导航含 ${ap121.icons} 个图标与蓝色 2px 选中态，右侧含「搜索设置」搜索框与 2 组共 10 个开关，点击「全局导航链接」筛选为 4 项，截图 ${ap121Shot}`);
+    record("AP-121 / AP-126 统一设置侧边栏分类风格",
+      `左侧 ${ap121.sidebarWidth}px 分类导航含 ${ap121.icons} 个图标与蓝色 2px 选中态，右侧「搜索设置」与 3 组内容（10 个导航开关 + 项目设置总览）同页展示，截图 ${ap121Shot}`);
+
+    // 4b15b3e2) AP-127 / AP-128: 项目设置总览与导航统一为左侧目录/右侧条目，URL 统一为 /settings
+    const ap127 = await cdp.eval(`(() => ({
+      sidebar: !!document.querySelector('.nav-settings-sidebar'),
+      main: !!document.querySelector('.nav-settings-main'),
+      sidebarItems: [...document.querySelectorAll('.nav-settings-side-item')].map(e => e.textContent.trim()),
+      overviewTable: !!document.querySelector('.nav-settings-main table[aria-label="全局项目设置"]'),
+      navGroups: [...document.querySelectorAll('.nav-settings-panel h2')].map(h => h.textContent.trim())
+    }))()`);
+    assert(ap127.sidebar && ap127.main && ap127.overviewTable
+      && ap127.sidebarItems.includes("项目设置总览")
+      && ap127.navGroups.includes("全局导航链接") && ap127.navGroups.includes("项目导航链接")
+      && ap127.navGroups.includes("项目设置总览"),
+      `AP-127 统一设置布局不符：${JSON.stringify(ap127)}`);
+    await cdp.navigate(`${BASE}/settings/navigation`);
+    await cdp.waitFor("location.pathname === '/settings'", "AP-128 旧导航设置 URL 重定向", 8000);
+    const ap127Shot = await cdp.screenshot("settings-unified.png", "AP-127");
+    record("AP-127 / AP-128 项目设置总览与导航统一且 URL 更新",
+      `左侧目录 ${ap127.sidebarItems.join(" / ")}，右侧含 ${ap127.navGroups.join(" / ")} 与项目自动执行表格；/settings/navigation 重定向至 /settings，截图 ${ap127Shot}`);
+
+    // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
+    await cdp.navigate(`${BASE}/`);
+    const ap129Tabs = await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].map(e => e.textContent.trim())");
+    assert(ap129Tabs.indexOf("看板") >= 0 && ap129Tabs.indexOf("设置") === ap129Tabs.indexOf("看板") + 1,
+      `AP-129 看板入口未紧邻设置：${JSON.stringify(ap129Tabs)}`);
+    await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(e => e.textContent.trim() === '看板').click()");
+    await cdp.waitFor("location.pathname === '/board' && document.querySelectorAll('.board-column').length >= 5", "AP-129 全部项目看板");
+    const ap129 = await cdp.eval(`(() => ({
+      columns: [...document.querySelectorAll('.board-column')].map(c => c.querySelector('.board-column-title strong')?.textContent?.trim() ?? ''),
+      cards: document.querySelectorAll('.board-column .issue-card').length,
+      projectKeys: new Set([...document.querySelectorAll('.board-column .issue-card .project-key.accent')].map(e => e.textContent.trim())).size
+    }))()`);
+    assert(ap129.columns.join(",") === "Draft,To Do,In Progress,Done,Closed" && ap129.cards > 0 && ap129.projectKeys >= 2,
+      `AP-129 全部项目看板分组或卡片异常：${JSON.stringify(ap129)}`);
+    const ap129Shot = await cdp.screenshot("global-board-all-projects.png", "AP-129");
+    record("AP-129 首页新增全部项目看板",
+      `首页「设置」旁新增「看板」入口，/board 按 ${ap129.columns.join(" / ")} 分组展示 ${ap129.cards} 张跨 ${ap129.projectKeys} 个项目的卡片，截图 ${ap129Shot}`);
 
     // 4b15b3f) AP-122: 首页项目卡片、项目页面包屑与全局列表的 AP 机器人 icon 改为 AP 文本徽章
     await cdp.navigate(`${BASE}/`);
@@ -1726,7 +1760,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,
