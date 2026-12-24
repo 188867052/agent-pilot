@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { issueDetailPath } from "../hooks/use-open-issue";
+import { isProjectIssueKey } from "../lib/project-keys";
 
 // 支持 Markdown 链接 [文字](https://...)、裸链接 https://... 与 issue key（如 WORKSPACE-5、JIRA-3）
 // 裸链接只匹配 URL 合法字符，遇到中文/全角标点立即停止，避免把后面的说明文字吞进链接。
@@ -11,8 +12,14 @@ function trimTrailingPunctuation(value: string): string {
   return value.replace(TRAILING_PUNCTUATION, "");
 }
 
-/** 把评论正文中的链接与 issue key 渲染成可点击的 <a>，同时保留换行与其余纯文本。 */
-export function LinkifiedText({ text }: { text: string }) {
+/** 把评论正文中的链接与真实项目 issue key 渲染成可点击的 <a>，同时保留换行与其余纯文本。 */
+export function LinkifiedText({
+  text,
+  projectKeys
+}: {
+  text: string;
+  projectKeys?: ReadonlySet<string> | readonly string[];
+}) {
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
 
@@ -40,12 +47,14 @@ export function LinkifiedText({ text }: { text: string }) {
       );
       const tail = bareUrl.slice(url.length);
       if (tail) nodes.push(tail);
-    } else if (issueKey) {
+    } else if (issueKey && isProjectIssueKey(issueKey, projectKeys)) {
       nodes.push(
         <a key={index} href={issueDetailPath(issueKey)}>
           {issueKey}
         </a>
       );
+    } else if (issueKey) {
+      nodes.push(issueKey);
     }
 
     lastIndex = index + match[0].length;
