@@ -106,7 +106,8 @@ describe("IssuePage 扁平 key 路由", () => {
     const nav = screen.getByRole("navigation", { name: "项目导航" });
     const trigger = screen.getByRole("button", { name: "最近访问" });
     expect(trigger.closest(".app-header")).not.toBeNull();
-    expect(nav.nextElementSibling?.contains(trigger)).toBe(true);
+    expect(nav.contains(trigger)).toBe(true);
+    expect(within(nav).getByRole("link", { name: "README" }).nextElementSibling?.contains(trigger)).toBe(true);
 
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });

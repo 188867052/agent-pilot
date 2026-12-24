@@ -12,7 +12,8 @@ import {
   useRefreshProject,
   useSprints
 } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, ROLE_LABEL } from "../lib/enums";
+import { projectAccentStyle } from "../lib/project-color";
 import { parseIssueKey } from "../lib/issue-key";
 import { fullTitle, stripTitlePrefix } from "../lib/issue-title";
 import { copyText } from "../lib/clipboard";
@@ -335,15 +336,16 @@ export default function IssuePage() {
             <>
               <span className="crumb-divider">/</span>
               <Link className="project-crumb" to={`/p/${projectKey}/board`}>
-                <span className="project-key">{projectKey}</span>
+                <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
                 <span className="project-name">{project?.name ?? "项目"}</span>
               </Link>
+              {project ? <span className={`role-chip role-${project.myRole.toLowerCase()}`}>{ROLE_LABEL[project.myRole]}</span> : null}
             </>
           ) : null}
         </div>
-        {/* AP-120: ticket 状态统计放在屏幕最上方的顶部栏居中位置，与首页/项目页一致 */}
-        <GlobalStatusStats />
-        {/* AP-154: 项目导航【看板 列表 Backlog 仪表盘 成员 设置 README】放到页面最上面顶部栏，与右侧用户区作为整体靠右对齐，避免压到居中统计 */}
+        {/* AP-120 / AP-117: ticket 状态统计放在屏幕最上方顶部栏居中位置，支持导航设置隐藏 */}
+        {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
+        {/* AP-157: 详情页顶部导航与项目页保持一致，最近访问下拉紧跟 README 之后，避免被推到用户区左侧或横向裁切 */}
         <div className="issue-header-right">
           {projectKey ? (
             <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
@@ -352,10 +354,9 @@ export default function IssuePage() {
                   {item.label}
                 </NavLink>
               ))}
+              <RecentIssuesMenu />
             </nav>
           ) : null}
-          {/* AP-157: 菜单放在导航容器外，避免导航横向裁切；视觉上仍紧跟 README 之后 */}
-          <RecentIssuesMenu />
           <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
         </div>
       </header>
