@@ -9,6 +9,7 @@ import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
 import GlobalStatusStats from "./components/global-status-stats";
 import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "./lib/nav-visibility";
+import RecentIssuesBar from "./components/recent-issues-bar";
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
@@ -46,6 +47,7 @@ export default function ProjectLayout() {
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
+      <RecentIssuesBar />
 
       {isLoading ? (
         <div className="page-shell route-loading">正在加载项目…</div>
