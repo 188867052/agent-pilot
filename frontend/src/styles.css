@@ -2873,6 +2873,39 @@ tbody tr:last-child td {
 }
 
 /* ---------------- 仪表盘 ---------------- */
+/* AP-194: 仪表盘图标（圆角柔和底色 + 线性图形），统一 KPI 卡片与面板标题的视觉锚点。 */
+.dash-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 8px;
+  vertical-align: -4px;
+}
+
+.kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.completion-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* AP-194: 面板标题带图标后改为居中对齐，避免 baseline 让图标与说明文字错位。 */
+.dashboard-grid .panel-header {
+  align-items: center;
+}
+
 .completion-badge {
   display: flex;
   flex-direction: column;
