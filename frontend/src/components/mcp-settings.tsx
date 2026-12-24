@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiRequest, authStorage } from "../api";
+import { useConfirm } from "./confirm-provider";
 import { formatDateTime } from "../lib/format";
 import { formatDuration } from "./api-performance-settings";
 
@@ -41,6 +42,14 @@ const LOG_COLUMNS: { key: string; label: string }[] = [
 ];
 
 const LOG_PAGE_SIZE = 10;
+
+/** AP-198：MCP 调用日志清理范围（删除该时间点之前的 MCP 记录，all 为全部清空）。 */
+const LOG_CLEANUP_RANGES = [
+  { value: "all", label: "全部日志" },
+  { value: "24h", label: "24 小时前" },
+  { value: "7d", label: "7 天前" },
+  { value: "30d", label: "30 天前" }
+];
 
 type McpLogItem = {
   id: number;
@@ -358,9 +367,39 @@ function McpCallLogs() {
   const [sortBy, setSortBy] = useState("time");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [reloadTick, setReloadTick] = useState(0);
+  const [cleanupRange, setCleanupRange] = useState("all");
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupMsg, setCleanupMsg] = useState("");
   const [data, setData] = useState<McpLogPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const confirm = useConfirm();
+
+  // AP-198：按所选范围清理 MCP 调用日志（mcp=true 只删 MCP 记录），删除前二次确认，完成后提示条数并刷新列表。
+  const cleanupLogs = async () => {
+    const label = LOG_CLEANUP_RANGES.find((item) => item.value === cleanupRange)?.label ?? cleanupRange;
+    const ok = await confirm({
+      message: `确定删除「${label}」的 MCP 调用日志？删除后不可恢复，普通 API 日志不受影响。`,
+      danger: true,
+      confirmLabel: "确认清理"
+    });
+    if (!ok) return;
+    setCleaning(true);
+    setCleanupMsg("");
+    try {
+      const result = await apiRequest<{ deleted: number }>(
+        `/logs?range=${encodeURIComponent(cleanupRange)}&mcp=true`,
+        { method: "DELETE" }
+      );
+      setCleanupMsg(`已清理 ${result.deleted} 条 MCP 调用日志`);
+      setPage(1);
+      setReloadTick((tick) => tick + 1);
+    } catch (cleanupError) {
+      setCleanupMsg((cleanupError as Error).message || "清理失败，请稍后重试");
+    } finally {
+      setCleaning(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -418,6 +457,15 @@ function McpCallLogs() {
         </div>
         <div className="api-log-actions">
           <label>
+            <span className="sr-only">MCP 日志清理范围</span>
+            <select aria-label="MCP 日志清理范围" value={cleanupRange} onChange={(event) => setCleanupRange(event.target.value)}>
+              {LOG_CLEANUP_RANGES.map((item) => <option key={item.value} value={item.value}>清理{item.label}</option>)}
+            </select>
+          </label>
+          <button type="button" className="button ghost small" disabled={loading || cleaning} onClick={cleanupLogs}>
+            {cleaning ? "正在清理…" : "清理日志"}
+          </button>
+          <label>
             <span className="sr-only">日志时间范围</span>
             <select aria-label="MCP 日志时间范围" value={range} onChange={(event) => { setRange(event.target.value); setPage(1); }}>
               {LOG_RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -428,6 +476,8 @@ function McpCallLogs() {
           </button>
         </div>
       </div>
+
+      {cleanupMsg ? <p className="notice api-log-cleanup-msg" role="status">{cleanupMsg}</p> : null}
 
       <div className="api-performance-toolbar">
         <form className="api-performance-search" onSubmit={submitSearch}>

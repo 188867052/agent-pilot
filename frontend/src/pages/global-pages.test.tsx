@@ -6,6 +6,7 @@ import GlobalBoardPage from "./GlobalBoardPage";
 import GlobalDashboardPage from "./GlobalDashboardPage";
 import GlobalSettingsPage from "./GlobalSettingsPage";
 import { AuthContext } from "../app-context";
+import { ConfirmProvider } from "../components/confirm-provider";
 
 const projects = [
   { id: 1, key: "AP", name: "Agent Pilot", description: null, lead: null, issueCount: 10, openIssueCount: 4, todoCount: 1, inProgressCount: 3, doneCount: 1, closeCount: 5, memberCount: 2, myRole: "Admin", autoMergeAndDeploy: true },
@@ -47,15 +48,17 @@ function isStaleTaskUrl(url: string) {
 function renderAt(path: string, element: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path={path} element={element} />
-          </Routes>
-        </MemoryRouter>
-      </AuthContext.Provider>
-    </QueryClientProvider>
+    <ConfirmProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path={path} element={element} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    </ConfirmProvider>
   );
 }
 
@@ -261,15 +264,17 @@ describe("AP-89 全局仪表盘与设置", () => {
     const renderTab = (path: string) => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       return render(
-        <QueryClientProvider client={queryClient}>
-          <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
-            <MemoryRouter initialEntries={[path]}>
-              <Routes>
-                <Route path="/settings" element={<GlobalSettingsPage />} />
-              </Routes>
-            </MemoryRouter>
-          </AuthContext.Provider>
-        </QueryClientProvider>
+        <ConfirmProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
+              <MemoryRouter initialEntries={[path]}>
+                <Routes>
+                  <Route path="/settings" element={<GlobalSettingsPage />} />
+                </Routes>
+              </MemoryRouter>
+            </AuthContext.Provider>
+          </QueryClientProvider>
+        </ConfirmProvider>
       );
     };
 

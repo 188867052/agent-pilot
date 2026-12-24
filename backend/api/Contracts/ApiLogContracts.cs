@@ -27,5 +27,5 @@ public sealed record ApiLogPageResponse(
     int TotalPages,
     ApiLogStats Stats);
 
-/// <summary>AP-182：清理日志结果，Deleted 为实际删除条数。</summary>
-public sealed record ApiLogCleanupResult(string Range, long Deleted);
+/// <summary>AP-182：清理日志结果，Deleted 为实际删除条数。AP-198：Scope 标明清理范围（api=全部接口，mcp=仅 MCP 调用）。</summary>
+public sealed record ApiLogCleanupResult(string Range, long Deleted, string Scope = "api");

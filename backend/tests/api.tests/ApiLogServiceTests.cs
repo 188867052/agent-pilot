@@ -98,6 +98,38 @@ public sealed class ApiLogServiceTests
     }
 
     [Fact]
+    public async Task ClearAsync_AP198_McpScopeOnlyDeletesMcpLogs()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        context.ApiLogs.AddRange(
+            Log(now.AddMinutes(-30), "GET", "/api/recent", null, 10, 200),
+            Log(now.AddDays(-3), "GET", "/api/old", null, 20, 200),
+            McpLog(now.AddMinutes(-25), "tools/call", "add_comment", 30, 200),
+            McpLog(now.AddMinutes(-20), "tools/list", null, 10, 200),
+            McpLog(now.AddDays(-3), "tools/call", "move_issue", 40, 500));
+        await context.SaveChangesAsync();
+        var service = new ApiLogService(context);
+
+        // range=24h + mcp=true：只删 24 小时前的 MCP 记录（move_issue 一条），普通日志与非 MCP 记录全部保留。
+        var byRange = await service.ClearAsync("24h", CancellationToken.None, "true");
+        Assert.Equal("24h", byRange.Range);
+        Assert.Equal("mcp", byRange.Scope);
+        Assert.Equal(1, byRange.Deleted);
+        Assert.Equal(4, await context.ApiLogs.CountAsync());
+        Assert.Equal(2, await context.ApiLogs.CountAsync(log => log.McpMethod == null));
+
+        // range=all + mcp=true：清空全部 MCP 记录，普通 API 日志不受影响。
+        var allMcp = await service.ClearAsync("all", CancellationToken.None, "mcp");
+        Assert.Equal("all", allMcp.Range);
+        Assert.Equal("mcp", allMcp.Scope);
+        Assert.Equal(2, allMcp.Deleted);
+        Assert.Equal(2, await context.ApiLogs.CountAsync());
+        Assert.Equal(0, await context.ApiLogs.CountAsync(log => log.McpMethod != null));
+    }
+
+    [Fact]
     public async Task GetAsync_AP192_FiltersMcpLogsAndSearchesToolName()
     {
         await using var database = await TestDatabase.CreateAsync();

@@ -243,7 +243,7 @@ async function main() {
     record("AP-192 截图", `MCP 调用日志面板截图 ${shot}`);
 
     await cdp.eval(`(() => {
-      const select = document.querySelector('#settings-mcp-logs select');
+      const select = document.querySelector('#settings-mcp-logs select[aria-label="MCP 日志时间范围"]');
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '7d');
       select.dispatchEvent(new Event('change', { bubbles: true }));
       return true;

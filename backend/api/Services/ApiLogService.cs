@@ -143,14 +143,23 @@ public sealed class ApiLogService(AppDbContext db)
 
     /// <summary>
     /// AP-182：清理 API 日志。range=all 清空全部；传 1h/7d/30d/24h 时删除该时间点之前的历史记录。
+    /// AP-198：mcp 为 true/mcp 时只清理 MCP 调用记录（McpMethod 非空），普通 API 日志不受影响。
     /// </summary>
-    public async Task<ApiLogCleanupResult> ClearAsync(string? range, CancellationToken cancellationToken)
+    public async Task<ApiLogCleanupResult> ClearAsync(string? range, CancellationToken cancellationToken, string? mcp = null)
     {
         var normalizedRange = (range ?? "all").Trim().ToLowerInvariant();
+        var normalizedMcp = (mcp ?? string.Empty).Trim().ToLowerInvariant();
+        var mcpOnly = normalizedMcp is "true" or "mcp";
+        var scope = mcpOnly ? "mcp" : "api";
+
+        IQueryable<ApiLog> target = db.ApiLogs;
+        if (mcpOnly)
+            target = target.Where(log => log.McpMethod != null);
+
         if (normalizedRange == "all")
         {
-            var deletedAll = await db.ApiLogs.ExecuteDeleteAsync(cancellationToken);
-            return new ApiLogCleanupResult("all", deletedAll);
+            var deletedAll = await target.ExecuteDeleteAsync(cancellationToken);
+            return new ApiLogCleanupResult("all", deletedAll, scope);
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -162,9 +171,9 @@ public sealed class ApiLogService(AppDbContext db)
             _ => now.AddHours(-24)
         };
         var cutoff = from.ToUnixTimeMilliseconds();
-        var deleted = await db.ApiLogs
+        var deleted = await target
             .Where(log => log.RequestedAtUnixMs < cutoff)
             .ExecuteDeleteAsync(cancellationToken);
-        return new ApiLogCleanupResult(normalizedRange, deleted);
+        return new ApiLogCleanupResult(normalizedRange, deleted, scope);
     }
 }

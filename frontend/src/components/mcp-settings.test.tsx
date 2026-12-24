@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import McpSettings from "./mcp-settings";
+import { ConfirmProvider } from "./confirm-provider";
 
 const TOKEN_KEY = "jl_token";
 
@@ -80,6 +81,15 @@ function rpcMethods(fetchMock: any): string[] {
     .map((call: any[]) => JSON.parse(String(call[1]?.body)).method);
 }
 
+/** AP-198：MCP 日志面板清理入口依赖 useConfirm，渲染需包 ConfirmProvider。 */
+function renderSettings() {
+  return render(
+    <ConfirmProvider>
+      <McpSettings />
+    </ConfirmProvider>
+  );
+}
+
 describe("McpSettings 一键测试", () => {
   beforeEach(() => {
     localStorage.setItem(TOKEN_KEY, "test-token");
@@ -90,7 +100,7 @@ describe("McpSettings 一键测试", () => {
   });
 
   it("AP-185: 展示一键测试入口与四个测试步骤", () => {
-    render(<McpSettings />);
+    renderSettings();
     expect(screen.getByRole("button", { name: "一键测试" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "MCP 测试步骤" })).toBeInTheDocument();
     expect(screen.getAllByText("待执行")).toHaveLength(4);
@@ -99,7 +109,7 @@ describe("McpSettings 一键测试", () => {
   it("AP-185: 点击一键测试依次完成四步并全部通过", async () => {
     const fetchMock = vi.fn(rpcResponses([]));
     vi.stubGlobal("fetch", fetchMock);
-    render(<McpSettings />);
+    renderSettings();
 
     fireEvent.click(screen.getByRole("button", { name: "一键测试" }));
 
@@ -114,7 +124,7 @@ describe("McpSettings 一键测试", () => {
 
   it("AP-185: initialize 失败时标记该步骤并终止后续", async () => {
     vi.stubGlobal("fetch", vi.fn(rpcResponses(["fail_initialize"])));
-    render(<McpSettings />);
+    renderSettings();
 
     fireEvent.click(screen.getByRole("button", { name: "一键测试" }));
 
@@ -133,7 +143,7 @@ describe("McpSettings 一键测试", () => {
       if (body.method === "notifications/initialized") return { status: 202, text: async () => "" };
       return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { tools: [{ name: "whoami" }] } });
     }));
-    render(<McpSettings />);
+    renderSettings();
 
     fireEvent.click(screen.getByRole("button", { name: "一键测试" }));
 
@@ -155,7 +165,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    render(<McpSettings />);
+    renderSettings();
 
     expect(screen.getByRole("heading", { name: "MCP 调用日志" })).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "MCP 调用日志" });
@@ -172,7 +182,7 @@ describe("McpSettings MCP 调用日志", () => {
       return { status: 405, text: async () => "" };
     });
     vi.stubGlobal("fetch", vi.fn(fetchMock));
-    render(<McpSettings />);
+    renderSettings();
 
     await screen.findByRole("table", { name: "MCP 调用日志" });
     const call = fetchMock.mock.calls.find((item: any[]) => String(item[0]).startsWith("/api/logs"));
@@ -188,7 +198,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    render(<McpSettings />);
+    renderSettings();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索 MCP 调用日志" }), { target: { value: "add_comment" } });
@@ -207,7 +217,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    render(<McpSettings />);
+    renderSettings();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
     fireEvent.click(screen.getByRole("button", { name: "按MCP 工具排序" }));
@@ -218,5 +228,50 @@ describe("McpSettings MCP 调用日志", () => {
         .at(-1);
       expect(call).toBeTruthy();
     });
+  });
+
+  it("AP-198: 清理入口需二次确认，确认后按范围带 mcp=true 调 DELETE 并提示条数", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${url}`);
+      if (method === "DELETE") return { ok: true, status: 200, json: async () => ({ range: "7d", deleted: 12, scope: "mcp" }) };
+      if (url.startsWith("/api/logs")) return logsResponse();
+      return { status: 405, text: async () => "" };
+    }));
+    renderSettings();
+    await screen.findByRole("table", { name: "MCP 调用日志" });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "MCP 日志清理范围" }), { target: { value: "7d" } });
+    fireEvent.click(screen.getByRole("button", { name: "清理日志" }));
+
+    // 未确认前不发 DELETE 请求
+    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
+
+    fireEvent.click(await screen.findByRole("button", { name: "确认清理" }));
+    await waitFor(() => expect(calls.some((call) => call.startsWith("DELETE"))).toBe(true));
+    const del = calls.find((call) => call.startsWith("DELETE"))!;
+    expect(del).toContain("range=7d");
+    expect(del).toContain("mcp=true");
+    await screen.findByText("已清理 12 条 MCP 调用日志");
+  });
+
+  it("AP-198: 取消清理确认不会调用删除接口", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${url}`);
+      if (url.startsWith("/api/logs")) return logsResponse();
+      return { status: 405, text: async () => "" };
+    }));
+    renderSettings();
+    await screen.findByRole("table", { name: "MCP 调用日志" });
+
+    fireEvent.click(screen.getByRole("button", { name: "清理日志" }));
+    fireEvent.click(await screen.findByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "取消" })).not.toBeInTheDocument());
+    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
   });
 });
