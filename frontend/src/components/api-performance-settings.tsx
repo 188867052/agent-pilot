@@ -14,8 +14,31 @@ const SORTS = [
   { value: "avg", label: "按平均耗时" },
   { value: "max", label: "按最大耗时" },
   { value: "p50", label: "按 P50 耗时" },
-  { value: "count", label: "按调用次数" }
+  { value: "p99", label: "按 P99 耗时" },
+  { value: "calls", label: "按调用次数" },
+  { value: "failed", label: "按失败次数" },
+  { value: "path", label: "按 API 接口" },
+  { value: "method", label: "按方法" },
+  { value: "lastseen", label: "按最近调用" }
 ];
+
+/** AP-169: 表格列均支持点击表头排序。 */
+const COLUMNS: { key: string; label: string }[] = [
+  { key: "path", label: "API 接口" },
+  { key: "method", label: "方法" },
+  { key: "calls", label: "调用次数" },
+  { key: "failed", label: "失败" },
+  { key: "avg", label: "平均" },
+  { key: "p50", label: "P50" },
+  { key: "p95", label: "P95" },
+  { key: "p99", label: "P99" },
+  { key: "max", label: "最大" },
+  { key: "lastseen", label: "最近调用" }
+];
+
+function defaultSortDir(key: string): "asc" | "desc" {
+  return key === "path" || key === "method" ? "asc" : "desc";
+}
 
 type PerformanceSummary = {
   totalCalls: number;
@@ -78,6 +101,7 @@ export default function ApiPerformanceSettings() {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [sortBy, setSortBy] = useState("p95");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [reloadTick, setReloadTick] = useState(0);
@@ -91,6 +115,7 @@ export default function ApiPerformanceSettings() {
       range,
       search: appliedSearch,
       sortBy,
+      sortDir,
       page: String(page),
       pageSize: String(pageSize)
     });
@@ -105,7 +130,26 @@ export default function ApiPerformanceSettings() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [range, appliedSearch, sortBy, page, pageSize, reloadTick]);
+  }, [range, appliedSearch, sortBy, sortDir, page, pageSize, reloadTick]);
+
+  const toggleSort = (key: string) => {
+    if (sortBy === key) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(key);
+      setSortDir(defaultSortDir(key));
+    }
+    setPage(1);
+  };
+
+  const changeSortBy = (key: string) => {
+    setSortBy(key);
+    setSortDir(defaultSortDir(key));
+    setPage(1);
+  };
+
+  const sortIndicator = (key: string): string =>
+    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -162,7 +206,7 @@ export default function ApiPerformanceSettings() {
         </label>
         <label>
           <span className="sr-only">接口排序方式</span>
-          <select aria-label="接口排序方式" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPage(1); }}>
+          <select aria-label="接口排序方式" value={sortBy} onChange={(event) => changeSortBy(event.target.value)}>
             {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
@@ -182,7 +226,21 @@ export default function ApiPerformanceSettings() {
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="按接口响应速度统计">
               <thead>
-                <tr><th>API 接口</th><th>方法</th><th>调用次数</th><th>失败</th><th>平均</th><th>P50</th><th>P95</th><th>P99</th><th>最大</th><th>最近调用</th></tr>
+                <tr>
+                  {COLUMNS.map((column) => (
+                    <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button
+                        type="button"
+                        className={`th-sort${sortBy === column.key ? " active" : ""}`}
+                        aria-label={`按${column.label}排序`}
+                        onClick={() => toggleSort(column.key)}
+                      >
+                        {column.label}
+                        <span aria-hidden="true">{sortIndicator(column.key)}</span>
+                      </button>
+                    </th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
                 {endpoints.map((item) => (

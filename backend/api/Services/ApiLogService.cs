@@ -1,4 +1,5 @@
 using JiraLite.Api.Contracts;
+using JiraLite.Api.Models;
 using JiraLite.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,8 @@ public sealed class ApiLogService(AppDbContext db)
         string? method,
         string? result,
         string? search,
+        string? sortBy,
+        string? sortDir,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -68,9 +71,21 @@ public sealed class ApiLogService(AppDbContext db)
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
         page = Math.Min(page, totalPages);
 
-        var items = await query
-            .OrderByDescending(log => log.RequestedAtUnixMs)
-            .ThenByDescending(log => log.Id)
+        // AP-170: 日志表格所有列均支持点击表头排序（sortBy 指定列、sortDir 指定升/降序），默认按时间倒序。
+        var descending = !string.Equals((sortDir ?? "desc").Trim(), "asc", StringComparison.OrdinalIgnoreCase);
+        var ordered = (sortBy ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "method" => OrderBy(query, log => log.Method, descending),
+            "path" or "route" => OrderBy(query, log => log.RouteTemplate ?? log.Path, descending),
+            "status" or "statuscode" => OrderBy(query, log => log.StatusCode, descending),
+            "duration" or "durationms" => OrderBy(query, log => log.DurationMs, descending),
+            "query" or "querystring" => OrderBy(query, log => log.QueryString, descending),
+            "time" or "requestedatutc" => OrderBy(query, log => log.RequestedAtUnixMs, descending),
+            _ => OrderBy(query, log => log.RequestedAtUnixMs, true)
+        };
+
+        var items = await ordered
+            .ThenBy(log => log.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(log => new ApiLogItem(
@@ -97,4 +112,10 @@ public sealed class ApiLogService(AppDbContext db)
                 Math.Round(stats?.Average ?? 0, 1),
                 callsToday));
     }
+
+    private static IOrderedQueryable<ApiLog> OrderBy<TKey>(
+        IQueryable<ApiLog> query,
+        System.Linq.Expressions.Expression<Func<ApiLog, TKey>> keySelector,
+        bool descending)
+        => descending ? query.OrderByDescending(keySelector) : query.OrderBy(keySelector);
 }

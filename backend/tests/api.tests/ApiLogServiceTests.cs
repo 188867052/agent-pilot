@@ -19,7 +19,7 @@ public sealed class ApiLogServiceTests
         await context.SaveChangesAsync();
         var service = new ApiLogService(context);
 
-        var all = await service.GetAsync("24h", null, null, null, 1, 2, CancellationToken.None);
+        var all = await service.GetAsync("24h", null, null, null, null, null, 1, 2, CancellationToken.None);
         Assert.Equal(3, all.Total);
         Assert.Equal(2, all.TotalPages);
         Assert.Equal(2, all.Items.Count);
@@ -27,13 +27,48 @@ public sealed class ApiLogServiceTests
         Assert.Equal(216.7, all.Stats.AverageDurationMs, 1);
         Assert.Equal(1, all.Stats.FailedCalls);
 
-        var failed = await service.GetAsync("24h", "GET", "failed", null, 1, 20, CancellationToken.None);
+        var failed = await service.GetAsync("24h", "GET", "failed", null, null, null, 1, 20, CancellationToken.None);
         Assert.Equal(1, failed.Total);
         Assert.Equal(500, failed.Items[0].StatusCode);
 
-        var searched = await service.GetAsync("24h", "POST", "success", "comments", 1, 20, CancellationToken.None);
+        var searched = await service.GetAsync("24h", "POST", "success", "comments", null, null, 1, 20, CancellationToken.None);
         Assert.Equal(1, searched.Total);
         Assert.Equal("?expand=comments", searched.Items[0].QueryString);
+    }
+
+    [Fact]
+    public async Task GetAsync_AP170_SortsByEveryColumnAscendingAndDescending()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        context.ApiLogs.AddRange(
+            Log(now.AddMinutes(-3), "POST", "/api/issues", "?z=1", 300, 500),
+            Log(now.AddMinutes(-2), "GET", "/api/projects", null, 100, 200),
+            Log(now.AddMinutes(-1), "DELETE", "/api/issues/9", "?a=2", 200, 404));
+        await context.SaveChangesAsync();
+        var service = new ApiLogService(context);
+
+        var byDurationAsc = await service.GetAsync("24h", null, null, null, "duration", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(new long[] { 100, 200, 300 }, byDurationAsc.Items.Select(item => item.DurationMs).ToArray());
+
+        var byDurationDesc = await service.GetAsync("24h", null, null, null, "durationMs", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal(new long[] { 300, 200, 100 }, byDurationDesc.Items.Select(item => item.DurationMs).ToArray());
+
+        var byMethodAsc = await service.GetAsync("24h", null, null, null, "method", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(new[] { "DELETE", "GET", "POST" }, byMethodAsc.Items.Select(item => item.Method).ToArray());
+
+        var byPathAsc = await service.GetAsync("24h", null, null, null, "path", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(new[] { "/api/issues", "/api/issues/9", "/api/projects" }, byPathAsc.Items.Select(item => item.Path).ToArray());
+
+        var byStatusDesc = await service.GetAsync("24h", null, null, null, "status", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal(new[] { 500, 404, 200 }, byStatusDesc.Items.Select(item => item.StatusCode).ToArray());
+
+        var byQueryDesc = await service.GetAsync("24h", null, null, null, "query", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal("?z=1", byQueryDesc.Items[0].QueryString);
+
+        var byTimeAsc = await service.GetAsync("24h", null, null, null, "time", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal("/api/issues", byTimeAsc.Items[0].Path);
     }
 
     private static ApiLog Log(
