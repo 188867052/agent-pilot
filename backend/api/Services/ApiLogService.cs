@@ -118,4 +118,31 @@ public sealed class ApiLogService(AppDbContext db)
         System.Linq.Expressions.Expression<Func<ApiLog, TKey>> keySelector,
         bool descending)
         => descending ? query.OrderByDescending(keySelector) : query.OrderBy(keySelector);
+
+    /// <summary>
+    /// AP-182：清理 API 日志。range=all 清空全部；传 1h/7d/30d/24h 时删除该时间点之前的历史记录。
+    /// </summary>
+    public async Task<ApiLogCleanupResult> ClearAsync(string? range, CancellationToken cancellationToken)
+    {
+        var normalizedRange = (range ?? "all").Trim().ToLowerInvariant();
+        if (normalizedRange == "all")
+        {
+            var deletedAll = await db.ApiLogs.ExecuteDeleteAsync(cancellationToken);
+            return new ApiLogCleanupResult("all", deletedAll);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var from = normalizedRange switch
+        {
+            "1h" => now.AddHours(-1),
+            "7d" => now.AddDays(-7),
+            "30d" => now.AddDays(-30),
+            _ => now.AddHours(-24)
+        };
+        var cutoff = from.ToUnixTimeMilliseconds();
+        var deleted = await db.ApiLogs
+            .Where(log => log.RequestedAtUnixMs < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+        return new ApiLogCleanupResult(normalizedRange, deleted);
+    }
 }

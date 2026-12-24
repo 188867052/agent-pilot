@@ -24,3 +24,6 @@ public sealed record ApiLogPageResponse(
     int PageSize,
     int TotalPages,
     ApiLogStats Stats);
+
+/// <summary>AP-182：清理日志结果，Deleted 为实际删除条数。</summary>
+public sealed record ApiLogCleanupResult(string Range, long Deleted);
