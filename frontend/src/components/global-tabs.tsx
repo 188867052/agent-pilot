@@ -33,8 +33,8 @@ export default function GlobalTabs() {
           {tab.label}
         </NavLink>
       ))}
-      {/* AP-153 追评：最近访问 issue 悬停下拉放在顶部导航栏「设置」右侧 */}
-      <RecentIssuesMenu />
+      {/* AP-153 追评：最近访问 issue 悬停下拉放在顶部导航栏「设置」右侧；AP-180：可在导航设置中隐藏 */}
+      {isNavVisible(visibility, "global:recent") ? <RecentIssuesMenu /> : null}
       {/* AP-94 返工：全局 TODO / In Progress / Done 统计放在「设置」右侧，所有全局页面可见 */}
       {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
     </nav>

@@ -6,6 +6,7 @@ import IssuePage from "./IssuePage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
 import { clearRecentIssues } from "../lib/recent-issues";
+import { DEFAULT_NAV_VISIBILITY, saveNavVisibility } from "../lib/nav-visibility";
 
 const detail = {
   id: 25,
@@ -114,6 +115,21 @@ describe("IssuePage 扁平 key 路由", () => {
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });
     expect(within(menu).getByRole("menuitem")).toHaveAttribute("href", "/p/issues/WORKSPACE-38");
+  });
+
+  it("AP-180: 导航设置关闭「最近访问」后顶部不再显示下拉入口", async () => {
+    clearRecentIssues();
+    saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:recent": false });
+    try {
+      renderIssue();
+      expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
+      const nav = screen.getByRole("navigation", { name: "项目导航" });
+      expect(within(nav).getByRole("link", { name: "设置" })).toBeInTheDocument();
+      expect(within(nav).getByRole("link", { name: "关于" })).toBeInTheDocument();
+    } finally {
+      saveNavVisibility(DEFAULT_NAV_VISIBILITY);
+    }
   });
 
   it("AP-157: 详情页顶部导航紧跟面包屑，状态统计内联在导航胶囊尾部", async () => {

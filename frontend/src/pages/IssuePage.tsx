@@ -416,7 +416,7 @@ export default function IssuePage() {
                 <NavLink to={`/p/${projectKey}/${item.to}`} className="tab">
                   {item.label}
                 </NavLink>
-                {item.to === "settings" ? <RecentIssuesMenu /> : null}
+                {item.to === "settings" && isNavVisible(navVisibility, "global:recent") ? <RecentIssuesMenu /> : null}
               </Fragment>
             ))}
             {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
