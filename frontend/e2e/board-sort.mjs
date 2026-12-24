@@ -1592,6 +1592,19 @@ async function main() {
     record("AP-138 Ticket 状态全局配置",
       `设置页可配置 5 种状态显示名称与启用开关；将 Todo 改为「待处理」并隐藏 Closed 后，issue 状态下拉与全局看板同步生效（${ap138Options.join(" / ")}），恢复默认后还原；截图 ${ap138Shot}`);
 
+    // 4b15b3f3a) AP-140: issue 详情页顶部展示项目导航，并可直接进入项目功能页
+    await cdp.navigate(`${BASE}/p/issues/AP-140`);
+    await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a').length === 7", "AP-140 项目导航");
+    const ap140Nav = await cdp.eval(`[...document.querySelectorAll('.issue-project-tabs a')].map(a => ({ label: a.textContent.trim(), path: new URL(a.href).pathname }))`);
+    const ap140Expected = [["看板", "board"], ["列表", "list"], ["Backlog", "backlog"], ["仪表盘", "dashboard"], ["成员", "members"], ["设置", "settings"], ["README", "readme"]];
+    assert(ap140Nav.length === ap140Expected.length && ap140Expected.every(([label, to], index) =>
+      ap140Nav[index]?.label === label && ap140Nav[index]?.path === `/p/AP/${to}`),
+      `AP-140 项目导航不完整：${JSON.stringify(ap140Nav)}`);
+    const ap140Shot = await cdp.screenshot("issue-project-nav.png", "AP-140");
+    await cdp.eval("[...document.querySelectorAll('.issue-project-tabs a')].find(a => a.textContent.trim() === 'README').click()");
+    await cdp.waitFor("location.pathname === '/p/AP/readme'", "AP-140 README 导航");
+    record("AP-140 issue 详情页项目导航",
+      `详情页顶部显示 ${ap140Nav.map(item => item.label).join(" / ")}，链接均指向当前 AP 项目；点击 README 可进入项目 README；截图 ${ap140Shot}`);
     // 4b15b3f4) AP-141: 顶部全局状态统计与项目卡片统计使用全局状态配置显示文字
     await cdp.navigate(`${BASE}/settings`);
     await cdp.waitFor("document.querySelectorAll('#settings-status tbody tr').length === 5", "AP-141 状态设置表");

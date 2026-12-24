@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import LegacyIssueRedirect from "../components/legacy-issue-redirect";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
@@ -20,6 +20,7 @@ import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } 
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
 import { useStatusConfig } from "../lib/status-config";
+import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "../lib/nav-visibility";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
@@ -120,6 +121,7 @@ export default function IssuePage() {
   // URL 形如 /p/issues/WORKSPACE-38：从中解析出全局唯一的 issue key 与项目 key。
   const parsedKey = parseIssueKey(issueKey);
   const projectKey = parsedKey?.projectKey ?? "";
+  const navVisibility = useNavVisibility();
 
   const { data: issue, isLoading, error } = useIssueByKey(parsedKey ? issueKey : null);
   // 后端写操作仍按数字 id，从查询结果里取。
@@ -333,6 +335,15 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
+        {projectKey ? (
+          <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
+            {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
+              <NavLink key={item.to} to={`/p/${projectKey}/${item.to}`} className="tab">
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
         {/* AP-120: ticket 状态统计放在屏幕最上方的顶部栏居中位置，与首页/项目页一致 */}
         <GlobalStatusStats />

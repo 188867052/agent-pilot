@@ -8,17 +8,7 @@ import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
 import GlobalStatusStats from "./components/global-status-stats";
-import { isNavVisible, useNavVisibility } from "./lib/nav-visibility";
-
-const NAV_ITEMS = [
-  { to: "board", label: "看板", key: "project:board" },
-  { to: "list", label: "列表", key: "project:list" },
-  { to: "backlog", label: "Backlog", key: "project:backlog" },
-  { to: "dashboard", label: "仪表盘", key: "project:dashboard" },
-  { to: "members", label: "成员", key: "project:members" },
-  { to: "settings", label: "设置", key: null },
-  { to: "readme", label: "README", key: "project:readme" }
-];
+import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "./lib/nav-visibility";
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
@@ -41,7 +31,7 @@ export default function ProjectLayout() {
         </div>
 
         <nav className="project-tabs">
-          {NAV_ITEMS.filter((item) => !item.key || isNavVisible(visibility, item.key)).map((item) => (
+          {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(visibility, item.key)).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

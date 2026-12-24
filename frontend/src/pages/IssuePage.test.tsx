@@ -79,6 +79,24 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(urls.some((url) => url.includes("/issues/25?"))).toBe(false);
   });
 
+  it("AP-140: 详情页顶部显示项目导航链接", async () => {
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "项目导航" });
+    const items = [
+      ["看板", "board"],
+      ["列表", "list"],
+      ["Backlog", "backlog"],
+      ["仪表盘", "dashboard"],
+      ["成员", "members"],
+      ["设置", "settings"],
+      ["README", "readme"]
+    ];
+    for (const [label, to] of items) {
+      expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", `/p/WORKSPACE/${to}`);
+    }
+  });
+
   it("非法 key 显示问题不存在且不请求详情", async () => {
     renderIssue("/p/issues/garbage");
     expect(await screen.findByText("问题不存在")).toBeInTheDocument();
