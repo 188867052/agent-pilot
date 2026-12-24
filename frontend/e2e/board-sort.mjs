@@ -1033,10 +1033,7 @@ async function main() {
       `全局仪表盘不符合预期：${JSON.stringify(ap89Dashboard)}`);
     const ap89DashboardShot = await cdp.screenshot("global-dashboard.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '设置').click()");
-    await cdp.waitFor("document.querySelectorAll('.settings-menu .settings-menu-link, .settings-menu a').length > 0", "设置二级菜单");
-    const menuItems = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
-    assert(menuItems.join(",") === "导航设置", `设置二级菜单应仅有【导航设置】一项：${JSON.stringify(menuItems)}`);
-    await cdp.eval("document.querySelector('.settings-menu a').click()");
+    assert(await cdp.eval("!document.querySelector('.settings-menu, .settings-menu-trigger')"), "AP-121 设置不应再显示二级菜单");
     await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-panel').length >= 2", "导航设置页");
     await cdp.waitFor("[...document.querySelectorAll('a')].some(a => a.textContent.trim() === '项目设置总览')", "项目设置总览入口");
     await cdp.eval("[...document.querySelectorAll('a')].find(a => a.textContent.trim() === '项目设置总览').click()");
