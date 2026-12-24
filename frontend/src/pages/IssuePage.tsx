@@ -304,6 +304,9 @@ export default function IssuePage() {
     });
 
   const deadlineDays = daysUntil(issue?.dueDate);
+  // AP-165: 已关闭（Close）/ 已完成（Done）的 issue 不再提示逾期。
+  const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "Done";
+  const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
   const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
   const sortedComments = useMemo(() => {
     const list = [...(issue?.comments ?? [])];
@@ -476,9 +479,9 @@ export default function IssuePage() {
               </select>
               {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
               {deadlineDays != null ? (
-                <span className={`due-chip ${deadlineDays < 0 ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
+                <span className={`due-chip ${overdue ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
                   截止 {formatMonthDay(issue.dueDate)}
-                  {deadlineDays < 0 ? "（已逾期）" : ""}
+                  {overdue ? "（已逾期）" : ""}
                 </span>
               ) : null}
             </div>
