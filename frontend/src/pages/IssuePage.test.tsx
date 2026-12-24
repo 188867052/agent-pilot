@@ -611,20 +611,14 @@ describe("IssuePage 评论操作区", () => {
     }));
   });
 
-  it("悬浮「发表评论」按钮滚动到评论框并聚焦编辑器", async () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
+  it("AP-196: 详情页不再渲染右下角悬浮「发表评论」按钮", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
-    const floatButton = document.querySelector(".float-comment-button");
-    expect(floatButton).not.toBeNull();
-    expect(floatButton!.textContent).toBe("发表评论");
-    // 按钮不再放在 footer 内。
+    expect(document.querySelector(".float-comment-button")).toBeNull();
     expect(document.querySelector(".issue-actions .float-comment-button")).toBeNull();
-    fireEvent.click(floatButton!);
-    expect(scrollIntoView).toHaveBeenCalled();
-    expect(document.querySelector("[contenteditable='true']")).toHaveFocus();
+    // 评论区唯一的发布按钮仍在。
+    expect(screen.getAllByRole("button", { name: "发布评论" })).toHaveLength(1);
   });
 
   it("评论框只在列表下方一个、无顶部框与 +需求，发布按钮默认可见", async () => {

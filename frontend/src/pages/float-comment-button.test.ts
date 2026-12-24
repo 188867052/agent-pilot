@@ -10,18 +10,12 @@ function block(selector: string): string {
   return css.slice(start, css.indexOf("}", start));
 }
 
-describe("JIRA-5 发表评论悬浮按钮固定不动", () => {
-  it("按钮使用 position: fixed 固定在视口，不随页面滚动", () => {
-    const rule = block(".float-comment-button");
-    expect(rule).toContain("position: fixed");
+describe("AP-196 详情页右下角悬浮「发表评论」按钮已移除", () => {
+  it("不再存在 .float-comment-button 样式规则", () => {
+    expect(block(".float-comment-button")).toBe("");
   });
 
-  it("按钮不再依赖 sticky footer（footer 里没有 float-comment-button 规则）", () => {
-    const footer = block(".issue-actions");
-    expect(footer).not.toContain("float-comment-button");
-  });
-
-  it("AP-174: 详情页底部「返回 / 保存修改」操作栏样式已整体移除", () => {
+  it("AP-174: 详情页底部「返回 / 保存修改」操作栏样式仍保持移除状态", () => {
     expect(block(".issue-actions")).toBe("");
   });
 });
