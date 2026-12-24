@@ -666,3 +666,51 @@ describe("IssuePage AP-96 分配给我", () => {
     });
   });
 });
+
+describe("IssuePage AP-165 已关闭不再提示逾期", () => {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+  function stubIssue(columnCategory: string, columnName: string) {
+    const payload = {
+      ...detail,
+      dueDate: yesterday,
+      column: { id: 9, name: columnName, category: columnCategory, sortOrder: 4, wipLimit: null }
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => payload };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  }
+
+  it("Close 状态的 issue 保留截止日期但不显示「已逾期」", async () => {
+    stubIssue("Closed", "Closed");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(document.querySelector(".due-chip")?.textContent).toContain("截止");
+    expect(screen.queryByText(/已逾期/)).not.toBeInTheDocument();
+    expect(document.querySelector(".due-chip")?.classList.contains("overdue")).toBe(false);
+  });
+
+  it("Done 状态的 issue 同样不显示「已逾期」", async () => {
+    stubIssue("Done", "Done");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(screen.queryByText(/已逾期/)).not.toBeInTheDocument();
+  });
+
+  it("In Progress 状态的 issue 仍然显示「已逾期」", async () => {
+    stubIssue("InProgress", "In Progress");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(screen.getByText(/已逾期/)).toBeInTheDocument();
+    expect(document.querySelector(".due-chip")?.classList.contains("overdue")).toBe(true);
+  });
+});
