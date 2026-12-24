@@ -1224,7 +1224,7 @@ async function main() {
     await cdp.waitFor("document.querySelectorAll('.settings-menu a').length === 1", "设置菜单仅一项");
     const ap117Items = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
     assert(ap117Items.join(",") === "导航设置", `设置二级菜单项不符：${JSON.stringify(ap117Items)}`);
-    // AP-117 返工：设置按钮的字体、颜色、内边距与其他 Tab 完全一致，且无下拉箭头
+    // AP-117 返工：设置按钮的字体、颜色、内边距与其他未激活 Tab 完全一致，且无下拉箭头
     const ap117Style = await cdp.eval(`(() => {
       const pick = (el) => { const s = getComputedStyle(el); return {
         fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color,
@@ -1233,7 +1233,7 @@ async function main() {
       }; };
       const tabs = [...document.querySelectorAll('.global-tabs .tab')];
       return { settings: pick(tabs.find(el => el.classList.contains('settings-menu-trigger'))),
-               others: tabs.filter(el => !el.classList.contains('settings-menu-trigger')).map(pick) };
+               others: tabs.filter(el => !el.classList.contains('settings-menu-trigger') && !el.classList.contains('active')).map(pick) };
     })()`);
     for (const key of ["fontSize", "fontWeight", "color", "background", "padding", "borderRadius"]) {
       assert(ap117Style.others.every(o => o[key] === ap117Style.settings[key]),
@@ -1241,6 +1241,14 @@ async function main() {
     }
     assert(ap117Style.settings.after === "none", `AP-117 设置不应显示下拉箭头：${JSON.stringify(ap117Style.settings)}`);
     const ap117MenuShot = await cdp.screenshot("settings-submenu.png", "AP-117");
+    const ap117ActiveStyle = await cdp.eval(`(() => {
+      const el = document.querySelector('.global-tabs .settings-menu-trigger');
+      const s = getComputedStyle(el);
+      return { active: el.classList.contains('active'), background: s.backgroundColor, color: s.color };
+    })()`);
+    assert(ap117ActiveStyle.active && ap117ActiveStyle.background === "rgb(255, 255, 255)" &&
+      ap117ActiveStyle.color === "rgb(29, 78, 216)",
+      `AP-117 设置激活态与其他 Tab 不一致：${JSON.stringify(ap117ActiveStyle)}`);
     await cdp.eval("document.querySelector('.settings-menu a').click()");
     await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "导航设置页");
     await cdp.eval("[...document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]')].find(i => i.getAttribute('aria-label') === '全局导航链接：显示仪表盘').click()");
