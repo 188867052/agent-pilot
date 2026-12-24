@@ -1,1 +1,31 @@
-bmFtZXNwYWNlIEFnZW50UGlsb3QuQXBpLkNvbnRyYWN0czsKCnB1YmxpYyBzZWFsZWQgcmVjb3JkIEFwaUxvZ0l0ZW0oCiAgICBsb25nIElkLAogICAgRGF0ZVRpbWVPZmZzZXQgUmVxdWVzdGVkQXRVdGMsCiAgICBzdHJpbmcgTWV0aG9kLAogICAgc3RyaW5nIFBhdGgsCiAgICBzdHJpbmc/IFF1ZXJ5U3RyaW5nLAogICAgc3RyaW5nPyBSb3V0ZVRlbXBsYXRlLAogICAgaW50IFN0YXR1c0NvZGUsCiAgICBsb25nIER1cmF0aW9uTXMsCiAgICBib29sIFN1Y2NlZWRlZCwKICAgIHN0cmluZz8gTWNwTWV0aG9kLAogICAgc3RyaW5nPyBNY3BUb29sKTsKCnB1YmxpYyBzZWFsZWQgcmVjb3JkIEFwaUxvZ1N0YXRzKAogICAgbG9uZyBUb3RhbENhbGxzLAogICAgbG9uZyBGYWlsZWRDYWxscywKICAgIGRvdWJsZSBBdmVyYWdlRHVyYXRpb25NcywKICAgIGxvbmcgQ2FsbHNUb2RheSk7CgpwdWJsaWMgc2VhbGVkIHJlY29yZCBBcGlMb2dQYWdlUmVzcG9uc2UoCiAgICBJUmVhZE9ubHlMaXN0PEFwaUxvZ0l0ZW0+IEl0ZW1zLAogICAgbG9uZyBUb3RhbCwKICAgIGludCBQYWdlLAogICAgaW50IFBhZ2VTaXplLAogICAgaW50IFRvdGFsUGFnZXMsCiAgICBBcGlMb2dTdGF0cyBTdGF0cyk7CgovLy8gPHN1bW1hcnk+QVAtMTgy77ya5riF55CG5pel5b+X57uT5p6c77yMRGVsZXRlZCDkuLrlrp7pmYXliKDpmaTmnaHmlbDjgII8L3N1bW1hcnk+CnB1YmxpYyBzZWFsZWQgcmVjb3JkIEFwaUxvZ0NsZWFudXBSZXN1bHQoc3RyaW5nIFJhbmdlLCBsb25nIERlbGV0ZWQpOwo=
+namespace AgentPilot.Api.Contracts;
+
+public sealed record ApiLogItem(
+    long Id,
+    DateTimeOffset RequestedAtUtc,
+    string Method,
+    string Path,
+    string? QueryString,
+    string? RouteTemplate,
+    int StatusCode,
+    long DurationMs,
+    bool Succeeded,
+    string? McpMethod,
+    string? McpTool);
+
+public sealed record ApiLogStats(
+    long TotalCalls,
+    long FailedCalls,
+    double AverageDurationMs,
+    long CallsToday);
+
+public sealed record ApiLogPageResponse(
+    IReadOnlyList<ApiLogItem> Items,
+    long Total,
+    int Page,
+    int PageSize,
+    int TotalPages,
+    ApiLogStats Stats);
+
+/// <summary>AP-182：清理日志结果，Deleted 为实际删除条数。</summary>
+public sealed record ApiLogCleanupResult(string Range, long Deleted);

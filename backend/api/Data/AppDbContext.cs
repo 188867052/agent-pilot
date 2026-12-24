@@ -1,1 +1,181 @@
-dXNpbmcgQWdlbnRQaWxvdC5BcGkuTW9kZWxzOw0KdXNpbmcgTWljcm9zb2Z0LkVudGl0eUZyYW1ld29ya0NvcmU7DQoNCm5hbWVzcGFjZSBBZ2VudFBpbG90LkFwaS5EYXRhOw0KDQovLy8gPHN1bW1hcnk+DQovLy8g6KGo57uT5p6E5LiO57Si5byV55qE5ZSv5LiA5p2l5rqQ5pivIDxjPk1pZ3JhdGlvbnMvVGFibGVzLyouc3FsPC9jPu+8mw0KLy8vIOi/memHjOeahOmFjee9ruWPqui0n+i0o+mUruOAgeexu+Wei+i9rOaNouS4juWFs+ezu++8jOS4jeWIm+W7uuaVsOaNruW6k+e7k+aehOOAgg0KLy8vIDwvc3VtbWFyeT4NCnB1YmxpYyBzZWFsZWQgY2xhc3MgQXBwRGJDb250ZXh0KERiQ29udGV4dE9wdGlvbnM8QXBwRGJDb250ZXh0PiBvcHRpb25zKSA6IERiQ29udGV4dChvcHRpb25zKQ0Kew0KICAgIHB1YmxpYyBEYlNldDxVc2VyPiBVc2VycyA9PiBTZXQ8VXNlcj4oKTsNCiAgICBwdWJsaWMgRGJTZXQ8UHJvamVjdD4gUHJvamVjdHMgPT4gU2V0PFByb2plY3Q+KCk7DQogICAgcHVibGljIERiU2V0PFByb2plY3RNZW1iZXI+IFByb2plY3RNZW1iZXJzID0+IFNldDxQcm9qZWN0TWVtYmVyPigpOw0KICAgIHB1YmxpYyBEYlNldDxCb2FyZENvbHVtbj4gQm9hcmRDb2x1bW5zID0+IFNldDxCb2FyZENvbHVtbj4oKTsNCiAgICBwdWJsaWMgRGJTZXQ8U3ByaW50PiBTcHJpbnRzID0+IFNldDxTcHJpbnQ+KCk7DQogICAgcHVibGljIERiU2V0PElzc3VlPiBJc3N1ZXMgPT4gU2V0PElzc3VlPigpOw0KICAgIHB1YmxpYyBEYlNldDxDb21tZW50PiBDb21tZW50cyA9PiBTZXQ8Q29tbWVudD4oKTsNCiAgICBwdWJsaWMgRGJTZXQ8QXR0YWNobWVudD4gQXR0YWNobWVudHMgPT4gU2V0PEF0dGFjaG1lbnQ+KCk7DQogICAgcHVibGljIERiU2V0PElzc3VlSGlzdG9yeT4gSXNzdWVIaXN0b3JpZXMgPT4gU2V0PElzc3VlSGlzdG9yeT4oKTsNCiAgICBwdWJsaWMgRGJTZXQ8QXBpTG9nPiBBcGlMb2dzID0+IFNldDxBcGlMb2c+KCk7DQogICAgcHVibGljIERiU2V0PEF1dG9tYXRpb25TZXR0aW5nPiBBdXRvbWF0aW9uU2V0dGluZ3MgPT4gU2V0PEF1dG9tYXRpb25TZXR0aW5nPigpOw0KICAgIHB1YmxpYyBEYlNldDxBdXRvbWF0aW9uUnVuTG9nPiBBdXRvbWF0aW9uUnVuTG9ncyA9PiBTZXQ8QXV0b21hdGlvblJ1bkxvZz4oKTsNCiAgICBwdWJsaWMgRGJTZXQ8U3lzdGVtVmFyaWFibGU+IFN5c3RlbVZhcmlhYmxlcyA9PiBTZXQ8U3lzdGVtVmFyaWFibGU+KCk7DQoNCiAgICBwcm90ZWN0ZWQgb3ZlcnJpZGUgdm9pZCBPbk1vZGVsQ3JlYXRpbmcoTW9kZWxCdWlsZGVyIG1vZGVsQnVpbGRlcikNCiAgICB7DQogICAgICAgIG1vZGVsQnVpbGRlci5FbnRpdHk8VXNlcj4oZW50aXR5ID0+DQogICAgICAgIHsNCiAgICAgICAgICAgIGVudGl0eS5IYXNLZXkoeCA9PiB4LklkKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguRW1haWwpLkhhc01heExlbmd0aCgzMjApLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguRGlzcGxheU5hbWUpLkhhc01heExlbmd0aCgxMjApLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguUGFzc3dvcmRIYXNoKS5IYXNNYXhMZW5ndGgoMjU2KS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LkF2YXRhckNvbG9yKS5IYXNNYXhMZW5ndGgoMTYpLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNJbmRleCh4ID0+IHguRW1haWwpLklzVW5pcXVlKCk7DQogICAgICAgIH0pOw0KDQogICAgICAgIG1vZGVsQnVpbGRlci5FbnRpdHk8UHJvamVjdD4oZW50aXR5ID0+DQogICAgICAgIHsNCiAgICAgICAgICAgIGVudGl0eS5IYXNLZXkoeCA9PiB4LklkKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguS2V5KS5IYXNNYXhMZW5ndGgoMTApLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguTmFtZSkuSGFzTWF4TGVuZ3RoKDEyMCkuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5EZXNjcmlwdGlvbikuSGFzTWF4TGVuZ3RoKDEwMDApOw0KICAgICAgICAgICAgZW50aXR5Lkhhc0luZGV4KHggPT4geC5LZXkpLklzVW5pcXVlKCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzT25lKHggPT4geC5MZWFkKS5XaXRoTWFueSgpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LkxlYWRVc2VySWQpLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLlNldE51bGwpOw0KICAgICAgICB9KTsNCg0KICAgICAgICBtb2RlbEJ1aWxkZXIuRW50aXR5PFByb2plY3RNZW1iZXI+KGVudGl0eSA9Pg0KICAgICAgICB7DQogICAgICAgICAgICBlbnRpdHkuSGFzS2V5KHggPT4gbmV3IHsgeC5Qcm9qZWN0SWQsIHguVXNlcklkIH0pOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5Sb2xlKS5IYXNNYXhMZW5ndGgoMTYpLkhhc0NvbnZlcnNpb248c3RyaW5nPigpLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNJbmRleCh4ID0+IHguVXNlcklkKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNPbmUoeCA9PiB4LlByb2plY3QpLldpdGhNYW55KHggPT4geC5NZW1iZXJzKS5IYXNGb3JlaWduS2V5KHggPT4geC5Qcm9qZWN0SWQpDQogICAgICAgICAgICAgICAgLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLkNhc2NhZGUpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc09uZSh4ID0+IHguVXNlcikuV2l0aE1hbnkoeCA9PiB4Lk1lbWJlcnNoaXBzKS5IYXNGb3JlaWduS2V5KHggPT4geC5Vc2VySWQpDQogICAgICAgICAgICAgICAgLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLkNhc2NhZGUpOw0KICAgICAgICB9KTsNCg0KICAgICAgICBtb2RlbEJ1aWxkZXIuRW50aXR5PEJvYXJkQ29sdW1uPihlbnRpdHkgPT4NCiAgICAgICAgew0KICAgICAgICAgICAgZW50aXR5Lkhhc0tleSh4ID0+IHguSWQpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5OYW1lKS5IYXNNYXhMZW5ndGgoNjApLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguQ2F0ZWdvcnkpLkhhc01heExlbmd0aCgyMCkuSGFzQ29udmVyc2lvbjxzdHJpbmc+KCkuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc0luZGV4KHggPT4gbmV3IHsgeC5Qcm9qZWN0SWQsIHguU29ydE9yZGVyIH0pOw0KICAgICAgICAgICAgZW50aXR5Lkhhc09uZSh4ID0+IHguUHJvamVjdCkuV2l0aE1hbnkoeCA9PiB4LkNvbHVtbnMpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LlByb2plY3RJZCkNCiAgICAgICAgICAgICAgICAuT25EZWxldGUoRGVsZXRlQmVoYXZpb3IuQ2FzY2FkZSk7DQogICAgICAgIH0pOw0KDQogICAgICAgIG1vZGVsQnVpbGRlci5FbnRpdHk8U3ByaW50PihlbnRpdHkgPT4NCiAgICAgICAgew0KICAgICAgICAgICAgZW50aXR5Lkhhc0tleSh4ID0+IHguSWQpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5OYW1lKS5IYXNNYXhMZW5ndGgoMTIwKS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LkdvYWwpLkhhc01heExlbmd0aCg1MDApOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5TdGF0ZSkuSGFzTWF4TGVuZ3RoKDIwKS5IYXNDb252ZXJzaW9uPHN0cmluZz4oKS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiBuZXcgeyB4LlByb2plY3RJZCwgeC5TdGF0ZSB9KTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNPbmUoeCA9PiB4LlByb2plY3QpLldpdGhNYW55KHggPT4geC5TcHJpbnRzKS5IYXNGb3JlaWduS2V5KHggPT4geC5Qcm9qZWN0SWQpDQogICAgICAgICAgICAgICAgLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLkNhc2NhZGUpOw0KICAgICAgICB9KTsNCg0KICAgICAgICBtb2RlbEJ1aWxkZXIuRW50aXR5PElzc3VlPihlbnRpdHkgPT4NCiAgICAgICAgew0KICAgICAgICAgICAgZW50aXR5Lkhhc0tleSh4ID0+IHguSWQpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5UaXRsZSkuSGFzTWF4TGVuZ3RoKDI1NSkuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5EZXNjcmlwdGlvbikuSGFzTWF4TGVuZ3RoKDgwMDApOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5UeXBlKS5IYXNNYXhMZW5ndGgoMTYpLkhhc0NvbnZlcnNpb248c3RyaW5nPigpLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguUHJpb3JpdHkpLkhhc01heExlbmd0aCgxNikuSGFzQ29udmVyc2lvbjxzdHJpbmc+KCkuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc0luZGV4KHggPT4gbmV3IHsgeC5Qcm9qZWN0SWQsIHguTnVtYmVyIH0pLklzVW5pcXVlKCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiBuZXcgeyB4LkNvbHVtbklkLCB4LlJhbmsgfSk7DQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiB4LlNwcmludElkKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNJbmRleCh4ID0+IHguQXNzaWduZWVJZCk7DQoNCiAgICAgICAgICAgIGVudGl0eS5IYXNPbmUoeCA9PiB4LlByb2plY3QpLldpdGhNYW55KHggPT4geC5Jc3N1ZXMpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LlByb2plY3RJZCkNCiAgICAgICAgICAgICAgICAuT25EZWxldGUoRGVsZXRlQmVoYXZpb3IuQ2FzY2FkZSk7DQogICAgICAgICAgICBlbnRpdHkuSGFzT25lKHggPT4geC5Db2x1bW4pLldpdGhNYW55KHggPT4geC5Jc3N1ZXMpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LkNvbHVtbklkKQ0KICAgICAgICAgICAgICAgIC5PbkRlbGV0ZShEZWxldGVCZWhhdmlvci5SZXN0cmljdCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzT25lKHggPT4geC5TcHJpbnQpLldpdGhNYW55KHggPT4geC5Jc3N1ZXMpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LlNwcmludElkKQ0KICAgICAgICAgICAgICAgIC5PbkRlbGV0ZShEZWxldGVCZWhhdmlvci5TZXROdWxsKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNPbmUoeCA9PiB4LkFzc2lnbmVlKS5XaXRoTWFueSgpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LkFzc2lnbmVlSWQpDQogICAgICAgICAgICAgICAgLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLlNldE51bGwpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc09uZSh4ID0+IHguUmVwb3J0ZXIpLldpdGhNYW55KCkuSGFzRm9yZWlnbktleSh4ID0+IHguUmVwb3J0ZXJJZCkNCiAgICAgICAgICAgICAgICAuT25EZWxldGUoRGVsZXRlQmVoYXZpb3IuUmVzdHJpY3QpOw0KICAgICAgICB9KTsNCg0KICAgICAgICBtb2RlbEJ1aWxkZXIuRW50aXR5PENvbW1lbnQ+KGVudGl0eSA9Pg0KICAgICAgICB7DQogICAgICAgICAgICBlbnRpdHkuSGFzS2V5KHggPT4geC5JZCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LkJvZHkpLkhhc01heExlbmd0aCg0MDAwKS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiBuZXcgeyB4Lklzc3VlSWQsIHguSWQgfSk7DQogICAgICAgICAgICBlbnRpdHkuSGFzT25lKHggPT4geC5Jc3N1ZSkuV2l0aE1hbnkoeCA9PiB4LkNvbW1lbnRzKS5IYXNGb3JlaWduS2V5KHggPT4geC5Jc3N1ZUlkKQ0KICAgICAgICAgICAgICAgIC5PbkRlbGV0ZShEZWxldGVCZWhhdmlvci5DYXNjYWRlKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNPbmUoeCA9PiB4LkF1dGhvcikuV2l0aE1hbnkoKS5IYXNGb3JlaWduS2V5KHggPT4geC5BdXRob3JJZCkNCiAgICAgICAgICAgICAgICAuT25EZWxldGUoRGVsZXRlQmVoYXZpb3IuUmVzdHJpY3QpOw0KICAgICAgICB9KTsNCg0KICAgICAgICBtb2RlbEJ1aWxkZXIuRW50aXR5PEF0dGFjaG1lbnQ+KGVudGl0eSA9Pg0KICAgICAgICB7DQogICAgICAgICAgICBlbnRpdHkuSGFzS2V5KHggPT4geC5JZCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LkZpbGVOYW1lKS5IYXNNYXhMZW5ndGgoMjU1KS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LkNvbnRlbnRUeXBlKS5IYXNNYXhMZW5ndGgoMTIwKS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiBuZXcgeyB4Lklzc3VlSWQsIHguSWQgfSk7DQogICAgICAgICAgICBlbnRpdHkuSGFzT25lKHggPT4geC5Jc3N1ZSkuV2l0aE1hbnkoeCA9PiB4LkF0dGFjaG1lbnRzKS5IYXNGb3JlaWduS2V5KHggPT4geC5Jc3N1ZUlkKQ0KICAgICAgICAgICAgICAgIC5PbkRlbGV0ZShEZWxldGVCZWhhdmlvci5DYXNjYWRlKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNPbmUoeCA9PiB4LlVwbG9hZGVyKS5XaXRoTWFueSgpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4LlVwbG9hZGVySWQpDQogICAgICAgICAgICAgICAgLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLlJlc3RyaWN0KTsNCiAgICAgICAgfSk7DQoNCiAgICAgICAgbW9kZWxCdWlsZGVyLkVudGl0eTxJc3N1ZUhpc3Rvcnk+KGVudGl0eSA9Pg0KICAgICAgICB7DQogICAgICAgICAgICBlbnRpdHkuSGFzS2V5KHggPT4geC5JZCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LkZpZWxkKS5IYXNNYXhMZW5ndGgoNjQpLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguRmllbGRMYWJlbCkuSGFzTWF4TGVuZ3RoKDY0KS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4Lk9sZFZhbHVlKS5IYXNNYXhMZW5ndGgoODAwMCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4Lk5ld1ZhbHVlKS5IYXNNYXhMZW5ndGgoODAwMCk7DQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiBuZXcgeyB4Lklzc3VlSWQsIHguSWQgfSk7DQogICAgICAgICAgICAvLyBBUC0xNjfvvJrkuI7lj5jmm7Tljoblj7LliIbpobXmjpLluo/vvIhJc3N1ZUlkICsgQ3JlYXRlZEF0VXRjICsgSWQg5YCS5bqP77yJ5a+56b2Q44CCDQogICAgICAgICAgICBlbnRpdHkuSGFzSW5kZXgoeCA9PiBuZXcgeyB4Lklzc3VlSWQsIHguQ3JlYXRlZEF0VXRjLCB4LklkIH0pOw0KICAgICAgICAgICAgZW50aXR5Lkhhc09uZSh4ID0+IHguSXNzdWUpLldpdGhNYW55KHggPT4geC5IaXN0b3JpZXMpLkhhc0ZvcmVpZ25LZXkoeCA9PiB4Lklzc3VlSWQpDQogICAgICAgICAgICAgICAgLk9uRGVsZXRlKERlbGV0ZUJlaGF2aW9yLkNhc2NhZGUpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc09uZSh4ID0+IHguQWN0b3IpLldpdGhNYW55KCkuSGFzRm9yZWlnbktleSh4ID0+IHguQWN0b3JJZCkNCiAgICAgICAgICAgICAgICAuT25EZWxldGUoRGVsZXRlQmVoYXZpb3IuUmVzdHJpY3QpOw0KICAgICAgICB9KTsNCg0KICAgICAgICBtb2RlbEJ1aWxkZXIuRW50aXR5PEFwaUxvZz4oZW50aXR5ID0+DQogICAgICAgIHsNCiAgICAgICAgICAgIGVudGl0eS5IYXNLZXkoeCA9PiB4LklkKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguTWV0aG9kKS5IYXNNYXhMZW5ndGgoMTIpLklzUmVxdWlyZWQoKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguUGF0aCkuSGFzTWF4TGVuZ3RoKDUwMCkuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5RdWVyeVN0cmluZykuSGFzTWF4TGVuZ3RoKDEwMDApOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5Sb3V0ZVRlbXBsYXRlKS5IYXNNYXhMZW5ndGgoNTAwKTsNCiAgICAgICAgICAgIC8vIEFQLTE5Mu+8mk1DUCDosIPnlKjml6Xlv5fliJfvvIjku4UgL2FwaS9tY3Ag5pyJ5YC877yJ44CCDQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4Lk1jcE1ldGhvZCkuSGFzTWF4TGVuZ3RoKDUwKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguTWNwVG9vbCkuSGFzTWF4TGVuZ3RoKDgwKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNJbmRleCh4ID0+IHguUmVxdWVzdGVkQXRVbml4TXMpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc0luZGV4KHggPT4geC5EdXJhdGlvbk1zKTsNCiAgICAgICAgICAgIGVudGl0eS5IYXNJbmRleCh4ID0+IHguTWNwVG9vbCk7DQogICAgICAgIH0pOw0KDQogICAgICAgIG1vZGVsQnVpbGRlci5FbnRpdHk8QXV0b21hdGlvblNldHRpbmc+KGVudGl0eSA9Pg0KICAgICAgICB7DQogICAgICAgICAgICBlbnRpdHkuSGFzS2V5KHggPT4geC5JZCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LklkKS5WYWx1ZUdlbmVyYXRlZE5ldmVyKCk7DQogICAgICAgIH0pOw0KDQogICAgICAgIC8vIEFQLTE3Nu+8muezu+e7n+WPmOmHj+ihqO+8iOWNleihqCBrZXkvdmFsdWXvvInjgIINCiAgICAgICAgbW9kZWxCdWlsZGVyLkVudGl0eTxTeXN0ZW1WYXJpYWJsZT4oZW50aXR5ID0+DQogICAgICAgIHsNCiAgICAgICAgICAgIGVudGl0eS5IYXNLZXkoeCA9PiB4LktleSk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LktleSkuSGFzTWF4TGVuZ3RoKDY0KS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LlZhbHVlKS5IYXNNYXhMZW5ndGgoNTAwKS5Jc1JlcXVpcmVkKCk7DQogICAgICAgIH0pOw0KDQogICAgICAgIG1vZGVsQnVpbGRlci5FbnRpdHk8QXV0b21hdGlvblJ1bkxvZz4oZW50aXR5ID0+DQogICAgICAgIHsNCiAgICAgICAgICAgIGVudGl0eS5IYXNLZXkoeCA9PiB4LklkKTsNCiAgICAgICAgICAgIGVudGl0eS5Qcm9wZXJ0eSh4ID0+IHguVGFza0tleSkuSGFzTWF4TGVuZ3RoKDY0KS5Jc1JlcXVpcmVkKCk7DQogICAgICAgICAgICBlbnRpdHkuUHJvcGVydHkoeCA9PiB4LlRyaWdnZXIpLkhhc01heExlbmd0aCgxNikuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5LlByb3BlcnR5KHggPT4geC5NZXNzYWdlKS5IYXNNYXhMZW5ndGgoMjAwMCkuSXNSZXF1aXJlZCgpOw0KICAgICAgICAgICAgZW50aXR5Lkhhc0luZGV4KHggPT4gbmV3IHsgeC5UYXNrS2V5LCB4LlJhbkF0VXRjIH0pOw0KICAgICAgICB9KTsNCiAgICB9DQp9DQo=
+using AgentPilot.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace AgentPilot.Api.Data;
+
+/// <summary>
+/// 表结构与索引的唯一来源是 <c>Migrations/Tables/*.sql</c>；
+/// 这里的配置只负责键、类型转换与关系，不创建数据库结构。
+/// </summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<BoardColumn> BoardColumns => Set<BoardColumn>();
+    public DbSet<Sprint> Sprints => Set<Sprint>();
+    public DbSet<Issue> Issues => Set<Issue>();
+    public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
+    public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
+    public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
+    public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
+    public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Email).HasMaxLength(320).IsRequired();
+            entity.Property(x => x.DisplayName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.PasswordHash).HasMaxLength(256).IsRequired();
+            entity.Property(x => x.AvatarColor).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => x.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<Project>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Key).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.HasIndex(x => x.Key).IsUnique();
+            entity.HasOne(x => x.Lead).WithMany().HasForeignKey(x => x.LeadUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ProjectMember>(entity =>
+        {
+            entity.HasKey(x => new { x.ProjectId, x.UserId });
+            entity.Property(x => x.Role).HasMaxLength(16).HasConversion<string>().IsRequired();
+            entity.HasIndex(x => x.UserId);
+            entity.HasOne(x => x.Project).WithMany(x => x.Members).HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.User).WithMany(x => x.Memberships).HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BoardColumn>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(60).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(20).HasConversion<string>().IsRequired();
+            entity.HasIndex(x => new { x.ProjectId, x.SortOrder });
+            entity.HasOne(x => x.Project).WithMany(x => x.Columns).HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Sprint>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Goal).HasMaxLength(500);
+            entity.Property(x => x.State).HasMaxLength(20).HasConversion<string>().IsRequired();
+            entity.HasIndex(x => new { x.ProjectId, x.State });
+            entity.HasOne(x => x.Project).WithMany(x => x.Sprints).HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Issue>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Title).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(8000);
+            entity.Property(x => x.Type).HasMaxLength(16).HasConversion<string>().IsRequired();
+            entity.Property(x => x.Priority).HasMaxLength(16).HasConversion<string>().IsRequired();
+            entity.HasIndex(x => new { x.ProjectId, x.Number }).IsUnique();
+            entity.HasIndex(x => new { x.ColumnId, x.Rank });
+            entity.HasIndex(x => x.SprintId);
+            entity.HasIndex(x => x.AssigneeId);
+
+            entity.HasOne(x => x.Project).WithMany(x => x.Issues).HasForeignKey(x => x.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Column).WithMany(x => x.Issues).HasForeignKey(x => x.ColumnId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Sprint).WithMany(x => x.Issues).HasForeignKey(x => x.SprintId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.Reporter).WithMany().HasForeignKey(x => x.ReporterId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Comment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+            entity.HasIndex(x => new { x.IssueId, x.Id });
+            entity.HasOne(x => x.Issue).WithMany(x => x.Comments).HasForeignKey(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Attachment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.IssueId, x.Id });
+            entity.HasOne(x => x.Issue).WithMany(x => x.Attachments).HasForeignKey(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Uploader).WithMany().HasForeignKey(x => x.UploaderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<IssueHistory>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Field).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FieldLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.OldValue).HasMaxLength(8000);
+            entity.Property(x => x.NewValue).HasMaxLength(8000);
+            entity.HasIndex(x => new { x.IssueId, x.Id });
+            // AP-167：与变更历史分页排序（IssueId + CreatedAtUtc + Id 倒序）对齐。
+            entity.HasIndex(x => new { x.IssueId, x.CreatedAtUtc, x.Id });
+            entity.HasOne(x => x.Issue).WithMany(x => x.Histories).HasForeignKey(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ApiLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Method).HasMaxLength(12).IsRequired();
+            entity.Property(x => x.Path).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.QueryString).HasMaxLength(1000);
+            entity.Property(x => x.RouteTemplate).HasMaxLength(500);
+            // AP-192：MCP 调用日志列（仅 /api/mcp 有值）。
+            entity.Property(x => x.McpMethod).HasMaxLength(50);
+            entity.Property(x => x.McpTool).HasMaxLength(80);
+            entity.HasIndex(x => x.RequestedAtUnixMs);
+            entity.HasIndex(x => x.DurationMs);
+            entity.HasIndex(x => x.McpTool);
+        });
+
+        modelBuilder.Entity<AutomationSetting>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        // AP-176：系统变量表（单表 key/value）。
+        modelBuilder.Entity<SystemVariable>(entity =>
+        {
+            entity.HasKey(x => x.Key);
+            entity.Property(x => x.Key).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Value).HasMaxLength(500).IsRequired();
+        });
+
+        modelBuilder.Entity<AutomationRunLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TaskKey).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Trigger).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(x => new { x.TaskKey, x.RanAtUtc });
+        });
+    }
+}

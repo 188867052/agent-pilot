@@ -1,1 +1,193 @@
-dXNpbmcgU3lzdGVtLkRpYWdub3N0aWNzOwp1c2luZyBTeXN0ZW0uVGV4dDsKdXNpbmcgQWdlbnRQaWxvdC5BcGkuSW5mcmFzdHJ1Y3R1cmU7CnVzaW5nIEFnZW50UGlsb3QuQXBpLk1vZGVsczsKdXNpbmcgQWdlbnRQaWxvdC5BcGkuU2VydmljZXM7CnVzaW5nIE1pY3Jvc29mdC5Bc3BOZXRDb3JlLk12Yy5Db250cm9sbGVyczsKdXNpbmcgTWljcm9zb2Z0LkV4dGVuc2lvbnMuT3B0aW9uczsKCm5hbWVzcGFjZSBBZ2VudFBpbG90LkFwaS5NaWRkbGV3YXJlOwoKLy8vIDxzdW1tYXJ5PgovLy8g57uf5LiA6K+35rGC5pel5b+X5LiO6ZO+6Lev6L+96Liq77yaCi8vLyAtIOmAj+S8oOaIlueUn+aIkCBYLUNvcnJlbGF0aW9uLUlk77yM5YaZ5YWl5ZON5bqU5aS05pa55L6/5YmN56uvL+WuouaIt+err+WumuS9je+8mwovLy8gLSDnu5PmnoTljJborrDlvZUgQVBJIOivt+axgueahOeKtuaAgeeggeS4juiAl+aXtu+8mwovLy8gLSDlr7kgcXVlcnkg5Lit55qEIHRva2VuIC8g5a+G56CB562J5pWP5oSf5Y+C5pWw5omT56CB77yM6YG/5YWN5Yet5o2u6JC955uY44CCCi8vLyA8L3N1bW1hcnk+CnB1YmxpYyBzZWFsZWQgY2xhc3MgUmVxdWVzdExvZ2dpbmdNaWRkbGV3YXJlKAogICAgUmVxdWVzdERlbGVnYXRlIG5leHQsCiAgICBJTG9nZ2VyPFJlcXVlc3RMb2dnaW5nTWlkZGxld2FyZT4gbG9nZ2VyLAogICAgSU9wdGlvbnM8QWdlbnRQaWxvdE9wdGlvbnM+IG9wdGlvbnMsCiAgICBBcGlMb2dXcml0ZXIgYXBpTG9nV3JpdGVyKQp7CiAgICBwdWJsaWMgY29uc3Qgc3RyaW5nIENvcnJlbGF0aW9uSWRIZWFkZXIgPSAiWC1Db3JyZWxhdGlvbi1JZCI7CiAgICBwdWJsaWMgY29uc3Qgc3RyaW5nIENvcnJlbGF0aW9uSWRJdGVtS2V5ID0gImpsOmNvcnJlbGF0aW9uLWlkIjsKICAgIHByaXZhdGUgY29uc3QgaW50IE1heExvZ2dlZFF1ZXJ5TGVuZ3RoID0gNTEyOwogICAgcHJpdmF0ZSBjb25zdCBzdHJpbmcgUmVkYWN0ZWQgPSAiKioqIjsKCiAgICBwdWJsaWMgYXN5bmMgVGFzayBJbnZva2VBc3luYyhIdHRwQ29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHZhciBjb3JyZWxhdGlvbklkID0gUmVzb2x2ZUNvcnJlbGF0aW9uSWQoY29udGV4dC5SZXF1ZXN0LkhlYWRlcnNbQ29ycmVsYXRpb25JZEhlYWRlcl0pOwogICAgICAgIGNvbnRleHQuSXRlbXNbQ29ycmVsYXRpb25JZEl0ZW1LZXldID0gY29ycmVsYXRpb25JZDsKICAgICAgICBjb250ZXh0LlJlc3BvbnNlLkhlYWRlcnNbQ29ycmVsYXRpb25JZEhlYWRlcl0gPSBjb3JyZWxhdGlvbklkOwoKICAgICAgICB2YXIgc2V0dGluZ3MgPSBvcHRpb25zLlZhbHVlOwogICAgICAgIHZhciBwYXRoID0gY29udGV4dC5SZXF1ZXN0LlBhdGguVmFsdWUgPz8gIi8iOwogICAgICAgIHZhciBpc0FwaVJlcXVlc3QgPSBwYXRoLlN0YXJ0c1dpdGgoIi9hcGkvIiwgU3RyaW5nQ29tcGFyaXNvbi5PcmRpbmFsSWdub3JlQ2FzZSk7CiAgICAgICAgdmFyIHNob3VsZExvZyA9ICFzZXR0aW5ncy5Mb2dBcGlSZXF1ZXN0c09ubHkgfHwgaXNBcGlSZXF1ZXN0OwoKICAgICAgICBpZiAoIXNob3VsZExvZykKICAgICAgICB7CiAgICAgICAgICAgIGF3YWl0IG5leHQoY29udGV4dCk7CiAgICAgICAgICAgIHJldHVybjsKICAgICAgICB9CgogICAgICAgIHZhciBzdG9wd2F0Y2ggPSBTdG9wd2F0Y2guU3RhcnROZXcoKTsKICAgICAgICAvLyBBUC0xOTLvvJpNQ1Ag56uv54K55YWo6YOo5pivIFBPU1QgL2FwaS9tY3DvvIzlj6rmnInor7fmsYLkvZPph4zmiY3mnIkgSlNPTi1SUEMg5pa55rOV5LiO5bel5YW35ZCN77yMCiAgICAgICAgLy8g5Zug5q2k5Zyo5LiL5ri46K+75Y+W5YmN5YWI5byA5ZCv57yT5Yay5bm25Y+q6K+75o6i5rWL5LiA5qyh44CCCiAgICAgICAgdmFyIG1jcCA9IGlzQXBpUmVxdWVzdCAmJiBJc01jcFJlcXVlc3QoY29udGV4dC5SZXF1ZXN0LlBhdGgpCiAgICAgICAgICAgID8gYXdhaXQgUHJvYmVNY3BCb2R5KGNvbnRleHQpCiAgICAgICAgICAgIDogKE1ldGhvZDogKHN0cmluZz8pbnVsbCwgVG9vbDogKHN0cmluZz8pbnVsbCk7CiAgICAgICAgdHJ5CiAgICAgICAgewogICAgICAgICAgICBhd2FpdCBuZXh0KGNvbnRleHQpOwogICAgICAgIH0KICAgICAgICBmaW5hbGx5CiAgICAgICAgewogICAgICAgICAgICBzdG9wd2F0Y2guU3RvcCgpOwogICAgICAgICAgICB2YXIgcXVlcnkgPSBSZWRhY3RRdWVyeShjb250ZXh0LlJlcXVlc3QuUXVlcnlTdHJpbmcuVmFsdWUsIHNldHRpbmdzLlNlbnNpdGl2ZVF1ZXJ5S2V5cyk7CiAgICAgICAgICAgIGlmIChpc0FwaVJlcXVlc3QpCiAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgIHZhciBkZXNjcmlwdG9yID0gY29udGV4dC5HZXRFbmRwb2ludCgpPy5NZXRhZGF0YS5HZXRNZXRhZGF0YTxDb250cm9sbGVyQWN0aW9uRGVzY3JpcHRvcj4oKTsKICAgICAgICAgICAgICAgIHZhciByb3V0ZVRlbXBsYXRlID0gZGVzY3JpcHRvcj8uQXR0cmlidXRlUm91dGVJbmZvPy5UZW1wbGF0ZTsKICAgICAgICAgICAgICAgIHZhciByZXF1ZXN0ZWRBdFVuaXhNcyA9IERhdGVUaW1lT2Zmc2V0LlV0Y05vdy5Ub1VuaXhUaW1lTWlsbGlzZWNvbmRzKCk7CiAgICAgICAgICAgICAgICBhcGlMb2dXcml0ZXIuVHJ5RW5xdWV1ZShuZXcgQXBpTG9nCiAgICAgICAgICAgICAgICB7CiAgICAgICAgICAgICAgICAgICAgUmVxdWVzdGVkQXRVdGMgPSBEYXRlVGltZU9mZnNldC5Gcm9tVW5peFRpbWVNaWxsaXNlY29uZHMocmVxdWVzdGVkQXRVbml4TXMpLAogICAgICAgICAgICAgICAgICAgIFJlcXVlc3RlZEF0VW5peE1zID0gcmVxdWVzdGVkQXRVbml4TXMsCiAgICAgICAgICAgICAgICAgICAgTWV0aG9kID0gTGltaXQoY29udGV4dC5SZXF1ZXN0Lk1ldGhvZCwgMTIpLAogICAgICAgICAgICAgICAgICAgIFBhdGggPSBMaW1pdChwYXRoLCA1MDApLAogICAgICAgICAgICAgICAgICAgIFF1ZXJ5U3RyaW5nID0gc3RyaW5nLklzTnVsbE9yRW1wdHkocXVlcnkpID8gbnVsbCA6IExpbWl0KHF1ZXJ5LCAxMDAwKSwKICAgICAgICAgICAgICAgICAgICBSb3V0ZVRlbXBsYXRlID0gc3RyaW5nLklzTnVsbE9yV2hpdGVTcGFjZShyb3V0ZVRlbXBsYXRlKQogICAgICAgICAgICAgICAgICAgICAgICA/IG51bGwKICAgICAgICAgICAgICAgICAgICAgICAgOiBMaW1pdChyb3V0ZVRlbXBsYXRlLlN0YXJ0c1dpdGgoJy8nKSA/IHJvdXRlVGVtcGxhdGUgOiAiLyIgKyByb3V0ZVRlbXBsYXRlLCA1MDApLAogICAgICAgICAgICAgICAgICAgIFN0YXR1c0NvZGUgPSBjb250ZXh0LlJlc3BvbnNlLlN0YXR1c0NvZGUsCiAgICAgICAgICAgICAgICAgICAgRHVyYXRpb25NcyA9IHN0b3B3YXRjaC5FbGFwc2VkTWlsbGlzZWNvbmRzLAogICAgICAgICAgICAgICAgICAgIFN1Y2NlZWRlZCA9IGNvbnRleHQuUmVzcG9uc2UuU3RhdHVzQ29kZSBpcyA+PSAyMDAgYW5kIDwgNDAwLAogICAgICAgICAgICAgICAgICAgIE1jcE1ldGhvZCA9IHN0cmluZy5Jc051bGxPcldoaXRlU3BhY2UobWNwLk1ldGhvZCkgPyBudWxsIDogTGltaXQobWNwLk1ldGhvZCwgNTApLAogICAgICAgICAgICAgICAgICAgIE1jcFRvb2wgPSBzdHJpbmcuSXNOdWxsT3JXaGl0ZVNwYWNlKG1jcC5Ub29sKSA/IG51bGwgOiBMaW1pdChtY3AuVG9vbCwgODApCiAgICAgICAgICAgICAgICB9KTsKICAgICAgICAgICAgfQogICAgICAgICAgICBsb2dnZXIuTG9nSW5mb3JtYXRpb24oCiAgICAgICAgICAgICAgICAiSFRUUCB7TWV0aG9kfSB7UGF0aH17UXVlcnl9IC0+IHtTdGF0dXNDb2RlfSBpbiB7RWxhcHNlZE1zfW1zIFt7Q29ycmVsYXRpb25JZH1dIiwKICAgICAgICAgICAgICAgIGNvbnRleHQuUmVxdWVzdC5NZXRob2QsCiAgICAgICAgICAgICAgICBwYXRoLAogICAgICAgICAgICAgICAgcXVlcnksCiAgICAgICAgICAgICAgICBjb250ZXh0LlJlc3BvbnNlLlN0YXR1c0NvZGUsCiAgICAgICAgICAgICAgICBzdG9wd2F0Y2guRWxhcHNlZE1pbGxpc2Vjb25kcywKICAgICAgICAgICAgICAgIGNvcnJlbGF0aW9uSWQpOwogICAgICAgIH0KICAgIH0KCiAgICBwcml2YXRlIHN0YXRpYyBzdHJpbmcgTGltaXQoc3RyaW5nIHZhbHVlLCBpbnQgbWF4TGVuZ3RoKQogICAgICAgID0+IHZhbHVlLkxlbmd0aCA8PSBtYXhMZW5ndGggPyB2YWx1ZSA6IHZhbHVlWy4ubWF4TGVuZ3RoXTsKCiAgICAvLy8gPHN1bW1hcnk+QVAtMTky77yaTUNQIOerr+eCueWbuuWumuS4uiAvYXBpL21jcO+8iOWFgeiuuOWwvumDqOaWnOadoO+8ieOAgjwvc3VtbWFyeT4KICAgIHByaXZhdGUgc3RhdGljIGJvb2wgSXNNY3BSZXF1ZXN0KFBhdGhTdHJpbmcgcGF0aCkKICAgICAgICA9PiBwYXRoLlN0YXJ0c1dpdGhTZWdtZW50cygiL2FwaS9tY3AiLCBTdHJpbmdDb21wYXJpc29uLk9yZGluYWxJZ25vcmVDYXNlKTsKCiAgICAvLy8gPHN1bW1hcnk+CiAgICAvLy8gQVAtMTky77ya5byA5ZCv6K+35rGC5L2T57yT5Yay5ZCO5Y+q6K+76Kej5p6Q5LiA5qyhIEpTT04tUlBDICBib2R577yM5Y+W5Zue5pa55rOV5ZCN5LiO5bel5YW35ZCN77yMCiAgICAvLy8g6ZqP5ZCO5oqK5rWB5L2N572u5Zue5Y2377yM5L+d6K+B5o6n5Yi25Zmo5LuN6IO95q2j5bi46K+75Y+W5a6M5pW06K+35rGC5L2T44CCCiAgICAvLy8gPC9zdW1tYXJ5PgogICAgcHJpdmF0ZSBzdGF0aWMgYXN5bmMgVGFzazwoc3RyaW5nPyBNZXRob2QsIHN0cmluZz8gVG9vbCk+IFByb2JlTWNwQm9keShIdHRwQ29udGV4dCBjb250ZXh0KQogICAgewogICAgICAgIHZhciByZXF1ZXN0ID0gY29udGV4dC5SZXF1ZXN0OwogICAgICAgIGlmICghSHR0cE1ldGhvZHMuSXNQb3N0KHJlcXVlc3QuTWV0aG9kKSB8fCByZXF1ZXN0LkNvbnRlbnRMZW5ndGggaXMgMCkKICAgICAgICAgICAgcmV0dXJuIChudWxsLCBudWxsKTsKCiAgICAgICAgdHJ5CiAgICAgICAgewogICAgICAgICAgICByZXF1ZXN0LkVuYWJsZUJ1ZmZlcmluZygpOwogICAgICAgICAgICB1c2luZyB2YXIgcmVhZGVyID0gbmV3IFN0cmVhbVJlYWRlcigKICAgICAgICAgICAgICAgIHJlcXVlc3QuQm9keSwKICAgICAgICAgICAgICAgIEVuY29kaW5nLlVURjgsCiAgICAgICAgICAgICAgICBkZXRlY3RFbmNvZGluZ0Zyb21CeXRlT3JkZXJNYXJrczogZmFsc2UsCiAgICAgICAgICAgICAgICBidWZmZXJTaXplOiA4ICogMTAyNCwKICAgICAgICAgICAgICAgIGxlYXZlT3BlbjogdHJ1ZSk7CiAgICAgICAgICAgIHZhciBib2R5ID0gYXdhaXQgcmVhZGVyLlJlYWRUb0VuZEFzeW5jKCk7CiAgICAgICAgICAgIHJlcXVlc3QuQm9keS5Qb3NpdGlvbiA9IDA7CiAgICAgICAgICAgIHJldHVybiBNY3BSZXF1ZXN0UHJvYmUuUHJvYmUoYm9keSk7CiAgICAgICAgfQogICAgICAgIGNhdGNoIChFeGNlcHRpb24gZXgpIHdoZW4gKGV4IGlzIElPRXhjZXB0aW9uIG9yIEludmFsaWRPcGVyYXRpb25FeGNlcHRpb24gb3IgT3BlcmF0aW9uQ2FuY2VsZWRFeGNlcHRpb24pCiAgICAgICAgewogICAgICAgICAgICAvLyDmjqLmtYvlj6rmmK/nu5nml6Xlv5fliqDkv6Hmga/vvIzku7vkvZXlvILluLjpg73kuI3og73lvbHlk40gTUNQIOivt+axguacrOi6q+OAggogICAgICAgICAgICB0cnkKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgaWYgKHJlcXVlc3QuQm9keS5DYW5TZWVrKSByZXF1ZXN0LkJvZHkuUG9zaXRpb24gPSAwOwogICAgICAgICAgICB9CiAgICAgICAgICAgIGNhdGNoIChJT0V4Y2VwdGlvbikKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgLy8g5b+955Wl77ya5rWB5bey5LiN5Y+v55So77yM5Lqk57uZ5LiL5ri45oyJ5Y6f6YC76L6R5aSE55CG44CCCiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIHJldHVybiAobnVsbCwgbnVsbCk7CiAgICAgICAgfQogICAgfQoKICAgIC8vLyA8c3VtbWFyeT7lj6rmjqXlj5flronlhajlrZfnrKbvvIzpgb/lhY3ml6Xlv5fms6jlhaXkuI7otoXplb/or7fmsYLlpLTjgII8L3N1bW1hcnk+CiAgICBwdWJsaWMgc3RhdGljIHN0cmluZyBSZXNvbHZlQ29ycmVsYXRpb25JZChzdHJpbmc/IHN1cHBsaWVkKQogICAgewogICAgICAgIGlmICghc3RyaW5nLklzTnVsbE9yV2hpdGVTcGFjZShzdXBwbGllZCkgJiYgc3VwcGxpZWQuTGVuZ3RoIDw9IDY0CiAgICAgICAgICAgICYmIHN1cHBsaWVkLkFsbChzdGF0aWMgYyA9PiBjaGFyLklzTGV0dGVyT3JEaWdpdChjKSB8fCBjIGlzICctJyBvciAnXycgb3IgJy4nKSkKICAgICAgICB7CiAgICAgICAgICAgIHJldHVybiBzdXBwbGllZDsKICAgICAgICB9CgogICAgICAgIHJldHVybiBHdWlkLk5ld0d1aWQoKS5Ub1N0cmluZygiTiIpOwogICAgfQoKICAgIC8vLyA8c3VtbWFyeT7lr7nmlY/mhJ8gcXVlcnkg6ZSu55qE5YC85omT56CB77yM5bm25L+d5oyB5YW25L2Z5p+l6K+i5Y+C5pWw5Y+v5o6S5p+l44CCPC9zdW1tYXJ5PgogICAgcHVibGljIHN0YXRpYyBzdHJpbmcgUmVkYWN0UXVlcnkoc3RyaW5nPyByYXdRdWVyeSwgSUVudW1lcmFibGU8c3RyaW5nPiBzZW5zaXRpdmVLZXlzKQogICAgewogICAgICAgIGlmIChzdHJpbmcuSXNOdWxsT3JFbXB0eShyYXdRdWVyeSkgfHwgcmF3UXVlcnkuTGVuZ3RoIDw9IDEpCiAgICAgICAgICAgIHJldHVybiBzdHJpbmcuRW1wdHk7CgogICAgICAgIHZhciBzZW5zaXRpdmUgPSBuZXcgSGFzaFNldDxzdHJpbmc+KAogICAgICAgICAgICBzZW5zaXRpdmVLZXlzLlNlbGVjdChrZXkgPT4ga2V5LlRyaW0oKSksIFN0cmluZ0NvbXBhcmVyLk9yZGluYWxJZ25vcmVDYXNlKTsKICAgICAgICB2YXIgcGFpcnMgPSByYXdRdWVyeVsxLi5dLlNwbGl0KCcmJywgU3RyaW5nU3BsaXRPcHRpb25zLlJlbW92ZUVtcHR5RW50cmllcyk7CiAgICAgICAgdmFyIGJ1aWxkZXIgPSBuZXcgU3RyaW5nQnVpbGRlcigpOwoKICAgICAgICBmb3JlYWNoICh2YXIgcGFpciBpbiBwYWlycykKICAgICAgICB7CiAgICAgICAgICAgIHZhciBzZXBhcmF0b3IgPSBwYWlyLkluZGV4T2YoJz0nKTsKICAgICAgICAgICAgdmFyIGtleSA9IHNlcGFyYXRvciA+PSAwID8gcGFpclsuLnNlcGFyYXRvcl0gOiBwYWlyOwogICAgICAgICAgICB2YXIgdmFsdWUgPSBzZXBhcmF0b3IgPj0gMCA/IHBhaXJbKHNlcGFyYXRvciArIDEpLi5dIDogc3RyaW5nLkVtcHR5OwogICAgICAgICAgICBzdHJpbmcgZGVjb2RlZEtleTsKICAgICAgICAgICAgdHJ5CiAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgIGRlY29kZWRLZXkgPSBVcmkuVW5lc2NhcGVEYXRhU3RyaW5nKGtleS5SZXBsYWNlKCcrJywgJyAnKSk7CiAgICAgICAgICAgIH0KICAgICAgICAgICAgY2F0Y2ggKFVyaUZvcm1hdEV4Y2VwdGlvbikKICAgICAgICAgICAgewogICAgICAgICAgICAgICAgZGVjb2RlZEtleSA9IGtleTsKICAgICAgICAgICAgfQoKICAgICAgICAgICAgaWYgKGJ1aWxkZXIuTGVuZ3RoID4gMCkgYnVpbGRlci5BcHBlbmQoJyYnKTsKICAgICAgICAgICAgYnVpbGRlci5BcHBlbmQoa2V5KTsKICAgICAgICAgICAgaWYgKHNlcGFyYXRvciA+PSAwKQogICAgICAgICAgICAgICAgYnVpbGRlci5BcHBlbmQoJz0nKS5BcHBlbmQoc2Vuc2l0aXZlLkNvbnRhaW5zKGRlY29kZWRLZXkpID8gUmVkYWN0ZWQgOiB2YWx1ZSk7CiAgICAgICAgfQoKICAgICAgICB2YXIgcmVzdWx0ID0gYnVpbGRlci5Ub1N0cmluZygpOwogICAgICAgIHJldHVybiByZXN1bHQuTGVuZ3RoID4gTWF4TG9nZ2VkUXVlcnlMZW5ndGgKICAgICAgICAgICAgPyByZXN1bHRbLi5NYXhMb2dnZWRRdWVyeUxlbmd0aF0gKyAi4oCmKHRydW5jYXRlZCkiCiAgICAgICAgICAgIDogcmVzdWx0OwogICAgfQp9CgpwdWJsaWMgc3RhdGljIGNsYXNzIFJlcXVlc3RMb2dnaW5nTWlkZGxld2FyZUV4dGVuc2lvbnMKewogICAgcHVibGljIHN0YXRpYyBJQXBwbGljYXRpb25CdWlsZGVyIFVzZVJlcXVlc3RMb2dnaW5nKHRoaXMgSUFwcGxpY2F0aW9uQnVpbGRlciBhcHApCiAgICAgICAgPT4gYXBwLlVzZU1pZGRsZXdhcmU8UmVxdWVzdExvZ2dpbmdNaWRkbGV3YXJlPigpOwp9Cg==
+using System.Diagnostics;
+using System.Text;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.Extensions.Options;
+
+namespace AgentPilot.Api.Middleware;
+
+/// <summary>
+/// 统一请求日志与链路追踪：
+/// - 透传或生成 X-Correlation-Id，写入响应头方便前端/客户端定位；
+/// - 结构化记录 API 请求的状态码与耗时；
+/// - 对 query 中的 token / 密码等敏感参数打码，避免凭据落盘。
+/// </summary>
+public sealed class RequestLoggingMiddleware(
+    RequestDelegate next,
+    ILogger<RequestLoggingMiddleware> logger,
+    IOptions<AgentPilotOptions> options,
+    ApiLogWriter apiLogWriter)
+{
+    public const string CorrelationIdHeader = "X-Correlation-Id";
+    public const string CorrelationIdItemKey = "jl:correlation-id";
+    private const int MaxLoggedQueryLength = 512;
+    private const string Redacted = "***";
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var correlationId = ResolveCorrelationId(context.Request.Headers[CorrelationIdHeader]);
+        context.Items[CorrelationIdItemKey] = correlationId;
+        context.Response.Headers[CorrelationIdHeader] = correlationId;
+
+        var settings = options.Value;
+        var path = context.Request.Path.Value ?? "/";
+        var isApiRequest = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
+        var shouldLog = !settings.LogApiRequestsOnly || isApiRequest;
+
+        if (!shouldLog)
+        {
+            await next(context);
+            return;
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        // AP-192：MCP 端点全部是 POST /api/mcp，只有请求体里才有 JSON-RPC 方法与工具名，
+        // 因此在下游读取前先开启缓冲并只读探测一次。
+        var mcp = isApiRequest && IsMcpRequest(context.Request.Path)
+            ? await ProbeMcpBody(context)
+            : (Method: (string?)null, Tool: (string?)null);
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            stopwatch.Stop();
+            var query = RedactQuery(context.Request.QueryString.Value, settings.SensitiveQueryKeys);
+            if (isApiRequest)
+            {
+                var descriptor = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+                var routeTemplate = descriptor?.AttributeRouteInfo?.Template;
+                var requestedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                apiLogWriter.TryEnqueue(new ApiLog
+                {
+                    RequestedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(requestedAtUnixMs),
+                    RequestedAtUnixMs = requestedAtUnixMs,
+                    Method = Limit(context.Request.Method, 12),
+                    Path = Limit(path, 500),
+                    QueryString = string.IsNullOrEmpty(query) ? null : Limit(query, 1000),
+                    RouteTemplate = string.IsNullOrWhiteSpace(routeTemplate)
+                        ? null
+                        : Limit(routeTemplate.StartsWith('/') ? routeTemplate : "/" + routeTemplate, 500),
+                    StatusCode = context.Response.StatusCode,
+                    DurationMs = stopwatch.ElapsedMilliseconds,
+                    Succeeded = context.Response.StatusCode is >= 200 and < 400,
+                    McpMethod = string.IsNullOrWhiteSpace(mcp.Method) ? null : Limit(mcp.Method, 50),
+                    McpTool = string.IsNullOrWhiteSpace(mcp.Tool) ? null : Limit(mcp.Tool, 80)
+                });
+            }
+            logger.LogInformation(
+                "HTTP {Method} {Path}{Query} -> {StatusCode} in {ElapsedMs}ms [{CorrelationId}]",
+                context.Request.Method,
+                path,
+                query,
+                context.Response.StatusCode,
+                stopwatch.ElapsedMilliseconds,
+                correlationId);
+        }
+    }
+
+    private static string Limit(string value, int maxLength)
+        => value.Length <= maxLength ? value : value[..maxLength];
+
+    /// <summary>AP-192：MCP 端点固定为 /api/mcp（允许尾部斜杠）。</summary>
+    private static bool IsMcpRequest(PathString path)
+        => path.StartsWithSegments("/api/mcp", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// AP-192：开启请求体缓冲后只读解析一次 JSON-RPC  body，取回方法名与工具名，
+    /// 随后把流位置回卷，保证控制器仍能正常读取完整请求体。
+    /// </summary>
+    private static async Task<(string? Method, string? Tool)> ProbeMcpBody(HttpContext context)
+    {
+        var request = context.Request;
+        if (!HttpMethods.IsPost(request.Method) || request.ContentLength is 0)
+            return (null, null);
+
+        try
+        {
+            request.EnableBuffering();
+            using var reader = new StreamReader(
+                request.Body,
+                Encoding.UTF8,
+                detectEncodingFromByteOrderMarks: false,
+                bufferSize: 8 * 1024,
+                leaveOpen: true);
+            var body = await reader.ReadToEndAsync();
+            request.Body.Position = 0;
+            return McpRequestProbe.Probe(body);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
+        {
+            // 探测只是给日志加信息，任何异常都不能影响 MCP 请求本身。
+            try
+            {
+                if (request.Body.CanSeek) request.Body.Position = 0;
+            }
+            catch (IOException)
+            {
+                // 忽略：流已不可用，交给下游按原逻辑处理。
+            }
+
+            return (null, null);
+        }
+    }
+
+    /// <summary>只接受安全字符，避免日志注入与超长请求头。</summary>
+    public static string ResolveCorrelationId(string? supplied)
+    {
+        if (!string.IsNullOrWhiteSpace(supplied) && supplied.Length <= 64
+            && supplied.All(static c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'))
+        {
+            return supplied;
+        }
+
+        return Guid.NewGuid().ToString("N");
+    }
+
+    /// <summary>对敏感 query 键的值打码，并保持其余查询参数可排查。</summary>
+    public static string RedactQuery(string? rawQuery, IEnumerable<string> sensitiveKeys)
+    {
+        if (string.IsNullOrEmpty(rawQuery) || rawQuery.Length <= 1)
+            return string.Empty;
+
+        var sensitive = new HashSet<string>(
+            sensitiveKeys.Select(key => key.Trim()), StringComparer.OrdinalIgnoreCase);
+        var pairs = rawQuery[1..].Split('&', StringSplitOptions.RemoveEmptyEntries);
+        var builder = new StringBuilder();
+
+        foreach (var pair in pairs)
+        {
+            var separator = pair.IndexOf('=');
+            var key = separator >= 0 ? pair[..separator] : pair;
+            var value = separator >= 0 ? pair[(separator + 1)..] : string.Empty;
+            string decodedKey;
+            try
+            {
+                decodedKey = Uri.UnescapeDataString(key.Replace('+', ' '));
+            }
+            catch (UriFormatException)
+            {
+                decodedKey = key;
+            }
+
+            if (builder.Length > 0) builder.Append('&');
+            builder.Append(key);
+            if (separator >= 0)
+                builder.Append('=').Append(sensitive.Contains(decodedKey) ? Redacted : value);
+        }
+
+        var result = builder.ToString();
+        return result.Length > MaxLoggedQueryLength
+            ? result[..MaxLoggedQueryLength] + "…(truncated)"
+            : result;
+    }
+}
+
+public static class RequestLoggingMiddlewareExtensions
+{
+    public static IApplicationBuilder UseRequestLogging(this IApplicationBuilder app)
+        => app.UseMiddleware<RequestLoggingMiddleware>();
+}

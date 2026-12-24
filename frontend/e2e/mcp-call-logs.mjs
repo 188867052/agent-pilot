@@ -1,1 +1,277 @@
-LyoqCiAqIEFQLTE5MiDoh6rliqggVUkg56uv5Yiw56uv5rWL6K+V77ya6K6+572u6aG144CMTUNQIOiwg+eUqOaXpeW/l+OAjemdouadv+OAggogKgogKiDov5DooYzvvJpub2RlIGUyZS9tY3AtY2FsbC1sb2dzLm1qcwogKiDlj6/pgJrov4fnjq/looPlj5jph4/opobnm5bvvJpFMkVfQkFTRSAvIEUyRV9TU08gLyBFMkVfRU1BSUwgLyBFMkVfUEFTU1dPUkQgLyBFMkVfRVZJREVOQ0VfRElSIC8gRTJFX0NIUk9NRQogKgogKiDopobnm5bot6/lvoTvvJpTU08g55m75b2VIOKGkiDlnKjpobXpnaLph4znnJ/lrp7lj5HotbcgTUNQIOivt+axgu+8iHRvb2xzL2xpc3QgKyB0b29scy9jYWxsIHdob2Ftae+8ieKGkgogKiDmiZPlvIAgL3NldHRpbmdzP3RhYj1tY3Ag4oaSIOaWreiogOOAjE1DUCDosIPnlKjml6Xlv5fjgI3ooajmoLzlh7rnjrDkuJTog73mjInlt6XlhbflkI3mo4DntKLliLAgd2hvYW1pIOKGkgogKiDliIfmjaLml7bpl7TojIPlm7Top6blj5Hph43mlrDor7fmsYIg4oaSIOaIquWbvuWtmCBhcnRpZmFjdHMvdWktZXZpZGVuY2UvQVAtMTkyL+OAggogKi8KaW1wb3J0IHsgc3Bhd24gfSBmcm9tICJub2RlOmNoaWxkX3Byb2Nlc3MiOwppbXBvcnQgeyBleGlzdHNTeW5jLCBta2RpclN5bmMsIHdyaXRlRmlsZVN5bmMgfSBmcm9tICJub2RlOmZzIjsKaW1wb3J0IHsgdG1wZGlyIH0gZnJvbSAibm9kZTpvcyI7CmltcG9ydCB7IGpvaW4sIHJlc29sdmUgfSBmcm9tICJub2RlOnBhdGgiOwppbXBvcnQgeyBmaWxlVVJMVG9QYXRoIH0gZnJvbSAibm9kZTp1cmwiOwoKY29uc3QgSEVSRSA9IGZpbGVVUkxUb1BhdGgobmV3IFVSTCgiLiIsIGltcG9ydC5tZXRhLnVybCkpOwpjb25zdCBSRVBPX1JPT1QgPSByZXNvbHZlKEhFUkUsICIuLi8uLiIpOwpjb25zdCBCQVNFID0gKHByb2Nlc3MuZW52LkUyRV9CQVNFID8/ICJodHRwOi8vMTIyLjUxLjMyLjgxOjgwODIiKS5yZXBsYWNlKC9cLyQvLCAiIik7CmNvbnN0IFNTTyA9IChwcm9jZXNzLmVudi5FMkVfU1NPID8/ICJodHRwOi8vMTIyLjUxLjMyLjgxOjgwODMiKS5yZXBsYWNlKC9cLyQvLCAiIik7CmNvbnN0IEVNQUlMID0gcHJvY2Vzcy5lbnYuRTJFX0VNQUlMID8/ICJhZ2VudEBzc28uY29tIjsKY29uc3QgUEFTU1dPUkQgPSBwcm9jZXNzLmVudi5FMkVfUEFTU1dPUkQgPz8gIjEyMyI7CmNvbnN0IEVWSURFTkNFX0RJUiA9IHByb2Nlc3MuZW52LkUyRV9FVklERU5DRV9ESVIgPz8gam9pbihSRVBPX1JPT1QsICJhcnRpZmFjdHMvdWktZXZpZGVuY2UvQVAtMTkyIik7Cgpjb25zdCBDSFJPTUVfQ0FORElEQVRFUyA9IFsKICBwcm9jZXNzLmVudi5FMkVfQ0hST01FLAogICJDOi9Qcm9ncmFtIEZpbGVzL0dvb2dsZS9DaHJvbWUvQXBwbGljYXRpb24vY2hyb21lLmV4ZSIsCiAgIkM6L1Byb2dyYW0gRmlsZXMgKHg4NikvR29vZ2xlL0Nocm9tZS9BcHBsaWNhdGlvbi9jaHJvbWUuZXhlIiwKICAiL3Vzci9iaW4vZ29vZ2xlLWNocm9tZSIsCiAgIi91c3IvYmluL2Nocm9taXVtIgpdLmZpbHRlcihCb29sZWFuKTsKY29uc3QgY2hyb21lUGF0aCA9IENIUk9NRV9DQU5ESURBVEVTLmZpbmQoKGNhbmRpZGF0ZSkgPT4gZXhpc3RzU3luYyhjYW5kaWRhdGUpKTsKaWYgKCFjaHJvbWVQYXRoKSB0aHJvdyBuZXcgRXJyb3IoIuacquaJvuWIsCBDaHJvbWXvvIzor7forr7nva4gRTJFX0NIUk9NRSIpOwoKY29uc3Qgc2xlZXAgPSAobXMpID0+IG5ldyBQcm9taXNlKChyZXNvbHZlU2xlZXApID0+IHNldFRpbWVvdXQocmVzb2x2ZVNsZWVwLCBtcykpOwpjb25zdCByZXN1bHRzID0gW107CmNvbnN0IHJlY29yZCA9IChuYW1lLCBkZXRhaWwpID0+IHsKICByZXN1bHRzLnB1c2goeyBuYW1lLCBkZXRhaWwgfSk7CiAgY29uc29sZS5sb2coYFtQQVNTXSAke25hbWV9OiAke2RldGFpbH1gKTsKfTsKZnVuY3Rpb24gYXNzZXJ0KGNvbmRpdGlvbiwgbWVzc2FnZSkgewogIGlmICghY29uZGl0aW9uKSB0aHJvdyBuZXcgRXJyb3IobWVzc2FnZSk7Cn0KYXN5bmMgZnVuY3Rpb24ganNvbkdldCh1cmwpIHsKICBjb25zdCByZXMgPSBhd2FpdCBmZXRjaCh1cmwpOwogIGFzc2VydChyZXMub2ssIGAke3VybH0g6L+U5ZueICR7cmVzLnN0YXR1c31gKTsKICByZXR1cm4gcmVzLmpzb24oKTsKfQphc3luYyBmdW5jdGlvbiB3YWl0Rm9yQ2RwKHBvcnQpIHsKICBmb3IgKGxldCBpID0gMDsgaSA8IDQwOyBpICs9IDEpIHsKICAgIHRyeSB7CiAgICAgIGF3YWl0IGpzb25HZXQoYGh0dHA6Ly8xMjcuMC4wLjE6JHtwb3J0fS9qc29uL3ZlcnNpb25gKTsKICAgICAgcmV0dXJuOwogICAgfSBjYXRjaCB7CiAgICAgIGF3YWl0IHNsZWVwKDI1MCk7CiAgICB9CiAgfQogIHRocm93IG5ldyBFcnJvcigiQ2hyb21lIENEUCDnq6/lj6PmnKrlsLHnu6oiKTsKfQoKY2xhc3MgQ2RwIHsKICBjb25zdHJ1Y3Rvcih3cykgewogICAgdGhpcy53cyA9IHdzOwogICAgdGhpcy5pZCA9IDA7CiAgICB0aGlzLnBlbmRpbmcgPSBuZXcgTWFwKCk7CiAgICB3cy5hZGRFdmVudExpc3RlbmVyKCJtZXNzYWdlIiwgKGV2ZW50KSA9PiB7CiAgICAgIGNvbnN0IG1zZyA9IEpTT04ucGFyc2UoZXZlbnQuZGF0YSk7CiAgICAgIGlmIChtc2cuaWQgJiYgdGhpcy5wZW5kaW5nLmhhcyhtc2cuaWQpKSB7CiAgICAgICAgdGhpcy5wZW5kaW5nLmdldChtc2cuaWQpKG1zZyk7CiAgICAgICAgdGhpcy5wZW5kaW5nLmRlbGV0ZShtc2cuaWQpOwogICAgICB9CiAgICB9KTsKICB9CiAgc3RhdGljIGFzeW5jIGNvbm5lY3QocG9ydCkgewogICAgY29uc3QgdGFyZ2V0cyA9IGF3YWl0IGpzb25HZXQoYGh0dHA6Ly8xMjcuMC4wLjE6JHtwb3J0fS9qc29uYCk7CiAgICBjb25zdCBwYWdlID0gdGFyZ2V0cy5maW5kKCh0YXJnZXQpID0+IHRhcmdldC50eXBlID09PSAicGFnZSIpOwogICAgYXNzZXJ0KHBhZ2UsICLmnKrmib7liLAgQ2hyb21lIHBhZ2UgdGFyZ2V0Iik7CiAgICBjb25zdCB3cyA9IG5ldyBXZWJTb2NrZXQocGFnZS53ZWJTb2NrZXREZWJ1Z2dlclVybCk7CiAgICBhd2FpdCBuZXcgUHJvbWlzZSgocmVhZHksIHJlamVjdCkgPT4gewogICAgICB3cy5hZGRFdmVudExpc3RlbmVyKCJvcGVuIiwgcmVhZHksIHsgb25jZTogdHJ1ZSB9KTsKICAgICAgd3MuYWRkRXZlbnRMaXN0ZW5lcigiZXJyb3IiLCByZWplY3QsIHsgb25jZTogdHJ1ZSB9KTsKICAgIH0pOwogICAgY29uc3QgY2RwID0gbmV3IENkcCh3cyk7CiAgICBhd2FpdCBjZHAuc2VuZCgiUGFnZS5lbmFibGUiKTsKICAgIGF3YWl0IGNkcC5zZW5kKCJSdW50aW1lLmVuYWJsZSIpOwogICAgcmV0dXJuIGNkcDsKICB9CiAgc2VuZChtZXRob2QsIHBhcmFtcyA9IHt9KSB7CiAgICBjb25zdCBpZCA9ICh0aGlzLmlkICs9IDEpOwogICAgcmV0dXJuIG5ldyBQcm9taXNlKChyZXNvbHZlU2VuZCwgcmVqZWN0U2VuZCkgPT4gewogICAgICBjb25zdCB0aW1lciA9IHNldFRpbWVvdXQoKCkgPT4gewogICAgICAgIHRoaXMucGVuZGluZy5kZWxldGUoaWQpOwogICAgICAgIHJlamVjdFNlbmQobmV3IEVycm9yKGAke21ldGhvZH0g6LaF5pe277yIMjBz77yJYCkpOwogICAgICB9LCAyMDAwMCk7CiAgICAgIHRoaXMucGVuZGluZy5zZXQoaWQsIChtc2cpID0+IHsKICAgICAgICBjbGVhclRpbWVvdXQodGltZXIpOwogICAgICAgIGlmIChtc2cuZXJyb3IpIHJlamVjdFNlbmQobmV3IEVycm9yKGAke21ldGhvZH06ICR7SlNPTi5zdHJpbmdpZnkobXNnLmVycm9yKX1gKSk7CiAgICAgICAgZWxzZSByZXNvbHZlU2VuZChtc2cpOwogICAgICB9KTsKICAgICAgdGhpcy53cy5zZW5kKEpTT04uc3RyaW5naWZ5KHsgaWQsIG1ldGhvZCwgcGFyYW1zIH0pKTsKICAgIH0pOwogIH0KICBhc3luYyBldmFsKGV4cHJlc3Npb24pIHsKICAgIGNvbnN0IHJlcyA9IGF3YWl0IHRoaXMuc2VuZCgiUnVudGltZS5ldmFsdWF0ZSIsIHsgZXhwcmVzc2lvbiwgYXdhaXRQcm9taXNlOiB0cnVlLCByZXR1cm5CeVZhbHVlOiB0cnVlIH0pOwogICAgaWYgKHJlcy5yZXN1bHQ/LmV4Y2VwdGlvbkRldGFpbHMpIHRocm93IG5ldyBFcnJvcihg6aG16Z2i6ISa5pys5byC5bi477yaJHtKU09OLnN0cmluZ2lmeShyZXMucmVzdWx0LmV4Y2VwdGlvbkRldGFpbHMpfWApOwogICAgcmV0dXJuIHJlcy5yZXN1bHQ/LnJlc3VsdD8udmFsdWU7CiAgfQogIGFzeW5jIHdhaXRGb3IoZXhwcmVzc2lvbiwgbGFiZWwsIHRpbWVvdXRNcyA9IDIwMDAwKSB7CiAgICBjb25zdCBkZWFkbGluZSA9IERhdGUubm93KCkgKyB0aW1lb3V0TXM7CiAgICB3aGlsZSAoRGF0ZS5ub3coKSA8IGRlYWRsaW5lKSB7CiAgICAgIHRyeSB7CiAgICAgICAgaWYgKGF3YWl0IHRoaXMuZXZhbChleHByZXNzaW9uKSkgcmV0dXJuOwogICAgICB9IGNhdGNoIHsKICAgICAgICAvLyDpobXpnaLliIfmjaLkuK3vvIznu6fnu63nrYnlvoUKICAgICAgfQogICAgICBhd2FpdCBzbGVlcCgyNTApOwogICAgfQogICAgdGhyb3cgbmV3IEVycm9yKGDnrYnlvoXotoXml7bvvJoke2xhYmVsfWApOwogIH0KICBhc3luYyBuYXZpZ2F0ZSh1cmwpIHsKICAgIGF3YWl0IHRoaXMuc2VuZCgiUGFnZS5uYXZpZ2F0ZSIsIHsgdXJsIH0pOwogICAgYXdhaXQgc2xlZXAoNjAwKTsKICB9CiAgYXN5bmMgc2NyZWVuc2hvdChuYW1lKSB7CiAgICBta2RpclN5bmMoRVZJREVOQ0VfRElSLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KTsKICAgIGNvbnN0IHNob3QgPSBhd2FpdCB0aGlzLnNlbmQoIlBhZ2UuY2FwdHVyZVNjcmVlbnNob3QiLCB7IGZvcm1hdDogInBuZyIsIGNhcHR1cmVCZXlvbmRWaWV3cG9ydDogZmFsc2UgfSk7CiAgICBjb25zdCBwYXRoID0gam9pbihFVklERU5DRV9ESVIsIG5hbWUpOwogICAgd3JpdGVGaWxlU3luYyhwYXRoLCBCdWZmZXIuZnJvbShzaG90LnJlc3VsdC5kYXRhLCAiYmFzZTY0IikpOwogICAgcmV0dXJuIHBhdGg7CiAgfQogIGNsb3NlKCkgewogICAgdGhpcy53cy5jbG9zZSgpOwogIH0KfQoKLyoqIOWcqOmhtemdoumHjOaMiSBNQ1Ag5Y2P6K6u5Y+R6LW35LiA5qyhIEpTT04tUlBDIOivt+axgu+8jOi/lOWbniBIVFRQIOeKtuaAgeeggeOAgiAqLwphc3luYyBmdW5jdGlvbiBycGMoY2RwLCBtZXRob2QsIHBhcmFtcywgbm90aWZ5KSB7CiAgcmV0dXJuIGNkcC5ldmFsKGAoYXN5bmMgKCkgPT4gewogICAgY29uc3QgbWVzc2FnZSA9IHsganNvbnJwYzogJzIuMCcsIG1ldGhvZDogJHtKU09OLnN0cmluZ2lmeShtZXRob2QpfSB9OwogICAgaWYgKCEke25vdGlmeSA/ICJ0cnVlIiA6ICJmYWxzZSJ9KSBtZXNzYWdlLmlkID0gRGF0ZS5ub3coKTsKICAgIG1lc3NhZ2UucGFyYW1zID0gJHtKU09OLnN0cmluZ2lmeShwYXJhbXMgPz8ge30pfTsKICAgIGNvbnN0IHJlcyA9IGF3YWl0IGZldGNoKCcvYXBpL21jcCcsIHsKICAgICAgbWV0aG9kOiAnUE9TVCcsCiAgICAgIGhlYWRlcnM6IHsKICAgICAgICAnQ29udGVudC1UeXBlJzogJ2FwcGxpY2F0aW9uL2pzb24nLAogICAgICAgIEFjY2VwdDogJ2FwcGxpY2F0aW9uL2pzb24sIHRleHQvZXZlbnQtc3RyZWFtJywKICAgICAgICBBdXRob3JpemF0aW9uOiAnQmVhcmVyICcgKyBsb2NhbFN0b3JhZ2UuZ2V0SXRlbSgnamxfdG9rZW4nKQogICAgICB9LAogICAgICBib2R5OiBKU09OLnN0cmluZ2lmeShtZXNzYWdlKQogICAgfSk7CiAgICByZXR1cm4gcmVzLnN0YXR1czsKICB9KSgpYCk7Cn0KCi8qKiDpgJrov4flkI7nq6/ml6Xlv5fmjqXlj6Pnoa7orqQgTUNQIOiwg+eUqOW3suiiq+iusOW9le+8iOWQq+W3peWFt+WQje+8ieOAgiAqLwphc3luYyBmdW5jdGlvbiByZWFkTWNwTG9ncyhjZHAsIGV4dHJhID0gIiIpIHsKICByZXR1cm4gY2RwLmV2YWwoYChhc3luYyAoKSA9PiB7CiAgICBjb25zdCByZXMgPSBhd2FpdCBmZXRjaCgnL2FwaS9sb2dzP21jcD10cnVlJnJhbmdlPTFoJnBhZ2VTaXplPTUwJHtleHRyYX0nLCB7CiAgICAgIGhlYWRlcnM6IHsgQXV0aG9yaXphdGlvbjogJ0JlYXJlciAnICsgbG9jYWxTdG9yYWdlLmdldEl0ZW0oJ2psX3Rva2VuJykgfQogICAgfSk7CiAgICBpZiAoIXJlcy5vaykgcmV0dXJuIG51bGw7CiAgICBjb25zdCBwYXlsb2FkID0gYXdhaXQgcmVzLmpzb24oKTsKICAgIHJldHVybiAocGF5bG9hZC5pdGVtcyA/PyBbXSkubWFwKChpdGVtKSA9PiAoeyBtY3BNZXRob2Q6IGl0ZW0ubWNwTWV0aG9kLCBtY3BUb29sOiBpdGVtLm1jcFRvb2wgfSkpOwogIH0pKClgKTsKfQoKYXN5bmMgZnVuY3Rpb24gbWFpbigpIHsKICBta2RpclN5bmMoRVZJREVOQ0VfRElSLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KTsKICBjb25zdCBwb3J0ID0gOTgwMCArIE1hdGguZmxvb3IoTWF0aC5yYW5kb20oKSAqIDE1MCk7CiAgY29uc3QgcHJvZmlsZURpciA9IGpvaW4odG1wZGlyKCksIGBqaXJhLWUyZS1hcDE5Mi0ke0RhdGUubm93KCl9LSR7cG9ydH1gKTsKICBjb25zdCBjaHJvbWUgPSBzcGF3bihjaHJvbWVQYXRoLCBbCiAgICAiLS1oZWFkbGVzcz1uZXciLCAiLS1kaXNhYmxlLWdwdSIsICItLW5vLXNhbmRib3giLCAiLS1oaWRlLXNjcm9sbGJhcnMiLAogICAgIi0td2luZG93LXNpemU9MTQ0MCwxNjAwIiwgYC0tcmVtb3RlLWRlYnVnZ2luZy1wb3J0PSR7cG9ydH1gLAogICAgYC0tdXNlci1kYXRhLWRpcj0ke3Byb2ZpbGVEaXJ9YCwgImFib3V0OmJsYW5rIgogIF0sIHsgc3RkaW86ICJpZ25vcmUiIH0pOwoKICBsZXQgY2RwOwogIHRyeSB7CiAgICBhd2FpdCB3YWl0Rm9yQ2RwKHBvcnQpOwogICAgY2RwID0gYXdhaXQgQ2RwLmNvbm5lY3QocG9ydCk7CgogICAgY29uc3QgbG9naW4gPSBhd2FpdCBmZXRjaChgJHtTU099L2FwaS9hdXRoL2xvZ2luYCwgewogICAgICBtZXRob2Q6ICJQT1NUIiwKICAgICAgaGVhZGVyczogeyAiQ29udGVudC1UeXBlIjogImFwcGxpY2F0aW9uL2pzb24iIH0sCiAgICAgIGJvZHk6IEpTT04uc3RyaW5naWZ5KHsKICAgICAgICBlbWFpbDogRU1BSUwsIHBhc3N3b3JkOiBQQVNTV09SRCwgY2xpZW50SWQ6ICJqaXJhIiwKICAgICAgICByZWRpcmVjdFVyaTogYCR7QkFTRX0vYXBpL2F1dGgvc3NvL2NhbGxiYWNrYCwgc3RhdGU6ICJlMmUtYXAtMTkyIiwgbmV4dDogIi8iCiAgICAgIH0pCiAgICB9KS50aGVuKChyZXNwb25zZSkgPT4gcmVzcG9uc2UuanNvbigpKTsKICAgIGFzc2VydChsb2dpbi5yZWRpcmVjdFVybCwgIlNTTyDnmbvlvZXmnKrov5Tlm54gcmVkaXJlY3RVcmwiKTsKICAgIGNvbnN0IHRpY2tldCA9IG5ldyBVUkwobG9naW4ucmVkaXJlY3RVcmwpLnNlYXJjaFBhcmFtcy5nZXQoInRpY2tldCIpOwogICAgYXdhaXQgY2RwLm5hdmlnYXRlKGAke0JBU0V9L2FwaS9hdXRoL3Nzby9jYWxsYmFjaz90aWNrZXQ9JHtlbmNvZGVVUklDb21wb25lbnQodGlja2V0KX0mc3RhdGU9ZTJlLWFwLTE5MiZuZXh0PS9gKTsKICAgIGF3YWl0IGNkcC53YWl0Rm9yKCIhIWxvY2FsU3RvcmFnZS5nZXRJdGVtKCdqbF90b2tlbicpIiwgIlNTTyDlm57osIPlu7rnq4vnmbvlvZXmgIEiKTsKICAgIHJlY29yZCgiU1NPIOeZu+W9lSIsIGDotKblj7cgJHtFTUFJTH0g6YCa6L+HIHRpY2tldCDlm57osIPlu7rnq4vnmbvlvZXmgIFgKTsKCiAgICAvLyDliLbpgKDnnJ/lrp7nmoQgTUNQIOiwg+eUqO+8muS4gOasoeWNj+iuruaWueazlSArIOS4gOasoeW3peWFt+iwg+eUqOOAggogICAgY29uc3QgbGlzdGVkID0gYXdhaXQgcnBjKGNkcCwgInRvb2xzL2xpc3QiLCB7fSwgZmFsc2UpOwogICAgY29uc3QgY2FsbGVkID0gYXdhaXQgcnBjKGNkcCwgInRvb2xzL2NhbGwiLCB7IG5hbWU6ICJ3aG9hbWkiLCBhcmd1bWVudHM6IHt9IH0sIGZhbHNlKTsKICAgIGFzc2VydChsaXN0ZWQgPT09IDIwMCAmJiBjYWxsZWQgPT09IDIwMCwgYE1DUCDor7fmsYLmnKrmiJDlip/vvIh0b29scy9saXN0PSR7bGlzdGVkfSwgdG9vbHMvY2FsbD0ke2NhbGxlZH3vvIlgKTsKICAgIHJlY29yZCgi5Y+R6LW3IE1DUCDosIPnlKgiLCBgdG9vbHMvbGlzdCDkuI4gdG9vbHMvY2FsbCB3aG9hbWkg5Z2H6L+U5ZueIDIwMGApOwoKICAgIC8vIOaXpeW/l+eUseWQjuWPsOaJuemHj+WGmeWFpe+8jOi9ruivouetieW+heiQveW6k+OAggogICAgbGV0IGxvZ3MgPSBudWxsOwogICAgY29uc3QgZGVhZGxpbmUgPSBEYXRlLm5vdygpICsgMTUwMDA7CiAgICB3aGlsZSAoRGF0ZS5ub3coKSA8IGRlYWRsaW5lKSB7CiAgICAgIGxvZ3MgPSBhd2FpdCByZWFkTWNwTG9ncyhjZHApOwogICAgICBpZiAoQXJyYXkuaXNBcnJheShsb2dzKSAmJiBsb2dzLnNvbWUoKGl0ZW0pID0+IGl0ZW0ubWNwVG9vbCA9PT0gIndob2FtaSIpKSBicmVhazsKICAgICAgYXdhaXQgc2xlZXAoNDAwKTsKICAgIH0KICAgIGFzc2VydChBcnJheS5pc0FycmF5KGxvZ3MpICYmIGxvZ3MubGVuZ3RoID4gMCwgIi9hcGkvbG9ncz9tY3A9dHJ1ZSDmnKrov5Tlm54gTUNQIOiwg+eUqOiusOW9lSIpOwogICAgY29uc3Qgd2hvYW1pID0gbG9ncy5maW5kKChpdGVtKSA9PiBpdGVtLm1jcFRvb2wgPT09ICJ3aG9hbWkiKTsKICAgIGFzc2VydCh3aG9hbWksIGDml6Xlv5fkuK3mnKrmib7liLDlt6Xlhbcgd2hvYW1p77yM5b2T5YmN77yaJHtKU09OLnN0cmluZ2lmeShsb2dzLnNsaWNlKDAsIDUpKX1gKTsKICAgIGFzc2VydCh3aG9hbWkubWNwTWV0aG9kID09PSAidG9vbHMvY2FsbCIsIGB3aG9hbWkg6K6w5b2V55qEIEpTT04tUlBDIOaWueazleS4uiAke3dob2FtaS5tY3BNZXRob2R9YCk7CiAgICByZWNvcmQoIuWQjuerr+iusOW9lSBNQ1Ag5pa55rOVL+W3peWFtyIsIGBtY3BNZXRob2Q9JHt3aG9hbWkubWNwTWV0aG9kfe+8jG1jcFRvb2w9JHt3aG9hbWkubWNwVG9vbH1gKTsKICAgIGNvbnN0IGxpc3RSb3cgPSBsb2dzLmZpbmQoKGl0ZW0pID0+IGl0ZW0ubWNwTWV0aG9kID09PSAidG9vbHMvbGlzdCIpOwogICAgYXNzZXJ0KGxpc3RSb3csICLml6Xlv5fkuK3mnKrmib7liLAgdG9vbHMvbGlzdCDorrDlvZUiKTsKICAgIHJlY29yZCgi5Y2P6K6u5pa55rOV5Lmf5Y2V54us5oiQ6KGMIiwgInRvb2xzL2xpc3Qg6K6w5b2V55qE5bel5YW35ZCN5Li656m677yM56ym5ZCI44CM5pyq6LCD55So5bel5YW344CN55qE6K+t5LmJIik7CgogICAgYXdhaXQgY2RwLm5hdmlnYXRlKGAke0JBU0V9L3NldHRpbmdzP3RhYj1tY3BgKTsKICAgIGF3YWl0IGNkcC53YWl0Rm9yKCIhIWRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IoJyNzZXR0aW5ncy1tY3AtbG9ncyB0YWJsZScpIiwgIk1DUCDosIPnlKjml6Xlv5fooajmoLwiKTsKICAgIGF3YWl0IHNsZWVwKDYwMCk7CiAgICBjb25zdCBwYW5lbCA9IGF3YWl0IGNkcC5ldmFsKGAoKCkgPT4gewogICAgICBjb25zdCBwYW5lbCA9IGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IoJyNzZXR0aW5ncy1tY3AtbG9ncycpOwogICAgICBjb25zdCByb3dzID0gQXJyYXkuZnJvbShwYW5lbC5xdWVyeVNlbGVjdG9yQWxsKCd0Ym9keSB0cicpKS5tYXAoKHJvdykgPT4gcm93LmlubmVyVGV4dC5yZXBsYWNlKC9cXHMrL2csICcgJykpOwogICAgICByZXR1cm4geyB0ZXh0OiBwYW5lbC5pbm5lclRleHQucmVwbGFjZSgvXFxzKy9nLCAnICcpLCByb3dzLCByb3dDb3VudDogcm93cy5sZW5ndGggfTsKICAgIH0pKClgKTsKICAgIGFzc2VydChwYW5lbC5yb3dDb3VudCA+IDAsICJNQ1Ag6LCD55So5pel5b+X6KGo5qC85rKh5pyJ5pWw5o2u6KGMIik7CiAgICBhc3NlcnQocGFuZWwucm93cy5zb21lKChyb3cpID0+IHJvdy5pbmNsdWRlcygid2hvYW1pIikpLCBg6KGo5qC85pyq5bGV56S65bel5YW35ZCNIHdob2Ftae+8jOW9k+WJjeihjO+8miR7cGFuZWwucm93cy5zbGljZSgwLCAzKS5qb2luKCIgfCAiKX1gKTsKICAgIHJlY29yZCgi6K6+572u6aG15bGV56S66LCD55So5pel5b+XIiwgYOihqOagvCAke3BhbmVsLnJvd0NvdW50fSDooYzvvIzlkKsgdG9vbHMvY2FsbCArIHdob2FtaWApOwoKICAgIGNvbnN0IHNob3QgPSBhd2FpdCBjZHAuc2NyZWVuc2hvdCgibWNwLWNhbGwtbG9ncy5wbmciKTsKICAgIHJlY29yZCgiQVAtMTkyIOaIquWbviIsIGBNQ1Ag6LCD55So5pel5b+X6Z2i5p2/5oiq5Zu+ICR7c2hvdH1gKTsKCiAgICBhd2FpdCBjZHAuZXZhbChgKCgpID0+IHsKICAgICAgY29uc3Qgc2VsZWN0ID0gZG9jdW1lbnQucXVlcnlTZWxlY3RvcignI3NldHRpbmdzLW1jcC1sb2dzIHNlbGVjdCcpOwogICAgICBPYmplY3QuZ2V0T3duUHJvcGVydHlEZXNjcmlwdG9yKEhUTUxTZWxlY3RFbGVtZW50LnByb3RvdHlwZSwgJ3ZhbHVlJykuc2V0LmNhbGwoc2VsZWN0LCAnN2QnKTsKICAgICAgc2VsZWN0LmRpc3BhdGNoRXZlbnQobmV3IEV2ZW50KCdjaGFuZ2UnLCB7IGJ1YmJsZXM6IHRydWUgfSkpOwogICAgICByZXR1cm4gdHJ1ZTsKICAgIH0pKClgKTsKICAgIGF3YWl0IGNkcC53YWl0Rm9yKCIhIWRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IoJyNzZXR0aW5ncy1tY3AtbG9ncyB0YWJsZScpIiwgIuWIh+aNouaXtumXtOiMg+WbtOWQjueahOaXpeW/l+ihqOagvCIpOwogICAgY29uc3QgYWZ0ZXJSYW5nZSA9IGF3YWl0IHJlYWRNY3BMb2dzKGNkcCwgIiZyYW5nZT03ZCIpOwogICAgYXNzZXJ0KEFycmF5LmlzQXJyYXkoYWZ0ZXJSYW5nZSkgJiYgYWZ0ZXJSYW5nZS5sZW5ndGggPiAwLCAi5YiH5o2i5pe26Ze06IyD5Zu05ZCO5pyq5Y+W5Yiw5pel5b+XIik7CiAgICByZWNvcmQoIuaXtumXtOiMg+WbtOWPr+WIh+aNoiIsIGDliIfliLDmnIDov5EgNyDlpKnku43og73lj5bliLAgJHthZnRlclJhbmdlLmxlbmd0aH0g5p2hIE1DUCDosIPnlKjorrDlvZVgKTsKCiAgICBhd2FpdCBjZHAuZXZhbChgKCgpID0+IHsKICAgICAgY29uc3QgaW5wdXQgPSBkb2N1bWVudC5xdWVyeVNlbGVjdG9yKCcjc2V0dGluZ3MtbWNwLWxvZ3MgaW5wdXRbdHlwZT1zZWFyY2hdJyk7CiAgICAgIE9iamVjdC5nZXRPd25Qcm9wZXJ0eURlc2NyaXB0b3IoSFRNTElucHV0RWxlbWVudC5wcm90b3R5cGUsICd2YWx1ZScpLnNldC5jYWxsKGlucHV0LCAnd2hvYW1pJyk7CiAgICAgIGlucHV0LmRpc3BhdGNoRXZlbnQobmV3IEV2ZW50KCdpbnB1dCcsIHsgYnViYmxlczogdHJ1ZSB9KSk7CiAgICAgIGlucHV0LmNsb3Nlc3QoJ2Zvcm0nKS5yZXF1ZXN0U3VibWl0KCk7CiAgICAgIHJldHVybiB0cnVlOwogICAgfSkoKWApOwogICAgYXdhaXQgY2RwLndhaXRGb3IoCiAgICAgIGBBcnJheS5mcm9tKGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3JBbGwoJyNzZXR0aW5ncy1tY3AtbG9ncyB0Ym9keSB0cicpKS5ldmVyeSgocm93KSA9PiByb3cuaW5uZXJUZXh0LmluY2x1ZGVzKCd3aG9hbWknKSkgJiYgQXJyYXkuZnJvbShkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcjc2V0dGluZ3MtbWNwLWxvZ3MgdGJvZHkgdHInKSkubGVuZ3RoID4gMGAsCiAgICAgICLmjInlt6XlhbflkI3mkJzntKLnu5PmnpwiCiAgICApOwogICAgY29uc3Qgc2VhcmNoZWQgPSBhd2FpdCBjZHAuZXZhbChgKCgpID0+IEFycmF5LmZyb20oZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnI3NldHRpbmdzLW1jcC1sb2dzIHRib2R5IHRyJykpLm1hcCgocm93KSA9PiByb3cuaW5uZXJUZXh0LnJlcGxhY2UoL1xccysvZywgJyAnKSkpKClgKTsKICAgIGFzc2VydChzZWFyY2hlZC5sZW5ndGggPiAwICYmIHNlYXJjaGVkLmV2ZXJ5KChyb3cpID0+IHJvdy5pbmNsdWRlcygid2hvYW1pIikpLCBg5pCc57Si57uT5p6c5byC5bi477yaJHtzZWFyY2hlZC5zbGljZSgwLCAzKS5qb2luKCIgfCAiKX1gKTsKICAgIHJlY29yZCgi5oyJ5bel5YW35ZCN5pCc57SiIiwgYCR7c2VhcmNoZWQubGVuZ3RofSDmnaHnu5Pmnpzlhajpg6jkuLogd2hvYW1pYCk7CgogICAgY29uc3Qgc2VhcmNoU2hvdCA9IGF3YWl0IGNkcC5zY3JlZW5zaG90KCJtY3AtY2FsbC1sb2dzLXNlYXJjaC5wbmciKTsKICAgIHJlY29yZCgiQVAtMTkyIOaQnOe0ouaIquWbviIsIGDmjInlt6XlhbflkI3mo4DntKLnu5PmnpzmiKrlm74gJHtzZWFyY2hTaG90fWApOwoKICAgIGNvbnNvbGUubG9nKGBcbkFQLTE5MiDoh6rliqggVUkg5rWL6K+V6YCa6L+H77yIJHtyZXN1bHRzLmxlbmd0aH0g6aG577yJYCk7CiAgfSBmaW5hbGx5IHsKICAgIHRyeSB7CiAgICAgIGNkcD8uY2xvc2UoKTsKICAgIH0gY2F0Y2ggewogICAgICAvLyDlv73nlaXlhbPpl63lvILluLgKICAgIH0KICAgIGNocm9tZS5raWxsKCJTSUdLSUxMIik7CiAgfQp9CgptYWluKCkuY2F0Y2goKGVycm9yKSA9PiB7CiAgY29uc29sZS5lcnJvcihgW0ZBSUxdICR7ZXJyb3IubWVzc2FnZX1gKTsKICBwcm9jZXNzLmV4aXRDb2RlID0gMTsKfSk7Cg==
+/**
+ * AP-192 自动 UI 端到端测试：设置页「MCP 调用日志」面板。
+ *
+ * 运行：node e2e/mcp-call-logs.mjs
+ * 可通过环境变量覆盖：E2E_BASE / E2E_SSO / E2E_EMAIL / E2E_PASSWORD / E2E_EVIDENCE_DIR / E2E_CHROME
+ *
+ * 覆盖路径：SSO 登录 → 在页面里真实发起 MCP 请求（tools/list + tools/call whoami）→
+ * 打开 /settings?tab=mcp → 断言「MCP 调用日志」表格出现且能按工具名检索到 whoami →
+ * 切换时间范围触发重新请求 → 截图存 artifacts/ui-evidence/AP-192/。
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const REPO_ROOT = resolve(HERE, "../..");
+const BASE = (process.env.E2E_BASE ?? "http://122.51.32.81:8082").replace(/\/$/, "");
+const SSO = (process.env.E2E_SSO ?? "http://122.51.32.81:8083").replace(/\/$/, "");
+const EMAIL = process.env.E2E_EMAIL ?? "agent@sso.com";
+const PASSWORD = process.env.E2E_PASSWORD ?? "123";
+const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? join(REPO_ROOT, "artifacts/ui-evidence/AP-192");
+
+const CHROME_CANDIDATES = [
+  process.env.E2E_CHROME,
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium"
+].filter(Boolean);
+const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
+
+const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+const results = [];
+const record = (name, detail) => {
+  results.push({ name, detail });
+  console.log(`[PASS] ${name}: ${detail}`);
+};
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+async function jsonGet(url) {
+  const res = await fetch(url);
+  assert(res.ok, `${url} 返回 ${res.status}`);
+  return res.json();
+}
+async function waitForCdp(port) {
+  for (let i = 0; i < 40; i += 1) {
+    try {
+      await jsonGet(`http://127.0.0.1:${port}/json/version`);
+      return;
+    } catch {
+      await sleep(250);
+    }
+  }
+  throw new Error("Chrome CDP 端口未就绪");
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        this.pending.get(msg.id)(msg);
+        this.pending.delete(msg.id);
+      }
+    });
+  }
+  static async connect(port) {
+    const targets = await jsonGet(`http://127.0.0.1:${port}/json`);
+    const page = targets.find((target) => target.type === "page");
+    assert(page, "未找到 Chrome page target");
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((ready, reject) => {
+      ws.addEventListener("open", ready, { once: true });
+      ws.addEventListener("error", reject, { once: true });
+    });
+    const cdp = new Cdp(ws);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    return cdp;
+  }
+  send(method, params = {}) {
+    const id = (this.id += 1);
+    return new Promise((resolveSend, rejectSend) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        rejectSend(new Error(`${method} 超时（20s）`));
+      }, 20000);
+      this.pending.set(id, (msg) => {
+        clearTimeout(timer);
+        if (msg.error) rejectSend(new Error(`${method}: ${JSON.stringify(msg.error)}`));
+        else resolveSend(msg);
+      });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expression) {
+    const res = await this.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (res.result?.exceptionDetails) throw new Error(`页面脚本异常：${JSON.stringify(res.result.exceptionDetails)}`);
+    return res.result?.result?.value;
+  }
+  async waitFor(expression, label, timeoutMs = 20000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      try {
+        if (await this.eval(expression)) return;
+      } catch {
+        // 页面切换中，继续等待
+      }
+      await sleep(250);
+    }
+    throw new Error(`等待超时：${label}`);
+  }
+  async navigate(url) {
+    await this.send("Page.navigate", { url });
+    await sleep(600);
+  }
+  async screenshot(name) {
+    mkdirSync(EVIDENCE_DIR, { recursive: true });
+    const shot = await this.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    const path = join(EVIDENCE_DIR, name);
+    writeFileSync(path, Buffer.from(shot.result.data, "base64"));
+    return path;
+  }
+  close() {
+    this.ws.close();
+  }
+}
+
+/** 在页面里按 MCP 协议发起一次 JSON-RPC 请求，返回 HTTP 状态码。 */
+async function rpc(cdp, method, params, notify) {
+  return cdp.eval(`(async () => {
+    const message = { jsonrpc: '2.0', method: ${JSON.stringify(method)} };
+    if (!${notify ? "true" : "false"}) message.id = Date.now();
+    message.params = ${JSON.stringify(params ?? {})};
+    const res = await fetch('/api/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: 'Bearer ' + localStorage.getItem('jl_token')
+      },
+      body: JSON.stringify(message)
+    });
+    return res.status;
+  })()`);
+}
+
+/** 通过后端日志接口确认 MCP 调用已被记录（含工具名）。 */
+async function readMcpLogs(cdp, extra = "") {
+  return cdp.eval(`(async () => {
+    const res = await fetch('/api/logs?mcp=true&range=1h&pageSize=50${extra}', {
+      headers: { Authorization: 'Bearer ' + localStorage.getItem('jl_token') }
+    });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    return (payload.items ?? []).map((item) => ({ mcpMethod: item.mcpMethod, mcpTool: item.mcpTool }));
+  })()`);
+}
+
+async function main() {
+  mkdirSync(EVIDENCE_DIR, { recursive: true });
+  const port = 9800 + Math.floor(Math.random() * 150);
+  const profileDir = join(tmpdir(), `jira-e2e-ap192-${Date.now()}-${port}`);
+  const chrome = spawn(chromePath, [
+    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+    "--window-size=1440,1600", `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profileDir}`, "about:blank"
+  ], { stdio: "ignore" });
+
+  let cdp;
+  try {
+    await waitForCdp(port);
+    cdp = await Cdp.connect(port);
+
+    const login = await fetch(`${SSO}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: EMAIL, password: PASSWORD, clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-192", next: "/"
+      })
+    }).then((response) => response.json());
+    assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
+    const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
+    await cdp.navigate(`${BASE}/api/auth/sso/callback?ticket=${encodeURIComponent(ticket)}&state=e2e-ap-192&next=/`);
+    await cdp.waitFor("!!localStorage.getItem('jl_token')", "SSO 回调建立登录态");
+    record("SSO 登录", `账号 ${EMAIL} 通过 ticket 回调建立登录态`);
+
+    // 制造真实的 MCP 调用：一次协议方法 + 一次工具调用。
+    const listed = await rpc(cdp, "tools/list", {}, false);
+    const called = await rpc(cdp, "tools/call", { name: "whoami", arguments: {} }, false);
+    assert(listed === 200 && called === 200, `MCP 请求未成功（tools/list=${listed}, tools/call=${called}）`);
+    record("发起 MCP 调用", `tools/list 与 tools/call whoami 均返回 200`);
+
+    // 日志由后台批量写入，轮询等待落库。
+    let logs = null;
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      logs = await readMcpLogs(cdp);
+      if (Array.isArray(logs) && logs.some((item) => item.mcpTool === "whoami")) break;
+      await sleep(400);
+    }
+    assert(Array.isArray(logs) && logs.length > 0, "/api/logs?mcp=true 未返回 MCP 调用记录");
+    const whoami = logs.find((item) => item.mcpTool === "whoami");
+    assert(whoami, `日志中未找到工具 whoami，当前：${JSON.stringify(logs.slice(0, 5))}`);
+    assert(whoami.mcpMethod === "tools/call", `whoami 记录的 JSON-RPC 方法为 ${whoami.mcpMethod}`);
+    record("后端记录 MCP 方法/工具", `mcpMethod=${whoami.mcpMethod}，mcpTool=${whoami.mcpTool}`);
+    const listRow = logs.find((item) => item.mcpMethod === "tools/list");
+    assert(listRow, "日志中未找到 tools/list 记录");
+    record("协议方法也单独成行", "tools/list 记录的工具名为空，符合「未调用工具」的语义");
+
+    await cdp.navigate(`${BASE}/settings?tab=mcp`);
+    await cdp.waitFor("!!document.querySelector('#settings-mcp-logs table')", "MCP 调用日志表格");
+    await sleep(600);
+    const panel = await cdp.eval(`(() => {
+      const panel = document.querySelector('#settings-mcp-logs');
+      const rows = Array.from(panel.querySelectorAll('tbody tr')).map((row) => row.innerText.replace(/\\s+/g, ' '));
+      return { text: panel.innerText.replace(/\\s+/g, ' '), rows, rowCount: rows.length };
+    })()`);
+    assert(panel.rowCount > 0, "MCP 调用日志表格没有数据行");
+    assert(panel.rows.some((row) => row.includes("whoami")), `表格未展示工具名 whoami，当前行：${panel.rows.slice(0, 3).join(" | ")}`);
+    record("设置页展示调用日志", `表格 ${panel.rowCount} 行，含 tools/call + whoami`);
+
+    const shot = await cdp.screenshot("mcp-call-logs.png");
+    record("AP-192 截图", `MCP 调用日志面板截图 ${shot}`);
+
+    await cdp.eval(`(() => {
+      const select = document.querySelector('#settings-mcp-logs select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '7d');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await cdp.waitFor("!!document.querySelector('#settings-mcp-logs table')", "切换时间范围后的日志表格");
+    const afterRange = await readMcpLogs(cdp, "&range=7d");
+    assert(Array.isArray(afterRange) && afterRange.length > 0, "切换时间范围后未取到日志");
+    record("时间范围可切换", `切到最近 7 天仍能取到 ${afterRange.length} 条 MCP 调用记录`);
+
+    await cdp.eval(`(() => {
+      const input = document.querySelector('#settings-mcp-logs input[type=search]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'whoami');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.closest('form').requestSubmit();
+      return true;
+    })()`);
+    await cdp.waitFor(
+      `Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).every((row) => row.innerText.includes('whoami')) && Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).length > 0`,
+      "按工具名搜索结果"
+    );
+    const searched = await cdp.eval(`(() => Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).map((row) => row.innerText.replace(/\\s+/g, ' ')))()`);
+    assert(searched.length > 0 && searched.every((row) => row.includes("whoami")), `搜索结果异常：${searched.slice(0, 3).join(" | ")}`);
+    record("按工具名搜索", `${searched.length} 条结果全部为 whoami`);
+
+    const searchShot = await cdp.screenshot("mcp-call-logs-search.png");
+    record("AP-192 搜索截图", `按工具名检索结果截图 ${searchShot}`);
+
+    console.log(`\nAP-192 自动 UI 测试通过（${results.length} 项）`);
+  } finally {
+    try {
+      cdp?.close();
+    } catch {
+      // 忽略关闭异常
+    }
+    chrome.kill("SIGKILL");
+  }
+}
+
+main().catch((error) => {
+  console.error(`[FAIL] ${error.message}`);
+  process.exitCode = 1;
+});
