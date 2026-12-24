@@ -189,6 +189,7 @@ async function main() {
       const right = document.querySelector('.issue-header-right');
       const nav = document.querySelector('.issue-project-tabs');
       const trigger = nav?.querySelector('.recent-issues-trigger');
+      const settings = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === '设置');
       const readme = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === 'README');
       const headerRect = header?.getBoundingClientRect();
       const rightRect = right?.getBoundingClientRect();
@@ -207,14 +208,15 @@ async function main() {
         navScrollWidth: nav?.scrollWidth,
         rightLeft: rightRect?.left,
         rightRight: rightRect?.right,
-        isInNavAfterReadme: nav?.contains(trigger) && readme?.nextElementSibling?.contains(trigger) ?? false
+        isInNavAfterSettings: nav?.contains(trigger) && settings?.nextElementSibling?.contains(trigger) ?? false,
+        readmeStillRendered: !!readme
       };
     })()`);
-    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isInNavAfterReadme,
-      `最近访问不在详情页屏幕最上方 README 之后：${JSON.stringify(layout)}`);
-    assert(layout.triggerLeft >= layout.rightLeft && layout.triggerRight <= layout.rightRight && layout.navScrollWidth <= layout.navClientWidth,
+    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isInNavAfterSettings,
+      `最近访问不在详情页屏幕最上方「设置」右侧：${JSON.stringify(layout)}`);
+    assert(layout.readmeStillRendered && layout.triggerLeft >= layout.rightLeft && layout.triggerRight <= layout.rightRight && layout.navScrollWidth <= layout.navClientWidth,
       `最近访问入口被顶部导航裁切：${JSON.stringify(layout)}`);
-    record("详情页顶部入口", `最近访问完整显示在顶部导航 README 之后，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
+    record("详情页顶部入口", `最近访问完整显示在顶部导航「设置」右侧，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
 
     await cdp.eval("document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger').click()");
     await cdp.waitFor(`!!document.querySelector('.app-header .issue-project-tabs .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");

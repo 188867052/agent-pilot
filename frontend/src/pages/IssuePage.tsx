@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import LegacyIssueRedirect from "../components/legacy-issue-redirect";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -345,16 +345,18 @@ export default function IssuePage() {
         </div>
         {/* AP-120 / AP-117: ticket 状态统计放在屏幕最上方顶部栏居中位置，支持导航设置隐藏 */}
         {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
-        {/* AP-157: 详情页顶部导航与项目页保持一致，最近访问下拉紧跟 README 之后，避免被推到用户区左侧或横向裁切 */}
+        {/* AP-157: 详情页顶部导航与项目页保持一致；AP-153 追评：最近访问下拉紧贴「设置」右侧 */}
         <div className="issue-header-right">
           {projectKey ? (
             <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
               {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
-                <NavLink key={item.to} to={`/p/${projectKey}/${item.to}`} className="tab">
-                  {item.label}
-                </NavLink>
+                <Fragment key={item.to}>
+                  <NavLink to={`/p/${projectKey}/${item.to}`} className="tab">
+                    {item.label}
+                  </NavLink>
+                  {item.to === "settings" ? <RecentIssuesMenu /> : null}
+                </Fragment>
               ))}
-              <RecentIssuesMenu />
             </nav>
           ) : null}
           <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />

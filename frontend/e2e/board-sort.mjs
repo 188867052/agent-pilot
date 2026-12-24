@@ -1724,8 +1724,26 @@ async function main() {
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 300, button: "none" });
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("!!document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')", "AP-153 项目页顶部最近访问入口");
+    const ap153Project = await cdp.eval(`(() => {
+      const trigger = document.querySelector('.app-header .project-tabs .recent-issues-trigger');
+      const settings = [...document.querySelectorAll('.app-header .project-tabs .tab')].find(e => e.textContent.trim() === '设置');
+      const readme = [...document.querySelectorAll('.app-header .project-tabs .tab')].find(e => e.textContent.trim() === 'README');
+      const tr = trigger?.getBoundingClientRect(), sr = settings?.getBoundingClientRect();
+      return {
+        afterSettings: settings?.nextElementSibling?.contains(trigger) ?? false,
+        beforeReadme: readme?.previousElementSibling?.contains(trigger) ?? false,
+        left: Math.round(tr?.left ?? -1),
+        settingsRight: Math.round(sr?.right ?? -1),
+        top: Math.round(tr?.top ?? -1),
+        settingsTop: Math.round(sr?.top ?? -1)
+      };
+    })()`);
+    assert(ap153Project.afterSettings && ap153Project.beforeReadme
+      && ap153Project.left >= ap153Project.settingsRight - 2
+      && Math.abs(ap153Project.top - ap153Project.settingsTop) <= 8,
+      `AP-153 项目页最近访问入口不在「设置」右侧：${JSON.stringify(ap153Project)}`);
     record("AP-153 页面上方显示最近访问的 issue",
-      `顶部导航栏「设置」右侧新增「最近访问」入口（左边界 ${ap153Before.triggerLeft}px ≥ 设置右边界 ${ap153Before.settingsRight}px），鼠标悬停展开下拉列表（${ap153.chips.length} 条，首条 ${ap153.chips[0].href}），移出收起、可清空，项目页顶部栏同样显示，截图 ${ap153Shot}`);
+      `顶部导航栏「设置」右侧紧邻新增「最近访问」入口（首页左边界 ${ap153Before.triggerLeft}px ≥ 设置右边界 ${ap153Before.settingsRight}px；项目页左边界 ${ap153Project.left}px ≥ 设置右边界 ${ap153Project.settingsRight}px 且位于 README 之前），鼠标悬停展开下拉列表（${ap153.chips.length} 条，首条 ${ap153.chips[0].href}），移出收起、可清空，项目页顶部栏同样显示，截图 ${ap153Shot}`);
 
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
