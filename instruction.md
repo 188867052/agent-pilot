@@ -110,6 +110,7 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
   ```
 - **Agent 人工撰写的「修复完成 / 验证收尾」类 comment** 不受上述三行格式限制，但必须使用 HTML 富文本分段、类目加粗（`**需求**` → `**改动**` → `**验证**` → `**关联**`），以需求为主、着重讲改了什么，不要一整段纯文本堆砌；裸 URL 后留空格换行或用 `<a href="...">`。
 - **写 comment / description 时，裸 URL 后面必须留空格或换行，不要紧接着写中文/全角标点**（如 `http://x/y）：说明`）；需要紧贴中文时用显式 `<a href="...">...</a>`。富文本自动链接只识别 URL 合法字符，紧贴中文会让后文被吞进 href、链接打不开。
+- **【禁止假 PR / 假 issue 链接】**（AP-136）：评论里提到 PR、commit 或 ticket 时，必须给出真实可点击的链接（如 `https://github.com/188867052/agent-pilot/pull/204` 或 `<a href="/p/issues/AP-130">AP-130</a>`），**禁止**只写裸编号（如 `PR #200`）或伪造 `/p/issues/<KEY>-<数字>` 链接；前端自动链接 issue key 时必须对照后端真实项目标识白名单，**不能只用正则匹配**，避免 `UTF-8` 这类编码/版本号被误链为 `/p/issues/UTF-8`（UTF 不是项目标识）。
 - **【强制 UTF-8 编码，防止中文变 `?` 乱码】**（AP-130）：在 Windows 上（Git Bash / PowerShell 默认代码页常为 GBK/936），**禁止**把含中文的评论正文直接通过 `python -c "..."`、`python - <<'PY'`、`curl -d '中文'` 或 PowerShell 内联字符串传给 Jira API——非 UTF-8 管道会把中文逐字替换成 `?`（AP-123 / AP-125 / AP-131 曾出现整段 `????` 评论，2026-12-24 已用 `PUT /api/comments/<id>` 重写修复）。正确做法二选一：
   1. 把评论正文写入 UTF-8 编码的 `.py` 脚本文件（如 `ap123_finish.py`），用 `json.dumps(body, ensure_ascii=True)` 发送（默认 `ensure_ascii=True` 会把中文转成 `\uXXXX` ASCII 转义，不受 shell 代码页影响），再执行该脚本；
   2. 直接用 `\uXXXX` Unicode 转义构造纯 ASCII JSON payload。

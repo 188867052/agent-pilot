@@ -1,4 +1,5 @@
 import { authStorage } from "../api";
+import { isProjectIssueKey } from "./project-keys";
 
 // 附件下载链接：图片以附件 id 存入 HTML，渲染时再拼上当前登录令牌。
 const ATTACHMENT_URL = /\/api\/attachments\/(\d+)\/download(?:\?[^"'\s<>]*)?/g;
@@ -31,7 +32,7 @@ export function stripAttachmentTokens(html: string): string {
   return html.replace(ATTACHMENT_URL, (_match, id: string) => `/api/attachments/${id}/download`);
 }
 
-function linkifyText(text: string): string {
+function linkifyText(text: string, projectKeys?: ReadonlySet<string> | readonly string[]): string {
   let result = "";
   let last = 0;
   for (const match of text.matchAll(LINK_PATTERN)) {
@@ -43,8 +44,11 @@ function linkifyText(text: string): string {
       const url = bareUrl.replace(TRAILING_PUNCTUATION, "");
       const tail = bareUrl.slice(url.length);
       result += `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>${escapeHtml(tail)}`;
-    } else if (issueKey) {
+    } else if (issueKey && isProjectIssueKey(issueKey, projectKeys)) {
+      // AP-136: 仅真实项目标识才链接到 issue 详情，UTF-8 等文本保持原样。
       result += `<a href="/p/issues/${issueKey}">${issueKey}</a>`;
+    } else if (issueKey) {
+      result += escapeHtml(issueKey);
     }
     last = index + match[0].length;
   }
@@ -58,12 +62,15 @@ function normalizeWhitespace(html: string): string {
 }
 
 /** 把存储内容转成安全的展示 HTML（含 token 注入、链接化、标签白名单）。 */
-export function renderRichText(value: string | null | undefined): string {
+export function renderRichText(
+  value: string | null | undefined,
+  projectKeys?: ReadonlySet<string> | readonly string[]
+): string {
   const raw = value ?? "";
   if (!raw.trim()) return "";
 
   const looksLikeHtml = /<[a-z][\s\S]*>/i.test(raw);
-  const source = looksLikeHtml ? withAttachmentTokens(raw) : `<p>${linkifyText(raw).replace(/\n/g, "<br>")}</p>`;
+  const source = looksLikeHtml ? withAttachmentTokens(raw) : `<p>${linkifyText(raw, projectKeys).replace(/\n/g, "<br>")}</p>`;
   const doc = new DOMParser().parseFromString(source, "text/html");
 
   // 纯文本节点里的 URL / issue key 也转成链接，但跳过已处理的标签内部。
@@ -74,7 +81,7 @@ export function renderRichText(value: string | null | undefined): string {
     const parent = node.parentElement;
     if (!parent || ["A", "PRE", "CODE", "SCRIPT", "STYLE"].includes(parent.tagName)) continue;
     const original = node.textContent ?? "";
-    const linked = linkifyText(original);
+    const linked = linkifyText(original, projectKeys);
     if (linked !== escapeHtml(original)) {
       const holder = doc.createElement("span");
       holder.innerHTML = linked;

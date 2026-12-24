@@ -1397,6 +1397,104 @@ async function main() {
     record("AP-129 首页新增全部项目看板",
       `首页全局 Tab 顺序为「${ap129Tabs.join(" / ")}」（与项目页共享 Tab 顺序一致），/board 按 ${ap129.columns.join(" / ")} 分组展示 ${ap129.cards} 张跨 ${ap129.projectKeys} 个项目的卡片，截图 ${ap129Shot}`);
 
+    // 4b15b3f1) AP-136: UTF-8 等非项目标识不得被误链为假 issue/PR 链接
+    await cdp.navigate(`${BASE}/p/issues/AP-130`);
+    await cdp.waitFor("document.querySelectorAll('.comment-list .comment .rich-content').length > 0", "AP-130 评论列表");
+    const ap136 = await cdp.eval(`(() => {
+      const anchors = [...document.querySelectorAll('.comment-list .comment .rich-content a')];
+      return {
+        utf8Linked: anchors.some(a => a.getAttribute('href') === '/p/issues/UTF-8' || a.textContent.includes('UTF-8')),
+        issueLinks: [...new Set(anchors.map(a => a.getAttribute('href')).filter(h => h && h.startsWith('/p/issues/')))],
+        projectKeys: localStorage.getItem('jl:project-keys')
+      };
+    })()`);
+    assert(!ap136.utf8Linked && ap136.issueLinks.includes('/p/issues/AP-130')
+      && ap136.projectKeys && JSON.parse(ap136.projectKeys).includes('AP'),
+      `AP-136 UTF-8 假链接或真实项目白名单异常：${JSON.stringify(ap136)}`);
+    const ap136Shot = await cdp.screenshot("no-fake-links.png", "AP-136");
+    record("AP-136 评论不生成假 issue 链接",
+      `AP-130 评论中 UTF-8 保持纯文本、无 /p/issues/UTF-8 假链接，真实 AP-130 链接正常；项目白名单 ${ap136.projectKeys}，截图 ${ap136Shot}`);
+
+    // 4b15b3f2) AP-137: 全局看板补齐与项目看板一致的分页、拖拽与卡片元素
+    await cdp.navigate(`${BASE}/board`);
+    await cdp.waitFor("document.querySelectorAll('.board-column .issue-card').length > 0 && !!document.querySelector('.board-filter-bar')", "AP-137 全局看板筛选栏与卡片");
+    const ap137 = await cdp.eval(`(() => {
+      const cols = [...document.querySelectorAll('.board-column')];
+      const cards = [...document.querySelectorAll('.board-column .issue-card')];
+      return {
+        paginations: cols.filter(c => c.querySelector('.board-pagination')).length,
+        rangeInfo: cols.filter(c => c.querySelector('.board-range-info')).length,
+        draggable: cards.filter(c => c.getAttribute('draggable') === 'true').length,
+        cardCount: cards.length,
+        metaCount: cards.filter(c => (c.querySelector('.issue-card-meta')?.textContent ?? '').includes('更新于')).length,
+        footCount: cards.filter(c => c.querySelector('.issue-card-foot')).length,
+        selectCount: document.querySelectorAll('.board-filter-bar .multi-select-trigger').length
+      };
+    })()`);
+    assert(ap137.paginations >= 1 && ap137.rangeInfo === 5 && ap137.draggable === ap137.cardCount
+      && ap137.metaCount === ap137.cardCount && ap137.footCount === ap137.cardCount && ap137.selectCount >= 4,
+      `AP-137 全局看板元素与项目看板不一致：${JSON.stringify(ap137)}`);
+    const ap137Paged = await cdp.eval(`(() => {
+      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-pagination'));
+      if (!col) return null;
+      const before = col.querySelector('.board-page-indicator')?.textContent?.trim();
+      col.querySelector('.board-pagination button:last-child').click();
+      return { before };
+    })()`);
+    await sleep(150);
+    const ap137After = await cdp.eval(`(() => {
+      const col = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-page-indicator')?.textContent?.trim()?.startsWith('2 /'));
+      const after = col?.querySelector('.board-page-indicator')?.textContent?.trim();
+      col?.querySelector('.board-pagination button:first-child')?.click();
+      return after;
+    })()`);
+    assert(ap137Paged && ap137After && ap137After.startsWith('2 /'), `AP-137 列分页未生效：${JSON.stringify({ ap137Paged, ap137After })}`);
+    const ap137Issue = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const r = await fetch('/api/projects/AP/issues', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'AP-137 e2e 拖拽临时校验', columnId: 127 })
+      });
+      if (!r.ok) throw new Error('create ' + r.status);
+      return r.json();
+    })()`);
+    try {
+      await cdp.navigate(`${BASE}/board`);
+      await cdp.waitFor("[...document.querySelectorAll('.board-column .issue-card')].some(c => c.textContent.includes('AP-137 e2e 拖拽临时校验'))",
+        "AP-137 临时卡片渲染");
+      const dragReady = await cdp.eval(`(() => {
+        const card = [...document.querySelectorAll('.board-column .issue-card')].find(c => c.textContent.includes('AP-137 e2e 拖拽临时校验'));
+        const todoCol = [...document.querySelectorAll('.board-column')].find(c => c.querySelector('.board-column-title strong')?.textContent?.trim() === 'To Do');
+        if (!card || !todoCol) return null;
+        window.__ap137Card = card;
+        window.__ap137Col = todoCol;
+        window.__ap137Dt = new DataTransfer();
+        return { cardText: card.querySelector('.issue-key')?.textContent?.trim() };
+      })()`);
+      assert(dragReady, "AP-137 拖拽源卡片或目标列缺失");
+      await cdp.eval("window.__ap137Card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__ap137Dt }))");
+      await sleep(120);
+      await cdp.eval("window.__ap137Col.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: window.__ap137Dt }))");
+      await sleep(80);
+      await cdp.eval("window.__ap137Col.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: window.__ap137Dt }))");
+      await sleep(120);
+      await cdp.eval("window.__ap137Card.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__ap137Dt }))");
+      await cdp.waitFor(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        const d = await (await fetch('/api/issues/key/${ap137Issue.key}', { headers: { Authorization: 'Bearer ' + token } })).json();
+        return d.column?.name === 'To Do';
+      })()`, "AP-137 拖拽后状态变更为 To Do", 8000);
+      const ap137Shot = await cdp.screenshot("global-board-drag-pagination.png", "AP-137");
+      record("AP-137 全局看板分页与拖拽对齐项目看板",
+        `全局看板含筛选栏（${ap137.selectCount} 个下拉）、${ap137.paginations} 个列分页条与「第 x–y 条 / 共 n 条」范围，卡片含 draggable/💬/📎/更新于；分页翻页成功，临时卡片 ${ap137Issue.key} 从 Draft 拖至 To Do 后后端状态同步为 To Do，截图 ${ap137Shot}`);
+    } finally {
+      await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        await fetch('/api/issues/${ap137Issue.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      })()`);
+    }
+
     // 4b15b3f) AP-122: 首页项目卡片、项目页面包屑与全局列表的 AP 机器人 icon 改为 AP 文本徽章
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card-top .project-key.accent').length >= 8", "AP-122 首页项目卡片徽章");
@@ -1758,7 +1856,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 / AP-132 / AP-133 / AP-134 / AP-135 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 / AP-132 / AP-133 / AP-134 / AP-135 / AP-136 / AP-137 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

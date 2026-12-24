@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { registerProjectKeys } from "../lib/project-keys";
 import { LinkifiedText } from "./linkified-text";
 
 describe("LinkifiedText", () => {
+  beforeEach(() => registerProjectKeys(["WORKSPACE", "JIRA", "AP"]));
   it("renders markdown links as anchors", () => {
     render(<LinkifiedText text="提交见 [GitHub 修改链接](https://github.com/188867052/workspace/commit/abc123)。" />);
     const link = screen.getByRole("link", { name: "GitHub 修改链接" });
@@ -40,6 +42,14 @@ describe("LinkifiedText", () => {
     expect(links[0]).toHaveTextContent("WORKSPACE-5");
     expect(links[1]).toHaveAttribute("href", "/p/issues/JIRA-3");
     expect(screen.getByText(/。/)).toBeInTheDocument();
+  });
+
+  it("AP-136: does not linkify non-project tokens like UTF-8", () => {
+    render(<LinkifiedText text={"按 UTF-8 发送 AP-130 评论，PR #200 已合并。"} />);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/p/issues/AP-130");
+    expect(screen.getByText(/UTF-8 发送/)).toBeInTheDocument();
   });
 
   it("does not linkify issue keys already inside urls or markdown labels", () => {
