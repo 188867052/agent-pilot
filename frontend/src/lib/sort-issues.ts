@@ -4,18 +4,6 @@ import type { IssuePriority, IssueSummary } from "./types";
 /** 列表页可按列排序的字段。 */
 export type SortField = "project" | "key" | "title" | "type" | "column" | "priority" | "assignee" | "points" | "updated";
 
-export const SORT_FIELDS: SortField[] = [
-  "project",
-  "key",
-  "title",
-  "type",
-  "column",
-  "priority",
-  "assignee",
-  "points",
-  "updated"
-];
-
 /** 各列首次点击时的默认方向：文本列升序，数值/时间列降序。 */
 export const DEFAULT_SORT_DIRECTION: Record<SortField, "asc" | "desc"> = {
   project: "asc",

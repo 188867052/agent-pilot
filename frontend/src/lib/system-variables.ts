@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import { apiRequest } from "../api";
 
 /**
@@ -114,11 +113,3 @@ export function subscribeSystemVariables(onChange: () => void): () => void {
   };
 }
 
-/** 订阅某个系统变量（值变化时触发重渲染）。 */
-export function useSystemVariable(key: string, fallback = ""): string {
-  return useSyncExternalStore(
-    subscribeSystemVariables,
-    () => snapshot[key] ?? fallback,
-    () => fallback
-  );
-}

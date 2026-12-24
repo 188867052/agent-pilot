@@ -15,8 +15,7 @@ import type {
   PagedResult,
   ProjectDetail,
   ProjectSummary,
-  SprintDto,
-  UserDto
+  SprintDto
 } from "../lib/types";
 
 /** 查询 key 统一挂在 ["project", key] 下，一次 invalidate 就能刷新整个项目的数据。 */
@@ -102,14 +101,6 @@ export function useDashboard(projectKey: string) {
   });
 }
 
-export function useIssue(issueId: number | null) {
-  return useQuery({
-    queryKey: ["issue", issueId],
-    queryFn: () => apiRequest<IssueDetail>(`/issues/${issueId}`),
-    enabled: issueId != null
-  });
-}
-
 /** 按 issue key（如 WORKSPACE-38）查询，供扁平化详情页 URL 使用。 */
 export function useIssueByKey(issueKey: string | null) {
   return useQuery({
@@ -128,13 +119,6 @@ export function useIssueHistory(issueId: number | null, page: number, pageSize: 
         `/issues/${issueId}/history?page=${page}&pageSize=${pageSize}`
       ),
     enabled: enabled && issueId != null
-  });
-}
-
-export function useUsers() {
-  return useQuery({
-    queryKey: ["users"],
-    queryFn: () => apiRequest<UserDto[]>("/users")
   });
 }
 
