@@ -145,6 +145,9 @@ git branch -d AP-<编号> && git fetch --prune
 - **Agent 人工撰写的「修复完成 / 验证收尾」类 comment** 不受上述三行格式限制，但必须使用 HTML 富文本分段、类目加粗（`**需求**` → `**改动**` → `**验证**` → `**关联**`），以需求为主、着重讲改了什么，不要一整段纯文本堆砌；裸 URL 后留空格换行或用 `<a href="...">`。
 - **写 comment / description 时，裸 URL 后面必须留空格或换行，不要紧接着写中文/全角标点**（如 `http://x/y）：说明`）；需要紧贴中文时用显式 `<a href="...">...</a>`。富文本自动链接只识别 URL 合法字符，紧贴中文会让后文被吞进 href、链接打不开。
 - **【禁止假 PR / 假 issue 链接】**（AP-136）：评论里提到 PR、commit 或 ticket 时，必须给出真实可点击的链接（如 `https://github.com/188867052/agent-pilot/pull/204` 或 `<a href="/p/issues/AP-130">AP-130</a>`），**禁止**只写裸编号（如 `PR #200`）或伪造 `/p/issues/<KEY>-<数字>` 链接；前端自动链接 issue key 时必须对照后端真实项目标识白名单，**不能只用正则匹配**，避免 `UTF-8` 这类编码/版本号被误链为 `/p/issues/UTF-8`（UTF 不是项目标识）。
+- **【comment 里提到 git 分支必须写分支的 git 链接，不要写裸编号】**（AP-197）：评论正文里提到某条 git 分支时，**禁止**只写裸编号（如 `AP-196`）——它与 issue key 同形，会被前端按项目标识白名单自动链接成工单地址 `/p/issues/AP-196`，点进去是工单而不是分支，极易被误读成 ticket 链接。正确写法是直接给出该分支的 git 链接 `https://github.com/188867052/agent-pilot/tree/<分支名>`，或用富文本 `<a href="https://github.com/188867052/agent-pilot/tree/AP-196">AP-196</a>`；指向分支的 commit 时同理写成 `.../commit/<sha>` 链接。
+  - **反引号包裹无效**：`` `AP-196` `` 只是行内代码样式，前端自动链接仍会把里面的裸 key 链接成工单地址，不能用来规避本条。
+  - **自查方法**：写完 comment 后用 `list_comments` 读回或直接看页面——若分支名变成了指向 `/p/issues/...` 的链接，说明写成了裸编号，须改成分支 git 链接重发。
 - **【强制 UTF-8 编码，防止中文变 `?` 乱码】**（AP-130）：在 Windows 上（Git Bash / PowerShell 默认代码页常为 GBK/936），**禁止**把含中文的评论正文直接通过 `python -c "..."`、`python - <<'PY'`、`curl -d '中文'` 或 PowerShell 内联字符串传给看板接口——非 UTF-8 管道会把中文逐字替换成 `?`（AP-123 / AP-125 / AP-131 曾出现整段 `????` 评论，2026-12-24 已重写修复）。正确做法：
   1. 把评论正文写入 UTF-8 编码的 `.py` 脚本文件（如 `ap123_finish.py`），脚本内构造 payload 时用 `json.dumps(body, ensure_ascii=True)`（默认 `ensure_ascii=True` 会把中文转成 `\uXXXX` ASCII 转义，不受 shell 代码页影响），再执行该脚本经 MCP 发送（见 0.4）；
   2. 直接用 `\uXXXX` Unicode 转义构造纯 ASCII JSON payload。
