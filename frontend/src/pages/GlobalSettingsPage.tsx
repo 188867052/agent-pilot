@@ -19,6 +19,13 @@ import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { DEFAULT_NAV_VISIBILITY, NAV_LINK_GROUPS, saveNavVisibility, useNavVisibility } from "../lib/nav-visibility";
 import {
+  DEFAULT_RECENT_LIMIT,
+  MAX_RECENT_LIMIT,
+  MIN_RECENT_LIMIT,
+  saveRecentLimit,
+  useRecentLimit
+} from "../lib/recent-issues";
+import {
   DEFAULT_STATUS_CONFIG,
   STATUS_CATEGORIES,
   saveStatusConfig,
@@ -94,6 +101,9 @@ export default function GlobalSettingsPage() {
   const [navDraft, setNavDraft] = useState(currentNav);
   const currentRefreshMs = useStatsRefreshMs();
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
+  // AP-160: 最近访问默认最多显示 5 条，可在系统设置中配置。
+  const currentRecentLimit = useRecentLimit();
+  const [recentLimit, setRecentLimit] = useState(currentRecentLimit);
   const currentStatus = useStatusConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
   const [activeTab, setActiveTab] = useState<SidebarTab>("all");
@@ -120,10 +130,15 @@ export default function GlobalSettingsPage() {
   useEffect(() => {
     saveStatusConfig(statusDraft);
   }, [statusDraft]);
+  useEffect(() => {
+    const limit = Math.min(MAX_RECENT_LIMIT, Math.max(MIN_RECENT_LIMIT, Number(recentLimit) || DEFAULT_RECENT_LIMIT));
+    saveRecentLimit(limit);
+  }, [recentLimit]);
 
   const resetNav = () => {
     setNavDraft({ ...DEFAULT_NAV_VISIBILITY });
     setRefreshSeconds(Math.round(DEFAULT_STATS_REFRESH_MS / 1000));
+    setRecentLimit(DEFAULT_RECENT_LIMIT);
     setStatusDraft({
       labels: { ...DEFAULT_STATUS_CONFIG.labels },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled }
@@ -165,7 +180,7 @@ export default function GlobalSettingsPage() {
   const visibleProjects = useMemo(() => (projects ?? []).filter((project) =>
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
-  const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔".includes(keyword);
+  const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -225,7 +240,7 @@ export default function GlobalSettingsPage() {
               <div>
                 <p className="eyebrow">全局设置</p>
                 <h1>全部设置</h1>
-                <p className="muted">集中配置 Ticket 状态、状态统计刷新间隔、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
+                <p className="muted">集中配置 Ticket 状态、状态统计刷新间隔、最近访问显示数量、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
               </div>
             </section>
 
@@ -237,7 +252,7 @@ export default function GlobalSettingsPage() {
             {systemSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-system" aria-label="系统设置">
                 <h2>系统设置</h2>
-                <p className="muted">顶部状态统计栏（TODO / In Progress / Done）自动刷新间隔，默认 3 秒。</p>
+                <p className="muted">顶部状态统计栏（TODO / In Progress / Done）自动刷新间隔默认 3 秒；最近访问的 issue 默认最多显示 5 条。</p>
                 <label className="field nav-settings-interval-field">
                   <span>状态统计自动刷新间隔（秒）</span>
                   <input
@@ -249,6 +264,19 @@ export default function GlobalSettingsPage() {
                     aria-label="状态统计自动刷新间隔（秒）"
                     value={refreshSeconds}
                     onChange={(event) => setRefreshSeconds(Number(event.target.value))}
+                  />
+                </label>
+                <label className="field nav-settings-interval-field">
+                  <span>最近访问最多显示条数</span>
+                  <input
+                    id="recent-issues-limit"
+                    type="number"
+                    min={MIN_RECENT_LIMIT}
+                    max={MAX_RECENT_LIMIT}
+                    step={1}
+                    aria-label="最近访问最多显示条数"
+                    value={recentLimit}
+                    onChange={(event) => setRecentLimit(Number(event.target.value))}
                   />
                 </label>
               </section>

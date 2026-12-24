@@ -1,11 +1,17 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import RecentIssuesMenu from "./recent-issues-menu";
-import { clearRecentIssues, recordRecentIssue } from "../lib/recent-issues";
+import {
+  DEFAULT_RECENT_LIMIT,
+  clearRecentIssues,
+  recordRecentIssue,
+  saveRecentLimit
+} from "../lib/recent-issues";
 
 describe("RecentIssuesMenu", () => {
   beforeEach(() => {
+    saveRecentLimit(DEFAULT_RECENT_LIMIT);
     clearRecentIssues();
   });
 
@@ -31,5 +37,27 @@ describe("RecentIssuesMenu", () => {
     fireEvent.mouseEnter(trigger.parentElement!);
     fireEvent.click(screen.getByRole("button", { name: "清空最近访问" }));
     expect(screen.getByText("暂无最近访问的 issue")).toBeTruthy();
+  });
+
+  it("AP-160: 最近访问默认最多显示 5 条，修改配置条数后立即按新条数展示", () => {
+    for (let i = 1; i <= 7; i += 1) recordRecentIssue(`AP-${i}`, `标题 ${i}`);
+
+    render(<MemoryRouter><RecentIssuesMenu /></MemoryRouter>);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "最近访问" }).parentElement!);
+    let links = within(screen.getByRole("menu", { name: "最近访问的 issue 列表" })).getAllByRole("menuitem");
+    expect(links).toHaveLength(5);
+    expect(links[0].getAttribute("href")).toBe("/p/issues/AP-7");
+    expect(links[4].getAttribute("href")).toBe("/p/issues/AP-3");
+
+    act(() => {
+      saveRecentLimit(2);
+    });
+    links = within(screen.getByRole("menu", { name: "最近访问的 issue 列表" })).getAllByRole("menuitem");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/p/issues/AP-7", "/p/issues/AP-6"]);
+
+    act(() => {
+      saveRecentLimit(DEFAULT_RECENT_LIMIT);
+    });
+    expect(within(screen.getByRole("menu", { name: "最近访问的 issue 列表" })).getAllByRole("menuitem")).toHaveLength(5);
   });
 });

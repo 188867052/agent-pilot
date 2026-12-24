@@ -1752,6 +1752,40 @@ async function main() {
     record("AP-153 页面上方显示最近访问的 issue",
       `顶部导航栏「设置」右侧新增「最近访问」入口（左边界 ${ap153Before.triggerLeft}px ≥ 设置右边界 ${ap153Before.settingsRight}px），鼠标悬停展开下拉列表（${ap153.chips.length} 条，首条 ${ap153.chips[0].href}），移出收起、可清空，项目页顶部栏同样显示，截图 ${ap153Shot}`);
 
+    // 4b15b3e2) AP-160: 最近访问默认最多显示 5 条，可在系统设置配置条数
+    await cdp.eval("localStorage.removeItem('jl:recent-issues'); localStorage.removeItem('jl:recent-issues-limit');");
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("!!document.querySelector('#recent-issues-limit')", "AP-160 系统设置最近访问条数");
+    const ap160Default = await cdp.eval("document.querySelector('#recent-issues-limit').value");
+    assert(ap160Default === "5", `AP-160 最近访问默认条数不是 5：${ap160Default}`);
+    const ap160SetLimit = async (value) => {
+      await cdp.eval(`(() => { const el = document.querySelector('#recent-issues-limit'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(el, '${value}'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await cdp.waitFor(`localStorage.getItem('jl:recent-issues-limit') === '${value}'`, `AP-160 最近访问条数持久化为 ${value}`);
+    };
+    const ap160HoverChips = async () => {
+      await cdp.waitFor("!!document.querySelector('.global-tabs .recent-issues-trigger')", "AP-160 最近访问入口");
+      const pt = await cdp.eval(`(() => { const r = document.querySelector('.global-tabs .recent-issues-trigger').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y, button: "none" });
+      await cdp.waitFor("!!document.querySelector('.recent-issues-dropdown .recent-issue-chip')", "AP-160 悬停展开最近访问");
+      return cdp.eval("[...document.querySelectorAll('.recent-issues-dropdown .recent-issue-chip')].map(a => a.getAttribute('href'))");
+    };
+    await ap160SetLimit(3);
+    await cdp.eval(`localStorage.setItem('jl:recent-issues', JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ key: 'AP-' + (7 - i), title: '最近访问测试 ' + (7 - i), visitedAtUtc: new Date().toISOString() }))))`);
+    await cdp.navigate(`${BASE}/`);
+    const ap160Three = await ap160HoverChips();
+    assert(ap160Three.length === 3 && ap160Three[0] === "/p/issues/AP-7", `AP-160 配置为 3 后最近访问条数异常：${JSON.stringify(ap160Three)}`);
+    const ap160Shot3 = await cdp.screenshot("recent-issues-limit-3.png", "AP-160");
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("!!document.querySelector('#recent-issues-limit')", "AP-160 再次打开系统设置");
+    await ap160SetLimit(5);
+    await cdp.navigate(`${BASE}/`);
+    const ap160Five = await ap160HoverChips();
+    assert(ap160Five.length === 5 && ap160Five[0] === "/p/issues/AP-7" && ap160Five[4] === "/p/issues/AP-3", `AP-160 默认 5 条时最近访问条数异常：${JSON.stringify(ap160Five)}`);
+    const ap160Shot5 = await cdp.screenshot("recent-issues-limit-5.png", "AP-160");
+    await cdp.eval("localStorage.removeItem('jl:recent-issues'); localStorage.removeItem('jl:recent-issues-limit');");
+    record("AP-160 最近访问默认最多 5 条且可配置",
+      `系统设置新增「最近访问最多显示条数」默认 5 并即时持久化；配置为 3 时 7 条历史只显示最近 3 条（${ap160Three.join(", ")}），改回 5 后显示 5 条（${ap160Five.join(", ")}），截图 ${ap160Shot3}、${ap160Shot5}`);
+
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
     const ap129Tabs = await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].map(e => e.textContent.trim())");
