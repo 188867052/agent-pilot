@@ -963,12 +963,13 @@ async function main() {
       const btn = btnEl.getBoundingClientRect();
       return { text: btnEl.textContent.trim(), rightGap: Math.round(editor.right - btn.right), bottomGap: Math.round(editor.bottom - btn.bottom) };
     })()`);
-    assert(finishLayout.text === "保存", `AP-91 描述保存按钮文字不符合预期：${JSON.stringify(finishLayout)}`);
+    // AP-174: 描述编辑完成后按钮文案由「保存」调整为「完成」（离开焦点即自动保存）
+    assert(finishLayout.text === "完成", `AP-91 描述保存按钮文字不符合预期：${JSON.stringify(finishLayout)}`);
     assert(finishLayout.rightGap >= 0 && finishLayout.rightGap <= 30 && finishLayout.bottomGap >= 0 && finishLayout.bottomGap <= 30,
       `保存按钮未位于富文本右下角：${JSON.stringify(finishLayout)}`);
     const finishShot = await cdp.screenshot("description-finish-button.png", "AP-70");
     await cdp.eval("document.querySelector('.finish-description-button').click()");
-    record("AP-70 / AP-91 描述保存按钮右下角", `编辑描述时「保存」位于富文本右下角（距右边 ${finishLayout.rightGap}px，距底部 ${finishLayout.bottomGap}px），截图 ${finishShot}`);
+    record("AP-70 / AP-91 描述保存按钮右下角", `编辑描述时「完成」（AP-174 自动保存后文案）位于富文本右下角（距右边 ${finishLayout.rightGap}px，距底部 ${finishLayout.bottomGap}px），截图 ${finishShot}`);
 
     // 4b11) AP-72: 项目设置描述使用富文本编辑框
     await cdp.navigate(`${BASE}/p/AP/settings`);
@@ -1158,7 +1159,8 @@ async function main() {
       await cdp.waitFor("location.pathname === '/issues' && location.search.includes('status=To%20Do')", "TODO 统计跳转筛选列表");
       await cdp.waitFor("document.querySelectorAll('.all-issues-table tbody tr').length > 0", "TODO 筛选结果加载完成");
       ap103Rows = await cdp.eval(`(() => [...document.querySelectorAll('.all-issues-table tbody tr')].map(tr => tr.querySelector('td:nth-child(6)')?.textContent?.trim() ?? ''))()`);
-      assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
+      // AP-138 状态显示文字可配置（如并行需求改为中文「待办」），按 To Do 的默认/中文显示名均可通过
+      assert(ap103Rows.length > 0 && ap103Rows.every(s => s === 'To Do' || s === '待办'), `TODO 统计跳转后筛选结果不匹配：${JSON.stringify(ap103Rows)}`);
     } finally {
       await cdp.eval(`(async () => {
         const token = localStorage.getItem('jl_token');
