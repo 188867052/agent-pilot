@@ -1,0 +1,245 @@
+import { FormEvent, useEffect, useState } from "react";
+import { apiRequest } from "../api";
+import { formatDateTime } from "../lib/format";
+
+const RANGES = [
+  { value: "1h", label: "最近 1 小时" },
+  { value: "24h", label: "最近 24 小时" },
+  { value: "7d", label: "最近 7 天" },
+  { value: "30d", label: "最近 30 天" }
+];
+
+const SORTS = [
+  { value: "p95", label: "按 P95 耗时" },
+  { value: "avg", label: "按平均耗时" },
+  { value: "max", label: "按最大耗时" },
+  { value: "p50", label: "按 P50 耗时" },
+  { value: "count", label: "按调用次数" }
+];
+
+type PerformanceSummary = {
+  totalCalls: number;
+  failedCalls: number;
+  averageMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+  slowCalls: number;
+};
+
+type PerformanceEndpoint = {
+  method: string;
+  path: string;
+  calls: number;
+  failedCalls: number;
+  averageMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+  lastSeenAtUtc: string;
+};
+
+type SlowRequest = {
+  requestedAtUtc: string;
+  method: string;
+  path: string;
+  queryString: string | null;
+  durationMs: number;
+  statusCode: number;
+};
+
+type PerformanceResponse = {
+  summary: PerformanceSummary;
+  endpoints: PerformanceEndpoint[];
+  slowRequests: SlowRequest[];
+  truncated: boolean;
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export function formatDuration(value?: number): string {
+  const ms = value ?? 0;
+  if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10000 ? 1 : 2)} s`;
+  return `${Math.round(ms * 10) / 10} ms`;
+}
+
+function Duration({ value }: { value: number }) {
+  const className = value >= 1000 ? "api-duration slow" : value >= 500 ? "api-duration warn" : "api-duration";
+  return <span className={className}>{formatDuration(value)}</span>;
+}
+
+/** AP-149：全局设置中的 API 响应速度统计。 */
+export default function ApiPerformanceSettings() {
+  const [range, setRange] = useState("24h");
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [sortBy, setSortBy] = useState("p95");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [data, setData] = useState<PerformanceResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({
+      range,
+      search: appliedSearch,
+      sortBy,
+      page: String(page),
+      pageSize: String(pageSize)
+    });
+    setLoading(true);
+    setError("");
+    apiRequest<PerformanceResponse>(`/performance?${query}`, { signal: controller.signal })
+      .then((result) => setData(result))
+      .catch((requestError: Error) => {
+        if (requestError.name !== "AbortError") setError(requestError.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [range, appliedSearch, sortBy, page, pageSize, reloadTick]);
+
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    setAppliedSearch(search.trim());
+    setPage(1);
+  };
+
+  const summary = data?.summary;
+  const endpoints = data?.endpoints ?? [];
+  const slowRequests = data?.slowRequests ?? [];
+  const metrics = [
+    { label: "请求总数", value: String(summary?.totalCalls ?? 0) },
+    { label: "平均耗时", value: formatDuration(summary?.averageMs) },
+    { label: "P95 耗时", value: formatDuration(summary?.p95Ms) },
+    { label: "P99 耗时", value: formatDuration(summary?.p99Ms) },
+    { label: "慢请求（≥1 秒）", value: String(summary?.slowCalls ?? 0) }
+  ];
+
+  return (
+    <section className="panel nav-settings-panel api-performance" id="settings-api-performance" aria-label="API 响应速度统计">
+      <div className="api-performance-heading">
+        <div>
+          <h2>API 响应速度统计</h2>
+          <p className="muted">按接口统计调用次数和耗时分布（P50 / P95 / P99 / 最大值），仅统计 API 请求。</p>
+        </div>
+        <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新统计</button>
+      </div>
+
+      <div className="api-performance-summary" aria-label="API 性能摘要">
+        {metrics.map((metric) => (
+          <div className="api-performance-metric" key={metric.label}>
+            <span>{metric.label}</span>
+            <strong>{metric.value}</strong>
+          </div>
+        ))}
+      </div>
+
+      <div className="api-performance-toolbar">
+        <form className="api-performance-search" onSubmit={submitSearch}>
+          <input
+            type="search"
+            value={search}
+            aria-label="搜索 API 接口"
+            placeholder="搜索接口路径"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+        </form>
+        <label>
+          <span className="sr-only">统计时间范围</span>
+          <select aria-label="统计时间范围" value={range} onChange={(event) => { setRange(event.target.value); setPage(1); }}>
+            {RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">接口排序方式</span>
+          <select aria-label="接口排序方式" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPage(1); }}>
+            {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {loading ? <p className="muted api-performance-loading">正在加载 API 响应速度统计…</p> : null}
+      {!loading && data?.truncated ? <p className="muted">样本已达 20 万条上限，当前结果基于最近 20 万条请求。</p> : null}
+      {!loading && !error && endpoints.length === 0 ? <p className="empty-state api-performance-empty">当前时间范围内暂无 API 请求记录。</p> : null}
+
+      {endpoints.length > 0 ? (
+        <div className="api-performance-table-section">
+          <div className="api-performance-table-heading">
+            <h3>按接口统计</h3>
+            <span className="muted">共 {data?.total ?? 0} 个接口 · 失败 {summary?.failedCalls ?? 0} 次</span>
+          </div>
+          <div className="table-wrap">
+            <table className="all-issues-table api-performance-table" aria-label="按接口响应速度统计">
+              <thead>
+                <tr><th>API 接口</th><th>方法</th><th>调用次数</th><th>失败</th><th>平均</th><th>P50</th><th>P95</th><th>P99</th><th>最大</th><th>最近调用</th></tr>
+              </thead>
+              <tbody>
+                {endpoints.map((item) => (
+                  <tr key={`${item.method} ${item.path}`}>
+                    <td><code title={item.path}>{item.path}</code></td>
+                    <td>{item.method}</td>
+                    <td>{item.calls}</td>
+                    <td>{item.failedCalls}</td>
+                    <td><Duration value={item.averageMs} /></td>
+                    <td><Duration value={item.p50Ms} /></td>
+                    <td><Duration value={item.p95Ms} /></td>
+                    <td><Duration value={item.p99Ms} /></td>
+                    <td><Duration value={item.maxMs} /></td>
+                    <td title={item.lastSeenAtUtc}>{formatDateTime(item.lastSeenAtUtc)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="api-performance-pagination">
+            <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
+            <label>每页
+              <select aria-label="每页接口数" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+                <option value={10}>10</option><option value={20}>20</option><option value={50}>50</option>
+              </select>
+            </label>
+            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>上一页</button>
+            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)} onClick={() => setPage((current) => current + 1)}>下一页</button>
+          </div>
+        </div>
+      ) : null}
+
+      {!loading && slowRequests.length > 0 ? (
+        <div className="api-performance-table-section">
+          <div className="api-performance-table-heading">
+            <h3>最慢请求（Top {slowRequests.length}）</h3>
+            <span className="muted">当前时间范围内耗时最高的单个请求</span>
+          </div>
+          <div className="table-wrap">
+            <table className="all-issues-table api-performance-table" aria-label="最慢 API 请求">
+              <thead><tr><th>时间</th><th>方法</th><th>API 接口</th><th>参数</th><th>耗时</th><th>状态码</th></tr></thead>
+              <tbody>
+                {slowRequests.map((item, index) => (
+                  <tr key={`${item.requestedAtUtc}-${item.method}-${item.path}-${index}`}>
+                    <td>{formatDateTime(item.requestedAtUtc)}</td>
+                    <td>{item.method}</td>
+                    <td><code title={item.path}>{item.path}</code></td>
+                    <td><code className="api-performance-query" title={item.queryString ?? ""}>{item.queryString || "—"}</code></td>
+                    <td><Duration value={item.durationMs} /></td>
+                    <td>{item.statusCode}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

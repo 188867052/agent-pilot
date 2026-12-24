@@ -53,6 +53,8 @@ public partial class Program
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
             options.HttpClientActions.Add(client => client.Timeout = externalTimeout));
         builder.Services.AddScoped<SsoSessionValidator>();
+        builder.Services.AddSingleton<ApiLogWriter>();
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<ApiLogWriter>());
 
         builder.Services.AddControllers().AddJsonOptions(options =>
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -179,5 +181,6 @@ public partial class Program
         builder.Services.AddScoped<SprintService>();
         builder.Services.AddScoped<BoardService>();
         builder.Services.AddScoped<DashboardService>();
+        builder.Services.AddScoped<ApiPerformanceService>();
     }
 }

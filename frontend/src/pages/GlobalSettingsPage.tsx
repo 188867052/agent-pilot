@@ -24,6 +24,7 @@ import {
   saveStatusConfig,
   useStatusConfig
 } from "../lib/status-config";
+import ApiPerformanceSettings from "../components/api-performance-settings";
 
 /** AP-134: 设置目录只保留「全部设置」一个 item，所有设置项在同一内容区滚动查看。 */
 const SIDEBAR_ITEMS = [{ key: "all", label: "全部设置", anchor: "settings-top", icon: "all" as const }];
@@ -124,6 +125,7 @@ export default function GlobalSettingsPage() {
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔".includes(keyword);
+  const performanceSettingsVisible = !keyword || "api响应速度统计api性能接口耗时p50p95p99慢请求".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -207,6 +209,8 @@ export default function GlobalSettingsPage() {
                 </label>
               </section>
             ) : null}
+
+            {performanceSettingsVisible ? <ApiPerformanceSettings /> : null}
 
             {statusSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-status" aria-label="状态配置">

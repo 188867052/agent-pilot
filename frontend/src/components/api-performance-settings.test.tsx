@@ -1,0 +1,62 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ApiPerformanceSettings from "./api-performance-settings";
+
+const payload = {
+  summary: { totalCalls: 4, failedCalls: 1, averageMs: 450, p50Ms: 200, p95Ms: 1200, p99Ms: 1200, maxMs: 1200, slowCalls: 1 },
+  endpoints: [{
+    method: "GET", path: "/api/issues/{issueId:int}", calls: 2, failedCalls: 0,
+    averageMs: 200, p50Ms: 100, p95Ms: 300, p99Ms: 300, maxMs: 300,
+    lastSeenAtUtc: "2026-12-24T05:00:00Z"
+  }],
+  slowRequests: [{
+    requestedAtUtc: "2026-12-24T05:00:00Z", method: "POST", path: "/api/issues",
+    queryString: "?page=1", durationMs: 1200, statusCode: 500
+  }],
+  truncated: false,
+  total: 1,
+  page: 1,
+  pageSize: 10,
+  totalPages: 1
+};
+
+describe("ApiPerformanceSettings", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => payload
+    })));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("AP-149: 展示响应速度摘要、按接口统计与最慢请求", async () => {
+    render(<ApiPerformanceSettings />);
+
+    const section = await screen.findByRole("region", { name: "API 响应速度统计" });
+    expect(within(section).getByText("450 ms")).toBeInTheDocument();
+    expect(within(section).getByText("/api/issues/{issueId:int}")).toBeInTheDocument();
+    expect(within(section).getByText("最慢请求（Top 1）")).toBeInTheDocument();
+    expect(within(section).getAllByText("1.20 s").length).toBeGreaterThan(0);
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/performance?"), expect.anything());
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("range=24h");
+  });
+
+  it("AP-149: 时间范围、搜索和刷新会重新查询统计接口", async () => {
+    render(<ApiPerformanceSettings />);
+    await screen.findByText("/api/issues/{issueId:int}");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "统计时间范围" }), { target: { value: "1h" } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(String(vi.mocked(fetch).mock.calls[1][0])).toContain("range=1h");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "搜索 API 接口" }), { target: { value: "issues" } });
+    fireEvent.click(screen.getByRole("button", { name: "搜索" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    expect(String(vi.mocked(fetch).mock.calls[2][0])).toContain("search=issues");
+
+    fireEvent.click(screen.getByRole("button", { name: "刷新统计" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+  });
+});
