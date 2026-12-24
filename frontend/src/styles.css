@@ -4107,49 +4107,94 @@ a.assignee-name:hover {
 /* AP-151: 隔离设置内容区绘制，避免日志长列表影响 documentElement.scrollHeight */
 .nav-settings-main { contain: paint; }
 
-/* AP-153: 页面上方的最近访问 issue 快捷条 */
-.recent-issues-bar {
+/* AP-153 追评: 顶部导航栏「设置」右侧的最近访问 issue 悬停下拉列表 */
+.recent-issues-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.recent-issues-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.recent-issues-trigger::after {
+  content: "▾";
+  font-size: 10px;
+  color: var(--muted);
+}
+.recent-issues-trigger:hover,
+.recent-issues-trigger[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--primary);
+}
+.recent-issues-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 60;
+  padding-top: 6px;
+}
+.recent-issues-panel {
+  width: 320px;
+  max-width: 80vw;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.recent-issues-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 5px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-muted);
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 .recent-issues-label {
   flex: none;
+  font-size: 12px;
   font-weight: 700;
+  color: var(--muted);
+}
+.recent-issues-clear { flex: none; font-size: 12px; }
+.recent-issues-empty {
+  margin: 4px 0;
+  font-size: 12px;
   color: var(--muted);
 }
 .recent-issues-list {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
 }
-.recent-issues-list::-webkit-scrollbar { display: none; }
 .recent-issue-chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  flex: none;
-  max-width: 240px;
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
   color: var(--text);
   text-decoration: none;
-  white-space: nowrap;
+  font-size: 12px;
 }
-.recent-issue-chip:hover { border-color: var(--accent, #2563eb); }
-.recent-issue-key { font-weight: 700; color: var(--accent, #2563eb); }
-.recent-issue-title { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.recent-issues-clear { flex: none; margin-left: auto; font-size: 12px; }
+.recent-issue-chip:hover { background: var(--surface-muted); }
+.recent-issue-key { flex: none; font-weight: 700; color: var(--accent, #2563eb); }
+.recent-issue-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
 /* AP-154: issue 详情页项目导航置于顶部栏右侧（与状态统计居中胶囊互不遮挡） */
 .issue-header-right {

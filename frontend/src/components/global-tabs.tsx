@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import GlobalStatusStats from "./global-status-stats";
+import RecentIssuesMenu from "./recent-issues-menu";
 import { isNavVisible, useNavVisibility } from "../lib/nav-visibility";
 
 // AP-129 追评：全局 Tab 顺序与项目页 /p/AP/board 一致（看板 → 列表 → [Backlog] → 仪表盘 → 设置）；
@@ -32,6 +33,8 @@ export default function GlobalTabs() {
           {tab.label}
         </NavLink>
       ))}
+      {/* AP-153 追评：最近访问 issue 悬停下拉放在顶部导航栏「设置」右侧 */}
+      <RecentIssuesMenu />
       {/* AP-94 返工：全局 TODO / In Progress / Done 统计放在「设置」右侧，所有全局页面可见 */}
       {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
     </nav>

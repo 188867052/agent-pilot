@@ -34,7 +34,6 @@ import ScrollControls from "../components/scroll-controls";
 import GlobalStatusStats from "../components/global-status-stats";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
-import RecentIssuesBar from "../components/recent-issues-bar";
 import { recordRecentIssue } from "../lib/recent-issues";
 
 interface CommentComposerProps {
@@ -357,7 +356,6 @@ export default function IssuePage() {
           <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
         </div>
       </header>
-      <RecentIssuesBar />
       <main className="page-shell">
       <div className="issue-page">
       <div className="issue-topbar">

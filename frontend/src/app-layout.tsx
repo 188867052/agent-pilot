@@ -9,7 +9,7 @@ import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
 import GlobalStatusStats from "./components/global-status-stats";
 import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "./lib/nav-visibility";
-import RecentIssuesBar from "./components/recent-issues-bar";
+import RecentIssuesMenu from "./components/recent-issues-menu";
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
@@ -41,13 +41,14 @@ export default function ProjectLayout() {
               {item.label}
             </NavLink>
           ))}
+          {/* AP-153 追评：最近访问 issue 悬停下拉放在顶部导航栏项目 Tab 右侧 */}
+          <RecentIssuesMenu />
           {/* AP-94 返工：所有页面顶部均显示全项目状态统计；AP-117 支持导航设置隐藏 */}
           {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
         </nav>
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
-      <RecentIssuesBar />
 
       {isLoading ? (
         <div className="page-shell route-loading">正在加载项目…</div>

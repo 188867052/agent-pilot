@@ -16,7 +16,6 @@ import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
 import Modal from "../components/modal";
 import { StatIcon } from "../components/global-status-stats";
-import RecentIssuesBar from "../components/recent-issues-bar";
 
 export default function ProjectsPage() {
   const { user, accountEmail, signOut } = useAuth();
@@ -91,7 +90,6 @@ export default function ProjectsPage() {
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
-      <RecentIssuesBar />
 
       <main className="page-shell">
         <section className="page-heading">

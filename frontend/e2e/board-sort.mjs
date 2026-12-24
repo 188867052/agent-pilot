@@ -1080,10 +1080,15 @@ async function main() {
         todo: sum('todoCount'), inProgress: sum('inProgressCount'), done: sum('doneCount'),
         text: document.querySelector('.global-tabs .global-stats')?.textContent.replace(/\\s+/g, ' ').trim() ?? '',
         icons: document.querySelectorAll('.global-tabs .global-stats .stat-icon').length,
-        prevTab: document.querySelector('.global-tabs .global-stats')?.previousElementSibling?.textContent?.trim() ?? ''
+        prevTab: document.querySelector('.global-tabs .global-stats')?.previousElementSibling?.textContent?.trim() ?? '',
+        menuAfterSettings: (() => {
+          const menu = document.querySelector('.global-tabs .recent-issues-menu');
+          const settings = [...document.querySelectorAll('.global-tabs .tab')].find(e => e.textContent.trim() === '设置');
+          return !!(menu && settings && (settings.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING));
+        })()
       };
     })()`);
-    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3 && ap94.prevTab === '设置',
+    assert(ap94.text.includes(`${ap94.todo} TODO`) && ap94.text.includes(`${ap94.inProgress} In Progress`) && ap94.text.includes(`${ap94.done} Done`) && ap94.icons === 3 && ap94.prevTab === '最近访问' && ap94.menuAfterSettings,
       `首页全局统计（设置右侧）与后端不一致：${JSON.stringify(ap94)}`);
     const ap94Shot = await cdp.screenshot("global-stats-next-to-settings.png", "AP-94");
     record("AP-94 全局状态统计置于设置右侧", `首页顶部导航「设置」右侧显示「${ap94.text}」，与全部项目后端汇总 TODO=${ap94.todo} / In Progress=${ap94.inProgress} / Done=${ap94.done} 一致，含 3 个状态 icon，截图 ${ap94Shot}`);
@@ -1591,30 +1596,63 @@ async function main() {
     record("AP-151 全局设置 API 日志列表",
       `点击左侧「API 日志」菜单进入独立 tab 展示 ${ap151.metrics.length} 项摘要与 ${ap151.rows} 条请求记录（全部设置 tab 不显示日志），详情展开与失败筛选通过，截图 ${ap151Shot}`);
 
-    // 4b15b3e4) AP-153: 页面上方显示最近访问的 issue，可跳转并清空
+    // 4b15b3e4) AP-153 追评: 顶部导航栏「设置」右侧展示最近访问下拉，鼠标悬停展开列表，可跳转、清空与收起
     await cdp.eval("localStorage.removeItem('jl:recent-issues')");
     await cdp.navigate(`${BASE}/p/issues/AP-151`);
     await cdp.waitFor("!!document.querySelector('.issue-topbar-key')", "AP-153 打开 issue 详情");
-    await cdp.waitFor("!!document.querySelector('.recent-issues-bar .recent-issue-chip')", "AP-153 记录最近访问");
-    await cdp.navigate(`${BASE}/p/AP/board`);
-    await cdp.waitFor("!!document.querySelector('.recent-issues-bar .recent-issue-chip')", "AP-153 项目页顶部快捷条");
-    const ap153 = await cdp.eval(`(() => {
-      const bar = document.querySelector('.recent-issues-bar');
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("!!document.querySelector('.global-tabs .recent-issues-menu .recent-issues-trigger')", "AP-153 首页导航栏最近访问入口");
+    const ap153Before = await cdp.eval(`(() => {
+      const trigger = document.querySelector('.global-tabs .recent-issues-trigger');
+      const settings = [...document.querySelectorAll('.global-tabs .tab')].find(e => e.textContent.trim() === '设置');
+      const tr = trigger?.getBoundingClientRect(), sr = settings?.getBoundingClientRect();
       return {
-        label: bar?.querySelector('.recent-issues-label')?.textContent?.trim() ?? '',
-        chips: bar ? [...bar.querySelectorAll('.recent-issue-chip')].map(a => ({ href: a.getAttribute('href'), text: a.textContent.trim() })) : [],
-        inTop: bar ? Math.round(bar.getBoundingClientRect().top) : -1,
+        triggerText: trigger?.textContent?.trim() ?? '',
+        triggerLeft: Math.round(tr?.left ?? -1), triggerTop: Math.round(tr?.top ?? -1),
+        settingsRight: Math.round(sr?.right ?? -1), settingsTop: Math.round(sr?.top ?? -1),
+        inHeader: !!document.querySelector('.app-header')?.contains(trigger),
+        expanded: trigger?.getAttribute('aria-expanded') ?? '',
+        dropdownVisible: !!document.querySelector('.recent-issues-dropdown')
+      };
+    })()`);
+    assert(ap153Before.inHeader && ap153Before.triggerText === "最近访问"
+      && ap153Before.triggerLeft >= ap153Before.settingsRight - 2
+      && Math.abs(ap153Before.triggerTop - ap153Before.settingsTop) <= 8
+      && ap153Before.expanded === "false" && !ap153Before.dropdownVisible,
+      `AP-153 最近访问入口不在顶部导航栏「设置」右侧：${JSON.stringify(ap153Before)}`);
+    const ap153Trigger = await cdp.eval(`(() => { const r = document.querySelector('.global-tabs .recent-issues-trigger').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ap153Trigger.x, y: ap153Trigger.y, button: "none" });
+    await cdp.waitFor("!!document.querySelector('.recent-issues-dropdown .recent-issues-list .recent-issue-chip')", "AP-153 悬停展开最近访问下拉");
+    const ap153 = await cdp.eval(`(() => {
+      const menu = document.querySelector('.global-tabs .recent-issues-menu');
+      const trigger = menu?.querySelector('.recent-issues-trigger');
+      const panel = menu?.querySelector('.recent-issues-panel');
+      const tr = trigger?.getBoundingClientRect(), pr = panel?.getBoundingClientRect();
+      return {
+        expanded: trigger?.getAttribute('aria-expanded') ?? '',
+        chips: [...(menu?.querySelectorAll('.recent-issue-chip') ?? [])].map(a => ({ href: a.getAttribute('href'), text: a.textContent.trim() })),
+        panelTop: Math.round(pr?.top ?? -1), panelRight: Math.round(pr?.right ?? -1),
+        triggerBottom: Math.round(tr?.bottom ?? -1), triggerRight: Math.round(tr?.right ?? -1),
         headerBottom: Math.round(document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? -1)
       };
     })()`);
-    assert(ap153.label === "最近访问" && ap153.chips.length > 0 && ap153.chips[0].href === "/p/issues/AP-151"
-      && ap153.chips[0].text.includes("AP-151") && ap153.inTop >= ap153.headerBottom - 2,
-      `AP-153 最近访问条不符合预期：${JSON.stringify(ap153)}`);
-    await cdp.screenshot("recent-issues-bar.png", "AP-153");
+    assert(ap153.expanded === "true" && ap153.chips.length > 0 && ap153.chips[0].href === "/p/issues/AP-151"
+      && ap153.chips[0].text.includes("AP-151") && ap153.panelTop >= ap153.triggerBottom - 2
+      && ap153.panelRight <= ap153.triggerRight + 120 && ap153.panelTop >= ap153.headerBottom - 2,
+      `AP-153 悬停下拉列表不符合预期：${JSON.stringify(ap153)}`);
+    const ap153Shot = await cdp.screenshot("recent-issues-dropdown.png", "AP-153");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 300, button: "none" });
+    await cdp.waitFor("!document.querySelector('.recent-issues-dropdown')", "AP-153 移出后收起下拉");
+    await cdp.eval("document.querySelector('.global-tabs .recent-issues-trigger')?.focus()");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ap153Trigger.x, y: ap153Trigger.y, button: "none" });
+    await cdp.waitFor("!!document.querySelector('.recent-issues-dropdown .recent-issue-chip')", "AP-153 再次悬停展开");
     await cdp.eval("document.querySelector('.recent-issues-clear')?.click()");
-    await cdp.waitFor("!document.querySelector('.recent-issues-bar')", "AP-153 清空最近访问");
+    await cdp.waitFor("!!document.querySelector('.recent-issues-dropdown .recent-issues-empty')", "AP-153 清空最近访问");
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 300, button: "none" });
+    await cdp.navigate(`${BASE}/p/AP/board`);
+    await cdp.waitFor("!!document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')", "AP-153 项目页顶部最近访问入口");
     record("AP-153 页面上方显示最近访问的 issue",
-      `打开 /p/issues/AP-151 后项目页/全局页顶部展示「最近访问」快捷条（首个链接 ${ap153.chips[0].href}，位于顶部栏下方），点击清空后消失，截图 recent-issues-bar.png`);
+      `顶部导航栏「设置」右侧新增「最近访问」入口（左边界 ${ap153Before.triggerLeft}px ≥ 设置右边界 ${ap153Before.settingsRight}px），鼠标悬停展开下拉列表（${ap153.chips.length} 条，首条 ${ap153.chips[0].href}），移出收起、可清空，项目页顶部栏同样显示，截图 ${ap153Shot}`);
 
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);

@@ -29,7 +29,6 @@ import MultiSelect from "../components/multi-select";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import type { IssueSummary } from "../lib/types";
-import RecentIssuesBar from "../components/recent-issues-bar";
 
 type GlobalIssue = IssueSummary & { projectKey: string };
 
@@ -276,7 +275,6 @@ export default function AllIssuesPage() {
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
-      <RecentIssuesBar />
       <main className="page-shell">
         <section className="page-heading compact">
           <div>
