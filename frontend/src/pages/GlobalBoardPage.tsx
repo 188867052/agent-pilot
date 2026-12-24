@@ -9,6 +9,7 @@ import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../li
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { paginate } from "../lib/pagination";
 import { projectAccentStyle } from "../lib/project-color";
+import { useStatusConfig } from "../lib/status-config";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import MultiSelect from "../components/multi-select";
@@ -43,7 +44,9 @@ export default function GlobalBoardPage() {
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const pageSize = useBoardPageSize();
+  const statusConfig = useStatusConfig();
   const canWrite = Boolean(user);
+  const visibleStatusColumns = STATUS_COLUMNS.filter((col) => statusConfig.enabled[col.category] !== false);
 
   const issueResults = useQueries({
     queries: (projects ?? []).map((project) => ({
@@ -233,7 +236,7 @@ export default function GlobalBoardPage() {
         {moveIssue.isError ? <p className="form-error">{(moveIssue.error as Error).message}</p> : null}
 
         <div className="board" aria-label="全部项目状态看板">
-          {STATUS_COLUMNS.map((column) => {
+          {visibleStatusColumns.map((column) => {
             const items = grouped.get(column.category) ?? [];
             const paged = paginate(items, columnPages[column.category] ?? 1, pageSize);
             const isDropTarget = dropTarget === `col-${column.category}`;
@@ -259,7 +262,7 @@ export default function GlobalBoardPage() {
                 <header className="board-column-header">
                   <div className="board-column-title">
                     <span className={`column-dot category-${column.category.toLowerCase()}`} />
-                    <strong>{column.name}</strong>
+                    <strong>{statusConfig.labels[column.category]?.trim() || column.name}</strong>
                     <span className="count-pill">{items.length}</span>
                     <span className="board-range-info muted tiny">
                       第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条

@@ -19,6 +19,7 @@ import { copyText } from "../lib/clipboard";
 import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
+import { useStatusConfig } from "../lib/status-config";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
@@ -109,6 +110,7 @@ interface IssueLocationState {
 /** AP-84: 旧 JIRA- 前缀链接的目标项目 Key 从数据库解析，不在代码中写死。 */
 export default function IssuePage() {
   const { issueKey = "" } = useParams();
+  const statusConfig = useStatusConfig();
   const legacyMatch = /^JIRA-(\d+)$/.exec(issueKey);
   if (legacyMatch) return <LegacyIssueRedirect legacyNumber={legacyMatch[1]} />;
   const navigate = useNavigate();
@@ -784,11 +786,14 @@ export default function IssuePage() {
                   disabled={!canWrite}
                   onChange={(event) => update("columnId", Number(event.target.value))}
                 >
-                  {project?.columns.map((column) => (
-                    <option key={column.id} value={column.id}>
-                      {column.name}
-                    </option>
-                  ))}
+                  {/* AP-138: 状态选项按全局状态配置显示名称与启用开关 */}
+                  {project?.columns
+                    .filter((column) => statusConfig.enabled[column.category] !== false)
+                    .map((column) => (
+                      <option key={column.id} value={column.id}>
+                        {statusConfig.labels[column.category]?.trim() || column.name}
+                      </option>
+                    ))}
                 </select>
               </label>
 
