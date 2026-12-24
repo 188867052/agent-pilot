@@ -1605,6 +1605,89 @@ async function main() {
     await cdp.waitFor("location.pathname === '/p/AP/readme'", "AP-140 README 导航");
     record("AP-140 issue 详情页项目导航",
       `详情页顶部显示 ${ap140Nav.map(item => item.label).join(" / ")}，链接均指向当前 AP 项目；点击 README 可进入项目 README；截图 ${ap140Shot}`);
+    // 4b15b3f4) AP-141: 顶部全局状态统计与项目卡片统计使用全局状态配置显示文字
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('#settings-status tbody tr').length === 5", "AP-141 状态设置表");
+    await cdp.eval(`(() => {
+      const rows = [...document.querySelectorAll('#settings-status tbody tr')];
+      const todoInput = rows.find(r => r.querySelector('td strong')?.textContent?.trim() === 'Todo')?.querySelector('input[type="text"], input:not([type])');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(todoInput, '待处理');
+      todoInput.dispatchEvent(new Event('input', { bubbles: true }));
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置')?.click();
+    })()`);
+    await cdp.waitFor("JSON.parse(localStorage.getItem('jl:status-config') || '{}')?.labels?.Todo === '待处理'", "AP-141 自定义状态文字已保存", 5000);
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelectorAll('.global-stats .stat-todo').length > 0", "AP-141 顶部统计");
+    const ap141 = await cdp.eval(`(() => ({
+      globalTodo: document.querySelector('.global-stats .stat-todo')?.textContent?.trim() ?? '',
+      cardTodo: document.querySelector('.project-card .stat-todo')?.textContent?.trim() ?? ''
+    }))()`);
+    assert(ap141.globalTodo.includes('待处理') && ap141.cardTodo.includes('待处理'),
+      `AP-141 状态统计未使用配置文字：${JSON.stringify(ap141)}`);
+    const ap141Shot = await cdp.screenshot("status-config-labels-in-stats.png", "AP-141");
+    record("AP-141 状态统计使用配置显示文字",
+      `将 Todo 显示名改为「待处理」后，顶部全局统计「${ap141.globalTodo}」与项目卡片统计「${ap141.cardTodo}」同步生效，截图 ${ap141Shot}`);
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('#settings-status tbody tr').length === 5", "AP-141 恢复默认页");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
+    await cdp.waitFor("JSON.parse(localStorage.getItem('jl:status-config') || '{}')?.labels?.Todo === 'To Do'", "AP-141 状态配置恢复默认", 5000);
+
+    // 4b15b3f5) AP-142: 全局看板跨项目拖卡片到另一张卡片不再报「目标位置不存在」
+    const ap142Issue = await cdp.eval(`(async () => {
+      const token = localStorage.getItem('jl_token');
+      const r = await fetch('/api/projects/AP/issues', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'AP-142 e2e 跨项目拖拽临时校验', columnId: 127 })
+      });
+      if (!r.ok) throw new Error('create ' + r.status);
+      return r.json();
+    })()`);
+    try {
+      await cdp.navigate(`${BASE}/board`);
+      await cdp.waitFor("[...document.querySelectorAll('.board-column .issue-card')].some(c => c.textContent.includes('AP-142 e2e 跨项目拖拽临时校验'))",
+        "AP-142 临时卡片渲染");
+      const ap142Ready = await cdp.eval(`(() => {
+        const card = [...document.querySelectorAll('.board-column .issue-card')].find(c => c.textContent.includes('AP-142 e2e 跨项目拖拽临时校验'));
+        const other = [...document.querySelectorAll('.board-column .issue-card')].find(c => {
+          const key = c.querySelector('.issue-key')?.textContent?.trim() ?? '';
+          return key && !key.startsWith('AP-') && c !== card;
+        });
+        if (!card || !other) return null;
+        window.__ap142Card = card;
+        window.__ap142Other = other;
+        window.__ap142Dt = new DataTransfer();
+        return {
+          targetKey: other.querySelector('.issue-key')?.textContent?.trim() ?? '',
+          targetColumn: other.closest('.board-column')?.querySelector('.board-column-title strong')?.textContent?.trim() ?? ''
+        };
+      })()`);
+      assert(ap142Ready, "AP-142 跨项目目标卡片缺失");
+      await cdp.eval("window.__ap142Card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: window.__ap142Dt }))");
+      await sleep(120);
+      await cdp.eval("window.__ap142Other.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: window.__ap142Dt }))");
+      await sleep(80);
+      await cdp.eval("window.__ap142Other.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: window.__ap142Dt }))");
+      await sleep(250);
+      await cdp.eval("window.__ap142Card.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__ap142Dt }))");
+      await cdp.waitFor(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        const d = await (await fetch('/api/issues/key/${ap142Issue.key}', { headers: { Authorization: 'Bearer ' + token } })).json();
+        return d.column?.name === '${ap142Ready.targetColumn === '待处理' ? 'To Do' : ap142Ready.targetColumn}';
+      })()`, "AP-142 跨项目拖拽后状态同步", 8000);
+      const ap142Err = await cdp.eval("document.body.innerText.includes('目标位置不存在')");
+      assert(!ap142Err, "AP-142 跨项目拖拽仍提示「目标位置不存在」");
+      const ap142Shot = await cdp.screenshot("global-board-cross-project-drag.png", "AP-142");
+      record("AP-142 全局看板跨项目拖拽修复",
+        `临时卡片 ${ap142Issue.key} 拖至 ${ap142Ready.targetKey} 所在「${ap142Ready.targetColumn}」列，未出现「目标位置不存在」且状态同步成功，截图 ${ap142Shot}`);
+    } finally {
+      await cdp.eval(`(async () => {
+        const token = localStorage.getItem('jl_token');
+        await fetch('/api/issues/${ap142Issue.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      })()`);
+    }
 
     // 4b15b3f) AP-122: 首页项目卡片、项目页面包屑与全局列表的 AP 机器人 icon 改为 AP 文本徽章
     await cdp.navigate(`${BASE}/`);

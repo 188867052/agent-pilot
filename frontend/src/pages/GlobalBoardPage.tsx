@@ -153,11 +153,15 @@ export default function GlobalBoardPage() {
   const dropOnCard = (category: ColumnCategory, beforeIssueId: number) => {
     if (!draggingIssue || draggingIssue.id === beforeIssueId) return;
     setDropTarget(null);
+    // AP-142: 后端 /issues/{id}/move 的 beforeIssueId 必须属于同一项目；
+    // 全局看板跨项目拖到某张卡片上时退化为追加到目标列末尾，避免「目标位置不存在」。
+    const beforeIssue = allIssues.find((issue) => issue.id === beforeIssueId);
+    const sameProjectBefore = beforeIssue && beforeIssue.projectKey === draggingIssue.projectKey;
     moveIssue.mutate({
       issueId: draggingIssue.id,
       projectKey: draggingIssue.projectKey,
       targetCategory: category,
-      beforeIssueId
+      beforeIssueId: sameProjectBefore ? beforeIssueId : null
     });
   };
 
