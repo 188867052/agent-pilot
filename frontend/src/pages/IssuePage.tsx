@@ -453,7 +453,27 @@ export default function IssuePage() {
             <div className="issue-badges">
               <TypeBadge type={form.type} />
               <PriorityBadge priority={form.priority} />
-              <span className={`status-chip status-${issue.column.category.toLowerCase()}`}>{issue.column.name}</span>
+              {/* AP-166: 标题下方状态徽章中文展示并可直接下拉修改（保存即生效） */}
+              <select
+                className={`status-chip status-select status-${issue.column.category.toLowerCase()}`}
+                aria-label="状态"
+                value={form.columnId}
+                disabled={!canWrite || saveIssue.isPending}
+                onChange={(event) => {
+                  const nextColumnId = Number(event.target.value);
+                  const base = form ?? (issue ? toFormState(issue) : null);
+                  update("columnId", nextColumnId);
+                  if (base) saveIssue.mutate({ ...base, columnId: nextColumnId });
+                }}
+              >
+                {project?.columns
+                  .filter((column) => statusConfig.enabled[column.category] !== false)
+                  .map((column) => (
+                    <option key={column.id} value={column.id}>
+                      {resolveStatusLabel(statusConfig, column.category, column.name)}
+                    </option>
+                  ))}
+              </select>
               {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
               {deadlineDays != null ? (
                 <span className={`due-chip ${deadlineDays < 0 ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
@@ -804,24 +824,7 @@ export default function IssuePage() {
             </div>
 
             <aside className="issue-side">
-              <label className="field">
-                <span>状态</span>
-                <select
-                  value={form.columnId}
-                  disabled={!canWrite}
-                  onChange={(event) => update("columnId", Number(event.target.value))}
-                >
-                  {/* AP-138: 状态选项按全局状态配置显示名称与启用开关 */}
-                  {project?.columns
-                    .filter((column) => statusConfig.enabled[column.category] !== false)
-                    .map((column) => (
-                      <option key={column.id} value={column.id}>
-                        {resolveStatusLabel(statusConfig, column.category, column.name)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-
+              {/* AP-166: 右侧栏「状态」下拉已移除，状态改为在标题下方直接修改 */}
               <div className="field">
                 <div className="field-label-row">
                   <span>负责人</span>

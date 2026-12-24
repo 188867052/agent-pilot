@@ -1555,6 +1555,31 @@ textarea {
   color: #475569;
 }
 
+/* AP-166: 标题下方状态徽章改为可直接修改的下拉，保持徽章外观并带下拉箭头 */
+.status-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  max-width: 100%;
+  border: 0;
+  padding: 2px 22px 2px 8px;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%2364748b' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 9px 9px;
+}
+.status-select:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.status-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
 .state-chip {
   padding: 2px 8px;
   border-radius: 999px;
