@@ -32,33 +32,167 @@ export function stripAttachmentTokens(html: string): string {
   return html.replace(ATTACHMENT_URL, (_match, id: string) => `/api/attachments/${id}/download`);
 }
 
-function linkifyText(text: string, projectKeys?: ReadonlySet<string> | readonly string[]): string {
+/** 轻量行内 markdown：只做加粗与行内代码，输入必须是已转义文本。 */
+function inlineMarkdown(escaped: string): string {
+  return escaped
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+}
+
+function linkifyText(
+  text: string,
+  projectKeys?: ReadonlySet<string> | readonly string[],
+  allowMarkdown = false
+): string {
+  const plain = (chunk: string) => {
+    const escaped = escapeHtml(chunk);
+    return allowMarkdown ? inlineMarkdown(escaped) : escaped;
+  };
   let result = "";
   let last = 0;
   for (const match of text.matchAll(LINK_PATTERN)) {
     const index = match.index ?? 0;
-    result += escapeHtml(text.slice(last, index));
+    result += plain(text.slice(last, index));
     const bareUrl = match[1];
     const issueKey = match[2];
     if (bareUrl) {
       const url = bareUrl.replace(TRAILING_PUNCTUATION, "");
       const tail = bareUrl.slice(url.length);
-      result += `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>${escapeHtml(tail)}`;
+      result += `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>${plain(tail)}`;
     } else if (issueKey && isProjectIssueKey(issueKey, projectKeys)) {
       // AP-136: 仅真实项目标识才链接到 issue 详情，UTF-8 等文本保持原样。
       result += `<a href="/p/issues/${issueKey}">${issueKey}</a>`;
     } else if (issueKey) {
-      result += escapeHtml(issueKey);
+      result += plain(issueKey);
     }
     last = index + match[0].length;
   }
-  result += escapeHtml(text.slice(last));
+  result += plain(text.slice(last));
   return result;
 }
 
 function normalizeWhitespace(html: string): string {
   // TipTap 的空段落是 <p></p>，统一成空串，避免保存无意义的 HTML。
   return /^<p>\s*<\/p>$/i.test(html.trim()) ? "" : html;
+}
+
+const BULLET_LINE = /^\s*[-*]\s+(.+)$/;
+const NUMBERED_LINE = /^\s*\d+[.)]\s+(.+)$/;
+
+// AP-188: 只认真正成形的标签。要求属性名为 ASCII，避免把「a<b 且 c>d」这类中文正文误判为 HTML。
+const HTML_TAG_PATTERN =
+  /<\/?([a-z][a-z0-9]*)\b(?:\s+[a-z\-][a-z0-9\-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'`=<>]+))?)*\s*\/?>/gi;
+const STRUCTURE_TAGS = new Set([
+  "P", "BR", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "H1", "H2", "H3", "H4", "H5", "H6",
+  "IMG", "HR", "DIV", "TABLE", "THEAD", "TBODY", "TR", "TD", "TH"
+]);
+
+/** 判断正文是否真是富文本 HTML；纯文本里的裸尖括号（如 a<b）不应被当作标签解析。 */
+function looksLikeHtmlMarkup(raw: string): boolean {
+  for (const match of raw.matchAll(HTML_TAG_PATTERN)) {
+    const tag = (match[1] ?? "").toUpperCase();
+    if (!tag) continue;
+    if (STRUCTURE_TAGS.has(tag)) return true;
+    // 非结构性标签（strong/a/em 等）只有在真实成对出现时才认定为富文本。
+    const isClosing = match[0].startsWith("</");
+    const hasPair = isClosing
+      ? new RegExp(`<${tag.toLowerCase()}(?:\\s[^>]*)?>`, "i").test(raw)
+      : new RegExp(`</${tag.toLowerCase()}>`, "i").test(raw);
+    if (hasPair) return true;
+  }
+  return false;
+}
+
+/**
+ * AP-188：把没有块级标签包裹的“散文本”整理成结构化块。
+ *
+ * Agent 通过 MCP 写入的 comment 是带真实换行的纯文本（如三行收尾格式），或纯文本里夹了
+ * 一个 `<img>` 证据图；这两种情况落进 DOMParser 后都会变成 body 下的匿名文本节点，
+ * 既拿不到 `.comment-body p { white-space: pre-wrap }`，`- ` 也不会变成列表，
+ * 最终整段塌成一行。这里按行重建 `<p>` / `<ul>` / `<ol>`，保留换行与列表语义。
+ */
+function normalizeLooseText(
+  doc: Document,
+  projectKeys?: ReadonlySet<string> | readonly string[]
+): void {
+  const isBreak = (node: ChildNode) =>
+    node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName === "BR";
+  const isLoose = (node: ChildNode) =>
+    (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "") || isBreak(node);
+
+  const children = Array.from(doc.body.childNodes);
+  let index = 0;
+  while (index < children.length) {
+    if (!isLoose(children[index])) {
+      index += 1;
+      continue;
+    }
+    // 收集连续的散文本 / <br>，当成一段行文本处理。
+    const group: ChildNode[] = [];
+    while (index < children.length && isLoose(children[index])) {
+      group.push(children[index]);
+      index += 1;
+    }
+    const lines = group
+      .map((item) => (isBreak(item) ? "\n" : item.textContent ?? ""))
+      .join("")
+      .replace(/\r\n?/g, "\n")
+      .split("\n");
+
+    const blocks: Element[] = [];
+    let paragraph: string[] = [];
+    let list: { ordered: boolean; items: string[] } | null = null;
+
+    const flushParagraph = () => {
+      if (!paragraph.length) return;
+      const p = doc.createElement("p");
+      p.innerHTML = paragraph
+        .map((line) => (line.trim() ? linkifyText(line, projectKeys, true) : ""))
+        .join("<br>");
+      blocks.push(p);
+      paragraph = [];
+    };
+    const flushList = () => {
+      if (!list) return;
+      const ul = doc.createElement(list.ordered ? "ol" : "ul");
+      for (const item of list.items) {
+        const li = doc.createElement("li");
+        li.innerHTML = linkifyText(item, projectKeys, true);
+        ul.appendChild(li);
+      }
+      blocks.push(ul);
+      list = null;
+    };
+
+    for (const line of lines) {
+      if (!line.trim()) {
+        flushParagraph();
+        flushList();
+        continue;
+      }
+      const bullet = line.match(BULLET_LINE);
+      const numbered = line.match(NUMBERED_LINE);
+      if (bullet || numbered) {
+        flushParagraph();
+        const ordered = Boolean(numbered);
+        const content = (numbered ?? bullet)![1].trim();
+        if (list && list.ordered === ordered) list.items.push(content);
+        else {
+          flushList();
+          list = { ordered, items: [content] };
+        }
+        continue;
+      }
+      flushList();
+      paragraph.push(line);
+    }
+    flushParagraph();
+    flushList();
+
+    const anchor = group[0];
+    for (const block of blocks) anchor.parentNode?.insertBefore(block, anchor);
+    for (const item of group) item.parentNode?.removeChild(item);
+  }
 }
 
 /** 把存储内容转成安全的展示 HTML（含 token 注入、链接化、标签白名单）。 */
@@ -69,9 +203,11 @@ export function renderRichText(
   const raw = value ?? "";
   if (!raw.trim()) return "";
 
-  const looksLikeHtml = /<[a-z][\s\S]*>/i.test(raw);
-  const source = looksLikeHtml ? withAttachmentTokens(raw) : `<p>${linkifyText(raw, projectKeys).replace(/\n/g, "<br>")}</p>`;
+  const source = looksLikeHtmlMarkup(raw) ? withAttachmentTokens(raw) : escapeHtml(raw);
   const doc = new DOMParser().parseFromString(source, "text/html");
+
+  // AP-188: 先把散落的文本行重建为段落/列表，再做链接化，保证换行不丢。
+  normalizeLooseText(doc, projectKeys);
 
   // 纯文本节点里的 URL / issue key 也转成链接，但跳过已处理的标签内部。
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);

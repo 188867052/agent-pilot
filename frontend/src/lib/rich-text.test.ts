@@ -61,4 +61,45 @@ describe("rich-text", () => {
     const html = renderRichText('<p><img src="https://evil.example/x.png"></p>');
     expect(html).not.toContain("evil.example");
   });
+
+  it("AP-188: 纯文本多行保留换行，不再塌成一段", () => {
+    const html = renderRichText("第一行说明\n第二行说明\n\n第四行单独成段");
+    expect(html).toContain("<br>");
+    expect(html.match(/<p>/g)).toHaveLength(2);
+  });
+
+  it("AP-188: 三行收尾格式渲染为列表项", () => {
+    const html = renderRichText(
+      "- PR：https://github.com/188867052/agent-pilot/pull/299 （状态 Merged）\n" +
+        "- 部署：2026-12-24 23:40 发布至 http://122.51.32.81:8082\n" +
+        "- 线上校验：三行已分行展示"
+    );
+    expect(html).toContain("<ul>");
+    expect(html.match(/<li>/g)).toHaveLength(3);
+    expect(html).toContain('href="https://github.com/188867052/agent-pilot/pull/299"');
+  });
+
+  it("AP-188: 纯文本夹带证据图时三行仍然分行", () => {
+    const html = renderRichText(
+      '- PR：见 https://github.com/188867052/agent-pilot/pull/299\n- 部署：已完成\n- 线上校验：见下图\n<img src="/api/attachments/744/download">'
+    );
+    expect(html).toContain("<ul>");
+    expect(html.match(/<li>/g)).toHaveLength(3);
+    expect(html).toContain("/api/attachments/744/download?token=test-token");
+  });
+
+  it("AP-188: 有序列表与加粗标记生效，HTML 富文本不受影响", () => {
+    const html = renderRichText("**需求**：评论换行\n1. 建分支\n2. 开 PR");
+    expect(html).toContain("<strong>需求</strong>");
+    expect(html).toContain("<ol>");
+    expect(html.match(/<li>/g)).toHaveLength(2);
+    const rich = renderRichText("<p>已有 <strong>富文本</strong> 中的 **星号** 保持原样。</p>");
+    expect(rich).toContain("**星号**");
+  });
+
+  it("AP-188: 纯文本里的尖括号不会被当作 HTML 解析", () => {
+    const html = renderRichText("数组长度 a<b 且 c>d\n第二行");
+    expect(html).toContain("a&lt;b");
+    expect(html).toContain("<br>");
+  });
 });
