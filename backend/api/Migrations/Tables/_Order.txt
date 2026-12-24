@@ -12,3 +12,6 @@ Attachments.sql
 IssueHistories.sql
 AutomationSettings.sql
 AutomationRunLogs.sql
+# AP-200：以下两张表无外键依赖，登记在末尾，避免未登记被按文件名追加执行并产生告警。
+ApiLogs.sql
+SystemVariables.sql
