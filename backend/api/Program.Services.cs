@@ -1,11 +1,11 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Mapping;
-using JiraLite.Api.Models;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Mapping;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -27,14 +27,14 @@ public partial class Program
 
     private static void AddConfiguration(WebApplicationBuilder builder)
     {
-        builder.Services.Configure<JiraLiteOptions>(builder.Configuration.GetSection(JiraLiteOptions.SectionName));
+        builder.Services.Configure<AgentPilotOptions>(builder.Configuration.GetSection(AgentPilotOptions.SectionName));
         builder.Services.Configure<SsoOptions>(builder.Configuration.GetSection(SsoOptions.SectionName));
     }
 
     private static void AddCoreServices(WebApplicationBuilder builder)
     {
-        var runtime = new JiraLiteOptions();
-        builder.Configuration.GetSection(JiraLiteOptions.SectionName).Bind(runtime);
+        var runtime = new AgentPilotOptions();
+        builder.Configuration.GetSection(AgentPilotOptions.SectionName).Bind(runtime);
         var externalTimeout = TimeSpan.FromSeconds(Math.Max(1, runtime.ExternalHttpTimeoutSeconds));
 
         builder.Services.AddDbContext<AppDbContext>(options =>
@@ -98,7 +98,7 @@ public partial class Program
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = Math.Max(1, http.RequestServices
-                        .GetRequiredService<IOptions<JiraLiteOptions>>().Value.LoginPermitPerMinute),
+                        .GetRequiredService<IOptions<AgentPilotOptions>>().Value.LoginPermitPerMinute),
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true

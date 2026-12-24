@@ -1,9 +1,9 @@
 using AutoMapper;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Mapping;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Mapping;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class MappingTests
 {

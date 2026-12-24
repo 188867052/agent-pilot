@@ -1,9 +1,9 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 public sealed class DashboardService(AppDbContext db, ProjectAccessService access)
 {

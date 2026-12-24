@@ -1,7 +1,7 @@
-using JiraLite.Api.Data;
+using AgentPilot.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>种子数据的查询辅助，避免测试里写死自增 Id。</summary>
 internal static class TestSeed

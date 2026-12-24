@@ -1,8 +1,8 @@
-using JiraLite.Api.Data;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class MigrationRunnerTests
 {

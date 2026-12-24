@@ -1,11 +1,11 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class SprintAndProjectTests
 {

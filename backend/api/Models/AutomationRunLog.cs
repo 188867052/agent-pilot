@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>AP-164：定时任务运行记录（自动调度与手动触发均记录）。</summary>
 public sealed class AutomationRunLog

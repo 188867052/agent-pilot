@@ -1,4 +1,4 @@
-using JiraLite.Api.Data;
+using AgentPilot.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
 public partial class Program

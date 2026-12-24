@@ -1,8 +1,8 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 public sealed class ApiPerformanceService(AppDbContext db)
 {

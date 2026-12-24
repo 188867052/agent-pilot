@@ -1,7 +1,7 @@
 ﻿using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace JiraLite.Api.Data;
+namespace AgentPilot.Api.Data;
 
 /// <summary>
 /// SQLite 的 busy_timeout / synchronous 是连接级设置，不写进连接串。

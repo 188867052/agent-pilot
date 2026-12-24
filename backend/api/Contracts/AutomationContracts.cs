@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Contracts;
+namespace AgentPilot.Api.Contracts;
 
 /// <summary>AP-164：单条定时任务运行日志。</summary>
 public sealed record AutomationRunLogDto(

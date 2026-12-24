@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace JiraLite.Api.Controllers;
+namespace AgentPilot.Api.Controllers;
 
 /// <summary>
 /// AP-158: Agent Pilot MCP 服务端点（Streamable HTTP，JSON-RPC 2.0）。

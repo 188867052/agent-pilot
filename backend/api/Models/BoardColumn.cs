@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>
 /// 工作流状态。看板列就是状态，用户可以通过增删改列来自定义工作流。

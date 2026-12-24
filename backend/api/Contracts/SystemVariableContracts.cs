@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Contracts;
+namespace AgentPilot.Api.Contracts;
 
 /// <summary>AP-176：系统变量表的一行（key/value）。</summary>
 public sealed record SystemVariableDto(string Key, string Value, DateTime UpdatedAtUtc);

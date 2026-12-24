@@ -4,9 +4,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Data;
+namespace AgentPilot.Api.Data;
 
 public static class MigrationRunner
 {

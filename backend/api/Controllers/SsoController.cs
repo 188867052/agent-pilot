@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Services;
 
-namespace JiraLite.Api.Controllers;
+namespace AgentPilot.Api.Controllers;
 
 /// <summary>SSO 接入端点：下发登录入口配置、接收 SSO 回跳的票据。</summary>
 [ApiController]

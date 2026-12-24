@@ -1,7 +1,7 @@
-using JiraLite.Api.Models;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class ApiPerformanceTests
 {

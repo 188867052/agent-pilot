@@ -1,8 +1,8 @@
-using JiraLite.Api.Data;
+using AgentPilot.Api.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>
 /// 声明式 schema 对齐的覆盖：补列、建索引、删索引、sqlite_autoindex 不动、幂等、真实脚本零漂移。

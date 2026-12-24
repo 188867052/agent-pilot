@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Infrastructure;
+namespace AgentPilot.Api.Infrastructure;
 
 /// <summary>AP-143: 查询串中逗号分隔枚举/整数列表的统一解析，避免各服务重复实现。</summary>
 public static class QueryValueParser

@@ -1,11 +1,11 @@
 using AutoMapper;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>评论与附件：都挂在问题上，权限跟随项目成员身份。</summary>
 public sealed class CommentService(AppDbContext db, ProjectAccessService access, IMapper mapper)

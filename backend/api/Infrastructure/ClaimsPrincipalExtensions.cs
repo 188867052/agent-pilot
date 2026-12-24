@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace JiraLite.Api.Infrastructure;
+namespace AgentPilot.Api.Infrastructure;
 
 public static class ClaimsPrincipalExtensions
 {

@@ -1,13 +1,13 @@
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Middleware;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Middleware;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class RequestLoggingMiddlewareTests
 {
@@ -29,7 +29,7 @@ public sealed class RequestLoggingMiddlewareTests
     {
         var redacted = RequestLoggingMiddleware.RedactQuery(
             "?token=secret.jwt&page=2&clientSecret=top-secret&ticket=T1",
-            new JiraLiteOptions().SensitiveQueryKeys);
+            new AgentPilotOptions().SensitiveQueryKeys);
 
         Assert.Equal("token=***&page=2&clientSecret=***&ticket=***", redacted);
         Assert.Equal(string.Empty, RequestLoggingMiddleware.RedactQuery(null, []));
@@ -46,7 +46,7 @@ public sealed class RequestLoggingMiddlewareTests
                 return http.Response.StartAsync();
             },
             logger,
-            Options.Create(new JiraLiteOptions()),
+            Options.Create(new AgentPilotOptions()),
             CreateLogWriter());
         var context = new DefaultHttpContext();
         context.Request.Method = "GET";
@@ -71,7 +71,7 @@ public sealed class RequestLoggingMiddlewareTests
         var middleware = new RequestLoggingMiddleware(
             _ => Task.CompletedTask,
             logger,
-            Options.Create(new JiraLiteOptions()),
+            Options.Create(new AgentPilotOptions()),
             CreateLogWriter());
         var context = new DefaultHttpContext();
         context.Request.Path = "/assets/index.js";

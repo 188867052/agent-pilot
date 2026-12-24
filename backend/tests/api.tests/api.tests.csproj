@@ -6,7 +6,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <AssemblyName>jira.api.tests</AssemblyName>
-    <RootNamespace>JiraLite.Api.Tests</RootNamespace>
+    <RootNamespace>AgentPilot.Api.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

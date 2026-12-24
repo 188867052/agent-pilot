@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>
 /// 附件内容直接存在 SQLite 的 BLOB 列里：本地单机部署不需要额外文件目录，

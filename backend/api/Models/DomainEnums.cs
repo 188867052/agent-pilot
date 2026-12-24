@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>
 /// 业务枚举。成员名与数据库 TEXT 值、前端 JSON 值完全一致，

@@ -1,10 +1,10 @@
 using AutoMapper;
-using JiraLite.Api.Data;
-using JiraLite.Api.Mapping;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Mapping;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>
 /// 每个测试用独立的临时 SQLite 文件，跑一遍真实的 Migrations（Tables / Schema / Seeds），

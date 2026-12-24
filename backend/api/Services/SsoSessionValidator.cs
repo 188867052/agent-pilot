@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
-using JiraLite.Api.Infrastructure;
+using AgentPilot.Api.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>
 /// 校验 SSO 签发的 token 背后的会话是否仍然有效。
@@ -12,7 +12,7 @@ namespace JiraLite.Api.Services;
 public sealed class SsoSessionValidator(
     IHttpClientFactory httpFactory,
     IOptions<SsoOptions> ssoOptions,
-    IOptions<JiraLiteOptions> runtimeOptions,
+    IOptions<AgentPilotOptions> runtimeOptions,
     IMemoryCache cache,
     ILogger<SsoSessionValidator> logger)
 {
