@@ -1008,7 +1008,7 @@ async function main() {
       tabs: [...document.querySelectorAll('.global-tabs .tab')].map(el => el.textContent.trim()),
       active: document.querySelector('.global-tabs .tab.active')?.textContent.trim()
     }))()`);
-    assert(ap89Tabs.tabs.join(",") === "项目,列表,仪表盘,设置" && ap89Tabs.active === "项目",
+    assert(ap89Tabs.tabs.join(",") === "项目,列表,仪表盘,看板,设置" && ap89Tabs.active === "项目",
       `首页全局 Tab 不符合预期：${JSON.stringify(ap89Tabs)}`);
     const ap89HomeShot = await cdp.screenshot("global-tabs-home.png", "AP-89");
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(el => el.textContent.trim() === '列表').click()");
