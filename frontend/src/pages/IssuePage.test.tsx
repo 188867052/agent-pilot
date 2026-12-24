@@ -604,7 +604,7 @@ describe("IssuePage 评论操作区", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /复制问题/ }));
     const dialog = await screen.findByRole("dialog", { name: "复制问题" });
-    expect(within(dialog).getByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    expect(within(dialog).getByDisplayValue("每日备份脚本失败告警 - Copy")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "选择复制目标项目" })).toBeInTheDocument();
     // 未点确认前不得创建
     expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u).endsWith("/issues") && init?.method === "POST")).toBe(false);
@@ -617,7 +617,7 @@ describe("IssuePage 评论操作区", () => {
       expect(post).toBeTruthy();
       const body = JSON.parse(String(post![1].body));
       expect(body.columnId).toBe(14);
-      expect(body.title).toBe("每日备份脚本失败告警");
+      expect(body.title).toBe("每日备份脚本失败告警 - Copy");
       expect(body.description).toContain("备份失败时发邮件并写入告警表。");
       // 其余字段使用创建默认值，不复制原 issue 的类型/优先级/负责人/故事点/迭代/自动执行
       expect(body.type).toBe("Task");
