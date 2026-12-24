@@ -8,6 +8,8 @@ import { ConfirmProvider } from "../components/confirm-provider";
 
 const calls: string[] = [];
 let putBody: Record<string, unknown> | null = null;
+// 模拟服务端已持久化的自动执行值：PUT 成功后按提交值变化，刷新读回才与真实后端一致。
+let storedAutoMerge = true;
 
 function renderSettings() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -32,15 +34,19 @@ describe("AP-72 项目描述富文本", () => {
   beforeEach(() => {
     calls.length = 0;
     putBody = null;
+    storedAutoMerge = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
       calls.push(`${options?.method ?? "GET"} ${url}`);
-      if (options?.method === "PUT") putBody = JSON.parse(String(options.body));
+      if (options?.method === "PUT") {
+        putBody = JSON.parse(String(options.body));
+        if (typeof putBody.autoMergeAndDeploy === "boolean") storedAutoMerge = putBody.autoMergeAndDeploy;
+      }
       if (String(url).includes("/api/projects/AP")) {
         return {
           ok: true, status: 200,
           json: async () => ({
             id: 5, key: "AP", name: "Agent Pilot", description: "<p>富文本描述</p>",
-            myRole: "Admin", columns: [], members: [], autoMergeAndDeploy: true
+            myRole: "Admin", columns: [], members: [], autoMergeAndDeploy: storedAutoMerge
           })
         };
       }
@@ -59,16 +65,32 @@ describe("AP-72 项目描述富文本", () => {
     expect(putBody?.description).toContain("<p>");
   });
 
-  it("AP-75: 自动执行 checkbox 默认勾选，关闭后保存 autoMergeAndDeploy=false", async () => {
+  it("AP-75/AP-193: 自动执行卡片无「保存」按钮，取消勾选即自动保存 autoMergeAndDeploy=false", async () => {
     renderSettings();
+    // 等项目详情加载完成后开关才可交互（加载期间为禁用态）
+    expect(await screen.findByDisplayValue("Agent Pilot")).toBeInTheDocument();
     const autoPanel = (await screen.findByRole("heading", { name: "自动执行" })).closest("section")!;
-    expect(await within(autoPanel).findByRole("button", { name: "保存" })).toBeInTheDocument();
-    const checkbox = screen.getByRole("checkbox", { name: "自动 merge 代码并部署" });
-    expect((checkbox as HTMLInputElement).checked).toBe(true);
+    // AP-193: 卡片内不再有保存按钮（基本信息卡片的保存按钮保留）
+    expect(within(autoPanel).queryByRole("button", { name: "保存" })).toBeNull();
+    const checkbox = screen.getByRole("checkbox", { name: "自动 merge 代码并部署" }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.disabled).toBe(false);
     fireEvent.click(checkbox);
-    expect((checkbox as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(within(autoPanel).getByRole("button", { name: "保存" }));
     await vi.waitFor(() => expect(calls.filter((call) => call === "PUT /api/projects/AP").length).toBeGreaterThanOrEqual(1));
+    expect((screen.getByRole("checkbox", { name: "自动 merge 代码并部署" }) as HTMLInputElement).checked).toBe(false);
+    expect(putBody?.autoMergeAndDeploy).toBe(false);
+    expect(putBody?.name).toBe("Agent Pilot");
+    expect(await screen.findByText("自动执行设置已保存")).toBeInTheDocument();
+  });
+
+  it("AP-193: 自动保存提交服务端名称而非未保存的输入框草稿", async () => {
+    renderSettings();
+    expect(await screen.findByDisplayValue("Agent Pilot")).toBeInTheDocument();
+    // 先在基本信息里改名称但不点保存，再切换自动执行开关
+    fireEvent.change(screen.getByRole("textbox", { name: /项目名称/ }), { target: { value: "未保存的新名称" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "自动 merge 代码并部署" }));
+    await vi.waitFor(() => expect(putBody).not.toBeNull());
+    expect(putBody?.name).toBe("Agent Pilot");
     expect(putBody?.autoMergeAndDeploy).toBe(false);
   });
 });
