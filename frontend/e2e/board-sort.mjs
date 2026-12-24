@@ -1443,7 +1443,7 @@ async function main() {
 
     // 4b15b3e7) 批次 README 文档：WS / PR / TB / LEDGER / CLOUD 项目页可阅读
     for (const [key, expectedTitle, folder, shotName] of [
-      ["WS", "我的工作台", "WS-22", "ws22-readme.png"],
+      ["WS", "Workspace", "WS-22", "ws22-readme.png"],
       ["PR", "Playwright.Xml", "PR-3", "pr3-readme.png"],
       ["TB", "坦克大战", "TB-31", "tb31-readme.png"],
       ["LEDGER", "收支账簿", "LEDGER-16", "ledger16-readme.png"],
