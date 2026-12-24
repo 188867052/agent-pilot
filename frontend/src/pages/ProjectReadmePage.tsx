@@ -22,7 +22,7 @@ export default function ProjectReadmePage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">项目文档</p>
-          <h1>{projectKey} · README</h1>
+          <h1>{projectKey} · 关于</h1>
           <p className="muted">项目 GitHub README 文档</p>
         </div>
         {/* AP-114: 不再显示「打开 README 原文」，统一提供返回看板入口。 */}

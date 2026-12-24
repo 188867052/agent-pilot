@@ -189,7 +189,7 @@ async function main() {
       const nav = document.querySelector('.issue-project-tabs');
       const trigger = nav?.querySelector('.recent-issues-trigger');
       const settings = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === '设置');
-      const readme = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === 'README');
+      const readme = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === '关于');
       const stats = nav?.querySelector('.global-stats');
       const headerRect = header?.getBoundingClientRect();
       const navRect = nav?.getBoundingClientRect();
@@ -221,7 +221,7 @@ async function main() {
     assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isInNavAfterSettings,
       `最近访问不在详情页屏幕最上方「设置」右侧：${JSON.stringify(layout)}`);
     assert(layout.navParentIsHeader && layout.navAfterCrumb && layout.readmeStillRendered && layout.beforeReadme
-      && layout.statsAfterReadme && layout.tabLabels.join(',') === '看板,列表,Backlog,仪表盘,成员,设置,README'
+      && layout.statsAfterReadme && layout.tabLabels.join(',') === '看板,列表,Backlog,仪表盘,成员,设置,关于'
       && layout.triggerLeft >= layout.navLeft && layout.triggerRight <= layout.navRight
       && layout.navScrollWidth <= layout.navClientWidth && layout.noHScroll,
       `详情页顶部导航未与项目页一致（紧跟面包屑、看板→最近访问→README 完整可见、统计内联在尾部）：${JSON.stringify(layout)}`);
