@@ -335,20 +335,20 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
-        {projectKey ? (
-          <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
-            {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
-              <NavLink key={item.to} to={`/p/${projectKey}/${item.to}`} className="tab">
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        ) : null}
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
         {/* AP-120: ticket 状态统计放在屏幕最上方的顶部栏居中位置，与首页/项目页一致 */}
         <GlobalStatusStats />
       </header>
       <main className="page-shell">
+      {projectKey ? (
+        <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
+          {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
+            <NavLink key={item.to} to={`/p/${projectKey}/${item.to}`} className="tab">
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : null}
       <div className="issue-page">
       <div className="issue-topbar">
         <button type="button" className="button ghost small" onClick={goBack}>
