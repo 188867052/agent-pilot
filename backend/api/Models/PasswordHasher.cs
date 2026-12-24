@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 public interface IPasswordHasher<TUser>
 {

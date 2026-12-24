@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>AP-164：服务管理定时任务配置（单行表，仅一条记录，Id 固定为 1）。</summary>
 public sealed class AutomationSetting

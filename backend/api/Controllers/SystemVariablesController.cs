@@ -1,9 +1,9 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace JiraLite.Api.Controllers;
+namespace AgentPilot.Api.Controllers;
 
 /// <summary>AP-176：系统变量表（单表 key/value）读写接口，供系统设置页等读取/保存全局变量。</summary>
 [ApiController]

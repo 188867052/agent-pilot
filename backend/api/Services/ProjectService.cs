@@ -1,12 +1,12 @@
 using System.Text.RegularExpressions;
 using AutoMapper;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 public sealed partial class ProjectService(AppDbContext db, ProjectAccessService access, IMapper mapper)
 {

@@ -1,9 +1,9 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Models;
-using JiraLite.Api.Data;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>全局设置页 API 日志列表查询：按时间范围、方法、结果与关键字检索单条请求记录。</summary>
 public sealed class ApiLogService(AppDbContext db)

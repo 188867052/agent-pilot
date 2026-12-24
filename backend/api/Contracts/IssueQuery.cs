@@ -1,6 +1,6 @@
-using JiraLite.Api.Models;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Contracts;
+namespace AgentPilot.Api.Contracts;
 
 /// <summary>列表视图的筛选条件，全部来自查询字符串，未提供即不筛。</summary>
 public sealed class IssueQuery

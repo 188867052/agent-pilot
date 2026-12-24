@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using JiraLite.Api.Data;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Services;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>AP-158: MCP 服务端协议处理与工具调用（使用真实 SQLite 迁移种子库）。</summary>
 public sealed class McpServiceTests

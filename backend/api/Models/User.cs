@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 public sealed class User
 {

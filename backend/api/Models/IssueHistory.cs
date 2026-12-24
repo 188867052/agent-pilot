@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>
 /// 问题字段变更历史：每次编辑 issue 时，把发生变化的字段各记一条。

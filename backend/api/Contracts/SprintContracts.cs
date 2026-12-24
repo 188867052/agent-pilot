@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Contracts;
+namespace AgentPilot.Api.Contracts;
 
 public sealed record SprintDto(
     int Id,

@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.Text;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.Options;
 
-namespace JiraLite.Api.Middleware;
+namespace AgentPilot.Api.Middleware;
 
 /// <summary>
 /// 统一请求日志与链路追踪：
@@ -17,7 +17,7 @@ namespace JiraLite.Api.Middleware;
 public sealed class RequestLoggingMiddleware(
     RequestDelegate next,
     ILogger<RequestLoggingMiddleware> logger,
-    IOptions<JiraLiteOptions> options,
+    IOptions<AgentPilotOptions> options,
     ApiLogWriter apiLogWriter)
 {
     public const string CorrelationIdHeader = "X-Correlation-Id";

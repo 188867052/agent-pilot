@@ -1,9 +1,9 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace JiraLite.Api.Controllers;
+namespace AgentPilot.Api.Controllers;
 
 /// <summary>AP-164：服务管理里唯一一个定时任务（超时未更新 In Progress 自动回退）的配置、日志与手动触发。</summary>
 [ApiController]

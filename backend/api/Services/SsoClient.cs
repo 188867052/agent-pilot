@@ -2,11 +2,11 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>
 /// 自研 SSO 客户端：把浏览器带来的一次性票据交给 SSO 服务端校验，

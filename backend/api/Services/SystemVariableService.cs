@@ -1,11 +1,11 @@
 using System.Text.RegularExpressions;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>
 /// AP-176：通用「系统变量表」读写。所有全局系统变量（如状态统计刷新间隔、最近访问条数）统一存到

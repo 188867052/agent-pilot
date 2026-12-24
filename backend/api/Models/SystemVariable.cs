@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>AP-176：系统变量表的一行（单表 key/value，所有全局系统变量统一存放）。</summary>
 public sealed class SystemVariable

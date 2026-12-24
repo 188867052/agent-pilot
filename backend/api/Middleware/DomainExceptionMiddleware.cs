@@ -1,6 +1,6 @@
-using JiraLite.Api.Infrastructure;
+using AgentPilot.Api.Infrastructure;
 
-namespace JiraLite.Api.Middleware;
+namespace AgentPilot.Api.Middleware;
 
 /// <summary>把业务异常（DomainException）转成统一格式的 JSON 错误响应。</summary>
 public sealed class DomainExceptionMiddleware(RequestDelegate next, ILogger<DomainExceptionMiddleware> logger)

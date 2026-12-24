@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 public sealed class TokenService(IConfiguration configuration)
 {

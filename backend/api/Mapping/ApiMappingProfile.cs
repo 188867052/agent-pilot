@@ -1,8 +1,8 @@
 using AutoMapper;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Mapping;
+namespace AgentPilot.Api.Mapping;
 
 /// <summary>实体到 DTO 的映射集中配置，避免在 Controller 里散落 new Dto(...)。</summary>
 public sealed class ApiMappingProfile : Profile

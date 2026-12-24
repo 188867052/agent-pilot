@@ -1,9 +1,9 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace JiraLite.Api.Controllers;
+namespace AgentPilot.Api.Controllers;
 
 [ApiController]
 [Authorize]

@@ -1,14 +1,14 @@
 using AutoMapper;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Mapping;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Mapping;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>
 /// 问题创建 / 编辑 / 删除 / 拖拽排序。拖拽用 Rank（REAL）+ 相邻两条取中点，
@@ -18,10 +18,10 @@ public sealed class IssueService(
     AppDbContext db,
     ProjectAccessService access,
     IMapper mapper,
-    IOptions<JiraLiteOptions>? options = null,
+    IOptions<AgentPilotOptions>? options = null,
     ILogger<IssueService>? logger = null)
 {
-    private readonly JiraLiteOptions _runtime = options?.Value ?? new JiraLiteOptions();
+    private readonly AgentPilotOptions _runtime = options?.Value ?? new AgentPilotOptions();
     private readonly ILogger<IssueService>? _logger = logger;
     private double RankStep => _runtime.RankStep;
 

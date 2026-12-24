@@ -1,7 +1,7 @@
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class QueryValueParserTests
 {

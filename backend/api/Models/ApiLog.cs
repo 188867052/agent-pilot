@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Models;
+namespace AgentPilot.Api.Models;
 
 /// <summary>API 请求耗时样本，用于全局设置页的响应速度统计。</summary>
 public sealed class ApiLog

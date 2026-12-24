@@ -1,8 +1,8 @@
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class SystemVariableServiceTests
 {
@@ -18,7 +18,7 @@ public sealed class SystemVariableServiceTests
         Assert.Contains(all, row => row.Key == SystemVariableService.StatsRefreshSecondsKey && row.Value == "3");
         Assert.Contains(all, row => row.Key == SystemVariableService.RecentMaxItemsKey && row.Value == "5");
         // 单表存储：两个变量都是 SystemVariables 表的行，而不是各自一张表。
-        var entityType = context.Model.FindEntityType(typeof(JiraLite.Api.Models.SystemVariable));
+        var entityType = context.Model.FindEntityType(typeof(AgentPilot.Api.Models.SystemVariable));
         Assert.NotNull(entityType);
         Assert.Equal("SystemVariables", entityType!.GetTableName());
     }

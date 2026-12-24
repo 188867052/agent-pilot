@@ -1,10 +1,10 @@
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>JIRA-51: 项目卡片按状态统计 TODO / In Progress / Done / Close。</summary>
 public sealed class ProjectStatsTests

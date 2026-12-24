@@ -1,8 +1,8 @@
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 public sealed class IssueMultiFilterTests
 {
@@ -38,7 +38,7 @@ public sealed class IssueMultiFilterTests
         Assert.Equal(new[] { 2, 4 }, Numbers(byAssignee));
 
         // 旧链接的单值参数仍然生效，并与多选值取并集。
-        var legacy = await issues.QueryAsync("OPS", memberId, new IssueQuery { Type = JiraLite.Api.Models.IssueType.Bug, Types = "Story" }, CancellationToken.None);
+        var legacy = await issues.QueryAsync("OPS", memberId, new IssueQuery { Type = AgentPilot.Api.Models.IssueType.Bug, Types = "Story" }, CancellationToken.None);
         Assert.Equal(new[] { 1, 4 }, Numbers(legacy));
     }
 }

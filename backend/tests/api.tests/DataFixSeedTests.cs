@@ -1,8 +1,8 @@
-using JiraLite.Api.Data;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>
 /// 数据修复必须像其它种子一样幂等，并通过真实的迁移启动路径生效。

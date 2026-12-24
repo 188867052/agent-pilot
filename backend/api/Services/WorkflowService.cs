@@ -1,11 +1,11 @@
 using AutoMapper;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Data;
-using JiraLite.Api.Infrastructure;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Services;
+namespace AgentPilot.Api.Services;
 
 /// <summary>
 /// 工作流 = 看板列。支持增删改列与排序；删列时把问题迁移到第一列，

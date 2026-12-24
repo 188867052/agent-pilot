@@ -1,7 +1,7 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Data;
+namespace AgentPilot.Api.Data;
 
 public static class SqlitePragmas
 {

@@ -1,6 +1,6 @@
-using JiraLite.Api.Models;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Contracts;
+namespace AgentPilot.Api.Contracts;
 
 public sealed record StatusCountDto(int ColumnId, string Name, ColumnCategory Category, int Count);
 

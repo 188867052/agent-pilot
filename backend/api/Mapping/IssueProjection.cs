@@ -1,8 +1,8 @@
 using System.Linq.Expressions;
-using JiraLite.Api.Contracts;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Mapping;
+namespace AgentPilot.Api.Mapping;
 
 /// <summary>
 /// 问题列表的 SQL 投影（评论数 / 附件数在数据库里算，避免 N+1），

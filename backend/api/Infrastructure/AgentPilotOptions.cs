@@ -1,15 +1,15 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace JiraLite.Api.Infrastructure;
+namespace AgentPilot.Api.Infrastructure;
 
 /// <summary>
 /// 集中管理运行参数：分页上限、限流阈值、缓存时长、超时与日志脱敏字段。
-/// 所有值都有安全默认值，appsettings.json 的 JiraLite 节可按环境覆盖。
+/// 所有值都有安全默认值，appsettings.json 的 AgentPilot 节可按环境覆盖。
 /// </summary>
-public sealed class JiraLiteOptions
+public sealed class AgentPilotOptions
 {
-    public const string SectionName = "JiraLite";
+    public const string SectionName = "AgentPilot";
 
     /// <summary>单次 issue 查询允许返回的最大条数，防止一次性拉出超大结果集。</summary>
     public int MaxIssuesPerQuery { get; set; } = 2000;

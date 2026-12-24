@@ -1,13 +1,13 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using JiraLite.Api.Data;
-using JiraLite.Api.Models;
-using JiraLite.Api.Services;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
-namespace JiraLite.Api.Tests;
+namespace AgentPilot.Api.Tests;
 
 /// <summary>
 /// SSO 首次登录自动加成员的规则：只有管理员 / Agent 白名单账号进入项目，
@@ -88,8 +88,8 @@ public sealed class SsoMemberSyncTests
         {
             ["Bootstrap:AdminEmail"] = "admin@sso.com,agent@sso.com",
             ["Jwt:Key"] = "test-secret-key-with-at-least-32-characters",
-            ["Jwt:Issuer"] = "JiraLite.Api",
-            ["Jwt:Audience"] = "JiraLite.Web",
+            ["Jwt:Issuer"] = "AgentPilot.Api",
+            ["Jwt:Audience"] = "AgentPilot.Web",
             ["Sso:ServerUrl"] = "http://localhost:5083",
             ["Sso:ClientId"] = "jira",
             ["Sso:ClientSecret"] = "secret",

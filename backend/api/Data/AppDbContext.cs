@@ -1,7 +1,7 @@
-using JiraLite.Api.Models;
+using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace JiraLite.Api.Data;
+namespace AgentPilot.Api.Data;
 
 /// <summary>
 /// 表结构与索引的唯一来源是 <c>Migrations/Tables/*.sql</c>；

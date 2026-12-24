@@ -2,9 +2,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using JiraLite.Api.Models;
+using AgentPilot.Api.Models;
 
-namespace JiraLite.Api.Data;
+namespace AgentPilot.Api.Data;
 
 /// <summary>
 /// 声明式 schema 同步：以 Migrations/Tables/*.sql 为唯一来源，

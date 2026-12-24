@@ -1,4 +1,4 @@
-namespace JiraLite.Api.Contracts;
+namespace AgentPilot.Api.Contracts;
 
 public sealed record ApiLogItem(
     long Id,
