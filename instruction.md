@@ -1,4 +1,4 @@
-# Jira Lite 项目指令
+# Agent Pilot 项目指令
 
 > **AI 助手必读**：修改仓库前先阅读本文。主流 AI 编码工具（Cursor / Claude Code / Codex / GitHub Copilot 等）会自动发现并加载仓库根目录指令文件。
 
@@ -117,7 +117,7 @@ git branch -d JIRA-<编号> && git push origin --delete JIRA-<编号>
   - **Windows PowerShell 5.1 的 `Invoke-RestMethod` / `Invoke-WebRequest` 同样会吞中文**：`-ContentType 'application/json'` 不带 charset 时，PS5 把 `-Body <字符串>` 按 ISO-8859-1/ASCII 编码发出，中文逐字变 `?`（已实测复现）。要用 PowerShell 发请求必须传字节并声明 charset：`-Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8'`，否则改用上面第 1 种 `.py` 脚本方式。
   提交后必须读回 `GET /api/issues/<id>/comments` 校验最新评论中不含连续 `?`（`????`）；发现乱码立即用作者本人 `PUT /api/comments/<commentId>`（body `{"body":"..."}`）按 UTF-8 重写，而不是追加说明或原样重发。
 - 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
-- 本仓库即 Jira Lite 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
+- 本仓库即 Agent Pilot 服务本身（原 Jira Lite），线上地址：<http://122.51.32.81:8082>（systemd 服务）。
 
 完整可执行流程（2026-12-22 已验证）：
 
@@ -161,9 +161,9 @@ curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $T
 
 ## 1. 项目概览
 
-自建轻量 Jira（Jira Lite）：看板、issue、comment、SSO 登录。后端 .NET 10 + SQLite，前端 React/Vite/TypeScript。
+Agent Pilot（原 Jira Lite）：自建轻量项目与问题追踪系统，包含看板、issue、comment、SSO 登录。后端 .NET 10 + SQLite，前端 React/Vite/TypeScript。
 
-- 本仓库路径：`D:\repos\jira`
+- 本仓库路径：`agent-pilot`（`https://github.com/188867052/agent-pilot`）
 - 关联项目：`D:\repos\sso`（统一身份认证，端口 8083）、`D:\repos\quant`、`D:\repos\workspace`
 
 ## 评论身份标记（AP-131）
