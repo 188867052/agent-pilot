@@ -135,15 +135,21 @@ export default function GlobalSettingsPage() {
   useEffect(() => {
     saveStatusConfig(statusDraft);
   }, [statusDraft]);
+  // AP-176：刷新间隔 / 最近访问条数存放在后端系统变量表。变量值加载或变化后同步输入框，
+  // 用户修改输入框时再显式写回系统变量表，避免页面刚打开时用默认值覆盖服务端已保存的值。
   useEffect(() => {
-    const limit = Math.min(MAX_RECENT_LIMIT, Math.max(MIN_RECENT_LIMIT, Number(recentLimit) || DEFAULT_RECENT_LIMIT));
-    saveRecentLimit(limit);
-  }, [recentLimit]);
+    setRefreshSeconds(Math.round(currentRefreshMs / 1000));
+  }, [currentRefreshMs]);
+  useEffect(() => {
+    setRecentLimit(currentRecentLimit);
+  }, [currentRecentLimit]);
 
   const resetNav = () => {
     setNavDraft({ ...DEFAULT_NAV_VISIBILITY });
     setRefreshSeconds(Math.round(DEFAULT_STATS_REFRESH_MS / 1000));
+    saveStatsRefreshMs(DEFAULT_STATS_REFRESH_MS);
     setRecentLimit(DEFAULT_RECENT_LIMIT);
+    saveRecentLimit(DEFAULT_RECENT_LIMIT);
     setStatusDraft({
       labels: { ...DEFAULT_STATUS_CONFIG.labels },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled }
@@ -271,7 +277,11 @@ export default function GlobalSettingsPage() {
                     step={1}
                     aria-label="状态统计自动刷新间隔（秒）"
                     value={refreshSeconds}
-                    onChange={(event) => setRefreshSeconds(Number(event.target.value))}
+                    onChange={(event) => {
+                      const next = Number(event.target.value);
+                      setRefreshSeconds(next);
+                      if (Number.isFinite(next)) saveStatsRefreshMs(next * 1000);
+                    }}
                   />
                 </label>
                 <label className="field nav-settings-interval-field">
@@ -284,7 +294,11 @@ export default function GlobalSettingsPage() {
                     step={1}
                     aria-label="最近访问最多显示条数"
                     value={recentLimit}
-                    onChange={(event) => setRecentLimit(Number(event.target.value))}
+                    onChange={(event) => {
+                      const next = Number(event.target.value);
+                      setRecentLimit(next);
+                      saveRecentLimit(next);
+                    }}
                   />
                 </label>
               </section>

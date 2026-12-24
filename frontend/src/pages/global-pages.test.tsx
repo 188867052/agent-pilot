@@ -117,6 +117,14 @@ describe("AP-89 全局仪表盘与设置", () => {
       if (url.includes("/projects/AP") && init?.method === "PUT") {
         return { ok: true, status: 200, json: async () => ({ ...projects[0], autoMergeAndDeploy: false }) };
       }
+      // AP-176：系统变量表接口（单表 key/value）。
+      if (url.includes("/api/system-variables")) {
+        if (init?.method === "PUT") {
+          const value = JSON.parse(String(init.body)).value;
+          return { ok: true, status: 200, json: async () => ({ key: url.split("/").pop(), value, updatedAtUtc: "2026-12-24T09:00:00Z" }) };
+        }
+        return { ok: true, status: 200, json: async () => [] };
+      }
       if (url.includes("/api/performance")) {
         return {
           ok: true,
@@ -201,20 +209,27 @@ describe("AP-89 全局仪表盘与设置", () => {
     window.localStorage.removeItem("jl:status-config");
   });
 
-  it("AP-160: 系统设置可配置最近访问最多显示条数，默认 5 并即时持久化", async () => {
-    window.localStorage.removeItem("jl:recent-issues-limit");
+  it("AP-160 / AP-176: 系统设置可配置最近访问最多显示条数，默认 5 并写入后端系统变量表", async () => {
+    window.localStorage.removeItem("jl:system-variables");
     renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
+
+    const systemVarPut = (key: string) =>
+      calls.find((entry) => entry.startsWith("PUT ") && entry.includes(`/api/system-variables/${key}`) && entry.includes('"8"'));
 
     const input = screen.getByRole("spinbutton", { name: "最近访问最多显示条数" });
     expect((input as HTMLInputElement).value).toBe("5");
     fireEvent.change(input, { target: { value: "8" } });
-    await waitFor(() => expect(window.localStorage.getItem("jl:recent-issues-limit")).toBe("8"));
+    await waitFor(() => expect(systemVarPut("recent.maxItems")).toBeTruthy());
+    expect(window.localStorage.getItem("jl:system-variables")).toContain('"recent.maxItems":"8"');
 
-    // 恢复默认后重新回到 5。
+    // 恢复默认后重新回到 5，并写回系统变量表。
+    calls.length = 0;
     fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
-    await waitFor(() => expect(window.localStorage.getItem("jl:recent-issues-limit")).toBe("5"));
-    window.localStorage.removeItem("jl:recent-issues-limit");
+    await waitFor(() =>
+      expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/recent.maxItems") && entry.includes('"5"'))).toBe(true));
+    expect(window.localStorage.getItem("jl:system-variables")).toContain('"recent.maxItems":"5"');
+    window.localStorage.removeItem("jl:system-variables");
   });
 
   it("AP-168: 设置左侧每个菜单都有独立 URL，可直接分享打开", async () => {

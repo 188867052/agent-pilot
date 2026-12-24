@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node e2e/board-sort.mjs && node e2e/avatar-color.mjs && node e2e/project-key-rename.mjs && node e2e/issue-recent-menu.mjs && node e2e/issue-autosave.mjs",
+    "test:e2e": "node e2e/board-sort.mjs && node e2e/avatar-color.mjs && node e2e/project-key-rename.mjs && node e2e/issue-recent-menu.mjs && node e2e/issue-autosave.mjs && node e2e/system-variables.mjs",
     "test:e2e:key": "node e2e/project-key-rename.mjs",
     "test:e2e:issue-recent-menu": "node e2e/issue-recent-menu.mjs"
   },

@@ -57,6 +57,8 @@ public partial class Program
         builder.Services.AddHostedService(provider => provider.GetRequiredService<ApiLogWriter>());
         // AP-164：唯一的定时任务——超时未更新 In Progress issue 自动刷回 To Do（后台每分钟检查开关）。
         builder.Services.AddScoped<StaleIssueAutomationService>();
+        // AP-176：通用系统变量表（单表 key/value）读写服务。
+        builder.Services.AddScoped<SystemVariableService>();
         builder.Services.AddHostedService<StaleIssueAutomationWorker>();
 
         builder.Services.AddControllers().AddJsonOptions(options =>
