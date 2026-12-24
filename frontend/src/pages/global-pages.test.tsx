@@ -28,6 +28,22 @@ const dashboard = (total: number, done: number) => ({
 
 const calls: string[] = [];
 
+// AP-164：服务管理只保留一个后端驱动的定时任务，测试内维护一份可变状态模拟 GET/PUT/POST。
+let staleTaskState = {
+  enabled: true,
+  thresholdHours: 3,
+  staleCount: 2,
+  lastRunAtUtc: "2026-12-24T08:00:00Z",
+  lastAffectedCount: 1,
+  logs: [
+    { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已自动刷回 1 个超过 3 小时未更新的 issue" }
+  ]
+};
+
+function isStaleTaskUrl(url: string) {
+  return url.endsWith("/api/automation/stale-issue-task");
+}
+
 function renderAt(path: string, element: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -46,7 +62,16 @@ function renderAt(path: string, element: React.ReactNode) {
 describe("AP-89 全局仪表盘与设置", () => {
   beforeEach(() => {
     calls.length = 0;
-    localStorage.removeItem("jl:service-management");
+    staleTaskState = {
+      enabled: true,
+      thresholdHours: 3,
+      staleCount: 2,
+      lastRunAtUtc: "2026-12-24T08:00:00Z",
+      lastAffectedCount: 1,
+      logs: [
+        { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已自动刷回 1 个超过 3 小时未更新的 issue" }
+      ]
+    };
     vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input);
       calls.push(`${init?.method ?? "GET"} ${url}` + (init?.body ? " " + String(init.body) : ""));
@@ -58,6 +83,36 @@ describe("AP-89 全局仪表盘与设置", () => {
       }
       if (url.includes("/projects/QUANT/dashboard")) {
         return { ok: true, status: 200, json: async () => dashboard(5, 1) };
+      }
+      if (url.endsWith("/api/automation/stale-issue-task/run") && init?.method === "POST") {
+        const message = `已将 ${staleTaskState.staleCount} 个超过 ${staleTaskState.thresholdHours} 小时未更新的 issue 刷回 To Do`;
+        const affectedCount = staleTaskState.staleCount;
+        staleTaskState = {
+          ...staleTaskState,
+          staleCount: 0,
+          lastRunAtUtc: "2026-12-24T09:30:00Z",
+          lastAffectedCount: affectedCount,
+          logs: [
+            { id: 2, trigger: "manual", ranAtUtc: "2026-12-24T09:30:00Z", affectedCount, message },
+            ...staleTaskState.logs
+          ]
+        };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ executed: true, affectedCount, message, affectedIssues: ["AP-2", "AP-3"], state: staleTaskState })
+        };
+      }
+      if (isStaleTaskUrl(url)) {
+        if (init?.method === "PUT" && init.body) {
+          const payload = JSON.parse(String(init.body));
+          staleTaskState = {
+            ...staleTaskState,
+            enabled: Boolean(payload.enabled),
+            thresholdHours: Number(payload.thresholdHours)
+          };
+        }
+        return { ok: true, status: 200, json: async () => staleTaskState };
       }
       if (url.includes("/projects/AP") && init?.method === "PUT") {
         return { ok: true, status: 200, json: async () => ({ ...projects[0], autoMergeAndDeploy: false }) };
@@ -141,7 +196,7 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
   });
 
-  it("AP-161: 左侧「服务管理」菜单支持开关、启动参数、日志与添加测试服务", async () => {
+  it("AP-164: 「服务管理」只保留超时未更新 issue 自动回退定时任务，可设置小时数、开关与手动触发", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "服务管理" })).toBeNull();
@@ -150,39 +205,48 @@ describe("AP-89 全局仪表盘与设置", () => {
 
     const region = await screen.findByRole("region", { name: "服务管理" });
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("服务管理");
-    expect(within(region).getByRole("table", { name: "服务管理列表" })).toBeInTheDocument();
 
-    // 开关：停止后状态文本与日志同步更新。
-    const apiToggle = screen.getByRole("checkbox", { name: "Agent Pilot API 开关" });
-    expect((apiToggle as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(apiToggle);
-    expect((screen.getByRole("checkbox", { name: "Agent Pilot API 开关" }) as HTMLInputElement).checked).toBe(false);
-    expect(within(region).getByText("服务已停止")).toBeInTheDocument();
+    // 只保留一个真实定时任务：不再有假的本地服务表格、启动参数、定时表达式。
+    const logRegion = await screen.findByRole("region", { name: "定时任务运行日志" });
+    expect(within(region).queryByRole("table")).toBeNull();
+    expect(within(region).queryByText(/启动参数/)).toBeNull();
+    expect(within(region).queryByText(/定时表达式/)).toBeNull();
+    expect(await within(region).findByText(/当前符合条件/)).toHaveTextContent("当前符合条件：2 个 issue");
+    expect(within(region).getByText("已启用")).toBeInTheDocument();
+    expect(within(logRegion).getByText(/已自动刷回 1 个/)).toBeInTheDocument();
 
-    // 启动参数：修改后保存并写入日志。
-    const argsInput = screen.getByRole("textbox", { name: "Agent Pilot API 启动参数" });
-    fireEvent.change(argsInput, { target: { value: "--port 8082 --debug" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存 Agent Pilot API 启动参数" }));
-    expect(within(region).getByText("启动参数已保存：--port 8082 --debug")).toBeInTheDocument();
+    // 设置超时小时数并保存。
+    const hoursInput = screen.getByRole("spinbutton", { name: "超时未更新小时数" });
+    expect((hoursInput as HTMLInputElement).value).toBe("3");
+    fireEvent.change(hoursInput, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存定时任务设置" }));
+    expect(await screen.findByText("已保存：超过 5 小时未更新自动刷回 To Do")).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/api/automation/stale-issue-task") && call.includes('"thresholdHours":5'))).toBe(true));
 
-    // 定时表达式与立即运行（Admin 追评「也就是定时任务」）。
-    const scheduleInput = screen.getByRole("textbox", { name: "Agent Pilot API 定时表达式" });
-    fireEvent.change(scheduleInput, { target: { value: "*/10 * * * *" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存 Agent Pilot API 定时表达式" }));
-    expect(within(region).getByText("定时表达式已保存：*/10 * * * *")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "立即运行 Agent Pilot API" }));
-    expect(within(region).getByText(/手动触发定时任务运行/)).toBeInTheDocument();
+    // 开关：关闭后立即落库并刷新状态文本。
+    const toggle = screen.getByRole("checkbox", { name: "定时任务开关" });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(await screen.findByText("定时任务已停用")).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/api/automation/stale-issue-task") && call.includes('"enabled":false'))).toBe(true));
+    expect((screen.getByRole("checkbox", { name: "定时任务开关" }) as HTMLInputElement).checked).toBe(false);
+    expect(within(region).getByText("已停用")).toBeInTheDocument();
 
-    // 查看日志：切换到测试服务日志面板。
-    fireEvent.click(screen.getByRole("button", { name: "查看 测试服务 日志" }));
-    expect(within(region).getByRole("region", { name: "测试服务 日志" })).toBeInTheDocument();
+    // 非法小时数在本地拦截，不发请求。
+    const putCountBefore = calls.filter((call) => call.startsWith("PUT")).length;
+    fireEvent.change(screen.getByRole("spinbutton", { name: "超时未更新小时数" }), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存定时任务设置" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("超时小时数需为 1 ~ 720 之间的整数");
+    expect(calls.filter((call) => call.startsWith("PUT")).length).toBe(putCountBefore);
 
-    // 添加测试服务。
-    fireEvent.click(screen.getByRole("button", { name: "添加测试服务" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "测试服务名称" }), { target: { value: "本地调试服务" } });
-    fireEvent.click(screen.getByRole("button", { name: "确认添加" }));
-    expect(within(region).getByText("本地调试服务")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "本地调试服务 开关" })).toBeInTheDocument();
+    // 手动触发：POST /run，刷新上次运行、计数与日志。
+    fireEvent.click(screen.getByRole("button", { name: "手动触发定时任务" }));
+    expect(await screen.findByText(/已手动触发/)).toBeInTheDocument();
+    expect(calls.some((call) => call.startsWith("POST") && call.includes("/api/automation/stale-issue-task/run"))).toBe(true);
+    await waitFor(() => expect(within(logRegion).getByText(/已将 2 个超过 5 小时未更新的 issue 刷回 To Do/)).toBeInTheDocument());
+    expect(within(region).getByText(/当前符合条件/)).toHaveTextContent("当前符合条件：0 个 issue");
+    expect(within(logRegion).getByText("手动")).toBeInTheDocument();
+    expect(within(logRegion).getByText("自动")).toBeInTheDocument();
   });
 });
 

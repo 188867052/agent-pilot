@@ -19,6 +19,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
     public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
+    public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
+    public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -144,6 +146,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.RouteTemplate).HasMaxLength(500);
             entity.HasIndex(x => x.RequestedAtUnixMs);
             entity.HasIndex(x => x.DurationMs);
+        });
+
+        modelBuilder.Entity<AutomationSetting>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<AutomationRunLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TaskKey).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Trigger).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(x => new { x.TaskKey, x.RanAtUtc });
         });
     }
 }

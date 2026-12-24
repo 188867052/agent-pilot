@@ -1,0 +1,27 @@
+using JiraLite.Api.Contracts;
+using JiraLite.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace JiraLite.Api.Controllers;
+
+/// <summary>AP-164：服务管理里唯一一个定时任务（超时未更新 In Progress 自动回退）的配置、日志与手动触发。</summary>
+[ApiController]
+[Authorize]
+[Route("api/automation/stale-issue-task")]
+public sealed class AutomationController(StaleIssueAutomationService automation) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<AutomationTaskStateDto>> Get(CancellationToken cancellationToken)
+        => Ok(await automation.GetStateAsync(cancellationToken));
+
+    [HttpPut]
+    public async Task<ActionResult<AutomationTaskStateDto>> Update(
+        UpdateAutomationTaskRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await automation.UpdateSettingsAsync(request.Enabled, request.ThresholdHours, cancellationToken));
+
+    [HttpPost("run")]
+    public async Task<ActionResult<AutomationRunResultDto>> Run(CancellationToken cancellationToken)
+        => Ok(await automation.RunAsync("manual", cancellationToken));
+}
