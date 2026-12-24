@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useProjects } from "../hooks/use-project-data";
+import { useStatusConfig } from "../lib/status-config";
 
 export type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
 
@@ -48,6 +49,7 @@ export function StatIcon({ kind }: { kind: StatIconKind }) {
 /** AP-94 返工：全站每个页面顶部均显示全项目 TODO / In Progress / Done 汇总与 icon。 */
 export default function GlobalStatusStats() {
   const { data: projects } = useProjects();
+  const statusConfig = useStatusConfig();
   const totals = useMemo(() => {
     const rows = projects ?? [];
     return {
@@ -57,17 +59,22 @@ export default function GlobalStatusStats() {
     };
   }, [projects]);
 
+  // AP-141: 显示文字取自 AP-138 全局状态配置；默认 To Do 沿用历史大写 TODO 展示。
+  const todoLabel = statusConfig.labels.Todo === "To Do" ? "TODO" : statusConfig.labels.Todo;
+  const progressLabel = statusConfig.labels.InProgress;
+  const doneLabel = statusConfig.labels.Done;
+
   return (
     <div className="global-stats" aria-label="全局状态统计">
-      {/* AP-103: 点击各状态统计跳转全局列表并按该状态筛选 */}
-      <Link className="stat-todo" to={`/issues?status=${encodeURIComponent("To Do")}`} title="查看所有 To Do 问题">
-        <StatIcon kind="todo" /> {totals.todo} TODO
+      {/* AP-103: 点击各状态统计跳转全局列表并按该状态筛选（筛选值仍用后端列名） */}
+      <Link className="stat-todo" to={`/issues?status=${encodeURIComponent("To Do")}`} title={`查看所有 ${todoLabel} 问题`}>
+        <StatIcon kind="todo" /> {totals.todo} {todoLabel}
       </Link>
-      <Link className="stat-in-progress" to={`/issues?status=${encodeURIComponent("In Progress")}`} title="查看所有 In Progress 问题">
-        <StatIcon kind="progress" /> {totals.inProgress} In Progress
+      <Link className="stat-in-progress" to={`/issues?status=${encodeURIComponent("In Progress")}`} title={`查看所有 ${progressLabel} 问题`}>
+        <StatIcon kind="progress" /> {totals.inProgress} {progressLabel}
       </Link>
-      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Done")}`} title="查看所有 Done 问题">
-        <StatIcon kind="done" /> {totals.done} Done
+      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Done")}`} title={`查看所有 ${doneLabel} 问题`}>
+        <StatIcon kind="done" /> {totals.done} {doneLabel}
       </Link>
     </div>
   );
