@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import IssuePage from "./IssuePage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
+import { clearRecentIssues } from "../lib/recent-issues";
 
 const detail = {
   id: 25,
@@ -95,6 +96,21 @@ describe("IssuePage 扁平 key 路由", () => {
     for (const [label, to] of items) {
       expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", `/p/WORKSPACE/${to}`);
     }
+  });
+
+  it("AP-157: 详情页屏幕最上方的项目导航末尾显示最近访问下拉", async () => {
+    clearRecentIssues();
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+
+    const nav = screen.getByRole("navigation", { name: "项目导航" });
+    const trigger = within(nav).getByRole("button", { name: "最近访问" });
+    expect(trigger.closest(".app-header")).not.toBeNull();
+    expect(nav.lastElementChild?.contains(trigger)).toBe(true);
+
+    fireEvent.mouseEnter(trigger.parentElement!);
+    const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });
+    expect(within(menu).getByRole("menuitem")).toHaveAttribute("href", "/p/issues/WORKSPACE-38");
   });
 
   it("非法 key 显示问题不存在且不请求详情", async () => {
