@@ -169,10 +169,6 @@ export default function IssuePage() {
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentDto | null>(null);
   const commentFormRef = useRef<HTMLDivElement>(null);
-  const scrollToComments = () => {
-    commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    commentFormRef.current?.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
-  };
 
   const handleCopyTitle = async () => {
     if (!form?.title || !issue) return;
@@ -1078,13 +1074,6 @@ export default function IssuePage() {
           {!canWrite ? <p className="muted">只读成员</p> : null}
 
           {/* AP-174: 详情页不再有底部「返回 / 保存修改」操作栏，字段编辑完离开焦点即自动保存。 */}
-
-          {/* JIRA-5: 发表评论按钮固定在视口右下角，滚动页面时保持不动，点击滚动到评论框。 */}
-          {canWrite ? (
-            <button type="button" className="float-comment-button" onClick={scrollToComments} title="发表评论">
-              发表评论
-            </button>
-          ) : null}
         </div>
       )}
 
