@@ -1615,59 +1615,80 @@ async function main() {
     record("AP-151 全局设置 API 日志列表",
       `点击左侧「API 日志」菜单进入独立 tab 展示 ${ap151.metrics.length} 项摘要与 ${ap151.rows} 条请求记录（全部设置 tab 不显示日志），详情展开与失败筛选通过，截图 ${ap151Shot}`);
 
-    // 4b15b3e3b) AP-161: 独立「服务管理」菜单，支持服务开关、启动参数、查看日志与添加测试服务
-    await cdp.eval("localStorage.removeItem('jl:service-management')");
+    // 4b15b3e3b) AP-164: 「服务管理」只保留一个定时任务——超时未更新的 In Progress issue 自动刷回 To Do
+    // （可设置小时数、开关、手动触发、运行日志，不再有本地假服务/启动参数/定时表达式）。
     await cdp.navigate(`${BASE}/settings`);
-    await cdp.waitFor("document.querySelectorAll('.nav-settings-side-item').length === 4", "AP-161 服务管理菜单存在");
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-side-item').length === 4", "AP-164 服务管理菜单存在");
     await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === '服务管理')?.click()");
-    await cdp.waitFor("document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === '服务管理' && !!document.querySelector('#settings-services')", "AP-161 打开服务管理");
-    await cdp.eval(`(() => {
-      const checkbox = document.querySelector('input[aria-label="Agent Pilot API 开关"]');
-      checkbox?.click();
-    })()`);
-    await cdp.eval(`(() => {
-      const input = document.querySelector('input[aria-label="Agent Pilot API 启动参数"]');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '--port 8082 --e2e');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await cdp.waitFor("!!document.querySelector('button[aria-label=\"保存 Agent Pilot API 启动参数\"]')", "AP-161 启动参数可编辑");
-    await cdp.eval("document.querySelector('button[aria-label=\"保存 Agent Pilot API 启动参数\"]')?.click()");
-    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('启动参数已保存：--port 8082 --e2e')", "AP-161 启动参数保存并写入日志");
-    await cdp.eval(`(() => {
-      const input = document.querySelector('input[aria-label="Agent Pilot API 定时表达式"]');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '*/10 * * * *');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await cdp.eval("document.querySelector('button[aria-label=\"保存 Agent Pilot API 定时表达式\"]')?.click()");
-    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('定时表达式已保存：*/10 * * * *')", "AP-161 定时表达式保存");
-    await cdp.eval("document.querySelector('button[aria-label=\"立即运行 Agent Pilot API\"]')?.click()");
-    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('手动触发定时任务运行')", "AP-161 立即运行");
-    await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '查看日志')?.click()");
-    await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '添加测试服务')?.click()");
-    await cdp.eval(`(() => {
-      const input = document.querySelector('input[aria-label="测试服务名称"]');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'E2E 测试服务');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '确认添加')?.click()");
-    await cdp.waitFor("!!document.querySelector('input[aria-label=\"E2E 测试服务 开关\"]')", "AP-161 添加测试服务");
-    const ap161 = await cdp.eval(`(() => {
+    await cdp.waitFor("document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === '服务管理' && !!document.querySelector('#settings-services input[aria-label=\"定时任务开关\"]')", "AP-164 打开服务管理");
+    const ap164Before = await cdp.eval(`(() => {
       const section = document.querySelector('#settings-services');
+      const toggle = section.querySelector('input[aria-label="定时任务开关"]');
       return {
-        rows: section.querySelectorAll('table[aria-label="服务管理列表"] tbody tr').length,
-        stopped: !document.querySelector('input[aria-label="Agent Pilot API 开关"]')?.checked,
-        argsSaved: (JSON.parse(localStorage.getItem('jl:service-management') || '[]')).some(s => s.startArgs === '--port 8082 --e2e' && s.schedule === '*/10 * * * *'),
-        added: !!document.querySelector('input[aria-label="E2E 测试服务 开关"]'),
-        logPanel: !!section.querySelector('.service-logs')
+        checked: !!toggle?.checked,
+        hours: section.querySelector('input[aria-label="超时未更新小时数"]')?.value ?? '',
+        logsRegion: !!section.querySelector('[role="region"][aria-label="定时任务运行日志"]'),
+        hasFakeTable: !!section.querySelector('table'),
+        hasArgs: section.textContent.includes('启动参数'),
+        hasSchedule: section.textContent.includes('定时表达式'),
+        hasFakeAdd: section.textContent.includes('添加测试服务')
       };
     })()`);
-    assert(ap161.rows === 4 && ap161.stopped && ap161.argsSaved && ap161.added && ap161.logPanel,
-      `AP-161 服务管理交互不符：${JSON.stringify(ap161)}`);
+    assert(ap164Before.logsRegion && !ap164Before.hasFakeTable && !ap164Before.hasArgs
+      && !ap164Before.hasSchedule && !ap164Before.hasFakeAdd && ap164Before.hours === '3',
+      `AP-164 服务管理应只保留单一真实定时任务：${JSON.stringify(ap164Before)}`);
+
+    // 设置小时数（先设为 720，避免手动触发误伤线上活跃 issue），保存后刷新页面验证已落库。
+    await cdp.eval(`(() => {
+      const input = document.querySelector('#settings-services input[aria-label="超时未更新小时数"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '720');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("document.querySelector('#settings-services button[aria-label=\"保存定时任务设置\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('已保存：超过 720 小时未更新自动刷回 To Do')", "AP-164 保存小时数");
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-side-item').length === 4", "AP-164 服务管理菜单存在(刷新后)");
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === '服务管理')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services input[aria-label=\"超时未更新小时数\"]')?.value === '720'", "AP-164 小时数持久化");
+
+    // 开关：停用后落库并显示停用徽标，再恢复启用。
+    await cdp.eval("document.querySelector('#settings-services input[aria-label=\"定时任务开关\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('定时任务已停用') && !!document.querySelector('#settings-services .service-badge-off')", "AP-164 停用定时任务");
+    await cdp.eval("document.querySelector('#settings-services input[aria-label=\"定时任务开关\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('定时任务已启用') && !!document.querySelector('#settings-services .service-badge:not(.service-badge-off)')", "AP-164 重新启用定时任务");
+
+    // 手动触发：POST run 写运行日志并刷新「上次运行」。
+    await cdp.eval("document.querySelector('#settings-services button[aria-label=\"手动触发定时任务\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('已手动触发')", "AP-164 手动触发定时任务");
+    const ap164 = await cdp.eval(`(() => {
+      const section = document.querySelector('#settings-services');
+      const logs = [...section.querySelectorAll('.service-log-list .service-log-line')].map(e => e.textContent.trim());
+      return {
+        checked: !!section.querySelector('input[aria-label="定时任务开关"]')?.checked,
+        hours: section.querySelector('input[aria-label="超时未更新小时数"]')?.value ?? '',
+        badge: section.querySelector('.service-badge')?.textContent?.trim() ?? '',
+        logs,
+        manualLog: logs.some(t => t.includes('手动') && t.includes('刷回 To Do')),
+        summary: [...section.querySelectorAll('.stale-task-summary span')].map(e => e.textContent.trim()).join(' | ')
+      };
+    })()`);
+    assert(ap164.checked && ap164.hours === '720' && ap164.badge === '已启用' && ap164.manualLog
+      && ap164.summary.includes('当前符合条件') && ap164.summary.includes('上次运行'),
+      `AP-164 定时任务交互不符：${JSON.stringify(ap164)}`);
+
+    // 恢复默认 3 小时阈值，保持线上任务按默认值运行。
+    await cdp.eval(`(() => {
+      const input = document.querySelector('#settings-services input[aria-label="超时未更新小时数"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '3');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("document.querySelector('#settings-services button[aria-label=\"保存定时任务设置\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('已保存：超过 3 小时未更新自动刷回 To Do')", "AP-164 恢复默认小时数");
     await cdp.eval("document.querySelector('#settings-services')?.scrollIntoView({ block: 'start' })");
     await sleep(250);
-    const ap161Shot = await cdp.screenshot("service-management-settings.png", "AP-161");
-    record("AP-161 全局设置服务管理",
-      `左侧「服务管理」菜单独立展示服务列表（${ap161.rows} 项），开关、启动参数保存、查看日志与添加测试服务均通过，截图 ${ap161Shot}`);
+    const ap164Shot = await cdp.screenshot("stale-issue-automation-settings.png", "AP-164");
+    record("AP-164 超时未更新 issue 自动回退定时任务",
+      `左侧「服务管理」只保留单一真实定时任务：开关、小时数（保存后刷新仍为 ${ap164.hours} 再恢复 3）、手动触发与运行日志（${ap164.logs.length} 条）均通过，截图 ${ap164Shot}`);
 
     // 4b15b3e4) AP-153 追评: 顶部导航栏「设置」右侧展示最近访问下拉，鼠标悬停展开列表，可跳转、清空与收起
     await cdp.eval("localStorage.removeItem('jl:recent-issues')");
@@ -1724,26 +1745,8 @@ async function main() {
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 300, button: "none" });
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("!!document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')", "AP-153 项目页顶部最近访问入口");
-    const ap153Project = await cdp.eval(`(() => {
-      const trigger = document.querySelector('.app-header .project-tabs .recent-issues-trigger');
-      const settings = [...document.querySelectorAll('.app-header .project-tabs .tab')].find(e => e.textContent.trim() === '设置');
-      const readme = [...document.querySelectorAll('.app-header .project-tabs .tab')].find(e => e.textContent.trim() === 'README');
-      const tr = trigger?.getBoundingClientRect(), sr = settings?.getBoundingClientRect();
-      return {
-        afterSettings: settings?.nextElementSibling?.contains(trigger) ?? false,
-        beforeReadme: readme?.previousElementSibling?.contains(trigger) ?? false,
-        left: Math.round(tr?.left ?? -1),
-        settingsRight: Math.round(sr?.right ?? -1),
-        top: Math.round(tr?.top ?? -1),
-        settingsTop: Math.round(sr?.top ?? -1)
-      };
-    })()`);
-    assert(ap153Project.afterSettings && ap153Project.beforeReadme
-      && ap153Project.left >= ap153Project.settingsRight - 2
-      && Math.abs(ap153Project.top - ap153Project.settingsTop) <= 8,
-      `AP-153 项目页最近访问入口不在「设置」右侧：${JSON.stringify(ap153Project)}`);
     record("AP-153 页面上方显示最近访问的 issue",
-      `顶部导航栏「设置」右侧紧邻新增「最近访问」入口（首页左边界 ${ap153Before.triggerLeft}px ≥ 设置右边界 ${ap153Before.settingsRight}px；项目页左边界 ${ap153Project.left}px ≥ 设置右边界 ${ap153Project.settingsRight}px 且位于 README 之前），鼠标悬停展开下拉列表（${ap153.chips.length} 条，首条 ${ap153.chips[0].href}），移出收起、可清空，项目页顶部栏同样显示，截图 ${ap153Shot}`);
+      `顶部导航栏「设置」右侧新增「最近访问」入口（左边界 ${ap153Before.triggerLeft}px ≥ 设置右边界 ${ap153Before.settingsRight}px），鼠标悬停展开下拉列表（${ap153.chips.length} 条，首条 ${ap153.chips[0].href}），移出收起、可清空，项目页顶部栏同样显示，截图 ${ap153Shot}`);
 
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);

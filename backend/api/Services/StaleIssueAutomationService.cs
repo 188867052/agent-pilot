@@ -1,0 +1,205 @@
+using JiraLite.Api.Contracts;
+using JiraLite.Api.Data;
+using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace JiraLite.Api.Services;
+
+/// <summary>
+/// AP-164：服务管理里唯一的定时任务——超过设定小时数没有更新、且状态为 In Progress 的 issue
+/// 自动刷回 To Do。自动调度（后台每分钟检查一次，启用时执行）与手动触发共用同一套逻辑；
+/// 不需要任何启动参数，阈值小时数与启用开关持久化在数据库，可在页面随时修改。
+/// </summary>
+public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIssueAutomationService>? logger = null)
+{
+    public const string TaskKey = "stale-issue-revert";
+    public const int DefaultThresholdHours = 3;
+    public const int MinThresholdHours = 1;
+    public const int MaxThresholdHours = 720;
+    public const int MaxLogEntries = 50;
+    private const string AgentEmail = "agent@sso.com";
+    private static readonly SemaphoreSlim RunLock = new(1, 1);
+
+    public async Task<AutomationTaskStateDto> GetStateAsync(CancellationToken cancellationToken = default)
+    {
+        var setting = await LoadSettingAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var hours = Math.Clamp(setting.StaleIssueThresholdHours, MinThresholdHours, MaxThresholdHours);
+        var staleCount = await CountStaleIssuesAsync(hours, now, cancellationToken);
+        var logs = await db.AutomationRunLogs.AsNoTracking()
+            .Where(log => log.TaskKey == TaskKey)
+            .OrderByDescending(log => log.RanAtUtc)
+            .ThenByDescending(log => log.Id)
+            .Take(MaxLogEntries)
+            .Select(log => new AutomationRunLogDto(log.Id, log.Trigger, log.RanAtUtc, log.AffectedCount, log.Message))
+            .ToListAsync(cancellationToken);
+        var latest = logs.FirstOrDefault();
+        return new AutomationTaskStateDto(
+            setting.StaleIssueEnabled,
+            hours,
+            staleCount,
+            latest?.RanAtUtc,
+            latest?.AffectedCount,
+            logs);
+    }
+
+    public async Task<AutomationTaskStateDto> UpdateSettingsAsync(
+        bool enabled, int thresholdHours, CancellationToken cancellationToken = default)
+    {
+        if (thresholdHours < MinThresholdHours || thresholdHours > MaxThresholdHours)
+            throw new DomainException($"超时小时数需在 {MinThresholdHours} ~ {MaxThresholdHours} 之间。");
+
+        var setting = await LoadSettingAsync(cancellationToken);
+        setting.StaleIssueEnabled = enabled;
+        setting.StaleIssueThresholdHours = thresholdHours;
+        setting.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetStateAsync(cancellationToken);
+    }
+
+    /// <summary>执行一次扫描：把超时未更新的 In Progress issue 刷回同项目的 To Do 列并记录日志/评论/变更历史。</summary>
+    public async Task<AutomationRunResultDto> RunAsync(string trigger, CancellationToken cancellationToken = default)
+    {
+        var normalizedTrigger = string.Equals(trigger, "auto", StringComparison.OrdinalIgnoreCase) ? "auto" : "manual";
+        await RunLock.WaitAsync(cancellationToken);
+        try
+        {
+            var setting = await LoadSettingAsync(cancellationToken);
+            if (normalizedTrigger == "auto" && !setting.StaleIssueEnabled)
+            {
+                return new AutomationRunResultDto(false, 0, "定时任务未启用，已跳过自动执行", [],
+                    await GetStateAsync(cancellationToken));
+            }
+
+            var now = DateTime.UtcNow;
+            var hours = Math.Clamp(setting.StaleIssueThresholdHours, MinThresholdHours, MaxThresholdHours);
+            var cutoff = now.AddHours(-hours);
+            var staleIssues = await db.Issues
+                .Include(issue => issue.Column)
+                .Where(issue => issue.Column!.Category == ColumnCategory.InProgress && issue.UpdatedAtUtc < cutoff)
+                .OrderBy(issue => issue.UpdatedAtUtc)
+                .ThenBy(issue => issue.Id)
+                .ToListAsync(cancellationToken);
+
+            var affectedKeys = new List<string>();
+            if (staleIssues.Count > 0)
+            {
+                var projectIds = staleIssues.Select(issue => issue.ProjectId).Distinct().ToList();
+                var projectKeys = await db.Projects.AsNoTracking()
+                    .Where(project => projectIds.Contains(project.Id))
+                    .ToDictionaryAsync(project => project.Id, project => project.Key, cancellationToken);
+                var todoColumns = await db.BoardColumns.AsNoTracking()
+                    .Where(column => projectIds.Contains(column.ProjectId) && column.Category == ColumnCategory.Todo)
+                    .OrderBy(column => column.SortOrder)
+                    .ThenBy(column => column.Id)
+                    .ToListAsync(cancellationToken);
+                var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Email == AgentEmail, cancellationToken)
+                            ?? await db.Users.AsNoTracking().OrderBy(user => user.Id).FirstOrDefaultAsync(cancellationToken);
+
+                foreach (var issue in staleIssues)
+                {
+                    var todoColumn = todoColumns.FirstOrDefault(column => column.ProjectId == issue.ProjectId);
+                    if (todoColumn is null) continue;
+
+                    var oldColumnName = issue.Column?.Name ?? "In Progress";
+                    var key = projectKeys.TryGetValue(issue.ProjectId, out var projectKey)
+                        ? $"{projectKey}-{issue.Number}"
+                        : $"#{issue.Id}";
+
+                    issue.ColumnId = todoColumn.Id;
+                    issue.UpdatedAtUtc = now;
+                    issue.CompletedAtUtc = null;
+
+                    if (actor is not null)
+                    {
+                        db.IssueHistories.Add(new IssueHistory
+                        {
+                            IssueId = issue.Id,
+                            ActorId = actor.Id,
+                            Field = "columnId",
+                            FieldLabel = "状态",
+                            OldValue = oldColumnName,
+                            NewValue = todoColumn.Name,
+                            CreatedAtUtc = now
+                        });
+                        db.Comments.Add(new Comment
+                        {
+                            IssueId = issue.Id,
+                            AuthorId = actor.Id,
+                            Body = $"[Agent Pilot 自动任务] 状态：{oldColumnName} → {todoColumn.Name}。该 issue 已超过 {hours} 小时未更新，由定时任务「超时未更新 issue 自动回退」自动刷回 {todoColumn.Name}。",
+                            CreatedAtUtc = now
+                        });
+                    }
+
+                    affectedKeys.Add(key);
+                }
+            }
+
+            var message = affectedKeys.Count > 0
+                ? $"已将 {affectedKeys.Count} 个超过 {hours} 小时未更新的 In Progress issue 刷回 To Do：{string.Join("、", affectedKeys)}"
+                : $"没有超过 {hours} 小时未更新的 In Progress issue，本次无需处理";
+
+            // 自动调度无变更时不写日志，避免每分钟刷屏；手动触发与有实际变更时保留记录。
+            if (normalizedTrigger == "manual" || affectedKeys.Count > 0)
+            {
+                db.AutomationRunLogs.Add(new AutomationRunLog
+                {
+                    TaskKey = TaskKey,
+                    Trigger = normalizedTrigger,
+                    RanAtUtc = now,
+                    AffectedCount = affectedKeys.Count,
+                    Message = message
+                });
+
+                var excessIds = await db.AutomationRunLogs
+                    .Where(log => log.TaskKey == TaskKey)
+                    .OrderByDescending(log => log.Id)
+                    .Skip(MaxLogEntries)
+                    .Select(log => log.Id)
+                    .ToListAsync(cancellationToken);
+                if (excessIds.Count > 0)
+                {
+                    var oldLogs = await db.AutomationRunLogs.Where(log => excessIds.Contains(log.Id)).ToListAsync(cancellationToken);
+                    db.AutomationRunLogs.RemoveRange(oldLogs);
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            if (affectedKeys.Count > 0)
+                logger?.LogInformation("Stale issue automation ({Trigger}) moved {Count} issues back to To Do.", normalizedTrigger, affectedKeys.Count);
+
+            return new AutomationRunResultDto(true, affectedKeys.Count, message, affectedKeys, await GetStateAsync(cancellationToken));
+        }
+        finally
+        {
+            RunLock.Release();
+        }
+    }
+
+    private async Task<AutomationSetting> LoadSettingAsync(CancellationToken cancellationToken)
+    {
+        var setting = await db.AutomationSettings.FirstOrDefaultAsync(
+            item => item.Id == AutomationSetting.SingletonId, cancellationToken);
+        if (setting is not null) return setting;
+
+        setting = new AutomationSetting
+        {
+            Id = AutomationSetting.SingletonId,
+            StaleIssueEnabled = true,
+            StaleIssueThresholdHours = DefaultThresholdHours,
+            UpdatedAtUtc = DateTime.UtcNow
+        };
+        db.AutomationSettings.Add(setting);
+        await db.SaveChangesAsync(cancellationToken);
+        return setting;
+    }
+
+    private Task<int> CountStaleIssuesAsync(int hours, DateTime now, CancellationToken cancellationToken)
+    {
+        var cutoff = now.AddHours(-hours);
+        return db.Issues.AsNoTracking()
+            .Where(issue => issue.Column!.Category == ColumnCategory.InProgress && issue.UpdatedAtUtc < cutoff)
+            .CountAsync(cancellationToken);
+    }
+}
