@@ -1415,6 +1415,19 @@ async function main() {
     record("AP-136 评论不生成假 issue 链接",
       `AP-130 评论中 UTF-8 保持纯文本、无 /p/issues/UTF-8 假链接，真实 AP-130 链接正常；项目白名单 ${ap136.projectKeys}，截图 ${ap136Shot}`);
 
+    // 4b15b3e5) QH-38: QH 项目添加 README 文档并在项目页可阅读
+    await cdp.navigate(`${BASE}/p/QH/readme`);
+    await cdp.waitFor("document.querySelectorAll('.readme-page-body h1').length > 0", "QH-38 README 内容");
+    const qh38 = await cdp.eval(`(() => ({
+      heading: document.querySelector('.readme-page-body h1')?.textContent?.trim() ?? '',
+      body: document.querySelector('.readme-page-body')?.textContent ?? ''
+    }))()`);
+    assert(qh38.heading.includes("QuantHub Data Platform") && qh38.body.includes("API 接入文档"),
+      `QH-38 README 渲染异常：${JSON.stringify(qh38)}`);
+    const qh38Shot = await cdp.screenshot("qh38-readme.png", "QH-38");
+    record("QH-38 QH 项目 README 文档",
+      `QH 项目页 README 渲染 QuantHub README（${qh38.heading}），截图 ${qh38Shot}`);
+
     // 4b15b3f2) AP-137: 全局看板补齐与项目看板一致的分页、拖拽与卡片元素
     await cdp.navigate(`${BASE}/board`);
     await cdp.waitFor("document.querySelectorAll('.board-column .issue-card').length > 0 && !!document.querySelector('.board-filter-bar')", "AP-137 全局看板筛选栏与卡片");
