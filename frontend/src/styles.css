@@ -1017,9 +1017,9 @@ textarea {
   padding: 18px 28px 32px;
 }
 
-.nav-settings-interval-field {
-  max-width: 260px;
-  margin-top: 12px;
+/* AP-176：两个系统变量统一放在一张系统变量表里，变量值输入框限制宽度。 */
+.nav-settings-variable-value {
+  max-width: 120px;
 }
 
 .settings-project-link {
