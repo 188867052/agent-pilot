@@ -1631,6 +1631,15 @@ async function main() {
     await cdp.waitFor("!!document.querySelector('button[aria-label=\"保存 Agent Pilot API 启动参数\"]')", "AP-161 启动参数可编辑");
     await cdp.eval("document.querySelector('button[aria-label=\"保存 Agent Pilot API 启动参数\"]')?.click()");
     await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('启动参数已保存：--port 8082 --e2e')", "AP-161 启动参数保存并写入日志");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[aria-label="Agent Pilot API 定时表达式"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '*/10 * * * *');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval("document.querySelector('button[aria-label=\"保存 Agent Pilot API 定时表达式\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('定时表达式已保存：*/10 * * * *')", "AP-161 定时表达式保存");
+    await cdp.eval("document.querySelector('button[aria-label=\"立即运行 Agent Pilot API\"]')?.click()");
+    await cdp.waitFor("document.querySelector('#settings-services')?.textContent.includes('手动触发定时任务运行')", "AP-161 立即运行");
     await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '查看日志')?.click()");
     await cdp.eval("[...document.querySelectorAll('#settings-services button')].find(b => b.textContent.trim() === '添加测试服务')?.click()");
     await cdp.eval(`(() => {
@@ -1645,7 +1654,7 @@ async function main() {
       return {
         rows: section.querySelectorAll('table[aria-label="服务管理列表"] tbody tr').length,
         stopped: !document.querySelector('input[aria-label="Agent Pilot API 开关"]')?.checked,
-        argsSaved: (JSON.parse(localStorage.getItem('jl:service-management') || '[]')).some(s => s.startArgs === '--port 8082 --e2e'),
+        argsSaved: (JSON.parse(localStorage.getItem('jl:service-management') || '[]')).some(s => s.startArgs === '--port 8082 --e2e' && s.schedule === '*/10 * * * *'),
         added: !!document.querySelector('input[aria-label="E2E 测试服务 开关"]'),
         logPanel: !!section.querySelector('.service-logs')
       };

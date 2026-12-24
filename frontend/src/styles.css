@@ -4263,12 +4263,17 @@ a.assignee-name:hover {
 }
 .service-args-cell {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.service-args-row {
+  display: flex;
   align-items: center;
   gap: 8px;
 }
 .service-args-cell input {
-  min-width: 180px;
-  max-width: 320px;
+  min-width: 150px;
+  max-width: 260px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }

@@ -165,6 +165,14 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存 Agent Pilot API 启动参数" }));
     expect(within(region).getByText("启动参数已保存：--port 8082 --debug")).toBeInTheDocument();
 
+    // 定时表达式与立即运行（Admin 追评「也就是定时任务」）。
+    const scheduleInput = screen.getByRole("textbox", { name: "Agent Pilot API 定时表达式" });
+    fireEvent.change(scheduleInput, { target: { value: "*/10 * * * *" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存 Agent Pilot API 定时表达式" }));
+    expect(within(region).getByText("定时表达式已保存：*/10 * * * *")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "立即运行 Agent Pilot API" }));
+    expect(within(region).getByText(/手动触发定时任务运行/)).toBeInTheDocument();
+
     // 查看日志：切换到测试服务日志面板。
     fireEvent.click(screen.getByRole("button", { name: "查看 测试服务 日志" }));
     expect(within(region).getByRole("region", { name: "测试服务 日志" })).toBeInTheDocument();

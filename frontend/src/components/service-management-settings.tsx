@@ -17,6 +17,7 @@ export type ManagedService = {
   description: string;
   enabled: boolean;
   startArgs: string;
+  schedule: string;
   isTest?: boolean;
   logs: ServiceLog[];
 };
@@ -28,6 +29,7 @@ const DEFAULT_SERVICES: ManagedService[] = [
     description: "Agent Pilot 主服务（systemd: jira.service）",
     enabled: true,
     startArgs: "--port 8082 --env production",
+    schedule: "*/5 * * * *",
     logs: [
       { at: "2026-12-24T08:00:00Z", level: "INFO", message: "服务已启动，监听 8082 端口" }
     ]
@@ -38,6 +40,7 @@ const DEFAULT_SERVICES: ManagedService[] = [
     description: "统一身份认证服务",
     enabled: true,
     startArgs: "--port 8083",
+    schedule: "0 * * * *",
     logs: [
       { at: "2026-12-24T08:00:00Z", level: "INFO", message: "服务已启动，监听 8083 端口" }
     ]
@@ -48,6 +51,7 @@ const DEFAULT_SERVICES: ManagedService[] = [
     description: "用于验证启动参数与日志的测试服务",
     enabled: false,
     startArgs: "--port 9099 --mode test",
+    schedule: "手动",
     isTest: true,
     logs: [
       { at: "2026-12-24T08:00:00Z", level: "INFO", message: "测试服务已创建，当前处于停止状态" }
@@ -82,6 +86,7 @@ export default function ServiceManagementSettings() {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newArgs, setNewArgs] = useState("--port 9100 --mode test");
+  const [newSchedule, setNewSchedule] = useState("手动");
 
   useEffect(() => {
     try {
@@ -112,6 +117,20 @@ export default function ServiceManagementSettings() {
     setNotice(`${service.name} 启动参数已保存`);
   };
 
+  const saveSchedule = (service: ManagedService, schedule: string) => {
+    updateService(service.id, (item) =>
+      appendLog({ ...item, schedule }, "INFO", `定时表达式已保存：${schedule || "手动"}`)
+    );
+    setNotice(`${service.name} 定时表达式已保存`);
+  };
+
+  const runNow = (service: ManagedService) => {
+    updateService(service.id, (item) =>
+      appendLog(item, "INFO", `手动触发定时任务运行（启动参数：${item.startArgs || "（无）"}）`)
+    );
+    setNotice(`已触发 ${service.name} 运行`);
+  };
+
   const addTestService = () => {
     const name = newName.trim();
     if (!name) {
@@ -125,6 +144,7 @@ export default function ServiceManagementSettings() {
       description: "用户添加的测试服务",
       enabled: false,
       startArgs: newArgs.trim(),
+      schedule: newSchedule.trim() || "手动",
       isTest: true,
       logs: [{ at: new Date().toISOString(), level: "INFO", message: `测试服务「${name}」已添加` }]
     };
@@ -132,6 +152,7 @@ export default function ServiceManagementSettings() {
     setSelectedId(id);
     setNewName("");
     setNewArgs("--port 9100 --mode test");
+    setNewSchedule("手动");
     setAdding(false);
     setNotice(`测试服务「${name}」已添加`);
   };
@@ -146,7 +167,7 @@ export default function ServiceManagementSettings() {
       <div className="nav-settings-toolbar">
         <div>
           <h2>服务管理</h2>
-          <p className="muted">管理服务开关、启动参数与运行日志，可添加测试服务用于调试。</p>
+          <p className="muted">管理定时任务开关、定时表达式、启动参数与运行日志，可添加测试服务用于调试。</p>
         </div>
         <div className="heading-actions">
           <button type="button" className="button primary small" onClick={() => setAdding((value) => !value)}>
@@ -174,6 +195,14 @@ export default function ServiceManagementSettings() {
               aria-label="测试服务启动参数"
               value={newArgs}
               onChange={(event) => setNewArgs(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>定时表达式</span>
+            <input
+              aria-label="测试服务定时表达式"
+              value={newSchedule}
+              onChange={(event) => setNewSchedule(event.target.value)}
             />
           </label>
           <button type="button" className="button primary small" onClick={addTestService}>确认添加</button>
@@ -210,7 +239,7 @@ export default function ServiceManagementSettings() {
                   </label>
                 </td>
                 <td>
-                  <ServiceArgsCell service={service} onSave={saveArgs} />
+                  <ServiceArgsCell service={service} onSave={saveArgs} onSaveSchedule={saveSchedule} onRunNow={runNow} />
                 </td>
                 <td>
                   <div className="heading-actions">
@@ -255,30 +284,63 @@ export default function ServiceManagementSettings() {
   );
 }
 
-function ServiceArgsCell({ service, onSave }: {
+function ServiceArgsCell({ service, onSave, onSaveSchedule, onRunNow }: {
   service: ManagedService;
   onSave: (service: ManagedService, args: string) => void;
+  onSaveSchedule: (service: ManagedService, schedule: string) => void;
+  onRunNow: (service: ManagedService) => void;
 }) {
   const [draft, setDraft] = useState(service.startArgs);
+  const [scheduleDraft, setScheduleDraft] = useState(service.schedule);
   useEffect(() => setDraft(service.startArgs), [service.startArgs]);
+  useEffect(() => setScheduleDraft(service.schedule), [service.schedule]);
   const dirty = draft !== service.startArgs;
+  const scheduleDirty = scheduleDraft !== service.schedule;
   return (
     <div className="service-args-cell">
-      <input
-        aria-label={`${service.name} 启动参数`}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      {dirty ? (
+      <div className="service-args-row">
+        <input
+          aria-label={`${service.name} 启动参数`}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        {dirty ? (
+          <button
+            type="button"
+            className="button primary small"
+            aria-label={`保存 ${service.name} 启动参数`}
+            onClick={() => onSave(service, draft)}
+          >
+            保存参数
+          </button>
+        ) : null}
+      </div>
+      <div className="service-args-row">
+        <input
+          aria-label={`${service.name} 定时表达式`}
+          placeholder="cron 或 手动"
+          value={scheduleDraft}
+          onChange={(event) => setScheduleDraft(event.target.value)}
+        />
+        {scheduleDirty ? (
+          <button
+            type="button"
+            className="button primary small"
+            aria-label={`保存 ${service.name} 定时表达式`}
+            onClick={() => onSaveSchedule(service, scheduleDraft)}
+          >
+            保存定时
+          </button>
+        ) : null}
         <button
           type="button"
-          className="button primary small"
-          aria-label={`保存 ${service.name} 启动参数`}
-          onClick={() => onSave(service, draft)}
+          className="button ghost small"
+          aria-label={`立即运行 ${service.name}`}
+          onClick={() => onRunNow(service)}
         >
-          保存参数
+          立即运行
         </button>
-      ) : null}
+      </div>
     </div>
   );
 }
