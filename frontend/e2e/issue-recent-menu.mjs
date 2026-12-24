@@ -186,15 +186,15 @@ async function main() {
       && !!document.querySelector('.issue-shell .issue-title')`, "从看板进入详情页并加载完成");
     const layout = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
-      const right = document.querySelector('.issue-header-right');
       const nav = document.querySelector('.issue-project-tabs');
       const trigger = nav?.querySelector('.recent-issues-trigger');
       const settings = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === '设置');
       const readme = [...(nav?.querySelectorAll('a.tab') ?? [])].find((a) => a.textContent.trim() === 'README');
+      const stats = nav?.querySelector('.global-stats');
       const headerRect = header?.getBoundingClientRect();
-      const rightRect = right?.getBoundingClientRect();
       const navRect = nav?.getBoundingClientRect();
       const rect = trigger?.getBoundingClientRect();
+      const readmeRect = readme?.getBoundingClientRect();
       return {
         headerTop: headerRect?.top,
         triggerTop: rect?.top,
@@ -202,21 +202,29 @@ async function main() {
         triggerLeft: rect?.left,
         triggerRight: rect?.right,
         headerBottom: headerRect?.bottom,
+        headerRight: headerRect?.right,
         navLeft: navRect?.left,
         navRight: navRect?.right,
+        navParentIsHeader: nav?.parentElement === header,
+        navAfterCrumb: navRect && header?.querySelector('.app-header-left') ? navRect.left >= header.querySelector('.app-header-left').getBoundingClientRect().right : false,
         navClientWidth: nav?.clientWidth,
         navScrollWidth: nav?.scrollWidth,
-        rightLeft: rightRect?.left,
-        rightRight: rightRect?.right,
         isInNavAfterSettings: nav?.contains(trigger) && settings?.nextElementSibling?.contains(trigger) ?? false,
-        readmeStillRendered: !!readme
+        beforeReadme: !!rect && !!readmeRect && rect.right <= readmeRect.left + 1,
+        statsAfterReadme: !!stats && !!readmeRect && nav?.lastElementChild === stats && stats.getBoundingClientRect().left >= readmeRect.right - 1,
+        readmeStillRendered: !!readme,
+        tabLabels: [...(nav?.querySelectorAll('a.tab') ?? [])].map((a) => a.textContent.trim()),
+        noHScroll: document.documentElement.scrollWidth <= innerWidth + 1
       };
     })()`);
     assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isInNavAfterSettings,
       `最近访问不在详情页屏幕最上方「设置」右侧：${JSON.stringify(layout)}`);
-    assert(layout.readmeStillRendered && layout.triggerLeft >= layout.rightLeft && layout.triggerRight <= layout.rightRight && layout.navScrollWidth <= layout.navClientWidth,
-      `最近访问入口被顶部导航裁切：${JSON.stringify(layout)}`);
-    record("详情页顶部入口", `最近访问完整显示在顶部导航「设置」右侧，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
+    assert(layout.navParentIsHeader && layout.navAfterCrumb && layout.readmeStillRendered && layout.beforeReadme
+      && layout.statsAfterReadme && layout.tabLabels.join(',') === '看板,列表,Backlog,仪表盘,成员,设置,README'
+      && layout.triggerLeft >= layout.navLeft && layout.triggerRight <= layout.navRight
+      && layout.navScrollWidth <= layout.navClientWidth && layout.noHScroll,
+      `详情页顶部导航未与项目页一致（紧跟面包屑、看板→最近访问→README 完整可见、统计内联在尾部）：${JSON.stringify(layout)}`);
+    record("详情页顶部导航", `看板 → 最近访问 → README → 状态统计 紧跟面包屑完整显示在顶部栏内，最近访问位于「设置」右侧，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
 
     await cdp.eval("document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger').click()");
     await cdp.waitFor(`!!document.querySelector('.app-header .issue-project-tabs .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");

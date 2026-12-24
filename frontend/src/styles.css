@@ -786,11 +786,13 @@ textarea {
 }
 
 .tab {
+  flex: none;
   padding: 8px 15px;
   border-radius: 8px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -1017,9 +1019,9 @@ textarea {
   padding: 18px 28px 32px;
 }
 
-/* AP-176：两个系统变量统一放在一张系统变量表里，变量值输入框限制宽度。 */
-.nav-settings-variable-value {
-  max-width: 120px;
+.nav-settings-interval-field {
+  max-width: 260px;
+  margin-top: 12px;
 }
 
 .settings-project-link {
@@ -4231,38 +4233,76 @@ a.assignee-name:hover {
 .recent-issue-key { flex: none; font-weight: 700; color: var(--accent, #2563eb); }
 .recent-issue-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
-/* AP-154 / AP-157: issue 详情页顶部导航与项目页一致，「最近访问」紧跟 README，完整显示不裁切 */
-.issue-header-right {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-left: auto;
-  flex: none;
-}
-.issue-header-right .app-header-right {
-  margin-left: 0;
-  flex: none;
-}
-.app-header .issue-project-tabs {
-  width: auto;
+/* AP-154 / AP-157: issue 详情页顶部导航紧跟面包屑，与项目页结构、Tab 尺寸完全一致；
+   导航胶囊内的状态统计（看板 → … → 最近访问 → README | TODO / In Progress / Done）改为内联尾部展示，
+   不再绝对居中覆盖导航项；窄屏按 1500 / 1440 / 1280 三档逐级压缩，换行后导航整行展示并可横向滚动。 */
+.app-header > .project-tabs {
   flex: none;
   min-width: 0;
   max-width: none;
   margin: 0;
   overflow: visible;
 }
-.app-header .issue-project-tabs .tab {
-  padding: 6px 12px;
-  font-size: 13px;
-  white-space: nowrap;
+.app-header .issue-project-tabs {
+  width: auto;
 }
-@media (max-width: 900px) {
-  .issue-header-right {
-    gap: 8px;
+.app-header .project-tabs:not(.global-tabs) .global-stats {
+  position: static;
+  transform: none;
+  flex-wrap: nowrap;
+  margin-left: 6px;
+  padding: 8px 10px 8px 14px;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+@media (max-width: 1500px) {
+  .app-header > .project-tabs .tab {
+    padding: 8px 10px;
   }
-  .app-header .issue-project-tabs .tab {
-    padding: 5px 7px;
+  .app-header .project-tabs:not(.global-tabs) .global-stats {
+    padding: 8px 6px 8px 12px;
+    gap: 5px 11px;
+  }
+}
+@media (max-width: 1440px) {
+  .app-header:has(> .project-tabs:not(.global-tabs)) {
+    gap: 12px;
+    padding: 0 14px;
+  }
+  .app-header > .project-tabs .tab {
+    padding: 7px 7px;
+    font-size: 13px;
+  }
+  .app-header .project-tabs:not(.global-tabs) .global-stats {
+    margin-left: 4px;
+    padding: 7px 2px 7px 9px;
+    gap: 4px 8px;
     font-size: 12px;
+  }
+  .app-header .project-tabs:not(.global-tabs) .global-stats .stat-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 1280px) {
+  .app-header:has(> .project-tabs:not(.global-tabs)) {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 16px;
+    gap: 10px;
+  }
+  .app-header > .project-tabs {
+    order: 3;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .app-header .project-tabs:not(.global-tabs) .global-stats {
+    margin-left: 8px;
+    padding: 0 0 0 12px;
+    font-size: 13px;
   }
 }
 
