@@ -1148,6 +1148,61 @@ textarea {
   white-space: pre;
 }
 
+/* AP-185：MCP 设置页一键测试步骤列表 */
+.mcp-test-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mcp-test-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.mcp-test-label {
+  font-weight: 500;
+}
+
+.mcp-test-badge {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.mcp-test-pass .mcp-test-badge {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.mcp-test-fail .mcp-test-badge {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+
+.mcp-test-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mcp-test-summary {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+
 .api-performance-summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

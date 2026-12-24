@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { authStorage } from "../api";
 
 /** AP-158：设置页「MCP」菜单，说明 Agent 如何通过 MCP（Model Context Protocol）与 Agent Pilot 交互。 */
 const TOOLS: { group: string; name: string; description: string }[] = [
@@ -19,6 +20,75 @@ const TOOLS: { group: string; name: string; description: string }[] = [
 ];
 
 const DEFAULT_ORIGIN = "http://122.51.32.81:8082";
+const MCP_ENDPOINT = "/api/mcp";
+
+/** AP-185：一键测试的期望工具清单（服务端应全部提供）。 */
+const EXPECTED_TOOLS = TOOLS.map((tool) => tool.name);
+
+type TestStatus = "idle" | "running" | "pass" | "fail";
+
+interface TestStep {
+  key: string;
+  label: string;
+  status: TestStatus;
+  detail?: string;
+}
+
+const INITIAL_STEPS: TestStep[] = [
+  { key: "initialize", label: "initialize 握手", status: "idle" },
+  { key: "initialized", label: "notifications/initialized 通知（202）", status: "idle" },
+  { key: "tools_list", label: "tools/list 工具发现", status: "idle" },
+  { key: "whoami", label: "tools/call whoami 身份验证", status: "idle" }
+];
+
+interface RpcResponse {
+  status: number;
+  body: any;
+}
+
+/** AP-185：测试步骤失败时携带步骤标识。 */
+class StepError extends Error {
+  stepKey: string;
+  constructor(stepKey: string, message: string) {
+    super(message);
+    this.stepKey = stepKey;
+    this.name = "StepError";
+  }
+}
+
+/** 直接按 MCP 协议（JSON-RPC 2.0 + Bearer token）向 /api/mcp 发送一条消息。 */
+async function rpcCall(method: string, params?: Record<string, unknown>, notify = false): Promise<RpcResponse> {
+  const message: Record<string, unknown> = { jsonrpc: "2.0", method };
+  if (!notify) message.id = Math.floor(performance.now() * 1000) % 1000000 + Date.now() % 1000000;
+  if (params !== undefined) message.params = params;
+  const token = authStorage.token();
+  const response = await fetch(MCP_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    body: JSON.stringify(message)
+  });
+  const text = await response.text();
+  let body: any = null;
+  if (text.trim()) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { _raw: text };
+    }
+  }
+  return { status: response.status, body };
+}
+
+function extractText(result: any): string {
+  const texts = (result?.content ?? [])
+    .filter((part: any) => part?.type === "text")
+    .map((part: any) => part.text ?? "");
+  return texts.join("\n");
+}
 
 export default function McpSettings() {
   const origin = typeof window === "undefined" ? DEFAULT_ORIGIN : window.location.origin;
@@ -46,6 +116,82 @@ export default function McpSettings() {
     "curl -s -X POST " + endpoint + " \\\n" +
     "  -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n" +
     "  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}'";
+
+  // AP-185：一键测试状态
+  const [steps, setSteps] = useState<TestStep[]>(INITIAL_STEPS);
+  const [testing, setTesting] = useState(false);
+  const [summary, setSummary] = useState("");
+
+  const patchStep = (key: string, patch: Partial<TestStep>) => {
+    setSteps((prev) => prev.map((step) => (step.key === key ? { ...step, ...patch } : step)));
+  };
+
+  async function runTest() {
+    setTesting(true);
+    setSummary("");
+    setSteps(INITIAL_STEPS.map((step) => ({ ...step, status: "running" as TestStatus })));
+    try {
+      // 1. initialize
+      const init = await rpcCall("initialize", {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "agent-pilot-settings", version: "1.0" }
+      });
+      if (init.status !== 200 || init.body?.error || !init.body?.result?.serverInfo) {
+        throw new StepError("initialize", init.body?.error?.message || `HTTP ${init.status}`);
+      }
+      const server = init.body.result.serverInfo;
+      patchStep("initialize", { status: "pass", detail: `${server.name ?? "MCP"} ${server.version ?? ""}`.trim() });
+
+      // 2. notifications/initialized → 期望 202
+      const notified = await rpcCall("notifications/initialized", {}, true);
+      if (notified.status !== 202) {
+        throw new StepError("initialized", `期望 202，实际 ${notified.status}`);
+      }
+      patchStep("initialized", { status: "pass", detail: "HTTP 202 Accepted" });
+
+      // 3. tools/list
+      const listed = await rpcCall("tools/list", {});
+      if (listed.status !== 200 || listed.body?.error) {
+        throw new StepError("tools_list", listed.body?.error?.message || `HTTP ${listed.status}`);
+      }
+      const names: string[] = (listed.body?.result?.tools ?? []).map((tool: any) => tool.name);
+      const missing = EXPECTED_TOOLS.filter((name) => !names.includes(name));
+      if (missing.length > 0) {
+        throw new StepError("tools_list", `缺少工具：${missing.join("、")}`);
+      }
+      patchStep("tools_list", { status: "pass", detail: `共 ${names.length} 个工具，覆盖全部预期能力` });
+
+      // 4. tools/call whoami（只读工具，任何角色可用）
+      const called = await rpcCall("tools/call", { name: "whoami", arguments: {} });
+      if (called.status !== 200 || called.body?.error || called.body?.result?.isError) {
+        const msg = called.body?.error?.message || extractText(called.body?.result) || `HTTP ${called.status}`;
+        throw new StepError("whoami", msg);
+      }
+      let email = "";
+      try {
+        email = JSON.parse(extractText(called.body.result))?.user?.email ?? "";
+      } catch {
+        email = "";
+      }
+      patchStep("whoami", { status: "pass", detail: email ? `身份 ${email}` : "调用成功" });
+      setSummary("全部通过：MCP 链路可用，配置中的端点与令牌即可直接接入。");
+    } catch (error) {
+      const stepError = error as StepError;
+      const message = stepError instanceof StepError ? stepError.message : "网络请求失败，请确认已登录且服务可达";
+      setSteps((prev) => {
+        const failedIndex = prev.findIndex((step) => step.status === "running");
+        return prev.map((step, index) => {
+          if (index === failedIndex) return { ...step, status: "fail", detail: message };
+          if (index > failedIndex && step.status === "running") return { ...step, status: "idle" };
+          return step;
+        });
+      });
+      setSummary("测试未全部通过：" + message);
+    } finally {
+      setTesting(false);
+    }
+  }
 
   return (
     <section className="panel nav-settings-panel mcp-settings" id="settings-mcp" aria-label="MCP">
@@ -121,6 +267,30 @@ export default function McpSettings() {
         <span className="muted">支持 HTTP MCP 的客户端可直接接入</span>
       </div>
       <pre className="mcp-settings-code" aria-label="MCP 客户端配置示例"><code>{clientConfig}</code></pre>
+
+      <div className="api-performance-table-heading mcp-settings-heading">
+        <div>
+          <h3>连通性测试</h3>
+          <span className="muted">使用当前登录令牌，按 MCP 协议逐项验证服务端能力</span>
+        </div>
+        <div className="api-log-actions">
+          <button type="button" className="button ghost small" disabled={testing} onClick={runTest}>
+            {testing ? "正在测试…" : "一键测试"}
+          </button>
+        </div>
+      </div>
+      <ol className="mcp-test-steps" aria-label="MCP 测试步骤">
+        {steps.map((step) => (
+          <li key={step.key} className={"mcp-test-step mcp-test-" + step.status}>
+            <span className="mcp-test-label">{step.label}</span>
+            <span className="mcp-test-badge">
+              {step.status === "pass" ? "通过" : step.status === "fail" ? "失败" : step.status === "running" ? "进行中" : "待执行"}
+            </span>
+            {step.detail ? <span className="mcp-test-detail">{step.detail}</span> : null}
+          </li>
+        ))}
+      </ol>
+      {summary ? <p className="mcp-test-summary" role="status">{summary}</p> : null}
 
       <div className="api-performance-table-heading mcp-settings-heading">
         <h3>快速验证</h3>
