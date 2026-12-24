@@ -182,5 +182,6 @@ public partial class Program
         builder.Services.AddScoped<BoardService>();
         builder.Services.AddScoped<DashboardService>();
         builder.Services.AddScoped<ApiPerformanceService>();
+        builder.Services.AddScoped<ApiLogService>();
     }
 }
