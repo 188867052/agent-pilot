@@ -16,13 +16,13 @@ export const SSO_SITES: SsoSite[] = [
     current: true
   },
   {
-    label: "QuantFold",
+    label: "Quant Hub",
     description: "量化数据工作台",
     url: "http://122.51.32.81:8080",
     mark: "QF"
   },
   {
-    label: "对账项目",
+    label: "收支账簿",
     description: "收支对账与账目管理",
     url: "http://122.51.32.81:8081",
     mark: "LG"

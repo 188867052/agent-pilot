@@ -5,14 +5,14 @@
 | 服务 | 端口 | systemd | 数据库 |
 |---|---|---|---|
 | SSO | 8083 | `sso.service` | `/var/lib/sso/sso.db` |
-| QuantFold | 8080 | `qdcdata.service` | `/var/lib/qdcdata/qdcdata.db` |
+| Quant Hub | 8080 | `qdcdata.service` | `/var/lib/qdcdata/qdcdata.db` |
 | Agent Pilot | 8082 | `jira.service` | `/var/lib/jira/jira.db` |
 
 线上入口：
 
 - SSO 管理台：<http://122.51.32.81:8083/>（先登录，再选择进入哪个系统）
 - SSO 登录页：<http://122.51.32.81:8083/login>
-- QuantFold：<http://122.51.32.81:8080/login>
+- Quant Hub：<http://122.51.32.81:8080/login>
 - Agent Pilot：<http://122.51.32.81:8082/>
 
 登录页不显示目标系统、不设默认系统；直接登录成功后进入 SSO 管理台，由用户选择要进入的系统。

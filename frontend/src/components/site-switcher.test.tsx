@@ -29,9 +29,10 @@ describe("SiteSwitcher", () => {
     expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("menuitem", { name: /Jira Lite/ })).not.toBeInTheDocument();
     expect(screen.queryByText("SSO 站点")).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
-    expect(screen.getByRole("menuitem", { name: /对账项目/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
-    expect(screen.queryByRole("menuitem", { name: /收支账簿/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
+    expect(screen.getByRole("menuitem", { name: /收支账簿/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
+    expect(screen.queryByRole("menuitem", { name: /QuantFold/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /对账项目/ })).not.toBeInTheDocument();
     await vi.waitFor(() => {
       expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
     });
@@ -74,7 +75,7 @@ describe("SiteSwitcher", () => {
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
-    expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 

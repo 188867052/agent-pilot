@@ -46,7 +46,7 @@ describe("AllIssuesPage", () => {
     window.localStorage.clear();
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.endsWith("/api/projects")) {
-        return { ok: true, status: 200, json: async () => [{ key: "AP", name: "Agent Pilot" }, { key: "QUANT", name: "QuantFold" }] };
+        return { ok: true, status: 200, json: async () => [{ key: "AP", name: "Agent Pilot" }, { key: "QUANT", name: "Quant Hub" }] };
       }
       if (url.includes("/projects/AP/issues")) {
         return { ok: true, status: 200, json: async () => [issue("AP-1", "Agent Pilot 问题")] };
