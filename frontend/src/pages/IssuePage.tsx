@@ -110,7 +110,6 @@ interface IssueLocationState {
 /** AP-84: 旧 JIRA- 前缀链接的目标项目 Key 从数据库解析，不在代码中写死。 */
 export default function IssuePage() {
   const { issueKey = "" } = useParams();
-  const statusConfig = useStatusConfig();
   const legacyMatch = /^JIRA-(\d+)$/.exec(issueKey);
   if (legacyMatch) return <LegacyIssueRedirect legacyNumber={legacyMatch[1]} />;
   const navigate = useNavigate();
@@ -129,6 +128,7 @@ export default function IssuePage() {
   const { data: project } = useProject(projectKey);
   const { data: projects } = useProjects();
   const { data: sprints } = useSprints(projectKey);
+  const statusConfig = useStatusConfig();
 
   // 表单值从服务端数据派生：用户没改过时直接跟随最新详情，
   // 这样首帧就带标题，保存后 invalidate 也会自动回到服务端真实值。
