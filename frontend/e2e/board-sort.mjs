@@ -1521,6 +1521,41 @@ async function main() {
       })()`);
     }
 
+    // 4b15b3f3) AP-138: 全局设置可配置 Ticket 状态名称与启用开关，issue 下拉与看板同步生效
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('#settings-status tbody tr').length === 5", "AP-138 状态配置表");
+    const ap138Save = await cdp.eval(`(() => {
+      const rows = [...document.querySelectorAll('#settings-status tbody tr')];
+      const todoInput = rows.find(r => r.querySelector('td strong')?.textContent?.trim() === 'Todo')?.querySelector('input[type="text"], input:not([type])');
+      const closedCheckbox = rows.find(r => r.querySelector('td strong')?.textContent?.trim() === 'Closed')?.querySelector('input[type="checkbox"]');
+      if (!todoInput || !closedCheckbox) return null;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(todoInput, '待处理');
+      todoInput.dispatchEvent(new Event('input', { bubbles: true }));
+      closedCheckbox.click();
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置')?.click();
+      return { rows: rows.length, label: todoInput.value, closedChecked: closedCheckbox.checked };
+    })()`);
+    await cdp.waitFor("JSON.parse(localStorage.getItem('jl:status-config') || '{}')?.labels?.Todo === '待处理'", "AP-138 状态配置已保存", 5000);
+    await cdp.navigate(`${BASE}/p/issues/AP-138`);
+    await cdp.waitFor("document.querySelector('.issue-side select')?.options.length > 0", "AP-138 issue 状态选择");
+    const ap138Options = await cdp.eval(`[...document.querySelector('.issue-side select').options].map(o => o.textContent.trim())`);
+    await cdp.navigate(`${BASE}/board`);
+    await cdp.waitFor("document.querySelectorAll('.board-column').length >= 4", "AP-138 全局看板状态列");
+    const ap138Columns = await cdp.eval(`[...document.querySelectorAll('.board-column .board-column-title strong')].map(e => e.textContent.trim())`);
+    assert(ap138Save && ap138Options.includes("待处理") && !ap138Options.includes("Closed")
+      && ap138Columns.includes("待处理") && !ap138Columns.includes("Closed"),
+      `AP-138 全局状态配置未生效：${JSON.stringify({ ap138Save, ap138Options, ap138Columns })}`);
+    const ap138Shot = await cdp.screenshot("status-global-config.png", "AP-138");
+    // 恢复默认状态配置，避免影响后续测试与真实需求。
+    await cdp.navigate(`${BASE}/settings`);
+    await cdp.waitFor("document.querySelectorAll('#settings-status tbody tr').length === 5", "AP-138 恢复默认页");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复默认').click()");
+    await cdp.eval("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '保存设置').click()");
+    await cdp.waitFor("JSON.parse(localStorage.getItem('jl:status-config') || '{}')?.labels?.Todo === 'To Do'", "AP-138 状态配置恢复默认", 5000);
+    record("AP-138 Ticket 状态全局配置",
+      `设置页可配置 5 种状态显示名称与启用开关；将 Todo 改为「待处理」并隐藏 Closed 后，issue 状态下拉与全局看板同步生效（${ap138Options.join(" / ")}），恢复默认后还原；截图 ${ap138Shot}`);
+
     // 4b15b3f) AP-122: 首页项目卡片、项目页面包屑与全局列表的 AP 机器人 icon 改为 AP 文本徽章
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card-top .project-key.accent').length >= 8", "AP-122 首页项目卡片徽章");
@@ -1882,7 +1917,7 @@ async function main() {
     record("AP-71 历史 /login 兼容直跳", `访问 /login?next=/p/AP/board 直接跳转 ${legacyLoginHref}，截图 ${legacyLoginShot}`);
 
     const report = [
-      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 / AP-132 / AP-133 / AP-134 / AP-135 / AP-136 / AP-137 自动 UI 测试报告`,
+      `JIRA-45 / JIRA-48 / JIRA-49 / JIRA-50 / JIRA-51 / JIRA-52 / JIRA-53 / JIRA-54 / JIRA-55 / JIRA-56 / JIRA-57 / JIRA-58 / JIRA-61 / JIRA-62 / AP-63 / AP-64 / AP-65 / AP-67 / AP-68 / AP-69 / AP-70 / AP-71 / AP-72 / AP-73 / AP-74 / AP-75 / AP-77 / AP-81 / AP-89 / AP-95 / AP-115 / AP-120 / AP-121 / AP-122 / AP-124 / AP-126 / AP-127 / AP-128 / AP-129 / AP-132 / AP-133 / AP-134 / AP-135 / AP-136 / AP-137 / AP-138 自动 UI 测试报告`,
       `时间：${new Date().toISOString()}`,
       `测试地址：${BASE}（SSO：${SSO}）`,
       `测试账号：${EMAIL}`,

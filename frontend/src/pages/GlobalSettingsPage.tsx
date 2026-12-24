@@ -18,6 +18,12 @@ import GlobalTabs from "../components/global-tabs";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { DEFAULT_NAV_VISIBILITY, NAV_LINK_GROUPS, saveNavVisibility, useNavVisibility } from "../lib/nav-visibility";
+import {
+  DEFAULT_STATUS_CONFIG,
+  STATUS_CATEGORIES,
+  saveStatusConfig,
+  useStatusConfig
+} from "../lib/status-config";
 
 /** AP-134: 设置目录只保留「全部设置」一个 item，所有设置项在同一内容区滚动查看。 */
 const SIDEBAR_ITEMS = [{ key: "all", label: "全部设置", anchor: "settings-top", icon: "all" as const }];
@@ -50,6 +56,8 @@ export default function GlobalSettingsPage() {
   const [navDraft, setNavDraft] = useState(currentNav);
   const currentRefreshMs = useStatsRefreshMs();
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
+  const currentStatus = useStatusConfig();
+  const [statusDraft, setStatusDraft] = useState(currentStatus);
 
   useEffect(() => {
     if (!projects) return;
@@ -66,13 +74,18 @@ export default function GlobalSettingsPage() {
     saveNavVisibility(navDraft);
     const seconds = Math.min(MAX_STATS_REFRESH_SECONDS, Math.max(MIN_STATS_REFRESH_SECONDS, Number(refreshSeconds) || 3));
     saveStatsRefreshMs(seconds * 1000);
+    saveStatusConfig(statusDraft);
     setRefreshSeconds(seconds);
-    setNotice(`系统设置已保存，状态统计每 ${seconds} 秒自动刷新`);
+    setNotice(`系统设置已保存，状态统计每 ${seconds} 秒自动刷新，Ticket 状态配置已生效`);
   };
 
   const resetNav = () => {
     setNavDraft({ ...DEFAULT_NAV_VISIBILITY });
     setRefreshSeconds(Math.round(DEFAULT_STATS_REFRESH_MS / 1000));
+    setStatusDraft({
+      labels: { ...DEFAULT_STATUS_CONFIG.labels },
+      enabled: { ...DEFAULT_STATUS_CONFIG.enabled }
+    });
     setNotice("已恢复默认显示，点击「保存设置」生效");
   };
 
@@ -111,6 +124,9 @@ export default function GlobalSettingsPage() {
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔".includes(keyword);
+  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed".includes(keyword)
+    || STATUS_CATEGORIES.some((category) =>
+      statusDraft.labels[category]?.toLowerCase().includes(keyword));
   const overviewVisible = !keyword || "项目设置总览项目角色自动执行操作".includes(keyword) ||
     visibleProjects.length > 0;
 
@@ -163,7 +179,7 @@ export default function GlobalSettingsPage() {
               <div>
                 <p className="eyebrow">全局设置</p>
                 <h1>全部设置</h1>
-                <p className="muted">集中配置状态统计刷新间隔、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
+                <p className="muted">集中配置 Ticket 状态、状态统计刷新间隔、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
               </div>
             </section>
 
@@ -189,6 +205,55 @@ export default function GlobalSettingsPage() {
                     onChange={(event) => setRefreshSeconds(Number(event.target.value))}
                   />
                 </label>
+              </section>
+            ) : null}
+
+            {statusSettingsVisible ? (
+              <section className="panel nav-settings-panel" id="settings-status" aria-label="状态配置">
+                <h2>状态配置</h2>
+                <p className="muted">全局配置 Ticket 状态的下拉显示名称与是否启用，保存后 issue 状态选择与全局看板同步生效。</p>
+                <div className="table-wrap">
+                  <table className="all-issues-table" aria-label="Ticket 状态配置">
+                    <thead>
+                      <tr>
+                        <th>状态</th>
+                        <th>显示名称</th>
+                        <th>启用</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {STATUS_CATEGORIES.map((category) => (
+                        <tr key={category}>
+                          <td><strong>{category}</strong></td>
+                          <td>
+                            <input
+                              aria-label={`状态名称：${category}`}
+                              value={statusDraft.labels[category] ?? ""}
+                              onChange={(event) => setStatusDraft((prev) => ({
+                                ...prev,
+                                labels: { ...prev.labels, [category]: event.target.value }
+                              }))}
+                            />
+                          </td>
+                          <td>
+                            <label className="checkbox">
+                              <input
+                                type="checkbox"
+                                aria-label={`启用状态：${category}`}
+                                checked={statusDraft.enabled[category] !== false}
+                                onChange={(event) => setStatusDraft((prev) => ({
+                                  ...prev,
+                                  enabled: { ...prev.enabled, [category]: event.target.checked }
+                                }))}
+                              />
+                              <span>{statusDraft.enabled[category] !== false ? "启用" : "隐藏"}</span>
+                            </label>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             ) : null}
 
