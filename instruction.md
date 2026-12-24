@@ -13,6 +13,8 @@
 - **逐个处理（AP-101）**：一次只处理一个 ticket，完整走完「代码 → 单测 → 单 PR squash merge → 部署 → 线上校验 → issue 评论与状态」后才开始下一个；PR 分支名必须与正在处理的 ticket 编号匹配（如 `AP-95`，返工/补充可用 `AP-95-doc`），严禁把多个 ticket 的代码、测试或 e2e 断言混入同一个分支或 PR。
 - **优先级排序（AP-101）**：每次从看板选取下一个待处理 ticket 时，优先处理优先级高的任务（`Highest` > `High` > `Medium` > `Low`），同优先级按编号顺序。
 
+- **PR merge 到主干后立即删除该 PR 的分支（AP-203，所有项目通用）**：任何项目（AP / QH / CLOUD / SSO / WS 等）的 PR 只要确认 `merged: true`，**紧接着就必须删掉它的 head 分支（远端 + 本地）**，不允许留下已合并的僵尸分支。固定顺序：`GET /repos/{repo}/pulls/<PR号>` 确认 `merged: true` → `DELETE /repos/{repo}/git/refs/heads/<分支名>` 删远端 → 本地 `git branch -d <分支名>` + `git fetch --prune` → 复查 `GET /repos/{repo}/git/ref/heads/<分支名>` 返回 404 视为完成。**只删本工单自己创建、且已确认合并的那个分支**；禁止批量清理分支、禁止删除未合并或他人正在使用的分支。删除动作在部署与工单收尾之前完成即可，不必等工单置 `Done`；若删除失败（分支保护、无权限等），不影响本工单收尾，但须在收尾 comment 注明未删除的分支名与原因。
+
 - **commit title 必须带 issue 编号**，统一格式：`<type>: AP-<编号> <简短描述>`（例如 `fix: AP-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应项目的看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
 
 - 仓库：`https://github.com/188867052/agent-pilot`（私有；匿名 GitHub API 返回 404，需带 token）
@@ -42,7 +44,7 @@ curl -s -H "Authorization: Bearer $TOKEN" https://api.github.com/user
 | 创建 PR | `POST /repos/{repo}/pulls` | `{"title":"docs: AP-<编号> 改动说明","head":"AP-<编号>","base":"main","body":"变更内容/验证结果"}` |
 | squash merge | `PUT /repos/{repo}/pulls/<PR号>/merge` | `{"commit_title":"docs: AP-<编号> 改动说明 (#<PR号>)","merge_method":"squash"}` |
 | 校验已合并 | `GET /repos/{repo}/pulls/<PR号>` | 期望 `"merged": true` |
-| 清理远端分支 | `DELETE /repos/{repo}/git/refs/heads/AP-<编号>` | — |
+| **合并后删分支（必做，AP-203）** | `DELETE /repos/{repo}/git/refs/heads/AP-<编号>` | 确认 `merged: true` 后立即执行，只删本工单自己的分支 |
 
 - **多文件改动**：逐文件 `PUT /contents/<path>`（squash 后仍只留一条 commit）；需要单 commit 精细控制时用 `POST /git/blobs` → `POST /git/trees` → `POST /git/commits` → `PATCH /git/refs/heads/<branch>`。
 - **本地 `git fetch` / `git push` 仍可用于同步**，但一旦超时或失败，**立即改用 API 完成同等操作**，不要反复重试同一条慢通道；若 `git pull` 最终未能取到最新 main，须在工单 comment 注明，并基于本地 main 继续。
@@ -75,12 +77,14 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github
   -d '{"commit_title":"feat: AP-<编号> 改动说明 (#<PR号>)","merge_method":"squash"}' \
   https://api.github.com/repos/188867052/agent-pilot/pulls/<PR号>/merge
 
-# 6) 本地同步并清理分支
+# 6) 合并后立即删除该 PR 的分支（AP-203 必做，只删本工单自己且已确认合并的分支）
+curl -X DELETE -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/188867052/agent-pilot/git/refs/heads/AP-<编号>
 git checkout main && git pull origin main
-git branch -d AP-<编号> && git push origin --delete AP-<编号>
+git branch -d AP-<编号> && git fetch --prune
 ```
 
-- 验证：PR 页面显示 `Merged`；本地 `git log` 能看到 merge commit；工作区干净。
+- 验证：PR 页面显示 `Merged`；本地 `git log` 能看到 merge commit；工作区干净；**该 PR 分支已不存在**（`GET /repos/{repo}/git/ref/heads/AP-<编号>` 返回 404）。
 - 配套：merge 后给相关 issue 补 comment，带 PR 链接与 merge commit 链接。
 
 **是否自动 merge / 部署，由 issue 的「自动执行」（`autoExecute`）字段决定**（给 AI agent 用的开关，默认 `true`）：
