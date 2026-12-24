@@ -1224,6 +1224,22 @@ async function main() {
     await cdp.waitFor("document.querySelectorAll('.settings-menu a').length === 1", "设置菜单仅一项");
     const ap117Items = await cdp.eval("[...document.querySelectorAll('.settings-menu a')].map(a => a.textContent.trim())");
     assert(ap117Items.join(",") === "导航设置", `设置二级菜单项不符：${JSON.stringify(ap117Items)}`);
+    // AP-117 返工：设置按钮的字体、颜色、内边距与其他 Tab 完全一致，且无下拉箭头
+    const ap117Style = await cdp.eval(`(() => {
+      const pick = (el) => { const s = getComputedStyle(el); return {
+        fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color,
+        background: s.backgroundColor, padding: s.padding, borderRadius: s.borderRadius,
+        after: getComputedStyle(el, '::after').content
+      }; };
+      const tabs = [...document.querySelectorAll('.global-tabs .tab')];
+      return { settings: pick(tabs.find(el => el.classList.contains('settings-menu-trigger'))),
+               others: tabs.filter(el => !el.classList.contains('settings-menu-trigger')).map(pick) };
+    })()`);
+    for (const key of ["fontSize", "fontWeight", "color", "background", "padding", "borderRadius"]) {
+      assert(ap117Style.others.every(o => o[key] === ap117Style.settings[key]),
+        `AP-117 设置样式与其他 Tab 不一致（${key}）：${JSON.stringify(ap117Style)}`);
+    }
+    assert(ap117Style.settings.after === "none", `AP-117 设置不应显示下拉箭头：${JSON.stringify(ap117Style.settings)}`);
     const ap117MenuShot = await cdp.screenshot("settings-submenu.png", "AP-117");
     await cdp.eval("document.querySelector('.settings-menu a').click()");
     await cdp.waitFor("location.pathname === '/settings/navigation' && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "导航设置页");
@@ -1252,6 +1268,35 @@ async function main() {
     await cdp.waitFor("JSON.parse(localStorage.getItem('jl:nav-visibility') || '{}')['project:readme'] === true", "还原全部导航链接");
     record("AP-117 设置二级菜单与导航链接显示/隐藏",
       `首页「设置」下拉仅含【导航设置】，可在导航设置页勾选隐藏/显示全局与项目导航链接并持久化（截图 ${ap117MenuShot}、${ap117Shot}）`);
+
+    // 4b15b3c) AP-119: issue 详情页统计块与首页统计块保持完全一致的居中胶囊样式
+    await cdp.navigate(`${BASE}/`);
+    await cdp.waitFor("document.querySelector('.app-header .global-stats') !== null", "首页统计块");
+    const ap119Home = await cdp.eval(`(() => {
+      const el = document.querySelector('.app-header .global-stats');
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return { centerOffset: Math.round((r.left + r.width / 2) - window.innerWidth / 2),
+               width: Math.round(r.width), height: Math.round(r.height),
+               background: s.backgroundColor, borderRadius: s.borderRadius, position: s.position };
+    })()`);
+    await cdp.navigate(`${BASE}/p/issues/AP-119`);
+    await cdp.waitFor("document.querySelector('.issue-topbar .global-stats') !== null", "issue 详情页统计块");
+    const ap119Detail = await cdp.eval(`(() => {
+      const el = document.querySelector('.issue-topbar .global-stats');
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return { centerOffset: Math.round((r.left + r.width / 2) - window.innerWidth / 2),
+               width: Math.round(r.width), height: Math.round(r.height),
+               background: s.backgroundColor, borderRadius: s.borderRadius, position: s.position };
+    })()`);
+    for (const key of ["width", "height", "background", "borderRadius", "position"]) {
+      assert(ap119Detail[key] === ap119Home[key],
+        `AP-119 issue 详情页统计块与首页不一致（${key}）：${JSON.stringify({ ap119Home, ap119Detail })}`);
+    }
+    assert(Math.abs(ap119Home.centerOffset) <= 2 && Math.abs(ap119Detail.centerOffset) <= 2,
+      `AP-119 统计块未水平居中：${JSON.stringify({ ap119Home, ap119Detail })}`);
+    const ap119Shot = await cdp.screenshot("issue-stats-same-as-home.png", "AP-119");
+    record("AP-119 issue 详情页统计块与首页一致",
+      `首页与 issue 详情页统计块均为居中胶囊（宽 ${ap119Home.width}px / 高 ${ap119Home.height}px，居中偏差 ${ap119Home.centerOffset}/${ap119Detail.centerOffset}px，背景与圆角一致），截图 ${ap119Shot}`);
 
     // 4b15b4) AP-111: 详情接口返回前只显示 loading，不闪现「问题不存在」
     const offPause = cdp.on("Fetch.requestPaused", (params) => {
