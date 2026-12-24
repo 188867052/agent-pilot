@@ -2,12 +2,14 @@ import { NavLink, useLocation } from "react-router-dom";
 import GlobalStatusStats from "./global-status-stats";
 import { isNavVisible, useNavVisibility } from "../lib/nav-visibility";
 
+// AP-129 追评：全局 Tab 顺序与项目页 /p/AP/board 一致（看板 → 列表 → [Backlog] → 仪表盘 → 设置）；
+// Backlog 属于项目内迭代视图，全局无对应页面，故保留「项目」首页入口并按共享 Tab 顺序排列。
 const GLOBAL_TABS = [
   { to: "/", label: "项目", end: true, key: "global:projects" },
+  // AP-129: 全部项目看板入口
+  { to: "/board", label: "看板", key: null },
   { to: "/issues", label: "列表", key: "global:issues" },
   { to: "/dashboard", label: "仪表盘", key: "global:dashboard" },
-  // AP-129: 全部项目看板入口放在「设置」旁边
-  { to: "/board", label: "看板", key: null },
   { to: "/settings", label: "设置", key: null }
 ];
 
