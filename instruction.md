@@ -159,3 +159,9 @@ curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $T
 
 - 本仓库路径：`D:\repos\jira`
 - 关联项目：`D:\repos\sso`（统一身份认证，端口 8083）、`D:\repos\quant`、`D:\repos\workspace`
+
+## 评论身份标记（AP-131）
+
+- 任何 agent（AI 助手，如 TRAE、Work Buddy、Cursor 等）在 issue 下追加 comment 时，**正文开头必须标注自身身份**，格式为方括号标记，例如 `[TRAE]`、`[Work Buddy]`；可与状态说明写在一起：`[TRAE] 状态：To Do → In Progress…`。
+- 同一个 agent 在同一 issue 的后续 comment 保持同一身份标记；人工账号写入的 comment 不需要标记。
+- 目的：多个 AI 助手并行处理时，人能一眼看出每条 comment 由谁产出，便于回溯。
