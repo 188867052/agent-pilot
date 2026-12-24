@@ -4038,6 +4038,23 @@ a.assignee-name:hover {
   padding-left: 24px;
 }
 
+/* AP-188: 全局 ul 重置掉了 list-style，富文本区域内需显式恢复，否则分点内容看不到圆点。 */
+.rich-content ul {
+  list-style: disc;
+}
+
+.rich-content ol {
+  list-style: decimal;
+}
+
+.rich-content li {
+  margin: 0 0 4px;
+}
+
+.rich-content li:last-child {
+  margin-bottom: 0;
+}
+
 .rich-content a {
   color: var(--primary);
   text-decoration: underline;
