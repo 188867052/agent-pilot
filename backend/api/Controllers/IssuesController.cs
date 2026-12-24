@@ -114,9 +114,18 @@ public sealed class IssuesController(IssueService issues, CommentService comment
     [HttpGet("api/attachments/{attachmentId:int}/download")]
     public async Task<IActionResult> DownloadAttachment(int attachmentId, CancellationToken cancellationToken)
     {
-        var (content, contentType, fileName) = await comments.DownloadAsync(
-            attachmentId, User.RequireUserId(), cancellationToken);
-        return File(content, contentType, fileName);
+        var download = await comments.ResolveDownloadAsync(
+            attachmentId, User.RequireUserId(), Request.Headers.IfNoneMatch, cancellationToken);
+
+        // 附件内容写入后不会再变（只能整体删除），所以可以放心让浏览器私有缓存；
+        // 附件被删除后 Id 不会复用，重新上传也是新 Id，不存在缓存串内容的问题。
+        Response.Headers.ETag = download.ETag;
+        Response.Headers["Cache-Control"] = "private, max-age=86400, must-revalidate";
+        Response.Headers.LastModified = download.LastModifiedUtc.ToString("R");
+
+        if (download.NotModified) return StatusCode(StatusCodes.Status304NotModified);
+
+        return File(download.Content, download.ContentType, download.FileName);
     }
 
     [HttpDelete("api/attachments/{attachmentId:int}")]
