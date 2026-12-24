@@ -4103,3 +4103,6 @@ a.assignee-name:hover {
   font-size: 12px;
   word-break: break-all;
 }
+
+/* AP-151: 隔离设置内容区绘制，避免日志长列表影响 documentElement.scrollHeight */
+.nav-settings-main { contain: paint; }
