@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node e2e/board-sort.mjs"
+    "test:e2e": "node e2e/board-sort.mjs && node e2e/avatar-color.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.9",

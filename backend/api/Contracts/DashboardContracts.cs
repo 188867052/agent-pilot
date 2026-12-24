@@ -8,7 +8,7 @@ public sealed record TypeCountDto(IssueType Type, int Count);
 
 public sealed record PriorityCountDto(IssuePriority Priority, int Count);
 
-public sealed record AssigneeCountDto(int? UserId, string Name, string AvatarColor, int Count);
+public sealed record AssigneeCountDto(int? UserId, string Name, string? Email, string AvatarColor, int Count);
 
 public sealed record SprintProgressDto(
     int Id,

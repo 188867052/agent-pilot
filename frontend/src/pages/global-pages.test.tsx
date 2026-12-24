@@ -20,7 +20,7 @@ const dashboard = (total: number, done: number) => ({
   byStatus: [{ columnId: 1, name: "To Do", category: "Todo", count: total - done }, { columnId: 2, name: "Done", category: "Done", count: done }],
   byType: [{ type: "Task", count: total }],
   byPriority: [{ priority: "Medium", count: total }],
-  byAssignee: [{ userId: 1, name: "Agent", avatarColor: "#2563eb", count: total }],
+  byAssignee: [{ userId: 1, name: "Agent", email: "agent@sso.com", avatarColor: "#2563eb", count: total }],
   activeSprint: null,
   createdLast14Days: [{ date: "2026-12-23", count: total }]
 });

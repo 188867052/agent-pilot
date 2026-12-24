@@ -202,7 +202,7 @@ export interface Dashboard {
   byStatus: StatusCount[];
   byType: { type: IssueType; count: number }[];
   byPriority: { priority: IssuePriority; count: number }[];
-  byAssignee: { userId: number | null; name: string; avatarColor: string; count: number }[];
+  byAssignee: { userId: number | null; name: string; email: string | null; avatarColor: string; count: number }[];
   activeSprint: SprintProgress | null;
   createdLast14Days: { date: string; count: number }[];
 }

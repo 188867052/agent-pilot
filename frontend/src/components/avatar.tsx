@@ -1,3 +1,4 @@
+import { avatarColorFor } from "../lib/avatar-color";
 import { initials } from "../lib/format";
 
 interface AvatarUser {
@@ -26,7 +27,7 @@ export function Avatar({ user, size = 24, title, role, tooltip }: AvatarProps) {
   return (
     <span className="avatar-tooltip-host" aria-label={tooltipText} tabIndex={tooltip === null ? undefined : 0}>
       {user ? (
-        <span className="avatar" style={{ ...style, background: user.avatarColor || "#2563eb" }} aria-hidden="true">
+        <span className="avatar" style={{ ...style, background: avatarColorFor(user) }} aria-hidden="true">
           {initials(user.displayName)}
         </span>
       ) : (

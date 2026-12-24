@@ -158,7 +158,7 @@ export default function DashboardPage() {
           <ul className="assignee-list">
             {dashboard.byAssignee.map((item) => (
               <li key={item.userId ?? "unassigned"}>
-                <Avatar user={item.userId == null ? null : { displayName: item.name, avatarColor: item.avatarColor }} size={24} />
+                <Avatar user={item.userId == null ? null : { displayName: item.name, email: item.email, avatarColor: item.avatarColor }} size={24} />
                 <Link
                   className="assignee-name"
                   to={item.userId == null ? listHref(projectKey, { unassigned: 1 }) : listHref(projectKey, { assigneeIds: item.userId })}
