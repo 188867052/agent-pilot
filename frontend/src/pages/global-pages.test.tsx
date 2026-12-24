@@ -81,7 +81,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("全部设置");
-    expect(container.querySelectorAll(".nav-settings-side-item")).toHaveLength(1);
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 日志");
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
