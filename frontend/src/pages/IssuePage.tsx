@@ -407,8 +407,9 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
-        {/* AP-157: 详情页顶部导航紧跟面包屑，结构与项目页完全一致（看板 → … → 最近访问 → README），
-            状态统计（AP-120 / AP-117）内联在导航胶囊尾部，窄屏随导航一起换行，避免绝对居中遮挡导航项。 */}
+        {/* AP-157: 详情页顶部导航紧跟面包屑，结构与项目页完全一致（看板 → … → 最近访问 → README）。
+            AP-178: 状态统计（AP-120 / AP-117）移出导航胶囊，与项目页、全局页一致，
+            作为顶部栏直接子元素渲染为独立居中胶囊，窄屏按 1440 / 1280 回退避让。 */}
         {projectKey ? (
           <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
             {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
@@ -419,11 +420,9 @@ export default function IssuePage() {
                 {item.to === "settings" && isNavVisible(navVisibility, "global:recent") ? <RecentIssuesMenu /> : null}
               </Fragment>
             ))}
-            {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
           </nav>
-        ) : isNavVisible(navVisibility, "global:stats") ? (
-          <GlobalStatusStats />
         ) : null}
+        {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">

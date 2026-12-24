@@ -4304,9 +4304,8 @@ a.assignee-name:hover {
 .recent-issue-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
 /* AP-154 / AP-157: issue 详情页顶部导航紧跟面包屑，与项目页结构、Tab 尺寸完全一致。
-   AP-178: 顶部状态统计不再内联在导航胶囊尾部，项目页与详情页统一落回
-   .app-header .global-stats 的独立居中胶囊样式（与全局页一致）；
-   窄屏（≤1080px）沿用全局回退规则改为静态排布。 */
+   AP-190 / AP-178: 项目页与详情页的状态统计都移出导航胶囊，改为独立胶囊在顶栏水平居中，
+   导航胶囊内只保留靠左的 Tab；窄屏按 1500 / 1440 / 1280 三档逐级压缩。 */
 .app-header > .project-tabs {
   flex: none;
   min-width: 0;
@@ -4316,6 +4315,19 @@ a.assignee-name:hover {
 }
 .app-header .issue-project-tabs {
   width: auto;
+}
+.app-header > .global-stats {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 9px 18px;
+  border-left: 0;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  font-size: 13px;
 }
 @media (max-width: 1500px) {
   .app-header > .project-tabs .tab {
@@ -4331,6 +4343,23 @@ a.assignee-name:hover {
     padding: 7px 7px;
     font-size: 13px;
   }
+  /* AP-190 / AP-178: 导航胶囊在居中统计胶囊左侧完整展示，避免横向遮挡。 */
+  .app-header:has(> .project-tabs:not(.global-tabs)) {
+    gap: 8px;
+  }
+  .app-header:has(> .project-tabs:not(.global-tabs)) > .project-tabs {
+    margin-right: 330px;
+  }
+
+  /* AP-190: 顶栏保留项目标识，导航胶囊只需避开居中的统计胶囊 */
+  .app-header:has(> .project-tabs:not(.global-tabs)) .app-header-left {
+    max-width: 200px;
+    gap: 6px;
+  }
+  .app-header:has(> .project-tabs:not(.global-tabs)) .crumb-divider,
+  .app-header:has(> .project-tabs:not(.global-tabs)) .project-name {
+    display: none;
+  }
 }
 @media (max-width: 1280px) {
   .app-header:has(> .project-tabs:not(.global-tabs)) {
@@ -4344,6 +4373,12 @@ a.assignee-name:hover {
     width: 100%;
     max-width: 100%;
     overflow-x: auto;
+  }
+  /* AP-190 / AP-178: 窄屏顶栏换行时统计退化为静态靠右，避免绝对居中遮挡换行后的整行导航 */
+  .app-header > .global-stats {
+    position: static;
+    transform: none;
+    margin-left: auto;
   }
 }
 

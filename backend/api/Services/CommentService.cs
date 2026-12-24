@@ -14,7 +14,9 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
 
     public async Task<IReadOnlyList<CommentDto>> ListAsync(int issueId, int userId, CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken);
+        // 评论列表不需要附件，用 Light 加载，避免每次刷新评论都白读一遍附件 BLOB。
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
         return issue.Comments
             .OrderBy(comment => comment.CreatedAtUtc)
             .Select(comment => mapper.Map<CommentDto>(comment))
@@ -27,7 +29,9 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         AddCommentRequest request,
         CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        // 附件内容与评论正文无关，Light 加载；随后要刷新工单更新时间，所以必须跟踪。
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
         var body = (request.Body ?? string.Empty).Trim();
         if (body.Length == 0)
             throw new DomainException("请输入评论内容。");
@@ -107,7 +111,9 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         IFormFile? file,
         CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken);
+        // 上传新附件时完全用不到已存在的附件内容，Light 加载；随后要刷新工单更新时间，所以必须跟踪。
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
 
         if (file is null || file.Length == 0)
             throw new DomainException("请选择要上传的文件。");
@@ -144,33 +150,94 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             attachment.CreatedAtUtc);
     }
 
+    /// <summary>
+    /// 附件下载结果。<see cref="NotModified" /> 为真时客户端缓存仍然有效，无需回传内容。
+    /// </summary>
+    public sealed record AttachmentDownload(
+        bool NotModified,
+        byte[] Content,
+        string ContentType,
+        string FileName,
+        string ETag,
+        DateTimeOffset LastModifiedUtc);
+
     public async Task<(byte[] Content, string ContentType, string FileName)> DownloadAsync(
         int attachmentId,
         int userId,
         CancellationToken cancellationToken)
     {
-        var attachment = await db.Attachments
+        var download = await ResolveDownloadAsync(attachmentId, userId, null, cancellationToken);
+        return (download.Content, download.ContentType, download.FileName);
+    }
+
+    /// <summary>
+    /// 解析附件下载请求。附件内容写入后不再变化（只能整体删除），因此可以用
+    /// 「附件 Id + 大小 + 创建时间」作为强 ETag，配合 If-None-Match 直接回 304，
+    /// 让重复打开同一工单的详情页不必再把几百 KB 的图片从 SQLite 里整块读出来。
+    /// </summary>
+    public async Task<AttachmentDownload> ResolveDownloadAsync(
+        int attachmentId,
+        int userId,
+        string? ifNoneMatch,
+        CancellationToken cancellationToken)
+    {
+        // 定向投影：只取下载需要的列 + 权限校验用的项目 Id，不构造完整实体。
+        var row = await db.Attachments
             .AsNoTracking()
-            .Include(item => item.Issue)
-            .FirstOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
+            .Where(item => item.Id == attachmentId)
+            .Select(item => new
+            {
+                item.Content,
+                item.ContentType,
+                item.FileName,
+                item.SizeBytes,
+                item.CreatedAtUtc,
+                ProjectId = item.Issue!.ProjectId,
+            })
+            .FirstOrDefaultAsync(cancellationToken)
             ?? throw new DomainException("附件不存在。", StatusCodes.Status404NotFound);
 
-        await access.EnsureMemberAsync(attachment.Issue!.ProjectId, userId, cancellationToken);
+        await access.EnsureMemberAsync(row.ProjectId, userId, cancellationToken);
 
-        return (attachment.Content, attachment.ContentType, attachment.FileName);
+        var lastModified = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAtUtc, DateTimeKind.Utc));
+        var etag = $"\"att-{attachmentId}-{row.SizeBytes}-{row.CreatedAtUtc.Ticks}\"";
+        var notModified = IsNotModified(ifNoneMatch, etag);
+
+        return new AttachmentDownload(
+            notModified,
+            notModified ? Array.Empty<byte>() : row.Content,
+            row.ContentType,
+            row.FileName,
+            etag,
+            lastModified);
+    }
+
+    /// <summary>
+    /// HTTP 条件请求判定：If-None-Match 含 * 或与当前强 ETag 相等（忽略弱校验标记 W/）即视为未变化。
+    /// </summary>
+    internal static bool IsNotModified(string? ifNoneMatch, string etag)
+    {
+        if (string.IsNullOrWhiteSpace(ifNoneMatch)) return false;
+
+        return ifNoneMatch
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(candidate => candidate == "*" ||
+                              (candidate.StartsWith("W/", StringComparison.Ordinal) ? candidate[2..] : candidate) == etag);
     }
 
     public async Task DeleteAttachmentAsync(int attachmentId, int userId, CancellationToken cancellationToken)
     {
-        var attachment = await db.Attachments
-            .Include(item => item.Issue)
-            .FirstOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
+        // 删除只需要归属信息，先轻量查一次；随后用批量删除，避免为了删一行而把附件 BLOB 读进内存。
+        var row = await db.Attachments
+            .AsNoTracking()
+            .Where(item => item.Id == attachmentId)
+            .Select(item => new { item.Id, item.UploaderId, ProjectId = item.Issue!.ProjectId })
+            .FirstOrDefaultAsync(cancellationToken)
             ?? throw new DomainException("附件不存在。", StatusCodes.Status404NotFound);
 
-        await EnsureAllowedAsync(attachment.Issue!.ProjectId, attachment.UploaderId, userId, cancellationToken);
+        await EnsureAllowedAsync(row.ProjectId, row.UploaderId, userId, cancellationToken);
 
-        db.Attachments.Remove(attachment);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.Attachments.Where(item => item.Id == row.Id).ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task EnsureAllowedAsync(int projectId, int ownerId, int userId, CancellationToken cancellationToken)

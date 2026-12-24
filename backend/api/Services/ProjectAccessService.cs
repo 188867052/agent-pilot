@@ -1,9 +1,25 @@
+using System.Linq.Expressions;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
+
+/// <summary>
+/// 工单加载深度。附件的 <c>Content</c> 是 BLOB（一张截图就有几百 KB），
+/// 一旦 Include 附件导航，SQLite 就要把这些二进制整页读出来。
+/// 因此这里所有加载都不 Include 附件：详情页需要的附件列表由
+/// <see cref="LoadIssueAsync" /> 用不含 Content 列的投影补齐（AP-167 API 响应速度优化）。
+/// </summary>
+public enum IssueLoad
+{
+    /// <summary>项目 / 列 / 迭代 / 上报人 / 经办人 / 评论，不含附件。</summary>
+    Light,
+
+    /// <summary>在 <see cref="Light" /> 之上再带附件元数据（文件名、大小、上传者）。</summary>
+    Full,
+}
 
 /// <summary>
 /// 项目级权限校验：所有项目 / 问题接口都要先过这里。
@@ -28,72 +44,160 @@ public sealed class ProjectAccessService(AppDbContext db)
         CancellationToken cancellationToken = default)
     {
         var project = await FindProjectAsync(projectKey, cancellationToken);
-        var membership = await db.ProjectMembers
-            .FirstOrDefaultAsync(item => item.ProjectId == project.Id && item.UserId == userId, cancellationToken)
-            ?? throw new DomainException("你不是该项目成员。", StatusCodes.Status403Forbidden);
-
-        if (membership.Role < minimum)
-        {
-            throw new DomainException(
-                minimum == ProjectRole.Admin ? "需要项目管理员权限。" : "只读成员无法执行该操作。",
-                StatusCodes.Status403Forbidden);
-        }
-
+        var membership = await RequireMembershipAsync(project.Id, userId, cancellationToken);
+        EnsureRole(membership, minimum);
         return (project, membership);
     }
 
+    /// <param name="load">加载深度，默认带附件元数据。</param>
+    /// <param name="track">
+    /// 需要改字段的写操作（编辑、移动、排迭代）必须传 true，否则对实体的修改不会被 SaveChanges 捕获；
+    /// 纯读取传 false，走无跟踪快照更快也不会误写。
+    /// </param>
     public async Task<(Issue Issue, ProjectMember Membership)> RequireIssueAsync(
         int issueId,
         int userId,
         ProjectRole minimum = ProjectRole.Viewer,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IssueLoad load = IssueLoad.Full,
+        bool track = false)
     {
-        var issue = await LoadIssueAsync(issueId, cancellationToken)
+        var issue = await LoadIssueAsync(issueId, cancellationToken, load, track)
             ?? throw new DomainException("问题不存在。", StatusCodes.Status404NotFound);
 
-        var membership = await db.ProjectMembers
-            .FirstOrDefaultAsync(item => item.ProjectId == issue.ProjectId && item.UserId == userId, cancellationToken)
-            ?? throw new DomainException("你不是该项目成员。", StatusCodes.Status403Forbidden);
+        var membership = await RequireMembershipAsync(issue.ProjectId, userId, cancellationToken);
+        EnsureRole(membership, minimum);
+        return (issue, membership);
+    }
 
+    public Task<Issue?> LoadIssueAsync(
+        int issueId,
+        CancellationToken cancellationToken,
+        IssueLoad load = IssueLoad.Full,
+        bool track = false) =>
+        LoadIssueCoreAsync(item => item.Id == issueId, cancellationToken, load, track);
+
+    /// <summary>按 "PROJECT-123" 形式的问题 key 加载，数字是项目内序号而非全局 Id。</summary>
+    public Task<Issue?> LoadIssueByKeyAsync(
+        string issueKey,
+        CancellationToken cancellationToken,
+        IssueLoad load = IssueLoad.Full,
+        bool track = false)
+    {
+        var normalized = (issueKey ?? string.Empty).Trim();
+        var separator = normalized.LastIndexOf('-');
+        if (separator <= 0 || separator == normalized.Length - 1) return Task.FromResult<Issue?>(null);
+
+        var projectKey = normalized[..separator].ToUpperInvariant();
+        if (!int.TryParse(normalized[(separator + 1)..], out var number) || number <= 0)
+            return Task.FromResult<Issue?>(null);
+
+        return LoadIssueCoreAsync(
+            item => item.Project!.Key == projectKey && item.Number == number,
+            cancellationToken, load, track);
+    }
+
+    private async Task<Issue?> LoadIssueCoreAsync(
+        Expression<Func<Issue, bool>> predicate,
+        CancellationToken cancellationToken,
+        IssueLoad load,
+        bool track)
+    {
+        var baseQuery = track ? db.Issues : db.Issues.AsNoTracking();
+
+        var issue = await baseQuery
+            .Include(item => item.Project)
+            .Include(item => item.Column)
+            .Include(item => item.Sprint)
+            .Include(item => item.Assignee)
+            .Include(item => item.Reporter)
+            .Include(item => item.Comments).ThenInclude(comment => comment.Author)
+            .FirstOrDefaultAsync(predicate, cancellationToken);
+
+        // 附件元数据只补挂在只读快照上：写路径一律传 Light，
+        // 既不需要附件，也不能把补挂出来的对象带进变更跟踪（否则会被当成新增记录写入）。
+        if (issue is not null && load == IssueLoad.Full && !track)
+            await AttachAttachmentMetadataAsync(issue, cancellationToken);
+
+        return issue;
+    }
+
+    /// <summary>
+    /// 附件元数据：只投影详情页要展示的字段，不取 <c>Content</c> 列，因此不会把图片二进制读进内存。
+    /// 仅限无跟踪快照调用。
+    /// </summary>
+    private async Task AttachAttachmentMetadataAsync(Issue issue, CancellationToken cancellationToken)
+    {
+        var rows = await db.Attachments
+            .AsNoTracking()
+            .Where(attachment => attachment.IssueId == issue.Id)
+            .OrderBy(attachment => attachment.CreatedAtUtc)
+            .ThenBy(attachment => attachment.Id)
+            .Select(attachment => new
+            {
+                attachment.Id,
+                attachment.FileName,
+                attachment.ContentType,
+                attachment.SizeBytes,
+                attachment.CreatedAtUtc,
+                UploaderId = attachment.Uploader!.Id,
+                UploaderEmail = attachment.Uploader.Email,
+                UploaderName = attachment.Uploader.DisplayName,
+                UploaderColor = attachment.Uploader.AvatarColor,
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            issue.Attachments.Add(new Attachment
+            {
+                Id = row.Id,
+                IssueId = issue.Id,
+                FileName = row.FileName,
+                ContentType = row.ContentType,
+                SizeBytes = row.SizeBytes,
+                CreatedAtUtc = row.CreatedAtUtc,
+                UploaderId = row.UploaderId,
+                Uploader = new User
+                {
+                    Id = row.UploaderId,
+                    Email = row.UploaderEmail,
+                    DisplayName = row.UploaderName,
+                    AvatarColor = row.UploaderColor,
+                    // 只用于映射成用户展示信息（用户 DTO 不含密码字段），这里不查也不该查密码。
+                    PasswordHash = string.Empty,
+                },
+            });
+        }
+    }
+
+    /// <summary>
+    /// 删除工单前先按主键批量清掉挂在它下面的评论 / 附件 / 变更历史。
+    /// 走批量删除而不是「把附件实体连 BLOB 一起载入内存再 Remove」，
+    /// 删一个带几十张截图的工单时才不会把几十 MB 读进托管内存。
+    /// </summary>
+    public async Task DeleteIssueCascadeAsync(int issueId, CancellationToken cancellationToken)
+    {
+        await db.Comments.Where(item => item.IssueId == issueId).ExecuteDeleteAsync(cancellationToken);
+        await db.Attachments.Where(item => item.IssueId == issueId).ExecuteDeleteAsync(cancellationToken);
+        await db.IssueHistories.Where(item => item.IssueId == issueId).ExecuteDeleteAsync(cancellationToken);
+        await db.Issues.Where(item => item.Id == issueId).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private static void EnsureRole(ProjectMember membership, ProjectRole minimum)
+    {
         if (membership.Role < minimum)
         {
             throw new DomainException(
                 minimum == ProjectRole.Admin ? "需要项目管理员权限。" : "只读成员无法执行该操作。",
                 StatusCodes.Status403Forbidden);
         }
-
-        return (issue, membership);
     }
 
-    public Task<Issue?> LoadIssueAsync(int issueId, CancellationToken cancellationToken) =>
-        IssuesWithDetails()
-            .FirstOrDefaultAsync(issue => issue.Id == issueId, cancellationToken);
-
-    /// <summary>按 "PROJECT-123" 形式的问题 key 加载，数字是项目内序号而非全局 Id。</summary>
-    public async Task<Issue?> LoadIssueByKeyAsync(string issueKey, CancellationToken cancellationToken)
-    {
-        var normalized = (issueKey ?? string.Empty).Trim();
-        var separator = normalized.LastIndexOf('-');
-        if (separator <= 0 || separator == normalized.Length - 1) return null;
-
-        var projectKey = normalized[..separator].ToUpperInvariant();
-        if (!int.TryParse(normalized[(separator + 1)..], out var number) || number <= 0) return null;
-
-        return await IssuesWithDetails()
-            .FirstOrDefaultAsync(
-                issue => issue.Project!.Key == projectKey && issue.Number == number,
-                cancellationToken);
-    }
-
-    private IQueryable<Issue> IssuesWithDetails() =>
-        db.Issues
-            .Include(issue => issue.Project)
-            .Include(issue => issue.Column)
-            .Include(issue => issue.Sprint)
-            .Include(issue => issue.Assignee)
-            .Include(issue => issue.Reporter)
-            .Include(issue => issue.Comments).ThenInclude(comment => comment.Author)
-            .Include(issue => issue.Attachments).ThenInclude(attachment => attachment.Uploader);
+    private async Task<ProjectMember> RequireMembershipAsync(int projectId, int userId, CancellationToken cancellationToken) =>
+        await db.ProjectMembers
+            .FirstOrDefaultAsync(item => item.ProjectId == projectId && item.UserId == userId, cancellationToken)
+        ?? throw new DomainException("你不是该项目成员。", StatusCodes.Status403Forbidden);
 
     public async Task EnsureMemberAsync(int projectId, int userId, CancellationToken cancellationToken)
     {

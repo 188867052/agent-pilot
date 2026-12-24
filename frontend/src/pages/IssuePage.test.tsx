@@ -141,11 +141,13 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(nav.parentElement).toBe(header);
     expect(nav.previousElementSibling?.classList.contains("app-header-left")).toBe(true);
     expect(document.querySelector(".issue-header-right")).toBeNull();
-    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 最近访问 / 关于 / 状态统计
-    const order = [...nav.children].map((el) => (el.classList.contains("global-stats") ? "状态统计" : el.classList.contains("recent-issues-menu") ? "最近访问" : (el as HTMLElement).textContent?.trim()));
-    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "最近访问", "关于", "状态统计"]);
-    const stats = nav.lastElementChild!;
+    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 最近访问 / 关于；AP-178 状态统计已移出导航胶囊
+    const order = [...nav.children].map((el) => (el.classList.contains("recent-issues-menu") ? "最近访问" : (el as HTMLElement).textContent?.trim()));
+    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "最近访问", "关于"]);
+    expect(nav.querySelector(".global-stats")).toBeNull();
+    const stats = nav.nextElementSibling!;
     expect(stats.classList.contains("global-stats")).toBe(true);
+    expect(stats.parentElement).toBe(header);
     expect(stats.querySelectorAll("a")).toHaveLength(3);
   });
 

@@ -461,40 +461,42 @@ async function main() {
     await cdp.waitFor("!!document.querySelector('.app-header .global-stats') && document.querySelectorAll('.board-column').length >= 5", "AP 看板顶部统计块");
     const ap115Board = await cdp.eval(`(() => {
       const nav = document.querySelector('.app-header .project-tabs');
-      const el = document.querySelector('.app-header .global-stats');
+      const el = document.querySelector('.app-header > .global-stats');
       if (!nav || !el) return null;
-      const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const nr = nav.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
         overlapNav: r.left < nr.right && r.right > nr.left,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    assert(ap115Board && ap115Board.position === 'absolute'
+    assert(ap115Board && ap115Board.outsidePill && ap115Board.inHeaderTop
+      && ap115Board.position === 'absolute'
       && Math.abs(ap115Board.center - ap115Board.viewportCenter) <= 2
-      && !ap115Board.overlapNav && ap115Board.inHeaderTop && ap115Board.text.includes('TODO'),
-      `AP-178 项目页顶部统计块未独立居中或与导航重叠：${JSON.stringify(ap115Board)}`);
+      && !ap115Board.overlapNav && ap115Board.text.includes('TODO'),
+      `AP-178 / AP-190 项目页顶部统计块未移出导航并独立居中：${JSON.stringify(ap115Board)}`);
     const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
     await cdp.navigate(`${BASE}/p/issues/AP-115`);
-    await cdp.waitFor("!!document.querySelector('.app-header .issue-project-tabs .global-stats')", "AP-115 详情顶部统计块");
+    await cdp.waitFor("!!document.querySelector('.app-header > .global-stats') && !!document.querySelector('.app-header .issue-project-tabs')", "AP-115 详情顶部统计块");
     const ap115Detail = await cdp.eval(`(() => {
       const nav = document.querySelector('.app-header .issue-project-tabs');
-      const el = document.querySelector('.app-header .global-stats');
+      const el = document.querySelector('.app-header > .global-stats');
       if (!nav || !el) return null;
       const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
         overlapNav: r.left < nr.right && r.right > nr.left,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    assert(ap115Detail && ap115Detail.position === 'absolute'
+    assert(ap115Detail && ap115Detail.outsidePill && ap115Detail.position === 'absolute'
       && Math.abs(ap115Detail.center - ap115Detail.viewportCenter) <= 2
       && !ap115Detail.overlapNav && ap115Detail.inHeaderTop && ap115Detail.text.includes('TODO'),
-      `AP-178 详情页顶部统计块未独立居中或与导航重叠：${JSON.stringify(ap115Detail)}`);
+      `AP-178 详情页顶部统计块未移出导航并独立居中或与导航重叠：${JSON.stringify(ap115Detail)}`);
     const ap115DetailShot = await cdp.screenshot("global-stats-centered-detail.png", "AP-115");
-    record("AP-115 / AP-178 顶部状态统计独立居中胶囊",
-      `首页、项目看板与 issue 详情页顶部统计块统一为独立胶囊并在屏幕水平居中（position=absolute，中心偏差 ≤2px，与导航胶囊无重叠，文本「${ap115Board.text}」），窄屏自动回退内联不遮挡导航，截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
+    record("AP-115 / AP-190 / AP-178 顶部状态统计独立居中胶囊",
+      `首页、项目看板页与 issue 详情页顶部统计块统一移出导航胶囊，作为顶栏直接子元素呈独立胶囊并水平居中（position=absolute，中心偏差 ≤2px，与导航无重叠，文本「${ap115Board.text}」），导航 Tab 靠左，窄屏自动退化为静态靠右不遮挡导航，截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
 

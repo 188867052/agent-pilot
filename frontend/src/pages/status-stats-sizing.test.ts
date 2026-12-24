@@ -41,4 +41,12 @@ describe("AP-146 状态统计与选项卡文字、上下间距加大", () => {
     const tabs = block(".project-tabs");
     expect(tabs).toMatch(/padding:\s*4px/);
   });
+
+  it("AP-190 项目页状态统计独立居中，导航胶囊内不再内联统计", () => {
+    const rule = blockAfter(".app-header > .global-stats {");
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/left:\s*50%/);
+    expect(rule).toMatch(/transform:\s*translate\(-50%,\s*-50%\)/);
+    expect(css).not.toMatch(/\.app-header \.project-tabs:not\(\.global-tabs\) \.global-stats/);
+  });
 });
