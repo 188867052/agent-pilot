@@ -1082,6 +1082,174 @@ textarea {
   font-size: 13px;
 }
 
+/* AP-149: 全局设置中的 API 响应速度统计。 */
+.api-performance-heading,
+.api-performance-table-heading,
+.api-performance-toolbar,
+.api-performance-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.api-performance-heading,
+.api-performance-table-heading {
+  justify-content: space-between;
+}
+
+.api-performance-heading h2 {
+  margin-bottom: 6px;
+}
+
+.api-performance-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.api-performance-metric {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.api-performance-metric span,
+.api-performance-metric strong {
+  display: block;
+}
+
+.api-performance-metric span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.api-performance-metric strong {
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.api-performance-toolbar {
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.api-performance-search {
+  display: flex;
+  flex: 1;
+  min-width: 240px;
+  gap: 8px;
+}
+
+.api-performance-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.api-performance-toolbar select,
+.api-performance-pagination select {
+  padding: 7px 28px 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.api-performance-loading,
+.api-performance-empty {
+  margin-top: 16px;
+}
+
+.api-performance-empty {
+  min-height: 80px;
+  font-size: 13px;
+}
+
+.api-performance-table-section {
+  margin-top: 18px;
+}
+
+.api-performance-table-heading {
+  margin-bottom: 10px;
+}
+
+.api-performance-table {
+  min-width: 980px;
+}
+
+.api-performance-table th {
+  white-space: nowrap;
+}
+
+.api-performance-table td code {
+  font-size: 12px;
+}
+
+.api-duration {
+  color: var(--success);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.api-duration.warn {
+  color: var(--warning);
+}
+
+.api-duration.slow {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.api-performance-query {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.api-performance-pagination {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.api-performance-pagination label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 1100px) {
+  .api-performance-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .api-performance-heading,
+  .api-performance-table-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .api-performance-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .api-performance-search {
+    min-width: 100%;
+  }
+}
+
 .current-user {
   display: inline-flex;
   align-items: center;

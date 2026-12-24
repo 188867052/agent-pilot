@@ -1,7 +1,10 @@
 using JiraLite.Api.Infrastructure;
 using JiraLite.Api.Middleware;
+using JiraLite.Api.Services;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace JiraLite.Api.Tests;
@@ -43,7 +46,8 @@ public sealed class RequestLoggingMiddlewareTests
                 return http.Response.StartAsync();
             },
             logger,
-            Options.Create(new JiraLiteOptions()));
+            Options.Create(new JiraLiteOptions()),
+            CreateLogWriter());
         var context = new DefaultHttpContext();
         context.Request.Method = "GET";
         context.Request.Path = "/api/attachments/1/download";
@@ -65,7 +69,10 @@ public sealed class RequestLoggingMiddlewareTests
     {
         var logger = new CapturingLogger();
         var middleware = new RequestLoggingMiddleware(
-            _ => Task.CompletedTask, logger, Options.Create(new JiraLiteOptions()));
+            _ => Task.CompletedTask,
+            logger,
+            Options.Create(new JiraLiteOptions()),
+            CreateLogWriter());
         var context = new DefaultHttpContext();
         context.Request.Path = "/assets/index.js";
 
@@ -74,6 +81,14 @@ public sealed class RequestLoggingMiddlewareTests
         Assert.Empty(logger.Messages);
         Assert.False(string.IsNullOrEmpty(
             context.Response.Headers[RequestLoggingMiddleware.CorrelationIdHeader].ToString()));
+    }
+
+    private static ApiLogWriter CreateLogWriter()
+    {
+        var services = new ServiceCollection().BuildServiceProvider();
+        return new ApiLogWriter(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ApiLogWriter>.Instance);
     }
 
     private sealed class CapturingLogger : ILogger<RequestLoggingMiddleware>

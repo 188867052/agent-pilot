@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Text;
 using JiraLite.Api.Infrastructure;
+using JiraLite.Api.Models;
+using JiraLite.Api.Services;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.Options;
 
 namespace JiraLite.Api.Middleware;
@@ -14,7 +17,8 @@ namespace JiraLite.Api.Middleware;
 public sealed class RequestLoggingMiddleware(
     RequestDelegate next,
     ILogger<RequestLoggingMiddleware> logger,
-    IOptions<JiraLiteOptions> options)
+    IOptions<JiraLiteOptions> options,
+    ApiLogWriter apiLogWriter)
 {
     public const string CorrelationIdHeader = "X-Correlation-Id";
     public const string CorrelationIdItemKey = "jl:correlation-id";
@@ -29,8 +33,8 @@ public sealed class RequestLoggingMiddleware(
 
         var settings = options.Value;
         var path = context.Request.Path.Value ?? "/";
-        var shouldLog = !settings.LogApiRequestsOnly
-            || path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
+        var isApiRequest = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
+        var shouldLog = !settings.LogApiRequestsOnly || isApiRequest;
 
         if (!shouldLog)
         {
@@ -47,6 +51,26 @@ public sealed class RequestLoggingMiddleware(
         {
             stopwatch.Stop();
             var query = RedactQuery(context.Request.QueryString.Value, settings.SensitiveQueryKeys);
+            if (isApiRequest)
+            {
+                var descriptor = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+                var routeTemplate = descriptor?.AttributeRouteInfo?.Template;
+                var requestedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                apiLogWriter.TryEnqueue(new ApiLog
+                {
+                    RequestedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(requestedAtUnixMs),
+                    RequestedAtUnixMs = requestedAtUnixMs,
+                    Method = Limit(context.Request.Method, 12),
+                    Path = Limit(path, 500),
+                    QueryString = string.IsNullOrEmpty(query) ? null : Limit(query, 1000),
+                    RouteTemplate = string.IsNullOrWhiteSpace(routeTemplate)
+                        ? null
+                        : Limit(routeTemplate.StartsWith('/') ? routeTemplate : "/" + routeTemplate, 500),
+                    StatusCode = context.Response.StatusCode,
+                    DurationMs = stopwatch.ElapsedMilliseconds,
+                    Succeeded = context.Response.StatusCode is >= 200 and < 400
+                });
+            }
             logger.LogInformation(
                 "HTTP {Method} {Path}{Query} -> {StatusCode} in {ElapsedMs}ms [{CorrelationId}]",
                 context.Request.Method,
@@ -57,6 +81,9 @@ public sealed class RequestLoggingMiddleware(
                 correlationId);
         }
     }
+
+    private static string Limit(string value, int maxLength)
+        => value.Length <= maxLength ? value : value[..maxLength];
 
     /// <summary>只接受安全字符，避免日志注入与超长请求头。</summary>
     public static string ResolveCorrelationId(string? supplied)

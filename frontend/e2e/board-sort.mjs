@@ -1379,6 +1379,67 @@ async function main() {
     record("AP-132 状态统计自动刷新间隔可配置",
       `系统设置默认 3 秒，改为 5 秒保存后 localStorage 为 5000ms，恢复默认后为 3000ms，截图 ${ap132Shot}`);
 
+    // 4b15b3e2c) AP-149: 全局设置展示真实 API 响应速度统计，支持范围、搜索与刷新
+    await cdp.waitFor(`document.querySelector('#settings-api-performance h2')?.textContent.trim() === 'API 响应速度统计'
+      && !document.querySelector('#settings-api-performance .api-performance-loading')`, "AP-149 响应速度统计加载");
+    let ap149 = await cdp.eval(`(() => {
+      const section = document.querySelector('#settings-api-performance');
+      return {
+        metrics: section ? [...section.querySelectorAll('.api-performance-metric')].map(e => e.textContent.trim()) : [],
+        totalCalls: Number(section?.querySelector('.api-performance-metric strong')?.textContent ?? 0),
+        endpointRows: section ? section.querySelectorAll('table[aria-label="按接口响应速度统计"] tbody tr').length : 0,
+        range: section?.querySelector('select[aria-label="统计时间范围"]')?.value ?? ''
+      };
+    })()`);
+    if (ap149.totalCalls === 0) {
+      await sleep(800);
+      await cdp.eval("[...document.querySelectorAll('#settings-api-performance button')].find(b => b.textContent.trim() === '刷新统计')?.click()");
+      await cdp.waitFor(`!document.querySelector('#settings-api-performance .api-performance-loading')
+        && Number(document.querySelector('#settings-api-performance .api-performance-metric strong')?.textContent ?? 0) > 0`, "AP-149 请求样本已写入", 10000);
+      ap149 = await cdp.eval(`(() => {
+        const section = document.querySelector('#settings-api-performance');
+        return {
+          metrics: [...section.querySelectorAll('.api-performance-metric')].map(e => e.textContent.trim()),
+          totalCalls: Number(section.querySelector('.api-performance-metric strong')?.textContent ?? 0),
+          endpointRows: section.querySelectorAll('table[aria-label="按接口响应速度统计"] tbody tr').length,
+          range: section.querySelector('select[aria-label="统计时间范围"]')?.value ?? ''
+        };
+      })()`);
+    }
+    assert(ap149.metrics.length === 5 && ap149.totalCalls > 0 && ap149.endpointRows > 0 && ap149.range === "24h",
+      `AP-149 统计摘要或接口明细不完整：${JSON.stringify(ap149)}`);
+    await cdp.eval("document.querySelector('#settings-api-performance')?.scrollIntoView({ block: 'start' })");
+    await sleep(250);
+    const ap149Shot = await cdp.screenshot("api-performance-settings.png", "AP-149");
+
+    await cdp.eval(`(() => {
+      const select = document.querySelector('#settings-api-performance select[aria-label="统计时间范围"]');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '1h');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await sleep(500);
+    await cdp.waitFor(`document.querySelector('#settings-api-performance select[aria-label="统计时间范围"]')?.value === '1h'
+      && !document.querySelector('#settings-api-performance .api-performance-loading')`, "AP-149 时间范围筛选");
+    await cdp.eval(`(() => {
+      const input = document.querySelector('#settings-api-performance input[aria-label="搜索 API 接口"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'projects');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      [...document.querySelectorAll('#settings-api-performance button')].find(b => b.textContent.trim() === '搜索')?.click();
+    })()`);
+    await sleep(500);
+    await cdp.waitFor(`!document.querySelector('#settings-api-performance .api-performance-loading')`, "AP-149 接口搜索");
+    const ap149Filtered = await cdp.eval(`(() => {
+      const section = document.querySelector('#settings-api-performance');
+      const paths = [...section.querySelectorAll('table[aria-label="按接口响应速度统计"] tbody tr td:first-child')].map(e => e.textContent.trim());
+      return { paths, error: section.querySelector('[role="alert"]')?.textContent ?? '' };
+    })()`);
+    assert(!ap149Filtered.error && ap149Filtered.paths.length > 0 && ap149Filtered.paths.every(path => path.includes('projects')),
+      `AP-149 接口搜索未生效：${JSON.stringify(ap149Filtered)}`);
+    await cdp.eval("[...document.querySelectorAll('#settings-api-performance button')].find(b => b.textContent.trim() === '刷新统计')?.click()");
+    await cdp.waitFor("!document.querySelector('#settings-api-performance .api-performance-loading')", "AP-149 手动刷新");
+    record("AP-149 全局设置 API 响应速度统计",
+      `默认最近 24 小时，展示 ${ap149.metrics.length} 项摘要与 ${ap149.endpointRows} 个接口；请求总数 ${ap149.totalCalls}，时间范围、接口搜索和刷新均通过，截图 ${ap149Shot}`);
+
     // 4b15b3e3) AP-129: 首页「设置」旁边的「看板」入口打开全部项目按状态分组看板
     await cdp.navigate(`${BASE}/`);
     const ap129Tabs = await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].map(e => e.textContent.trim())");

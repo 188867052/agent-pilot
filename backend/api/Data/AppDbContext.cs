@@ -18,6 +18,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
+    public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -132,6 +133,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ApiLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Method).HasMaxLength(12).IsRequired();
+            entity.Property(x => x.Path).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.QueryString).HasMaxLength(1000);
+            entity.Property(x => x.RouteTemplate).HasMaxLength(500);
+            entity.HasIndex(x => x.RequestedAtUnixMs);
+            entity.HasIndex(x => x.DurationMs);
         });
     }
 }
