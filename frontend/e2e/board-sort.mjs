@@ -1418,7 +1418,7 @@ async function main() {
     assert(ap121.sidebarWidth >= 180 && ap121.sidebarItems.join(",") === "全部设置,API 日志,API 响应统计,服务管理"
       && ap121.activeText === "全部设置" && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
       && ap121.icons === 4 && ap121.searchPlaceholder === "搜索设置"
-      && ap121.checkboxes === 10 && ap121.panels.includes("系统设置")
+      && ap121.checkboxes === 11 && ap121.panels.includes("系统设置")
       && ap121.panels.includes("全局导航链接") && ap121.panels.includes("项目导航链接")
       && ap121.panels.includes("项目设置总览") && !ap121.panels.includes("API 响应速度统计")
       && !ap121.docScroll && ap121.mainOverflow === "auto",

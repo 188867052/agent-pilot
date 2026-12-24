@@ -41,8 +41,8 @@ export default function ProjectLayout() {
               >
                 {item.label}
               </NavLink>
-              {/* AP-153 追评：最近访问 issue 悬停下拉紧贴顶部导航栏「设置」右侧 */}
-              {item.to === "settings" ? <RecentIssuesMenu /> : null}
+              {/* AP-153 追评：最近访问 issue 悬停下拉紧贴顶部导航栏「设置」右侧；AP-180：可在导航设置中隐藏 */}
+              {item.to === "settings" && isNavVisible(visibility, "global:recent") ? <RecentIssuesMenu /> : null}
             </Fragment>
           ))}
           {/* AP-94 返工：所有页面顶部均显示全项目状态统计；AP-117 支持导航设置隐藏 */}
