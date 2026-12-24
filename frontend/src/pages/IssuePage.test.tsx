@@ -98,7 +98,7 @@ describe("IssuePage 扁平 key 路由", () => {
     }
   });
 
-  it("AP-157: 详情页屏幕最上方 README 之后显示最近访问下拉", async () => {
+  it("AP-153 追评 / AP-157: 详情页屏幕最上方导航「设置」右侧显示最近访问下拉", async () => {
     clearRecentIssues();
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
@@ -107,7 +107,9 @@ describe("IssuePage 扁平 key 路由", () => {
     const trigger = screen.getByRole("button", { name: "最近访问" });
     expect(trigger.closest(".app-header")).not.toBeNull();
     expect(nav.contains(trigger)).toBe(true);
-    expect(within(nav).getByRole("link", { name: "README" }).nextElementSibling?.contains(trigger)).toBe(true);
+    // AP-153 追评：最近访问紧贴「设置」右侧（位于「设置」与「README」之间）
+    expect(within(nav).getByRole("link", { name: "设置" }).nextElementSibling?.contains(trigger)).toBe(true);
+    expect(within(nav).getByRole("link", { name: "README" })).toBeInTheDocument();
 
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });

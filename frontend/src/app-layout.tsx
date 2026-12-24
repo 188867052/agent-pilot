@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 // AP-93: 项目页顶部移除「全部项目 issue」按钮与链接，统一从首页全局 Tab 进入全局视图。
 import { SiteSwitcher } from "./components/site-switcher";
@@ -33,16 +34,17 @@ export default function ProjectLayout() {
 
         <nav className="project-tabs">
           {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(visibility, item.key)).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) => `tab${isActive ? " active" : ""}`}
-            >
-              {item.label}
-            </NavLink>
+            <Fragment key={item.to}>
+              <NavLink
+                to={item.to}
+                className={({ isActive }) => `tab${isActive ? " active" : ""}`}
+              >
+                {item.label}
+              </NavLink>
+              {/* AP-153 追评：最近访问 issue 悬停下拉紧贴顶部导航栏「设置」右侧 */}
+              {item.to === "settings" ? <RecentIssuesMenu /> : null}
+            </Fragment>
           ))}
-          {/* AP-153 追评：最近访问 issue 悬停下拉放在顶部导航栏项目 Tab 右侧 */}
-          <RecentIssuesMenu />
           {/* AP-94 返工：所有页面顶部均显示全项目状态统计；AP-117 支持导航设置隐藏 */}
           {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
         </nav>
