@@ -44,9 +44,10 @@ export default function ProjectLayout() {
               {item.to === "settings" && isNavVisible(visibility, "global:recent") ? <RecentIssuesMenu /> : null}
             </Fragment>
           ))}
-          {/* AP-94 返工：所有页面顶部均显示全项目状态统计；AP-117 支持导航设置隐藏 */}
-          {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
         </nav>
+
+        {/* AP-190: 项目页状态统计改为独立居中胶囊，导航胶囊内只保留靠左的 Tab（与首页一致） */}
+        {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
