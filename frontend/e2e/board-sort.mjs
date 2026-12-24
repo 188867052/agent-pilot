@@ -461,17 +461,18 @@ async function main() {
     await cdp.waitFor("!!document.querySelector('.app-header .global-stats') && document.querySelectorAll('.board-column').length >= 5", "AP 看板顶部统计块");
     const ap115Board = await cdp.eval(`(() => {
       const nav = document.querySelector('.app-header .project-tabs');
-      const el = nav?.querySelector('.global-stats');
+      const el = document.querySelector('.app-header > .global-stats');
       if (!nav || !el) return null;
-      const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { inPillTail: nav.lastElementChild === el, insidePill: r.left >= nr.left && r.right <= nr.right,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, headerCenter: hr.left + hr.width / 2,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    assert(ap115Board && ap115Board.inPillTail && ap115Board.insidePill && ap115Board.inHeaderTop
-      && ap115Board.position === 'static' && ap115Board.text.includes('TODO'),
-      `AP-157 项目页顶部统计块未内联在导航胶囊尾部：${JSON.stringify(ap115Board)}`);
+    assert(ap115Board && ap115Board.outsidePill && ap115Board.inHeaderTop
+      && ap115Board.position === 'absolute' && Math.abs(ap115Board.center - ap115Board.headerCenter) <= 2
+      && ap115Board.text.includes('TODO'),
+      `AP-190 项目页顶部统计块未独立居中：${JSON.stringify(ap115Board)}`);
     const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
     await cdp.navigate(`${BASE}/p/issues/AP-115`);
     await cdp.waitFor("!!document.querySelector('.app-header .issue-project-tabs .global-stats')", "AP-115 详情顶部统计块");
@@ -489,8 +490,8 @@ async function main() {
       && ap115Detail.position === 'static' && ap115Detail.text.includes('TODO'),
       `AP-157 详情页顶部统计块未内联在导航胶囊尾部：${JSON.stringify(ap115Detail)}`);
     const ap115DetailShot = await cdp.screenshot("global-stats-centered-detail.png", "AP-115");
-    record("AP-115 / AP-157 顶部状态统计位于屏幕最上方导航胶囊内",
-      `首页统计块保持绝对居中胶囊（中心偏差 ≤2px，文本「${ap115Centered.text}」）；项目看板与 issue 详情页顶部统计块内联在导航胶囊尾部（position=static，位于顶部栏内、位于 README 之后，不再遮挡导航项），截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
+    record("AP-115 / AP-157 / AP-190 顶部状态统计布局",
+      `首页统计块保持绝对居中胶囊（中心偏差 ≤2px，文本「${ap115Centered.text}」）；项目看板页统计块移出导航胶囊、独立居中（AP-190），导航 Tab 靠左；issue 详情页顶部统计块仍内联在导航胶囊尾部（position=static，位于顶部栏内、位于 README 之后），截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
 

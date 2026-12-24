@@ -4303,9 +4303,9 @@ a.assignee-name:hover {
 .recent-issue-key { flex: none; font-weight: 700; color: var(--accent, #2563eb); }
 .recent-issue-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
-/* AP-154 / AP-157: issue 详情页顶部导航紧跟面包屑，与项目页结构、Tab 尺寸完全一致；
-   导航胶囊内的状态统计（看板 → … → 最近访问 → README | TODO / In Progress / Done）改为内联尾部展示，
-   不再绝对居中覆盖导航项；窄屏按 1500 / 1440 / 1280 三档逐级压缩，换行后导航整行展示并可横向滚动。 */
+/* AP-154 / AP-157: issue 详情页顶部导航紧跟面包屑，与项目页结构、Tab 尺寸完全一致。
+   AP-190: 项目页状态统计不再内联在导航胶囊尾部，改为独立胶囊在顶栏水平居中；
+   导航胶囊内只保留靠左的 Tab，窄屏按 1500 / 1440 / 1280 三档逐级压缩。 */
 .app-header > .project-tabs {
   flex: none;
   min-width: 0;
@@ -4316,24 +4316,22 @@ a.assignee-name:hover {
 .app-header .issue-project-tabs {
   width: auto;
 }
-.app-header .project-tabs:not(.global-tabs) .global-stats {
-  position: static;
-  transform: none;
+.app-header > .global-stats {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   flex-wrap: nowrap;
-  margin-left: 6px;
-  padding: 8px 10px 8px 14px;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
+  margin: 0;
+  padding: 9px 18px;
+  border-left: 0;
+  border-radius: 10px;
+  background: var(--surface-muted);
   font-size: 13px;
 }
 @media (max-width: 1500px) {
   .app-header > .project-tabs .tab {
     padding: 8px 10px;
-  }
-  .app-header .project-tabs:not(.global-tabs) .global-stats {
-    padding: 8px 6px 8px 12px;
-    gap: 5px 11px;
   }
 }
 @media (max-width: 1440px) {
@@ -4344,16 +4342,6 @@ a.assignee-name:hover {
   .app-header > .project-tabs .tab {
     padding: 7px 7px;
     font-size: 13px;
-  }
-  .app-header .project-tabs:not(.global-tabs) .global-stats {
-    margin-left: 4px;
-    padding: 7px 2px 7px 9px;
-    gap: 4px 8px;
-    font-size: 12px;
-  }
-  .app-header .project-tabs:not(.global-tabs) .global-stats .stat-icon {
-    width: 14px;
-    height: 14px;
   }
 }
 @media (max-width: 1280px) {
@@ -4369,10 +4357,11 @@ a.assignee-name:hover {
     max-width: 100%;
     overflow-x: auto;
   }
-  .app-header .project-tabs:not(.global-tabs) .global-stats {
-    margin-left: 8px;
-    padding: 0 0 0 12px;
-    font-size: 13px;
+  /* AP-190: 窄屏顶栏换行时统计退化为静态靠右，避免绝对居中遮挡换行后的整行导航 */
+  .app-header > .global-stats {
+    position: static;
+    transform: none;
+    margin-left: auto;
   }
 }
 
