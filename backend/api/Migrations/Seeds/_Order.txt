@@ -1,3 +1,5 @@
 # 每次启动执行的数据种子脚本（必须幂等：先判断存在再插入）。
 # JIRA-54：所有初始/修复脚本已搬迁到 ../once（SHA-256 校验和锁定，仅执行一次）。
 AutomationSettings_seed.sql
+# AP-200：登记此前遗漏的种子脚本，固定执行顺序。
+SystemVariables_seed.sql
