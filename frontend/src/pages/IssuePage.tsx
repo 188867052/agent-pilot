@@ -343,17 +343,19 @@ export default function IssuePage() {
         </div>
         {/* AP-120: ticket 状态统计放在屏幕最上方的顶部栏居中位置，与首页/项目页一致 */}
         <GlobalStatusStats />
-        {/* AP-154: 项目导航【看板 列表 Backlog 仪表盘 成员 设置 README】放到页面最上面顶部栏 */}
-        {projectKey ? (
-          <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
-            {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
-              <NavLink key={item.to} to={`/p/${projectKey}/${item.to}`} className="tab">
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        ) : null}
-        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
+        {/* AP-154: 项目导航【看板 列表 Backlog 仪表盘 成员 设置 README】放到页面最上面顶部栏，与右侧用户区作为整体靠右对齐，避免压到居中统计 */}
+        <div className="issue-header-right">
+          {projectKey ? (
+            <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
+              {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
+                <NavLink key={item.to} to={`/p/${projectKey}/${item.to}`} className="tab">
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          ) : null}
+          <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
+        </div>
       </header>
       <RecentIssuesBar />
       <main className="page-shell">

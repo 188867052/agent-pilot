@@ -4151,11 +4151,24 @@ a.assignee-name:hover {
 .recent-issue-title { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 .recent-issues-clear { flex: none; margin-left: auto; font-size: 12px; }
 
-/* AP-154: issue 详情页项目导航置于顶部栏（与状态统计居中胶囊互不遮挡） */
+/* AP-154: issue 详情页项目导航置于顶部栏右侧（与状态统计居中胶囊互不遮挡） */
+.issue-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  min-width: 0;
+  max-width: calc(50vw - 173px);
+}
+.issue-header-right .app-header-right {
+  margin-left: 0;
+  flex: none;
+}
 .app-header .issue-project-tabs {
   width: auto;
   flex: 0 1 auto;
-  max-width: calc(50vw - 280px);
+  min-width: 0;
+  max-width: none;
   margin: 0;
   scrollbar-width: none;
 }
@@ -4164,6 +4177,11 @@ a.assignee-name:hover {
   padding: 5px 8px;
   font-size: 12px;
   white-space: nowrap;
+}
+@media (max-width: 1080px) {
+  .issue-header-right {
+    max-width: none;
+  }
 }
 @media (max-width: 900px) {
   .app-header .issue-project-tabs {
