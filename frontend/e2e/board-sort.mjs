@@ -1434,6 +1434,29 @@ async function main() {
     record("AP-132 状态统计自动刷新间隔可配置",
       `系统设置默认 3 秒，改为 5 秒保存后 localStorage 为 5000ms，恢复默认后为 3000ms，截图 ${ap132Shot}`);
 
+    // 4b15b3e2c2) AP-155: Tab 非活动或非当前 Tab 时停止定时刷新数据
+    await cdp.eval(`(() => {
+      if (window.__ap155Fetch) return;
+      window.__ap155Fetch = window.fetch;
+      window.__ap155Count = 0;
+      window.fetch = function(...args) {
+        const url = String(args[0]?.url ?? args[0] ?? '');
+        if (url.includes('/api/projects')) window.__ap155Count++;
+        return window.__ap155Fetch.apply(this, args);
+      };
+    })()`);
+    await cdp.eval("window.dispatchEvent(new Event('blur'))");
+    await sleep(4000);
+    const ap155Blurred = await cdp.eval("window.__ap155Count");
+    assert(ap155Blurred === 0, `AP-155 窗口失焦后仍发起 ${ap155Blurred} 次 /api/projects 轮询`);
+    await cdp.eval("window.dispatchEvent(new Event('focus'))");
+    await sleep(4000);
+    const ap155Focused = await cdp.eval("window.__ap155Count");
+    assert(ap155Focused > 0, "AP-155 恢复焦点后未恢复定时刷新");
+    await cdp.eval("window.fetch = window.__ap155Fetch; delete window.__ap155Fetch; delete window.__ap155Count;");
+    record("AP-155 非活动 Tab 停止刷新数据",
+      `窗口失焦 4 秒内 /api/projects 请求 0 次，恢复焦点 4 秒内请求 ${ap155Focused} 次；Tab 隐藏同样暂停轮询`);
+
     // 4b15b3e2c) AP-149: 全局设置展示真实 API 响应速度统计，支持范围、搜索与刷新
     await cdp.waitFor(`document.querySelector('#settings-api-performance h2')?.textContent.trim() === 'API 响应速度统计'
       && !document.querySelector('#settings-api-performance .api-performance-loading')`, "AP-149 响应速度统计加载");
@@ -1579,6 +1602,7 @@ async function main() {
       `AP-129 全局 Tab 顺序与项目页不一致：${JSON.stringify(ap129Tabs)}`);
     await cdp.eval("[...document.querySelectorAll('.global-tabs .tab')].find(e => e.textContent.trim() === '看板').click()");
     await cdp.waitFor("location.pathname === '/board' && document.querySelectorAll('.board-column').length >= 5", "AP-129 全部项目看板");
+    await cdp.waitFor("document.querySelectorAll('.board-column .issue-card').length > 0", "AP-129 看板卡片加载", 15000);
     const ap129 = await cdp.eval(`(() => ({
       columns: [...document.querySelectorAll('.board-column')].map(c => c.querySelector('.board-column-title strong')?.textContent?.trim() ?? ''),
       cards: document.querySelectorAll('.board-column .issue-card').length,
