@@ -27,13 +27,26 @@ import {
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 
-/** AP-134 / AP-151 追评：左侧目录含「全部设置」与独立的「API 日志」菜单。 */
-const SIDEBAR_ITEMS: { key: "all" | "logs"; label: string; anchor: string; icon: "all" | "logs" }[] = [
+type SidebarTab = "all" | "logs" | "performance";
+
+/** AP-134 / AP-151 追评 / AP-159：左侧目录含「全部设置」「API 日志」「API 响应统计」三个独立菜单。 */
+const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarTab }[] = [
   { key: "all", label: "全部设置", anchor: "settings-top", icon: "all" },
-  { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" }
+  { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" },
+  // AP-159: API 日志下面新增「API 响应统计」菜单，独立展示 API 响应速度统计。
+  { key: "performance", label: "API 响应统计", anchor: "settings-api-performance", icon: "performance" }
 ];
 
-function SidebarIcon({ kind }: { kind: "all" | "logs" }) {
+function SidebarIcon({ kind }: { kind: SidebarTab }) {
+  if (kind === "performance") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M2.5 11a5.5 5.5 0 1 1 11 0" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M8 10.5 11 6.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <circle cx="8" cy="11" r="1" fill="currentColor" />
+      </svg>
+    );
+  }
   if (kind === "logs") {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -70,7 +83,7 @@ export default function GlobalSettingsPage() {
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
   const currentStatus = useStatusConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
-  const [activeTab, setActiveTab] = useState<"all" | "logs">("all");
+  const [activeTab, setActiveTab] = useState<SidebarTab>("all");
 
   useEffect(() => {
     if (!projects) return;
@@ -137,7 +150,6 @@ export default function GlobalSettingsPage() {
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔".includes(keyword);
-  const performanceSettingsVisible = !keyword || "api响应速度统计api性能接口耗时p50p95p99慢请求".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -177,7 +189,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input
@@ -226,8 +238,6 @@ export default function GlobalSettingsPage() {
                 </label>
               </section>
             ) : null}
-
-            {performanceSettingsVisible ? <ApiPerformanceSettings /> : null}
 
             {statusSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-status" aria-label="状态配置">

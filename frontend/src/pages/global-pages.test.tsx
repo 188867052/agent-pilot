@@ -101,9 +101,9 @@ describe("AP-89 全局仪表盘与设置", () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("全部设置");
-    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 性能");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 日志");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 性能", "API 日志"]);
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 响应统计");
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志", "API 响应统计"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
@@ -116,18 +116,27 @@ describe("AP-89 全局仪表盘与设置", () => {
     await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/projects/AP") && call.includes('"autoMergeAndDeploy":false'))).toBe(true));
   });
 
-  it("AP-149: 左侧「API 性能」菜单独立展示 API 响应速度统计", async () => {
+  it("AP-149 / AP-159: 左侧「API 响应统计」菜单独立展示 API 响应速度统计", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /API 性能/ }));
+    // AP-159: API 响应速度统计已从「全部设置」迁出，只在独立的「API 响应统计」菜单页展示。
+    expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
+    expect(screen.getByRole("region", { name: "项目设置总览" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /API 响应统计/ }));
 
     const region = await screen.findByRole("region", { name: "API 响应速度统计" });
     expect(within(region).getAllByText("640 ms").length).toBeGreaterThan(0);
     expect(within(region).getByText("/api/issues")).toBeInTheDocument();
     expect(container.querySelectorAll(".nav-settings-side-item.active")).toHaveLength(1);
-    expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 性能");
+    expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 响应统计");
     expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
+
+    // 切回「全部设置」后统计区域不再出现在该 tab。
+    fireEvent.click(screen.getByRole("button", { name: /全部设置/ }));
+    expect(await screen.findByRole("region", { name: "项目设置总览" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
   });
 });
 

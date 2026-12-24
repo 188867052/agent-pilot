@@ -1367,7 +1367,7 @@ async function main() {
 
     // 4b15b3e) AP-121 / AP-126 / AP-134: 统一设置页左侧目录只保留「全部设置」，仅内容区滚动
     await cdp.navigate(`${BASE}/settings`);
-    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length === 2 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-134 统一设置页");
+    await cdp.waitFor("document.querySelectorAll('.nav-settings-sidebar .nav-settings-side-item').length === 3 && document.querySelectorAll('.nav-settings-list input[type=\"checkbox\"]').length >= 8", "AP-134 统一设置页");
     const ap121 = await cdp.eval(`(() => {
       const sidebar = document.querySelector('.nav-settings-sidebar');
       const active = document.querySelector('.nav-settings-side-item.active');
@@ -1388,16 +1388,17 @@ async function main() {
         mainOverflow: main ? getComputedStyle(main).overflowY : ''
       };
     })()`);
-    assert(ap121.sidebarWidth >= 180 && ap121.sidebarItems.join(",") === "全部设置,API 日志"
+    assert(ap121.sidebarWidth >= 180 && ap121.sidebarItems.join(",") === "全部设置,API 日志,API 响应统计"
       && ap121.activeText === "全部设置" && ap121.activeBorder === "2px" && ap121.activeColor === "rgb(37, 99, 235)"
-      && ap121.icons === 2 && ap121.searchPlaceholder === "搜索设置"
+      && ap121.icons === 3 && ap121.searchPlaceholder === "搜索设置"
       && ap121.checkboxes === 10 && ap121.panels.includes("系统设置")
       && ap121.panels.includes("全局导航链接") && ap121.panels.includes("项目导航链接")
-      && ap121.panels.includes("项目设置总览") && !ap121.docScroll && ap121.mainOverflow === "auto",
+      && ap121.panels.includes("项目设置总览") && !ap121.panels.includes("API 响应速度统计")
+      && !ap121.docScroll && ap121.mainOverflow === "auto",
       `AP-121 / AP-126 / AP-134 统一设置侧边栏风格与滚动不符：${JSON.stringify(ap121)}`);
     const ap121Shot = await cdp.screenshot("nav-settings-sidebar.png", "AP-121");
     record("AP-121 / AP-126 / AP-134 统一设置侧边栏与局部滚动",
-      `左侧 ${ap121.sidebarWidth}px 目录含「全部设置」（蓝色 2px 选中态）与「API 日志」两个菜单，右侧「搜索设置」与 4 组内容同页展示，无全局滚动条且仅内容区滚动，截图 ${ap121Shot}`);
+      `左侧 ${ap121.sidebarWidth}px 目录含「全部设置」（蓝色 2px 选中态）、「API 日志」与「API 响应统计」三个菜单，右侧「搜索设置」与 4 组内容同页展示（API 响应统计已独立成页），无全局滚动条且仅内容区滚动，截图 ${ap121Shot}`);
 
     // 4b15b3e2) AP-127 / AP-128: 项目设置总览与导航统一为左侧目录/右侧条目，URL 统一为 /settings
     const ap127 = await cdp.eval(`(() => ({
@@ -1472,7 +1473,18 @@ async function main() {
     record("AP-155 非活动 Tab 停止刷新数据",
       `窗口失焦 4 秒内 /api/projects 请求 0 次，恢复焦点 4 秒内请求 ${ap155Focused} 次；Tab 隐藏同样暂停轮询，截图 ${ap155Shot}`);
 
-    // 4b15b3e2c) AP-149: 全局设置展示真实 API 响应速度统计，支持范围、搜索与刷新
+    // 4b15b3e2c) AP-149 / AP-159: 全局设置「API 响应统计」独立菜单页展示 API 响应速度统计，支持范围、搜索与刷新
+    const ap159Before = await cdp.eval(`(() => ({
+      performanceInAllTab: !!document.querySelector('#settings-api-performance'),
+      menuItems: [...document.querySelectorAll('.nav-settings-side-item')].map(e => e.textContent.trim()),
+      logsIndex: [...document.querySelectorAll('.nav-settings-side-item')].findIndex(e => e.textContent.trim() === 'API 日志'),
+      performanceIndex: [...document.querySelectorAll('.nav-settings-side-item')].findIndex(e => e.textContent.trim() === 'API 响应统计')
+    }))()`);
+    assert(!ap159Before.performanceInAllTab && ap159Before.menuItems.join(",") === "全部设置,API 日志,API 响应统计"
+      && ap159Before.performanceIndex === ap159Before.logsIndex + 1,
+      `AP-159：API 响应统计应为「API 日志」下方的新菜单且不在全部设置 tab 内：${JSON.stringify(ap159Before)}`);
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === 'API 响应统计')?.click()");
+    await cdp.waitFor(`document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === 'API 响应统计'`, "AP-159 API 响应统计菜单位置与切换");
     await cdp.waitFor(`document.querySelector('#settings-api-performance h2')?.textContent.trim() === 'API 响应速度统计'
       && !document.querySelector('#settings-api-performance .api-performance-loading')`, "AP-149 响应速度统计加载");
     let ap149 = await cdp.eval(`(() => {
@@ -1531,7 +1543,12 @@ async function main() {
     await cdp.eval("[...document.querySelectorAll('#settings-api-performance button')].find(b => b.textContent.trim() === '刷新统计')?.click()");
     await cdp.waitFor("!document.querySelector('#settings-api-performance .api-performance-loading')", "AP-149 手动刷新");
     record("AP-149 全局设置 API 响应速度统计",
-      `默认最近 24 小时，展示 ${ap149.metrics.length} 项摘要与 ${ap149.endpointRows} 个接口；请求总数 ${ap149.totalCalls}，时间范围、接口搜索和刷新均通过，截图 ${ap149Shot}`);
+      `「API 日志」下方新增「API 响应统计」菜单独立展示响应速度统计（全部设置 tab 不再包含）；默认最近 24 小时，展示 ${ap149.metrics.length} 项摘要与 ${ap149.endpointRows} 个接口；请求总数 ${ap149.totalCalls}，时间范围、接口搜索和刷新均通过，截图 ${ap149Shot}`);
+
+    // AP-159 校验后切回「全部设置」，继续验证 API 日志独立 tab。
+    await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === '全部设置')?.click()");
+    await cdp.waitFor(`document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === '全部设置'
+      && !!document.querySelector('#settings-system') && !document.querySelector('#settings-api-performance')`, "AP-159 切回全部设置 tab");
 
     // 4b15b3e3) AP-151: 「API 日志」独立 tab 展示日志列表（左侧新菜单切换，全部设置 tab 不显示日志），支持方法/结果/搜索筛选与详情展开
     const ap151TabBefore = await cdp.eval(`(() => ({
@@ -1540,7 +1557,7 @@ async function main() {
       menuItems: [...document.querySelectorAll('.nav-settings-side-item')].map(e => e.textContent.trim())
     }))()`);
     assert(!ap151TabBefore.logsInAllTab && ap151TabBefore.active === "全部设置"
-      && ap151TabBefore.menuItems.join(",") === "全部设置,API 日志",
+      && ap151TabBefore.menuItems.join(",") === "全部设置,API 日志,API 响应统计",
       `AP-151 追评：API 日志应独立于「全部设置」tab 且左侧含新菜单：${JSON.stringify(ap151TabBefore)}`);
     await cdp.eval("[...document.querySelectorAll('.nav-settings-side-item')].find(b => b.textContent.trim() === 'API 日志')?.click()");
     await cdp.waitFor(`document.querySelector('.nav-settings-side-item.active')?.textContent?.trim() === 'API 日志'

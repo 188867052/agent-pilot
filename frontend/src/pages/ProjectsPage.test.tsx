@@ -72,7 +72,8 @@ describe("ProjectsPage 项目卡片", () => {
     await screen.findByText("JIRA");
     const stats = container.querySelector(".global-tabs .global-stats")!;
     expect(stats).not.toBeNull();
-    expect(stats.previousElementSibling?.textContent?.trim()).toBe("设置");
+    // AP-153 追评后顶部导航在「设置」右侧先展示最近访问下拉，再是全局状态统计。
+    expect(stats.previousElementSibling?.textContent?.trim()).toBe("最近访问");
     expect(stats.textContent).toContain("1 TODO");
     expect(stats.textContent).toContain("1 In Progress");
     expect(stats.textContent).toContain("3 Done");
