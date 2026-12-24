@@ -116,6 +116,23 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(within(menu).getByRole("menuitem")).toHaveAttribute("href", "/p/issues/WORKSPACE-38");
   });
 
+  it("AP-157: 详情页顶部导航紧跟面包屑，状态统计内联在导航胶囊尾部", async () => {
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    const header = document.querySelector(".app-header")!;
+    const nav = screen.getByRole("navigation", { name: "项目导航" });
+    // 导航为顶部栏直接子元素，紧跟面包屑（左侧信息区），不再包在右侧容器里
+    expect(nav.parentElement).toBe(header);
+    expect(nav.previousElementSibling?.classList.contains("app-header-left")).toBe(true);
+    expect(document.querySelector(".issue-header-right")).toBeNull();
+    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 最近访问 / README / 状态统计
+    const order = [...nav.children].map((el) => (el.classList.contains("global-stats") ? "状态统计" : el.classList.contains("recent-issues-menu") ? "最近访问" : (el as HTMLElement).textContent?.trim()));
+    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "最近访问", "README", "状态统计"]);
+    const stats = nav.lastElementChild!;
+    expect(stats.classList.contains("global-stats")).toBe(true);
+    expect(stats.querySelectorAll("a")).toHaveLength(3);
+  });
+
   it("非法 key 显示问题不存在且不请求详情", async () => {
     renderIssue("/p/issues/garbage");
     expect(await screen.findByText("问题不存在")).toBeInTheDocument();

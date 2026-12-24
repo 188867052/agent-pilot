@@ -460,20 +460,37 @@ async function main() {
     await cdp.navigate(`${BASE}/p/AP/board`);
     await cdp.waitFor("!!document.querySelector('.app-header .global-stats') && document.querySelectorAll('.board-column').length >= 5", "AP 看板顶部统计块");
     const ap115Board = await cdp.eval(`(() => {
-      const r = document.querySelector('.app-header .global-stats').getBoundingClientRect();
-      return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2 };
+      const nav = document.querySelector('.app-header .project-tabs');
+      const el = nav?.querySelector('.global-stats');
+      if (!nav || !el) return null;
+      const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const hr = document.querySelector('.app-header').getBoundingClientRect();
+      return { inPillTail: nav.lastElementChild === el, insidePill: r.left >= nr.left && r.right <= nr.right,
+        inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
+        text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    assert(Math.abs(ap115Board.center - ap115Board.viewportCenter) <= 2, `AP-115 项目页顶部统计块未居中：${JSON.stringify(ap115Board)}`);
+    assert(ap115Board && ap115Board.inPillTail && ap115Board.insidePill && ap115Board.inHeaderTop
+      && ap115Board.position === 'static' && ap115Board.text.includes('TODO'),
+      `AP-157 项目页顶部统计块未内联在导航胶囊尾部：${JSON.stringify(ap115Board)}`);
     const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
     await cdp.navigate(`${BASE}/p/issues/AP-115`);
-    await cdp.waitFor("!!document.querySelector('.app-header .global-stats')", "AP-115 详情顶部统计块");
+    await cdp.waitFor("!!document.querySelector('.app-header .issue-project-tabs .global-stats')", "AP-115 详情顶部统计块");
     const ap115Detail = await cdp.eval(`(() => {
-      const r = document.querySelector('.app-header .global-stats').getBoundingClientRect();
-      return { center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2 };
+      const nav = document.querySelector('.app-header .issue-project-tabs');
+      const el = nav?.querySelector('.global-stats');
+      if (!nav || !el) return null;
+      const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const hr = document.querySelector('.app-header').getBoundingClientRect();
+      return { inPillTail: nav.lastElementChild === el, insidePill: r.left >= nr.left && r.right <= nr.right,
+        inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
+        text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    assert(Math.abs(ap115Detail.center - ap115Detail.viewportCenter) <= 2, `AP-115 详情页顶部统计块未居中：${JSON.stringify(ap115Detail)}`);
+    assert(ap115Detail && ap115Detail.inPillTail && ap115Detail.insidePill && ap115Detail.inHeaderTop
+      && ap115Detail.position === 'static' && ap115Detail.text.includes('TODO'),
+      `AP-157 详情页顶部统计块未内联在导航胶囊尾部：${JSON.stringify(ap115Detail)}`);
     const ap115DetailShot = await cdp.screenshot("global-stats-centered-detail.png", "AP-115");
-    record("AP-115 顶部状态统计居中", `首页/项目看板/issue 详情页顶部统计块中心与视口中心偏差均 ≤2px（首页「${ap115Centered.text}」，3 个状态筛选链接保留），截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
+    record("AP-115 / AP-157 顶部状态统计位于屏幕最上方导航胶囊内",
+      `首页统计块保持绝对居中胶囊（中心偏差 ≤2px，文本「${ap115Centered.text}」）；项目看板与 issue 详情页顶部统计块内联在导航胶囊尾部（position=static，位于顶部栏内、位于 README 之后，不再遮挡导航项），截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
 
@@ -1330,46 +1347,48 @@ async function main() {
     await cdp.navigate(`${BASE}/p/issues/AP-119`);
     await cdp.waitFor("document.querySelector('.app-header .global-stats') !== null", "issue 详情页统计块");
     const ap119Detail = await cdp.eval(`(() => {
-      const el = document.querySelector('.app-header .global-stats');
-      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-      return { centerOffset: Math.round((r.left + r.width / 2) - window.innerWidth / 2),
-               width: Math.round(r.width), height: Math.round(r.height),
-               background: s.backgroundColor, borderRadius: s.borderRadius, position: s.position };
+      const nav = document.querySelector('.app-header .issue-project-tabs');
+      const el = nav?.querySelector('.global-stats');
+      if (!nav || !el) return null;
+      const r = el.getBoundingClientRect(), nr = nav.getBoundingClientRect(), s = getComputedStyle(el);
+      return { inPillTail: nav.lastElementChild === el, insidePill: r.left >= nr.left && r.right <= nr.right,
+               width: Math.round(r.width), height: Math.round(r.height), fontSize: s.fontSize,
+               borderLeftWidth: s.borderLeftWidth, position: s.position,
+               links: el.querySelectorAll('a').length, text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    for (const key of ["width", "height", "background", "borderRadius", "position"]) {
-      assert(ap119Detail[key] === ap119Home[key],
-        `AP-119 issue 详情页统计块与首页不一致（${key}）：${JSON.stringify({ ap119Home, ap119Detail })}`);
-    }
-    assert(Math.abs(ap119Home.centerOffset) <= 2 && Math.abs(ap119Detail.centerOffset) <= 2,
-      `AP-119 统计块未水平居中：${JSON.stringify({ ap119Home, ap119Detail })}`);
+    assert(ap119Detail && ap119Detail.inPillTail && ap119Detail.insidePill && ap119Detail.position === 'static'
+      && ap119Detail.links === 3 && ap119Detail.borderLeftWidth !== '0px'
+      && ap119Detail.text.includes('TODO') && ap119Detail.text.includes('In Progress') && ap119Detail.text.includes('Done'),
+      `AP-119 / AP-157 issue 详情页统计块未内联在顶部导航胶囊尾部：${JSON.stringify({ ap119Home, ap119Detail })}`);
     const ap119Shot = await cdp.screenshot("issue-stats-same-as-home.png", "AP-119");
-    record("AP-119 issue 详情页统计块与首页一致",
-      `首页与 issue 详情页统计块均为居中胶囊（宽 ${ap119Home.width}px / 高 ${ap119Home.height}px，居中偏差 ${ap119Home.centerOffset}/${ap119Detail.centerOffset}px，背景与圆角一致），截图 ${ap119Shot}`);
+    record("AP-119 / AP-157 issue 详情页统计块与首页一致",
+      `首页统计块保持居中胶囊（宽 ${ap119Home.width}px / 高 ${ap119Home.height}px，背景 ${ap119Home.background}，偏差 ${ap119Home.centerOffset}px）；详情页统计块内联在顶部导航胶囊尾部（宽 ${ap119Detail.width}px / 高 ${ap119Detail.height}px，左侧分隔线 ${ap119Detail.borderLeftWidth}，${ap119Detail.links} 个状态链接）：三段统计与首页同文案、同图标、与导航胶囊同底色，视觉与首页胶囊尾部一致，截图 ${ap119Shot}`);
 
     // 4b15b3d) AP-120: issue 详情页 ticket 状态统计移到屏幕最上方顶部栏
     const ap120Top = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
       const topbar = document.querySelector('.issue-topbar');
-      const stats = header?.querySelector('.global-stats');
-      if (!header || !topbar || !stats) return null;
+      const nav = header?.querySelector('.issue-project-tabs');
+      const stats = nav?.querySelector('.global-stats');
+      if (!header || !topbar || !nav || !stats) return null;
       const hr = header.getBoundingClientRect(), tr = topbar.getBoundingClientRect(), sr = stats.getBoundingClientRect();
       return {
         inHeader: true,
         inTopbar: !!document.querySelector('.issue-topbar .global-stats'),
+        inNavPill: nav.lastElementChild === stats && sr.left >= hr.left && sr.right <= hr.right,
+        position: getComputedStyle(stats).position,
         statsTop: Math.round(sr.top), statsBottom: Math.round(sr.bottom),
         headerBottom: Math.round(hr.bottom), topbarTop: Math.round(tr.top),
-        centerOffset: Math.round((sr.left + sr.width / 2) - window.innerWidth / 2),
         links: [...stats.querySelectorAll('a')].map(a => a.getAttribute('href'))
       };
     })()`);
-    assert(ap120Top && ap120Top.inHeader && !ap120Top.inTopbar
+    assert(ap120Top && ap120Top.inHeader && !ap120Top.inTopbar && ap120Top.inNavPill && ap120Top.position === 'static'
       && ap120Top.statsTop >= 0 && ap120Top.statsBottom <= ap120Top.headerBottom
-      && ap120Top.headerBottom <= ap120Top.topbarTop
-      && Math.abs(ap120Top.centerOffset) <= 2 && ap120Top.links.length === 3,
-      `AP-120 状态统计未置于屏幕顶部栏：${JSON.stringify(ap120Top)}`);
+      && ap120Top.headerBottom <= ap120Top.topbarTop && ap120Top.links.length === 3,
+      `AP-120 / AP-157 状态统计未置于屏幕顶部栏导航胶囊内：${JSON.stringify(ap120Top)}`);
     const ap120Shot = await cdp.screenshot("issue-stats-at-screen-top.png", "AP-120");
-    record("AP-120 issue 详情页状态统计置于屏幕上方",
-      `统计块位于 .app-header 顶部栏内（top ${ap120Top.statsTop}px，顶部栏底 ${ap120Top.headerBottom}px ≤ 次行顶 ${ap120Top.topbarTop}px，水平居中偏差 ${ap120Top.centerOffset}px，3 个状态筛选链接保留），截图 ${ap120Shot}`);
+    record("AP-120 / AP-157 issue 详情页状态统计置于屏幕上方导航胶囊内",
+      `统计块位于 .app-header 顶部栏内的导航胶囊尾部（top ${ap120Top.statsTop}px，顶部栏底 ${ap120Top.headerBottom}px ≤ 次行顶 ${ap120Top.topbarTop}px，position=static，3 个状态筛选链接保留，不再绝对居中遮挡导航），截图 ${ap120Shot}`);
 
     // 4b15b3e) AP-121 / AP-126 / AP-134: 统一设置页左侧目录只保留「全部设置」，仅内容区滚动
     await cdp.navigate(`${BASE}/settings`);
@@ -2033,42 +2052,55 @@ async function main() {
 
     // 4b15b3f3a) AP-140: issue 详情页顶部展示项目导航，并可直接进入项目功能页
     await cdp.navigate(`${BASE}/p/issues/AP-140`);
-    await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a').length === 7", "AP-140 项目导航");
+    await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a.tab').length === 7", "AP-140 项目导航");
     // AP-154: 项目导航已移入顶部栏，故可见性判定改为位于顶部栏内（top >= 0 且 bottom <= 60）
-    const ap140Nav = await cdp.eval(`[...document.querySelectorAll('.issue-project-tabs a')].map(a => { const r = a.getBoundingClientRect(); return { label: a.textContent.trim(), path: new URL(a.href).pathname, visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= 60 }; })`);
+    const ap140Nav = await cdp.eval(`[...document.querySelectorAll('.issue-project-tabs a.tab')].map(a => { const r = a.getBoundingClientRect(); return { label: a.textContent.trim(), path: new URL(a.href).pathname, visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= 60 }; })`);
     const ap140Expected = [["看板", "board"], ["列表", "list"], ["Backlog", "backlog"], ["仪表盘", "dashboard"], ["成员", "members"], ["设置", "settings"], ["README", "readme"]];
     assert(ap140Nav.length === ap140Expected.length && ap140Nav.every(item => item.visible) && ap140Expected.every(([label, to], index) =>
       ap140Nav[index]?.label === label && ap140Nav[index]?.path === `/p/AP/${to}`),
       `AP-140 项目导航不完整：${JSON.stringify(ap140Nav)}`);
     const ap140Shot = await cdp.screenshot("issue-project-nav.png", "AP-140");
-    await cdp.eval("[...document.querySelectorAll('.issue-project-tabs a')].find(a => a.textContent.trim() === 'README').click()");
+    await cdp.eval("[...document.querySelectorAll('.issue-project-tabs a.tab')].find(a => a.textContent.trim() === 'README').click()");
     await cdp.waitFor("location.pathname === '/p/AP/readme'", "AP-140 README 导航");
     record("AP-140 issue 详情页项目导航",
       `详情页顶部显示 ${ap140Nav.map(item => item.label).join(" / ")}，链接均指向当前 AP 项目；点击 README 可进入项目 README；截图 ${ap140Shot}`);
-    // 4b15b3f3b) AP-154: 项目导航置于页面最上面的顶部栏，不与居中状态统计重叠
+    // 4b15b3f3b) AP-157: 详情页顶部导航与项目页一致（紧跟面包屑），含「最近访问」与状态统计，完整可见不裁切
     await cdp.navigate(`${BASE}/p/issues/AP-140`);
-    await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a').length === 7", "AP-154 issue 详情页项目导航");
+    await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a.tab').length === 7", "AP-157 issue 详情页项目导航");
     const ap154 = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
       const nav = document.querySelector('.issue-project-tabs');
-      const stats = header?.querySelector('.global-stats');
+      const stats = nav?.querySelector('.global-stats');
       if (!header || !nav || !stats) return null;
       const hr = header.getBoundingClientRect(), nr = nav.getBoundingClientRect(), sr = stats.getBoundingClientRect();
+      const tabs = [...nav.querySelectorAll('a.tab')];
+      const readme = tabs.find((a) => a.textContent.trim() === 'README');
+      const settings = tabs.find((a) => a.textContent.trim() === '设置');
+      const trigger = nav.querySelector('.recent-issues-trigger');
+      const tr = trigger?.getBoundingClientRect(), rr = readme?.getBoundingClientRect();
+      const left = header.querySelector('.app-header-left')?.getBoundingClientRect();
       return {
-        inHeader: header.contains(nav),
+        inHeader: header.contains(nav) && nav.parentElement === header,
+        afterCrumb: !!left && Math.round(nr.left) >= Math.round(left.right),
         navTop: Math.round(nr.top), navBottom: Math.round(nr.bottom),
         headerTop: Math.round(hr.top), headerBottom: Math.round(hr.bottom),
-        navLeft: Math.round(nr.left), statsRight: Math.round(sr.right),
-        labels: [...nav.querySelectorAll('a')].map(a => a.textContent.trim())
+        labels: tabs.map(a => a.textContent.trim()),
+        recentAfterSettings: !!settings && !!trigger && settings.nextElementSibling?.contains(trigger) === true,
+        recentBeforeReadme: !!trigger && !!rr && Math.round(tr.right) <= Math.round(rr.left),
+        statsAfterReadme: !!rr && nav.lastElementChild === stats && Math.round(sr.left) >= Math.round(rr.right),
+        triggerVisible: !!tr && tr.left >= 0 && tr.right <= innerWidth && tr.top >= hr.top && tr.bottom <= hr.bottom,
+        noOverflow: document.documentElement.scrollWidth <= innerWidth + 1
       };
     })()`);
-    assert(ap154 && ap154.inHeader && ap154.navTop >= ap154.headerTop
-      && ap154.navBottom <= ap154.headerBottom && ap154.navLeft >= ap154.statsRight - 2
-      && ap154.labels.join(",") === "看板,列表,Backlog,仪表盘,成员,设置,README",
-      `AP-154 项目导航未置于顶部栏或与统计重叠：${JSON.stringify(ap154)}`);
-    const ap154Shot = await cdp.screenshot("issue-nav-at-top.png", "AP-154");
-    record("AP-154 项目导航置于页面最上面",
-      `【${ap154.labels.join(" ")}】位于 .app-header 顶部栏内且与居中统计无重叠，截图 ${ap154Shot}`);
+    assert(ap154 && ap154.inHeader && ap154.afterCrumb && ap154.navTop >= ap154.headerTop
+      && ap154.navBottom <= ap154.headerBottom
+      && ap154.labels.join(",") === "看板,列表,Backlog,仪表盘,成员,设置,README"
+      && ap154.recentAfterSettings && ap154.recentBeforeReadme && ap154.statsAfterReadme
+      && ap154.triggerVisible && ap154.noOverflow,
+      `AP-157 详情页顶部导航不符合预期：${JSON.stringify(ap154)}`);
+    const ap154Shot = await cdp.screenshot("issue-nav-at-top.png", "AP-157");
+    record("AP-154 / AP-157 详情页顶部导航与项目页一致",
+      `【${ap154.labels.join(" ")} + 最近访问 + 状态统计】位于 .app-header 顶部栏内并紧跟面包屑，最近访问在「设置」与 README 之间，统计内联在 README 之后，导航完整可见无横向溢出，截图 ${ap154Shot}`);
 
     // 4b15b3f4) AP-141: 顶部全局状态统计与项目卡片统计使用全局状态配置显示文字
     await cdp.navigate(`${BASE}/settings`);

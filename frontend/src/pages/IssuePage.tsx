@@ -407,24 +407,24 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
-        {/* AP-120 / AP-117: ticket 状态统计放在屏幕最上方顶部栏居中位置，支持导航设置隐藏 */}
-        {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
-        {/* AP-157: 详情页顶部导航与项目页保持一致；AP-153 追评：最近访问下拉紧贴「设置」右侧 */}
-        <div className="issue-header-right">
-          {projectKey ? (
-            <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
-              {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
-                <Fragment key={item.to}>
-                  <NavLink to={`/p/${projectKey}/${item.to}`} className="tab">
-                    {item.label}
-                  </NavLink>
-                  {item.to === "settings" ? <RecentIssuesMenu /> : null}
-                </Fragment>
-              ))}
-            </nav>
-          ) : null}
-          <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
-        </div>
+        {/* AP-157: 详情页顶部导航紧跟面包屑，结构与项目页完全一致（看板 → … → 最近访问 → README），
+            状态统计（AP-120 / AP-117）内联在导航胶囊尾部，窄屏随导航一起换行，避免绝对居中遮挡导航项。 */}
+        {projectKey ? (
+          <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
+            {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
+              <Fragment key={item.to}>
+                <NavLink to={`/p/${projectKey}/${item.to}`} className="tab">
+                  {item.label}
+                </NavLink>
+                {item.to === "settings" ? <RecentIssuesMenu /> : null}
+              </Fragment>
+            ))}
+            {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
+          </nav>
+        ) : isNavVisible(navVisibility, "global:stats") ? (
+          <GlobalStatusStats />
+        ) : null}
+        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">
       <div className="issue-page">
