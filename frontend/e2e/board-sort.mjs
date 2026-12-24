@@ -1812,7 +1812,8 @@ async function main() {
     // 4b15b3f3a) AP-140: issue 详情页顶部展示项目导航，并可直接进入项目功能页
     await cdp.navigate(`${BASE}/p/issues/AP-140`);
     await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a').length === 7", "AP-140 项目导航");
-    const ap140Nav = await cdp.eval(`[...document.querySelectorAll('.issue-project-tabs a')].map(a => { const r = a.getBoundingClientRect(); return { label: a.textContent.trim(), path: new URL(a.href).pathname, visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 60 && r.bottom <= innerHeight }; })`);
+    // AP-154: 项目导航已移入顶部栏，故可见性判定改为位于顶部栏内（top >= 0 且 bottom <= 60）
+    const ap140Nav = await cdp.eval(`[...document.querySelectorAll('.issue-project-tabs a')].map(a => { const r = a.getBoundingClientRect(); return { label: a.textContent.trim(), path: new URL(a.href).pathname, visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= 60 }; })`);
     const ap140Expected = [["看板", "board"], ["列表", "list"], ["Backlog", "backlog"], ["仪表盘", "dashboard"], ["成员", "members"], ["设置", "settings"], ["README", "readme"]];
     assert(ap140Nav.length === ap140Expected.length && ap140Nav.every(item => item.visible) && ap140Expected.every(([label, to], index) =>
       ap140Nav[index]?.label === label && ap140Nav[index]?.path === `/p/AP/${to}`),
