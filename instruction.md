@@ -16,11 +16,39 @@
 - **commit title 必须带 issue 编号**，统一格式：`<type>: AP-<编号> <简短描述>`（例如 `fix: AP-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应项目的看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
 
 - 仓库：`https://github.com/188867052/agent-pilot`（私有；匿名 GitHub API 返回 404，需带 token）
-- 认证：本机 git credential manager 已配置，`git push` 可直接用；调 GitHub API 取 token：
+- 认证：**统一走 GitHub REST API 通道（非交互式）**。token 从本机凭据管理器静默读取，**必须带上 `username`**——缺少 username 时 Git Credential Manager 会弹交互窗口，非交互环境直接报 `fatal: Cannot prompt because user interactivity has been disabled`：
 
 ```bash
-TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill | grep '^password=' | cut -d= -f2-)
+TOKEN=$(printf "protocol=https\nhost=github.com\nusername=188867052\n\n" \
+  | GIT_TERMINAL_PROMPT=0 git credential fill | grep '^password=' | cut -d= -f2-)
+
+# 自检：应返回 "login":"188867052"
+curl -s -H "Authorization: Bearer $TOKEN" https://api.github.com/user
 ```
+
+### 0.1.1 GitHub 操作一律走 API 通道（AP-195，强制非交互式）
+
+**为什么**：本机到 `github.com` / `raw.githubusercontent.com` 的 HTTPS 直连经常超时或被 reset（2026-12-24 实测 `git pull` 连接 21 s 失败、`curl https://github.com/` 12 s 超时），而 `https://api.github.com` 稳定可达（实测 0.4–1.1 s）。**凡 API 能完成的 GitHub 操作一律用 API；禁止依赖任何会弹窗或等待人工输入的流程。**
+
+- **禁止事项**：不带 `username` 的 `git credential fill`、让 git 自行弹账号/密码框、`gh auth login` 之类需要交互的登录流程；也**禁止**把「凭据弹窗被取消 / git 连不上 github.com」当成任务失败直接放弃整轮——应改用 API 通道完成同等操作。
+- **标准动作对照**（`{repo}` = `188867052/agent-pilot`，全部带 `-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json"`）：
+
+| 动作 | 方法与端点 | body |
+| --- | --- | --- |
+| 取 main 基线 commit | `GET /repos/{repo}/git/ref/heads/main` | — |
+| 建分支 | `POST /repos/{repo}/git/refs` | `{"ref":"refs/heads/AP-<编号>","sha":"<基线 sha>"}` |
+| 读旧文件 sha | `GET /repos/{repo}/contents/<path>?ref=AP-<编号>` | — |
+| 改文件并提交 | `PUT /repos/{repo}/contents/<path>` | `{"message":"docs: AP-<编号> 改动说明","content":"<base64>","sha":"<旧文件 sha>","branch":"AP-<编号>"}` |
+| 创建 PR | `POST /repos/{repo}/pulls` | `{"title":"docs: AP-<编号> 改动说明","head":"AP-<编号>","base":"main","body":"变更内容/验证结果"}` |
+| squash merge | `PUT /repos/{repo}/pulls/<PR号>/merge` | `{"commit_title":"docs: AP-<编号> 改动说明 (#<PR号>)","merge_method":"squash"}` |
+| 校验已合并 | `GET /repos/{repo}/pulls/<PR号>` | 期望 `"merged": true` |
+| 清理远端分支 | `DELETE /repos/{repo}/git/refs/heads/AP-<编号>` | — |
+
+- **多文件改动**：逐文件 `PUT /contents/<path>`（squash 后仍只留一条 commit）；需要单 commit 精细控制时用 `POST /git/blobs` → `POST /git/trees` → `POST /git/commits` → `PATCH /git/refs/heads/<branch>`。
+- **本地 `git fetch` / `git push` 仍可用于同步**，但一旦超时或失败，**立即改用 API 完成同等操作**，不要反复重试同一条慢通道；若 `git pull` 最终未能取到最新 main，须在工单 comment 注明，并基于本地 main 继续。
+- **上传文件内容时按二进制读取、统一成仓库存储的行尾再 base64**：仓库里实际存的是 **LF**，而 Windows 上 `core.autocrlf=true` 会让本地 checkout 变成 CRLF，直接把本地字节上传会造成整文件 diff（AP-195 实测：首次提交 `+209/-182`，归一行尾后为 `+29/-2`）。正确做法：`open(path,'rb').read().replace(b'\r\n', b'\n')` 后再 base64；需要保守时先用 `GET /contents/<path>` 取远端原内容比对行尾，确认只出现预期改动行。
+- **提交后必须复查 PR 的 `additions/deletions`**（`GET /repos/{repo}/pulls/<PR号>`）：若数值远大于实际改动（如改十几行却显示几百行），几乎都是行尾或编码问题，须立即修正重提，不要带进 merge。
+- 看板工单读写仍一律走 MCP（见 0.4），附件上传仍走 `POST /api/issues/<IssueId>/attachments`，这些与 GitHub API 无关。
 
 - 标准流程（`main` 为基线）：
 
