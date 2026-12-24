@@ -223,9 +223,15 @@ async function main() {
       `${distinctEmails.length} 位用户（${distinctEmails.join("、")}）分别对应 ${distinctColors.size} 种颜色：${JSON.stringify([...byEmail.entries()])}`
     );
 
+    // 截图前滚到评论区，保证证据图里能直接看到不同用户的头像配色
+    await cdp.eval(`(() => {
+      const target = document.querySelector('.comment') ?? document.querySelector('.comments-list');
+      target?.scrollIntoView({ block: 'center' });
+      return true;
+    })()`);
+    await sleep(400);
     const shot = await cdp.screenshot("comment-avatar-colors.png");
     record("AP-123 截图", `评论头像配色截图 ${shot}`);
-
     // 4) 项目仪表盘「负责人负载」同样按邮箱取色（后端 AssigneeCountDto 下发 email）
     await cdp.navigate(`${BASE}/p/AP/dashboard`);
     await cdp.waitFor("document.querySelectorAll('.assignee-list .avatar').length >= 2", "仪表盘负责人头像");
