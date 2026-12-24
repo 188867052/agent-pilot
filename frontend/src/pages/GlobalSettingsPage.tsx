@@ -28,10 +28,20 @@ import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import RecentIssuesBar from "../components/recent-issues-bar";
 
-/** AP-134: 设置目录只保留「全部设置」一个 item，所有设置项在同一内容区滚动查看。 */
-const SIDEBAR_ITEMS = [{ key: "all", label: "全部设置", anchor: "settings-top", icon: "all" as const }];
+/** AP-134 / AP-151 追评：左侧目录含「全部设置」与独立的「API 日志」菜单。 */
+const SIDEBAR_ITEMS: { key: "all" | "logs"; label: string; anchor: string; icon: "all" | "logs" }[] = [
+  { key: "all", label: "全部设置", anchor: "settings-top", icon: "all" },
+  { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" }
+];
 
-function SidebarIcon() {
+function SidebarIcon({ kind }: { kind: "all" | "logs" }) {
+  if (kind === "logs") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3 4h10M3 8h10M3 12h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <rect x="2" y="2" width="4.5" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.3" />
@@ -61,6 +71,7 @@ export default function GlobalSettingsPage() {
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
   const currentStatus = useStatusConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
+  const [activeTab, setActiveTab] = useState<"all" | "logs">("all");
 
   useEffect(() => {
     if (!projects) return;
@@ -128,7 +139,6 @@ export default function GlobalSettingsPage() {
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置状态统计自动刷新间隔秒刷新间隔".includes(keyword);
   const performanceSettingsVisible = !keyword || "api响应速度统计api性能接口耗时p50p95p99慢请求".includes(keyword);
-  const logSettingsVisible = !keyword || "api日志请求记录状态码方法路径参数".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -153,11 +163,14 @@ export default function GlobalSettingsPage() {
                 <button
                   type="button"
                   key={item.key}
-                  className="nav-settings-side-item active"
-                  aria-current="page"
-                  onClick={() => document.getElementById(item.anchor)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  className={`nav-settings-side-item${activeTab === item.key ? " active" : ""}`}
+                  aria-current={activeTab === item.key ? "page" : undefined}
+                  onClick={() => {
+                    setActiveTab(item.key);
+                    document.querySelector(".nav-settings-main")?.scrollTo({ top: 0 });
+                  }}
                 >
-                  <SidebarIcon />
+                  <SidebarIcon kind={item.icon} />
                   <span>{item.label}</span>
                 </button>
               ))}
@@ -166,6 +179,8 @@ export default function GlobalSettingsPage() {
 
           <div className="nav-settings-main">
             <RecentIssuesBar />
+            {activeTab === "logs" ? <ApiLogSettings /> : (
+              <>
             <div className="nav-settings-toolbar">
               <input
                 type="search"
@@ -353,8 +368,8 @@ export default function GlobalSettingsPage() {
                 </div>
               </section>
             ) : null}
-
-            {logSettingsVisible ? <ApiLogSettings /> : null}
+              </>
+            )}
           </div>
         </div>
       </main>
