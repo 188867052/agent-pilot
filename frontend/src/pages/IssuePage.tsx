@@ -375,6 +375,8 @@ export default function IssuePage() {
           ) : null}
         </div>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
+        {/* AP-120: ticket 状态统计放在屏幕最上方的顶部栏居中位置，与首页/项目页一致 */}
+        <GlobalStatusStats />
       </header>
       <main className="page-shell">
       <div className="issue-page">
@@ -389,7 +391,6 @@ export default function IssuePage() {
             <span className="muted">{issue.projectName}</span>
           </>
         ) : null}
-        <GlobalStatusStats />
       </div>
 
       {/* AP-111: 加载中先显示 loading，避免首帧误闪「问题不存在」；仅加载完成且确无数据时才提示不存在。 */}
