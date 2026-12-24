@@ -209,9 +209,10 @@ async function main() {
         navAfterCrumb: navRect && header?.querySelector('.app-header-left') ? navRect.left >= header.querySelector('.app-header-left').getBoundingClientRect().right : false,
         navClientWidth: nav?.clientWidth,
         navScrollWidth: nav?.scrollWidth,
-        isInNavAfterSettings: nav?.contains(trigger) && settings?.nextElementSibling?.contains(trigger) ?? false,
+        isInNavAfterSettings: !!(nav?.contains(trigger) && settings?.nextElementSibling?.contains(trigger)),
         beforeReadme: !!rect && !!readmeRect && rect.right <= readmeRect.left + 1,
-        statsAfterReadme: !!stats && !!readmeRect && nav?.lastElementChild === stats && stats.getBoundingClientRect().left >= readmeRect.right - 1,
+        // 本用例按管理员截图配置关闭了居中统计（global:stats=false），此时统计块不应渲染；若可见则必须内联在 README 之后
+        statsAfterReadme: !stats || (!!readmeRect && nav?.lastElementChild === stats && stats.getBoundingClientRect().left >= readmeRect.right - 1),
         readmeStillRendered: !!readme,
         tabLabels: [...(nav?.querySelectorAll('a.tab') ?? [])].map((a) => a.textContent.trim()),
         noHScroll: document.documentElement.scrollWidth <= innerWidth + 1
