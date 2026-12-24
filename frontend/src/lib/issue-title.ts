@@ -13,3 +13,9 @@ export function stripTitlePrefix(title: string, issueKey: string): string {
 export function fullTitle(title: string, issueKey: string): string {
   return `${issueKey} ${stripTitlePrefix(title, issueKey)}`;
 }
+
+/** AP-145: 复制问题时标题默认追加「 - Copy」后缀；空标题保持为空，已带后缀时不重复追加。 */
+export function copyTitle(title: string): string {
+  if (!title) return "";
+  return title.endsWith(" - Copy") ? title : `${title} - Copy`;
+}

@@ -827,6 +827,9 @@ async function main() {
     })()`);
     assert(cloneModal.hasProjectSelect && cloneModal.hasCreateButton, `复制问题确认框缺少项目选择或确认按钮：${JSON.stringify(cloneModal)}`);
     assert(cloneModal.title.includes(sourceIssue.title.replace(/^AP-\d+\s*/, '')), `复制弹窗未预填标题：${JSON.stringify(cloneModal)}`);
+    // AP-145: 复制框标题默认追加「 - Copy」后缀
+    const cloneExpectedTitle = sourceIssue.title.replace(/^AP-\d+\s*/, '') + ' - Copy';
+    assert(cloneModal.title === cloneExpectedTitle, `AP-145 复制弹窗标题未默认追加 - Copy：期望「${cloneExpectedTitle}」，实际「${cloneModal.title}」`);
     assert(cloneModal.desc.length > 0, `复制弹窗未预填描述：${JSON.stringify(cloneModal)}`);
     const cloneShot = await cdp.screenshot("copy-issue-modal.png", "AP-65");
     // 确认前不得已创建副本
@@ -846,6 +849,7 @@ async function main() {
     assert(clone.id > beforeCreate, `确认前已创建副本：${JSON.stringify(clone)}`);
     assert(clone.column === "Draft" && clone.columnCategory === "Draft", `复制出的新问题不是 Draft 状态：${JSON.stringify(clone)}`);
     assert(clone.title.includes(sourceIssue.title.replace(/^AP-\d+\s*/, '')), `复制出的标题不匹配：${JSON.stringify(clone)}`);
+    assert(clone.title === cloneExpectedTitle, `AP-145 复制出的标题未带 - Copy 后缀：期望「${cloneExpectedTitle}」，实际「${clone.title}」`);
     assert(clone.description.replace(/<[^>]+>/g, '').includes(sourceIssue.description.replace(/<[^>]+>/g, '').trim().slice(0, 12)), `复制出的描述不匹配：${JSON.stringify(clone)}`);
     assert(clone.type === "Task" && clone.priority === "Medium" && !clone.assignee && clone.sprintId == null && clone.storyPoints == null && clone.autoExecute === true,
       `复制时不应复制其它字段：${JSON.stringify(clone)}`);
@@ -854,7 +858,7 @@ async function main() {
       const token = localStorage.getItem('jl_token');
       await fetch('/api/issues/${clone.id}', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
     })()`);
-    record("AP-65 复制问题确认弹窗", `弹出「复制问题」确认框（可选择项目、仅预填标题与描述），确认后生成 ${clone.key}（${clone.column}，默认 Task/Medium/未分配），校验后清理测试副本，截图 ${cloneShot}、${cloneCreatedShot}`);
+    record("AP-65 复制问题确认弹窗", `弹出「复制问题」确认框（可选择项目、仅预填标题与描述，AP-145 标题默认追加「 - Copy」为「${cloneExpectedTitle}」），确认后生成 ${clone.key}（${clone.column}，默认 Task/Medium/未分配），校验后清理测试副本，截图 ${cloneShot}、${cloneCreatedShot}`);
 
     // 4b9b) AP-110 / AP-132: 全站顶部统计数据默认每 3 秒自动刷新（间隔可在系统设置配置）
     await cdp.navigate(`${BASE}/`);

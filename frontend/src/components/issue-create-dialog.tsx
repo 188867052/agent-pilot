@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { copyTitle } from "../lib/issue-title";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
 import Modal from "./modal";
 import { RichTextEditor, type RichTextEditorApi } from "./rich-text-editor";
@@ -51,7 +52,8 @@ export default function IssueCreateDialog({
   const effectiveColumns = canSelectProject ? (selectedProject?.columns ?? []) : columns;
   const effectiveSprints = canSelectProject ? (selectedSprints ?? []) : sprints;
   const effectiveMembers = canSelectProject ? (selectedProject?.members ?? []) : members;
-  const [title, setTitle] = useState(initialTitle ?? "");
+  // AP-145: 复制模式下标题默认追加「 - Copy」后缀，新建模式保持为空。
+  const [title, setTitle] = useState(() => (isCopyMode ? copyTitle(initialTitle ?? "") : ""));
   const [description, setDescription] = useState(initialDescription ?? "");
   const [type, setType] = useState<IssueType>("Task");
   const [priority, setPriority] = useState<IssuePriority>("Medium");
