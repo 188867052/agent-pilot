@@ -4,6 +4,7 @@ import {
   STATUS_CATEGORIES,
   getStatusConfig,
   isStatusEnabled,
+  resolveDisplayStatusLabel,
   resolveStatLabel,
   resolveStatusLabel,
   saveStatusConfig,
@@ -48,6 +49,18 @@ describe("status-config", () => {
     expect(resolveStatusLabel(DEFAULT_STATUS_CONFIG, "Todo", "待办")).toBe("To Do");
     expect(resolveStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo", "待办")).toBe("待处理");
     expect(resolveStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "  " } }, "Todo", "待办")).toBe("待办");
+  });
+
+  it("AP-141: resolveDisplayStatusLabel 设置文字优先，未设置时回退中文映射", () => {
+    expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "Todo", "To Do")).toBe("待办");
+    expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "Closed", "Closed")).toBe("已关闭");
+    expect(
+      resolveDisplayStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo", "To Do")
+    ).toBe("待处理");
+    expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "Done", "Done")).toBe("已完成");
+    expect(
+      resolveDisplayStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Done: "已归档" } }, "Done", "Done")
+    ).toBe("已归档");
   });
 
   it("AP-143: resolveStatLabel 默认 To Do 显示 TODO，自定义后跟随配置", () => {

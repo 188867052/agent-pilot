@@ -110,6 +110,28 @@ describe("AllIssuesPage", () => {
     expect(chips).toContain("已完成");
   });
 
+  it("AP-141: 状态筛选与徽章使用设置里配置的显示文字", async () => {
+    window.localStorage.setItem(
+      "jl:status-config",
+      JSON.stringify({
+        labels: { Draft: "Draft", Todo: "待处理", InProgress: "进行中", Done: "已完成", Closed: "已关闭" },
+        enabled: { Draft: true, Todo: true, InProgress: true, Done: true, Closed: true }
+      })
+    );
+    const { container } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+
+    const statusFilter = container.querySelectorAll(".multi-select")[3];
+    fireEvent.click(statusFilter.querySelector("summary")!);
+    const menuText = statusFilter.querySelector(".multi-select-menu")?.textContent ?? "";
+    expect(menuText).toContain("待处理");
+    expect(menuText).not.toContain("待办");
+
+    const chips = [...container.querySelectorAll(".status-chip")].map((node) => node.textContent);
+    expect(chips).toContain("待处理");
+    expect(chips).toContain("已完成");
+  });
+
   it("AP-89: 顶部展示全局 Tab，并支持按类型/状态/优先级多选筛选与每页条数", async () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();

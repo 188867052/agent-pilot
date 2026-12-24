@@ -4,8 +4,8 @@ import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { projectQueryKey, useProjects } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, statusNameLabel } from "../lib/enums";
-import { STATUS_CATEGORIES } from "../lib/status-config";
+import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { STATUS_CATEGORIES, resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
   DEFAULT_PAGE_SIZE,
@@ -80,6 +80,8 @@ function parseValues(params: URLSearchParams, key: string, legacyKey: string): s
 export default function AllIssuesPage() {
   const { user, accountEmail, signOut } = useAuth();
   const { data: projects } = useProjects();
+  // AP-141: 状态显示文字优先使用设置页配置的文字。
+  const statusConfig = useStatusConfig();
   const [params, setParams] = useSearchParams();
   const paramString = params.toString();
   // AP-108: 列表字段显示与顺序可自定义并持久化。
@@ -103,7 +105,7 @@ export default function AllIssuesPage() {
       case "priority":
         return <PriorityBadge priority={issue.priority} compact />;
       case "column":
-        return <span className={`status-chip status-${issue.columnCategory.toLowerCase()}`}>{statusNameLabel(issue.columnName, issue.columnCategory)}</span>;
+        return <span className={`status-chip status-${issue.columnCategory.toLowerCase()}`}>{resolveDisplayStatusLabel(statusConfig, issue.columnCategory, issue.columnName)}</span>;
       case "assignee":
         return <Avatar user={issue.assignee} size={22} />;
       case "points":
@@ -185,9 +187,9 @@ export default function AllIssuesPage() {
     }
     return [...seen.entries()].sort((a, b) =>
       STATUS_CATEGORIES.indexOf(a[1]) - STATUS_CATEGORIES.indexOf(b[1])
-      || statusNameLabel(a[0], a[1]).localeCompare(statusNameLabel(b[0], b[1]), "zh-CN")
+      || resolveDisplayStatusLabel(statusConfig, a[1], a[0]).localeCompare(resolveDisplayStatusLabel(statusConfig, b[1], b[0]), "zh-CN")
     );
-  }, [allIssues]);
+  }, [allIssues, statusConfig]);
   const assigneeOptions = useMemo(
     () => [...new Set(allIssues.map((issue) => issue.assignee?.displayName).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b, "zh-CN")),
     [allIssues]
@@ -337,7 +339,7 @@ export default function AllIssuesPage() {
           />
           <MultiSelect
             label="状态"
-            options={statusOptions.map(([name, category]) => ({ value: name, label: statusNameLabel(name, category) }))}
+            options={statusOptions.map(([name, category]) => ({ value: name, label: resolveDisplayStatusLabel(statusConfig, category, name) }))}
             selected={selectedStatuses}
             onChange={(values) => setMultiParam("statuses", "status", values)}
           />
