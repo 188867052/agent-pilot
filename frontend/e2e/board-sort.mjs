@@ -463,35 +463,40 @@ async function main() {
       const nav = document.querySelector('.app-header .project-tabs');
       const el = document.querySelector('.app-header > .global-stats');
       if (!nav || !el) return null;
+      const nr = nav.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, headerCenter: hr.left + hr.width / 2,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
+        overlapNav: r.left < nr.right && r.right > nr.left,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
     assert(ap115Board && ap115Board.outsidePill && ap115Board.inHeaderTop
-      && ap115Board.position === 'absolute' && Math.abs(ap115Board.center - ap115Board.headerCenter) <= 2
-      && ap115Board.text.includes('TODO'),
-      `AP-190 项目页顶部统计块未独立居中：${JSON.stringify(ap115Board)}`);
+      && ap115Board.position === 'absolute'
+      && Math.abs(ap115Board.center - ap115Board.viewportCenter) <= 2
+      && !ap115Board.overlapNav && ap115Board.text.includes('TODO'),
+      `AP-178 / AP-190 项目页顶部统计块未移出导航并独立居中：${JSON.stringify(ap115Board)}`);
     const ap115BoardShot = await cdp.screenshot("global-stats-centered-board.png", "AP-115");
     await cdp.navigate(`${BASE}/p/issues/AP-115`);
-    await cdp.waitFor("!!document.querySelector('.app-header .issue-project-tabs .global-stats')", "AP-115 详情顶部统计块");
+    await cdp.waitFor("!!document.querySelector('.app-header > .global-stats') && !!document.querySelector('.app-header .issue-project-tabs')", "AP-115 详情顶部统计块");
     const ap115Detail = await cdp.eval(`(() => {
       const nav = document.querySelector('.app-header .issue-project-tabs');
-      const el = nav?.querySelector('.global-stats');
+      const el = document.querySelector('.app-header > .global-stats');
       if (!nav || !el) return null;
       const nr = nav.getBoundingClientRect(), r = el.getBoundingClientRect();
       const hr = document.querySelector('.app-header').getBoundingClientRect();
-      return { inPillTail: nav.lastElementChild === el, insidePill: r.left >= nr.left && r.right <= nr.right,
+      return { outsidePill: !nav.contains(el), center: r.left + r.width / 2, viewportCenter: window.innerWidth / 2,
+        overlapNav: r.left < nr.right && r.right > nr.left,
         inHeaderTop: r.top >= hr.top && r.bottom <= hr.bottom, position: getComputedStyle(el).position,
         text: el.textContent.replace(/\\s+/g, ' ').trim() };
     })()`);
-    assert(ap115Detail && ap115Detail.inPillTail && ap115Detail.insidePill && ap115Detail.inHeaderTop
-      && ap115Detail.position === 'static' && ap115Detail.text.includes('TODO'),
-      `AP-157 详情页顶部统计块未内联在导航胶囊尾部：${JSON.stringify(ap115Detail)}`);
+    assert(ap115Detail && ap115Detail.outsidePill && ap115Detail.position === 'absolute'
+      && Math.abs(ap115Detail.center - ap115Detail.viewportCenter) <= 2
+      && !ap115Detail.overlapNav && ap115Detail.inHeaderTop && ap115Detail.text.includes('TODO'),
+      `AP-178 详情页顶部统计块未移出导航并独立居中或与导航重叠：${JSON.stringify(ap115Detail)}`);
     const ap115DetailShot = await cdp.screenshot("global-stats-centered-detail.png", "AP-115");
-    record("AP-115 / AP-157 / AP-190 顶部状态统计布局",
-      `首页统计块保持绝对居中胶囊（中心偏差 ≤2px，文本「${ap115Centered.text}」）；项目看板页统计块移出导航胶囊、独立居中（AP-190），导航 Tab 靠左；issue 详情页顶部统计块仍内联在导航胶囊尾部（position=static，位于顶部栏内、位于 README 之后），截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
+    record("AP-115 / AP-190 / AP-178 顶部状态统计独立居中胶囊",
+      `首页、项目看板页与 issue 详情页顶部统计块统一移出导航胶囊，作为顶栏直接子元素呈独立胶囊并水平居中（position=absolute，中心偏差 ≤2px，与导航无重叠，文本「${ap115Board.text}」），导航 Tab 靠左，窄屏自动退化为静态靠右不遮挡导航，截图 ${ap115Shot}、${ap115BoardShot}、${ap115DetailShot}`);
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("document.querySelectorAll('.project-card').length > 0", "首页项目卡片");
 
