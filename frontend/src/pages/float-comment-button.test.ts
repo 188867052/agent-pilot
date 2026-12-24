@@ -20,4 +20,8 @@ describe("JIRA-5 发表评论悬浮按钮固定不动", () => {
     const footer = block(".issue-actions");
     expect(footer).not.toContain("float-comment-button");
   });
+
+  it("AP-174: 详情页底部「返回 / 保存修改」操作栏样式已整体移除", () => {
+    expect(block(".issue-actions")).toBe("");
+  });
 });

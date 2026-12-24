@@ -107,6 +107,11 @@ function toFormState(issue: IssueDetail): FormState {
   };
 }
 
+/** AP-174: 判断两份表单快照是否完全一致，一致时失焦不再发起保存请求。 */
+function sameForm(a: FormState, b: FormState): boolean {
+  return (Object.keys(a) as (keyof FormState)[]).every((key) => a[key] === b[key]);
+}
+
 interface IssueLocationState {
   from?: string;
 }
@@ -144,6 +149,9 @@ export default function IssuePage() {
   const [commentBody, setCommentBody] = useState("");
   const [copiedTitle, setCopiedTitle] = useState(false);
   const [titleSaved, setTitleSaved] = useState(false);
+  // AP-174: 自动保存的串行队列状态。
+  const saveBusyRef = useRef(false);
+  const pendingSaveRef = useRef<{ snapshot: FormState; onSaved?: () => void } | null>(null);
   // 描述默认只读展示（issue key 自动链接），可写成员点「编辑描述」才进入编辑器。
   const [editingDescription, setEditingDescription] = useState(false);
   // 评论默认按时间倒序（最新在前），用户可切换为正序。
@@ -176,20 +184,20 @@ export default function IssuePage() {
     }
   };
 
-  // 标题失焦自动保存：仅在可写、标题非空且确实变更时提交，避免无谓请求。
+  // AP-174: 标题失焦自动保存：仅在可写、标题非空且确实变更时提交，避免无谓请求。
   const handleTitleBlur = () => {
-    if (!canWrite || !form || !issue || saveIssue.isPending) return;
+    if (!canWrite || !form || !issue) return;
     const nextTitle = form.title.trim();
-    if (!nextTitle || nextTitle === stripTitlePrefix(issue.title.trim(), issue.key)) return;
-    saveIssue.mutate(
-      { ...form, title: nextTitle },
-      {
-        onSuccess: () => {
-          setTitleSaved(true);
-          window.setTimeout(() => setTitleSaved(false), 1600);
-        }
-      }
-    );
+    if (!nextTitle) {
+      // 标题被清空时不提交空标题，回退到服务端已保存的值。
+      setDraft(null);
+      return;
+    }
+    if (nextTitle === stripTitlePrefix(issue.title.trim(), issue.key)) return;
+    autoSave({ title: nextTitle }, () => {
+      setTitleSaved(true);
+      window.setTimeout(() => setTitleSaved(false), 1600);
+    });
   };
 
   const canWrite = project ? project.myRole !== "Viewer" : false;
@@ -242,6 +250,37 @@ export default function IssuePage() {
     },
     onError: (mutationError: Error) => setFormError(mutationError.message)
   });
+
+  // AP-174: 字段保存串行化。上一次保存还没结束时，新的快照排队等待，避免并发 PUT 相互覆盖。
+  const runSave = (snapshot: FormState, onSaved?: () => void) => {
+    if (saveBusyRef.current) {
+      pendingSaveRef.current = { snapshot, onSaved };
+      return;
+    }
+    saveBusyRef.current = true;
+    saveIssue.mutate(snapshot, {
+      onSuccess: () => onSaved?.(),
+      onSettled: () => {
+        saveBusyRef.current = false;
+        const queued = pendingSaveRef.current;
+        pendingSaveRef.current = null;
+        if (queued) runSave(queued.snapshot, queued.onSaved);
+      }
+    });
+  };
+
+  /**
+   * AP-174: 字段编辑完成（失焦 / 选项切换）即自动保存，详情页不再有底部「保存修改」按钮。
+   * patch 为空表示「把当前草稿里已改动的值与服务端快照比对后保存」。
+   */
+  const autoSave = (patch?: Partial<FormState>, onSaved?: () => void) => {
+    if (!canWrite || !issue) return;
+    const persisted = toFormState(issue);
+    const next = { ...(draft ?? persisted), ...patch };
+    setDraft(next);
+    if (sameForm(next, persisted)) return;
+    runSave(next, onSaved);
+  };
 
   const addComment = useMutation({
     mutationFn: () =>
@@ -475,9 +514,8 @@ export default function IssuePage() {
                 disabled={!canWrite || saveIssue.isPending}
                 onChange={(event) => {
                   const nextColumnId = Number(event.target.value);
-                  const base = form ?? (issue ? toFormState(issue) : null);
-                  update("columnId", nextColumnId);
-                  if (base) saveIssue.mutate({ ...base, columnId: nextColumnId });
+                  // AP-174: 状态切换后立即自动保存。
+                  autoSave({ columnId: nextColumnId });
                 }}
               >
                 {project?.columns
@@ -496,9 +534,7 @@ export default function IssuePage() {
                   disabled={!canWrite || saveIssue.isPending}
                   title="把状态直接改为已关闭"
                   onClick={() => {
-                    const base = form ?? toFormState(issue);
-                    update("columnId", closedColumn.id);
-                    saveIssue.mutate({ ...base, columnId: closedColumn.id });
+                    autoSave({ columnId: closedColumn.id });
                   }}
                 >
                   关闭
@@ -530,17 +566,34 @@ export default function IssuePage() {
                   ) : null}
                 </div>
                 {canWrite && editingDescription ? (
-                  <RichTextEditor
-                    value={form.description}
-                    issueId={issueId}
-                    onChange={(html) => update("description", html)}
-                    onAttachmentUploaded={refreshIssue}
-                    actions={
-                      <button type="button" className="button primary small finish-description-button" onClick={() => setEditingDescription(false)}>
-                        保存
-                      </button>
-                    }
-                  />
+                  <div
+                    className="description-editor-wrap"
+                    // AP-174: 描述编辑完离开编辑器（焦点移到编辑器之外）即自动保存，无需点保存按钮。
+                    onBlur={(event) => {
+                      const nextFocus = event.relatedTarget as Node | null;
+                      if (nextFocus && event.currentTarget.contains(nextFocus)) return;
+                      autoSave();
+                    }}
+                  >
+                    <RichTextEditor
+                      value={form.description}
+                      issueId={issueId}
+                      onChange={(html) => update("description", html)}
+                      onAttachmentUploaded={refreshIssue}
+                      actions={
+                        <button
+                          type="button"
+                          className="button primary small finish-description-button"
+                          onClick={() => {
+                            autoSave();
+                            setEditingDescription(false);
+                          }}
+                        >
+                          完成
+                        </button>
+                      }
+                    />
+                  </div>
                 ) : (
                   <div className="issue-description-view">
                     <RichText value={form.description} />
@@ -864,12 +917,8 @@ export default function IssuePage() {
                       className="link-button tiny"
                       disabled={!form || form.assigneeId === user.id || saveIssue.isPending}
                       onClick={() => {
-                        // AP-96 打回：分配给我后立即保存完整表单快照，不依赖再点「保存」。
-                        const base = form ?? (issue ? toFormState(issue) : null);
-                        if (!base) return;
-                        const next = { ...base, assigneeId: user.id };
-                        update("assigneeId", user.id);
-                        saveIssue.mutate(next);
+                        // AP-96 打回：分配给我后立即保存完整表单快照；AP-174 起走统一自动保存队列。
+                        autoSave({ assigneeId: user.id });
                       }}
                     >
                       分配给我
@@ -880,7 +929,8 @@ export default function IssuePage() {
                   aria-label="负责人"
                   value={form.assigneeId}
                   disabled={!canWrite}
-                  onChange={(event) => update("assigneeId", event.target.value === "" ? "" : Number(event.target.value))}
+                  // AP-174: 选择负责人后立即自动保存。
+                  onChange={(event) => autoSave({ assigneeId: event.target.value === "" ? "" : Number(event.target.value) })}
                 >
                   <option value="">未分配</option>
                   {project?.members.map((member) => (
@@ -896,7 +946,7 @@ export default function IssuePage() {
                 <select
                   value={form.sprintId}
                   disabled={!canWrite}
-                  onChange={(event) => update("sprintId", event.target.value === "" ? "" : Number(event.target.value))}
+                  onChange={(event) => autoSave({ sprintId: event.target.value === "" ? "" : Number(event.target.value) })}
                 >
                   <option value="">Backlog</option>
                   {sprintOptions.map((sprint) => (
@@ -909,7 +959,7 @@ export default function IssuePage() {
 
               <label className="field">
                 <span>类型</span>
-                <select value={form.type} disabled={!canWrite} onChange={(event) => update("type", event.target.value as IssueType)}>
+                <select value={form.type} disabled={!canWrite} onChange={(event) => autoSave({ type: event.target.value as IssueType })}>
                   {ISSUE_TYPES.map((type) => (
                     <option key={type} value={type}>
                       {ISSUE_TYPE_LABEL[type]}
@@ -923,7 +973,7 @@ export default function IssuePage() {
                 <select
                   value={form.priority}
                   disabled={!canWrite}
-                  onChange={(event) => update("priority", event.target.value as IssuePriority)}
+                  onChange={(event) => autoSave({ priority: event.target.value as IssuePriority })}
                 >
                   {PRIORITIES.map((priority) => (
                     <option key={priority} value={priority}>
@@ -942,6 +992,15 @@ export default function IssuePage() {
                   value={form.storyPoints}
                   readOnly={!canWrite}
                   onChange={(event) => update("storyPoints", event.target.value)}
+                  // AP-174: 故事点编辑完离开输入框即自动保存；非法值（非 0~100）回退到服务端值。
+                  onBlur={() => {
+                    const raw = form.storyPoints.trim();
+                    if (raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100)) {
+                      setDraft(null);
+                      return;
+                    }
+                    autoSave();
+                  }}
                 />
               </label>
 
@@ -951,7 +1010,8 @@ export default function IssuePage() {
                   type="date"
                   value={form.dueDate}
                   readOnly={!canWrite}
-                  onChange={(event) => update("dueDate", event.target.value)}
+                  // AP-174: 截止日期选定后立即自动保存。
+                  onChange={(event) => autoSave({ dueDate: event.target.value })}
                 />
               </label>
 
@@ -962,7 +1022,8 @@ export default function IssuePage() {
                     type="checkbox"
                     checked={form.autoExecute}
                     disabled={!canWrite}
-                    onChange={(event) => update("autoExecute", event.target.checked)}
+                    // AP-174: 勾选/取消后立即自动保存。
+                    onChange={(event) => autoSave({ autoExecute: event.target.checked })}
                   />
                   <span>自动 merge 代码并部署</span>
                 </span>
@@ -1004,19 +1065,9 @@ export default function IssuePage() {
 
           {formError ? <p className="form-error">{formError}</p> : null}
           {notice ? <p className="form-success">{notice}</p> : null}
+          {!canWrite ? <p className="muted">只读成员</p> : null}
 
-          <footer className="issue-actions">
-            {!canWrite ? <span className="muted">只读成员</span> : null}
-            <div className="spacer" />
-            <button type="button" className="button ghost" onClick={goBack}>
-              返回
-            </button>
-            {canWrite ? (
-              <button type="button" className="button primary" onClick={() => saveIssue.mutate()} disabled={saveIssue.isPending}>
-                {saveIssue.isPending ? "保存中…" : "保存修改"}
-              </button>
-            ) : null}
-          </footer>
+          {/* AP-174: 详情页不再有底部「返回 / 保存修改」操作栏，字段编辑完离开焦点即自动保存。 */}
 
           {/* JIRA-5: 发表评论按钮固定在视口右下角，滚动页面时保持不动，点击滚动到评论框。 */}
           {canWrite ? (

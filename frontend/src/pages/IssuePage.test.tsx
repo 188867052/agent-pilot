@@ -145,12 +145,15 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(screen.queryByText("问题不存在")).toBeNull();
   });
 
-  it("详情页底部不显示删除问题按钮", async () => {
+  it("AP-174: 详情页底部没有「返回 / 保存修改」操作栏，也没有删除问题按钮", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
-    const footer = document.querySelector(".issue-actions");
-    expect(footer).not.toBeNull();
-    expect(footer!.textContent).not.toContain("删除");
+    expect(document.querySelector(".issue-actions")).toBeNull();
+    expect(screen.queryByRole("button", { name: "保存修改" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "返回" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "删除" })).toBeNull();
+    // 顶部 ← 返回 导航仍在，用于回到看板。
+    expect(screen.getByRole("button", { name: /返回/ })).toBeInTheDocument();
   });
 });
 
@@ -365,14 +368,13 @@ describe("IssuePage 自动执行开关", () => {
     }));
   });
 
-  it("默认勾选自动执行，取消勾选后保存会提交 autoExecute=false", async () => {
+  it("AP-174: 默认勾选自动执行，取消勾选后立即自动保存 autoExecute=false", async () => {
     renderIssue();
     const checkbox = await screen.findByRole("checkbox", { name: /自动 merge 代码并部署/ });
     expect(checkbox).toBeChecked();
 
     fireEvent.click(checkbox);
     expect(checkbox).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
     await waitFor(() => {
       const put = vi.mocked(fetch).mock.calls.find(
@@ -381,6 +383,114 @@ describe("IssuePage 自动执行开关", () => {
       expect(put).toBeDefined();
       expect(JSON.parse(String(put![1]?.body)).autoExecute).toBe(false);
     });
+  });
+});
+
+describe("IssuePage AP-174 字段编辑完离开焦点即自动保存", () => {
+  const project = {
+    key: "WORKSPACE", name: "Workspace", myRole: "Admin",
+    members: [{ user: { id: 2, email: "dev@sso.com", displayName: "开发", avatarColor: "#2563eb" }, role: "Member" }],
+    columns: [
+      { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
+      { id: 7, name: "To Do", category: "Todo", sortOrder: 0, wipLimit: null }
+    ]
+  };
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && url.includes("/issues/25")) {
+        const body = JSON.parse(String(options.body));
+        return { ok: true, status: 200, json: async () => ({ ...detail, ...body }) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => detail };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [{ id: 3, name: "Sprint 1", state: "Active" }] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => project };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  const puts = () =>
+    vi.mocked(fetch).mock.calls
+      .filter((call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT")
+      .map((call) => JSON.parse(String((call[1] as RequestInit).body)));
+  const lastPut = async () => {
+    await waitFor(() => expect(puts().length).toBeGreaterThan(0));
+    return puts()[puts().length - 1];
+  };
+
+  it("切换优先级后立即保存", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.change(screen.getByLabelText("优先级"), { target: { value: "Low" } });
+    expect((await lastPut()).priority).toBe("Low");
+  });
+
+  it("切换类型后立即保存", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.change(screen.getByLabelText("类型"), { target: { value: "Task" } });
+    expect((await lastPut()).type).toBe("Task");
+  });
+
+  it("切换负责人后立即保存", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.change(screen.getByLabelText("负责人"), { target: { value: "2" } });
+    expect((await lastPut()).assigneeId).toBe(2);
+  });
+
+  it("切换迭代后立即保存", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.change(screen.getByLabelText("迭代"), { target: { value: "3" } });
+    expect((await lastPut()).sprintId).toBe(3);
+  });
+
+  it("故事点输入后失焦保存，未改动失焦不提交", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    const points = screen.getByLabelText("故事点");
+    fireEvent.focus(points);
+    fireEvent.blur(points);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(puts().length).toBe(0);
+
+    fireEvent.change(points, { target: { value: "5" } });
+    fireEvent.blur(points);
+    expect((await lastPut()).storyPoints).toBe(5);
+  });
+
+  it("选择截止日期后立即保存", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.change(screen.getByLabelText("截止日期"), { target: { value: "2026-12-31" } });
+    expect((await lastPut()).dueDate).toBe("2026-12-31");
+  });
+
+  it("描述编辑不再有「保存」按钮，按钮为「完成」且位于编辑器内；未改动失焦不提交", async () => {
+    renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+    const finish = screen.getByRole("button", { name: "完成" });
+    const wrapper = document.querySelector(".description-editor-wrap")!;
+    expect(wrapper.contains(finish)).toBe(true);
+    expect(finish.closest(".rich-footer .rich-actions")).not.toBeNull();
+
+    // 未改动描述时离开编辑器不发起 PUT（真实的编辑-失焦自动保存由线上 e2e 覆盖）。
+    const editable = wrapper.querySelector("[contenteditable='true']")!;
+    fireEvent.focus(editable);
+    fireEvent.blur(editable, { relatedTarget: null });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(puts().length).toBe(0);
+
+    fireEvent.click(finish);
+    expect(screen.queryByRole("button", { name: "完成" })).toBeNull();
   });
 });
 
@@ -561,16 +671,17 @@ describe("IssuePage 评论操作区", () => {
     expect(screen.getByRole("button", { name: /复制问题/ })).toBeInTheDocument();
   });
 
-  it("AP-70 / AP-91: 编辑描述时「保存」位于富文本编辑器右下角", async () => {
+  it("AP-70 / AP-91 / AP-174: 编辑描述时「完成」位于富文本编辑器右下角，失焦自动保存不再有「保存」按钮", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
     fireEvent.click(screen.getByRole("button", { name: "编辑" }));
-    const finish = screen.getByRole("button", { name: "保存" });
+    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+    const finish = screen.getByRole("button", { name: "完成" });
     expect(finish.closest(".rich-editor")).not.toBeNull();
     expect(finish.closest(".rich-footer .rich-actions")).not.toBeNull();
     fireEvent.click(finish);
-    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "完成" })).toBeNull();
   });
 
   it("AP-65 返工：复制问题弹出确认框，仅复制标题/描述、可选项目、状态默认 Draft", async () => {

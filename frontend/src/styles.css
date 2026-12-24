@@ -3490,20 +3490,6 @@ a.assignee-name:hover {
   gap: 6px;
 }
 
-.issue-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 -24px;
-  padding: 14px 24px;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--surface-sunken);
-}
-
 /* JIRA-5: 发表评论按钮固定在视口右下角，页面滚动时保持不动。 */
 .float-comment-button {
   position: fixed;
@@ -4092,11 +4078,6 @@ a.assignee-name:hover {
 
   .issue-shell {
     padding: 16px 14px 0;
-  }
-
-  .issue-actions {
-    margin: 0 -14px;
-    padding: 12px 14px;
   }
 
   .page-heading {
