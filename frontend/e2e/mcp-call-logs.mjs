@@ -164,6 +164,16 @@ async function readMcpLogs(cdp, extra = "") {
   })()`);
 }
 
+/** 把 MCP 调用日志面板滚到视口顶部，保证截图拍到该面板而不是页面顶部。 */
+async function scrollPanelIntoView(cdp) {
+  await cdp.eval(`(() => {
+    const panel = document.querySelector('#settings-mcp-logs');
+    panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+    return Math.round(panel.getBoundingClientRect().top);
+  })()`);
+  await sleep(400);
+}
+
 async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
@@ -228,6 +238,7 @@ async function main() {
     assert(panel.rows.some((row) => row.includes("whoami")), `表格未展示工具名 whoami，当前行：${panel.rows.slice(0, 3).join(" | ")}`);
     record("设置页展示调用日志", `表格 ${panel.rowCount} 行，含 tools/call + whoami`);
 
+    await scrollPanelIntoView(cdp);
     const shot = await cdp.screenshot("mcp-call-logs.png");
     record("AP-192 截图", `MCP 调用日志面板截图 ${shot}`);
 
@@ -257,6 +268,7 @@ async function main() {
     assert(searched.length > 0 && searched.every((row) => row.includes("whoami")), `搜索结果异常：${searched.slice(0, 3).join(" | ")}`);
     record("按工具名搜索", `${searched.length} 条结果全部为 whoami`);
 
+    await scrollPanelIntoView(cdp);
     const searchShot = await cdp.screenshot("mcp-call-logs-search.png");
     record("AP-192 搜索截图", `按工具名检索结果截图 ${searchShot}`);
 
