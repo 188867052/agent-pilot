@@ -4229,7 +4229,7 @@ a.assignee-name:hover {
 .issue-header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-left: auto;
   min-width: 0;
   max-width: calc(50vw - 173px);
@@ -4248,9 +4248,16 @@ a.assignee-name:hover {
 }
 .app-header .issue-project-tabs::-webkit-scrollbar { display: none; }
 .app-header .issue-project-tabs .tab {
-  padding: 5px 8px;
+  padding: 5px 5px;
   font-size: 12px;
   white-space: nowrap;
+}
+/* AP-157: 详情页顶部导航为最近访问入口预留完整宽度，避免 1440 宽度下被横向裁切 */
+.app-header .issue-project-tabs {
+  gap: 1px;
+}
+.app-header .issue-project-tabs .recent-issues-trigger {
+  padding: 5px 5px;
 }
 @media (max-width: 1080px) {
   .issue-header-right {
