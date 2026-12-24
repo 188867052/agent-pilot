@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,6 +61,26 @@ describe("AP-89 全局仪表盘与设置", () => {
       if (url.includes("/projects/AP") && init?.method === "PUT") {
         return { ok: true, status: 200, json: async () => ({ ...projects[0], autoMergeAndDeploy: false }) };
       }
+      if (url.includes("/api/performance")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            summary: { totalCalls: 12, failedCalls: 1, averageMs: 120, p50Ms: 90, p95Ms: 640, p99Ms: 980, maxMs: 1200, slowCalls: 1 },
+            endpoints: [{
+              method: "GET", path: "/api/issues", calls: 8, failedCalls: 0,
+              averageMs: 120, p50Ms: 90, p95Ms: 640, p99Ms: 980, maxMs: 1200,
+              lastSeenAtUtc: "2026-12-24T09:00:00Z"
+            }],
+            slowRequests: [],
+            truncated: false,
+            total: 1,
+            page: 1,
+            pageSize: 10,
+            totalPages: 1
+          })
+        };
+      }
       return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
     }));
   });
@@ -81,8 +101,9 @@ describe("AP-89 全局仪表盘与设置", () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("全部设置");
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 性能");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 日志");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志"]);
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 性能", "API 日志"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
@@ -93,6 +114,20 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.click(apToggle);
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/projects/AP") && call.includes('"autoMergeAndDeploy":false'))).toBe(true));
+  });
+
+  it("AP-149: 左侧「API 性能」菜单独立展示 API 响应速度统计", async () => {
+    const { container } = renderAt("/settings", <GlobalSettingsPage />);
+    expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /API 性能/ }));
+
+    const region = await screen.findByRole("region", { name: "API 响应速度统计" });
+    expect(within(region).getAllByText("640 ms").length).toBeGreaterThan(0);
+    expect(within(region).getByText("/api/issues")).toBeInTheDocument();
+    expect(container.querySelectorAll(".nav-settings-side-item.active")).toHaveLength(1);
+    expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 性能");
+    expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
   });
 });
 
