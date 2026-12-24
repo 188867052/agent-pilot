@@ -4156,7 +4156,7 @@ a.assignee-name:hover {
   width: auto;
   flex: 0 1 auto;
   max-width: calc(50vw - 280px);
-  margin: 0 0 0 auto;
+  margin: 0;
   scrollbar-width: none;
 }
 .app-header .issue-project-tabs::-webkit-scrollbar { display: none; }
