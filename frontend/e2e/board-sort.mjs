@@ -1824,6 +1824,8 @@ async function main() {
     record("AP-140 issue 详情页项目导航",
       `详情页顶部显示 ${ap140Nav.map(item => item.label).join(" / ")}，链接均指向当前 AP 项目；点击 README 可进入项目 README；截图 ${ap140Shot}`);
     // 4b15b3f3b) AP-154: 项目导航置于页面最上面的顶部栏，不与居中状态统计重叠
+    await cdp.navigate(`${BASE}/p/issues/AP-140`);
+    await cdp.waitFor("document.querySelectorAll('.issue-project-tabs a').length === 7", "AP-154 issue 详情页项目导航");
     const ap154 = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
       const nav = document.querySelector('.issue-project-tabs');
