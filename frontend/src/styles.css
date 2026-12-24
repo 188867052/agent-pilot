@@ -2374,6 +2374,21 @@ button.multi-select-option.active {
   overflow-x: auto;
 }
 
+.bulk-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+}
+.bulk-status-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bulk-status-bar select { min-width: 150px; }
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -2439,7 +2454,21 @@ tbody tr:last-child td {
 }
 
 .issue-table .col-key {
-  width: 96px;
+  width: 130px;
+}
+.issue-key-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.issue-key-control input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.issue-table tbody tr.issue-selected,
+.issue-table tbody tr.issue-selected:hover {
+  background: #eff6ff;
 }
 
 .issue-table .col-status {
