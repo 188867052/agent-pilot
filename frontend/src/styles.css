@@ -1605,6 +1605,21 @@ textarea {
   color: var(--success);
 }
 
+/* AP-115: 全局状态统计块在屏幕水平居中显示 */
+.app-header .global-stats,
+.issue-topbar .global-stats {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex-wrap: nowrap;
+  margin-left: 0;
+  padding: 6px 14px;
+  border-left: 0;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
 .project-stats strong {
   color: var(--text);
   font-size: 14px;
@@ -2787,6 +2802,7 @@ a.assignee-name:hover {
 }
 
 .issue-topbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2796,11 +2812,6 @@ a.assignee-name:hover {
 .issue-topbar-key {
   font-size: 13px;
   font-weight: 700;
-}
-
-/* AP-94: issue 详情页顶部也显示全项目统计 */
-.issue-topbar .global-stats {
-  margin-left: auto;
 }
 
 .issue-loading {
@@ -3565,6 +3576,18 @@ a.assignee-name:hover {
     order: 3;
     width: 100%;
     overflow-x: auto;
+  }
+
+  /* AP-115: 窄屏下统计块回到导航流内，避免与换行后的标签栏重叠 */
+  .app-header .global-stats,
+  .issue-topbar .global-stats {
+    position: static;
+    transform: none;
+    margin-left: 8px;
+    padding: 0 0 0 12px;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
   }
 
   .login-page {
