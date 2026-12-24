@@ -83,7 +83,8 @@ export default function McpSettings() {
               <td><strong>协议方法</strong></td>
               <td>
                 <code>initialize</code>、<code>ping</code>、<code>tools/list</code>、<code>tools/call</code>；
-                支持批量请求，通知类消息返回 202，<code>GET</code> / <code>DELETE</code> 返回 405
+                支持批量请求，通知类消息返回 202，<code>GET</code> / <code>DELETE</code> 返回 405。
+                服务端只实现真实的 tools 能力，<code>resources/*</code> 与 <code>prompts/*</code> 等未实现方法返回 -32601 Method not found，不提供空壳占位结果
               </td>
             </tr>
           </tbody>

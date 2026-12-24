@@ -72,7 +72,30 @@ public sealed class McpServiceTests
         Assert.Equal("2025-03-26", result["protocolVersion"]!.GetValue<string>());
         Assert.Equal("agent-pilot", result["serverInfo"]!["name"]!.GetValue<string>());
         Assert.NotNull(result["capabilities"]!["tools"]);
+        Assert.Null(result["capabilities"]!["resources"]);
+        Assert.Null(result["capabilities"]!["prompts"]);
         Assert.False(string.IsNullOrWhiteSpace(result["instructions"]!.GetValue<string>()));
+    }
+
+    [Theory]
+    [InlineData("resources/list")]
+    [InlineData("resources/templates/list")]
+    [InlineData("prompts/list")]
+    [InlineData("resources/read")]
+    [InlineData("prompts/get")]
+    public async Task AP185_UnimplementedCapabilities_ReturnMethodNotFound(string method)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var response = await mcp.HandleAsync(
+            Parse(JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method, @params = new { } })),
+            adminId, CancellationToken.None);
+
+        Assert.Equal(-32601, response!["error"]!["code"]!.GetValue<int>());
+        Assert.Contains(method, response["error"]!["message"]!.GetValue<string>());
+        Assert.Null(response["result"]);
     }
 
     [Fact]
