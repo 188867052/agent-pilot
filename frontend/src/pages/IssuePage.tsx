@@ -413,7 +413,8 @@ export default function IssuePage() {
             作为顶部栏直接子元素渲染为独立居中胶囊，窄屏按 1440 / 1280 回退避让。 */}
         {projectKey ? (
           <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
-            {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
+            {/* AP-231: 「设置」「关于」已收进右上角三点菜单。 */}
+            {PROJECT_NAV_ITEMS.map((item) => (
               <NavLink key={item.to} to={`/${projectKey}/${item.to}`} className="tab">
                 {item.label}
               </NavLink>
@@ -421,7 +422,7 @@ export default function IssuePage() {
           </nav>
         ) : null}
         {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
-        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
+        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} projectKey={projectKey || undefined} />
       </header>
       <main className="page-shell">
       <div className="issue-page">
