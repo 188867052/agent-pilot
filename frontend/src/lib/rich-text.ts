@@ -61,7 +61,8 @@ function linkifyText(
       result += `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>${plain(tail)}`;
     } else if (issueKey && isProjectIssueKey(issueKey, projectKeys)) {
       // AP-136: 仅真实项目标识才链接到 issue 详情，UTF-8 等文本保持原样。
-      result += `<a href="/p/issues/${issueKey}">${issueKey}</a>`;
+      // AP-216: 自动识别的 issue key 使用短链 /issues/AP-207。
+      result += `<a href="/issues/${issueKey}">${issueKey}</a>`;
     } else if (issueKey) {
       result += plain(issueKey);
     }
@@ -242,7 +243,8 @@ export function renderRichText(
 
   doc.querySelectorAll("a").forEach((anchor) => {
     const href = anchor.getAttribute("href") ?? "";
-    if (!/^https?:\/\//i.test(href) && !href.startsWith("/p/issues/")) {
+    // AP-216: 允许新的短链 /issues/AP-207；旧 /p/issues/ 仍放行以兼容已存储的历史富文本。
+    if (!/^https?:\/\//i.test(href) && !href.startsWith("/issues/") && !href.startsWith("/p/issues/")) {
       anchor.removeAttribute("href");
       return;
     }
