@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import LegacyIssueRedirect from "../components/legacy-issue-redirect";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -36,8 +36,6 @@ import ScrollControls from "../components/scroll-controls";
 import GlobalStatusStats from "../components/global-status-stats";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
-import { recordRecentIssue } from "../lib/recent-issues";
-import RecentIssuesMenu from "../components/recent-issues-menu";
 
 interface CommentComposerProps {
   value: string;
@@ -393,10 +391,6 @@ export default function IssuePage() {
     return field === "columnId" ? statusDisplayNameByLabel(statusConfig, value) ?? value : value;
   };
 
-  useEffect(() => {
-    if (issue?.key && issue.title) recordRecentIssue(issue.key, issue.title);
-  }, [issue?.key, issue?.title]);
-
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -413,18 +407,15 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
-        {/* AP-157: 详情页顶部导航紧跟面包屑，结构与项目页完全一致（看板 → … → 最近访问 → README）。
+        {/* AP-157: 详情页顶部导航紧跟面包屑，结构与项目页完全一致（看板 → … → 设置 → 关于）；AP-225 去掉「最近访问」。
             AP-178: 状态统计（AP-120 / AP-117）移出导航胶囊，与项目页、全局页一致，
             作为顶部栏直接子元素渲染为独立居中胶囊，窄屏按 1440 / 1280 回退避让。 */}
         {projectKey ? (
           <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
             {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
-              <Fragment key={item.to}>
-                <NavLink to={`/${projectKey}/${item.to}`} className="tab">
-                  {item.label}
-                </NavLink>
-                {item.to === "settings" && isNavVisible(navVisibility, "global:recent") ? <RecentIssuesMenu /> : null}
-              </Fragment>
+              <NavLink key={item.to} to={`/${projectKey}/${item.to}`} className="tab">
+                {item.label}
+              </NavLink>
             ))}
           </nav>
         ) : null}

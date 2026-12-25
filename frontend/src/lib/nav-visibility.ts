@@ -18,8 +18,7 @@ export const NAV_LINK_GROUPS = [
       { key: "global:projects", label: "项目" },
       { key: "global:issues", label: "列表" },
       { key: "global:dashboard", label: "仪表盘" },
-      { key: "global:stats", label: "顶部状态统计" },
-      { key: "global:recent", label: "最近访问" }
+      { key: "global:stats", label: "顶部状态统计" }
     ]
   },
   {

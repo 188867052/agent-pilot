@@ -19,13 +19,6 @@ import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { DEFAULT_NAV_VISIBILITY, NAV_LINK_GROUPS, saveNavVisibility, useNavVisibility } from "../lib/nav-visibility";
 import {
-  DEFAULT_RECENT_LIMIT,
-  MAX_RECENT_LIMIT,
-  MIN_RECENT_LIMIT,
-  saveRecentLimit,
-  useRecentLimit
-} from "../lib/recent-issues";
-import {
   DEFAULT_STATUS_CONFIG,
   STATUS_CATEGORIES,
   STATUS_COLUMN_NAMES,
@@ -126,9 +119,6 @@ export default function GlobalSettingsPage() {
   const [navDraft, setNavDraft] = useState(currentNav);
   const currentRefreshMs = useStatsRefreshMs();
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
-  // AP-160: 最近访问默认最多显示 5 条，可在系统设置中配置。
-  const currentRecentLimit = useRecentLimit();
-  const [recentLimit, setRecentLimit] = useState(currentRecentLimit);
   const currentStatus = useStatusConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
   // AP-168: 每个设置菜单都有独立 URL（/settings?tab=logs 等），便于分享与直达。
@@ -160,21 +150,16 @@ export default function GlobalSettingsPage() {
   useEffect(() => {
     saveStatusConfig(statusDraft);
   }, [statusDraft]);
-  // AP-176：刷新间隔 / 最近访问条数存放在后端系统变量表。变量值加载或变化后同步输入框，
+  // AP-176：刷新间隔存放在后端系统变量表。变量值加载或变化后同步输入框，
   // 用户修改输入框时再显式写回系统变量表，避免页面刚打开时用默认值覆盖服务端已保存的值。
   useEffect(() => {
     setRefreshSeconds(Math.round(currentRefreshMs / 1000));
   }, [currentRefreshMs]);
-  useEffect(() => {
-    setRecentLimit(currentRecentLimit);
-  }, [currentRecentLimit]);
 
   const resetNav = () => {
     setNavDraft({ ...DEFAULT_NAV_VISIBILITY });
     setRefreshSeconds(Math.round(DEFAULT_STATS_REFRESH_MS / 1000));
     saveStatsRefreshMs(DEFAULT_STATS_REFRESH_MS);
-    setRecentLimit(DEFAULT_RECENT_LIMIT);
-    saveRecentLimit(DEFAULT_RECENT_LIMIT);
     setStatusDraft({
       labels: { ...DEFAULT_STATUS_CONFIG.labels },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled }
@@ -216,7 +201,7 @@ export default function GlobalSettingsPage() {
   const visibleProjects = useMemo(() => (projects ?? []).filter((project) =>
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
-  const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量系统监控CPU内存磁盘运行时长数据库负载网络吞吐线程句柄GC回收请求".includes(keyword);
+  const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔数量系统监控CPU内存磁盘运行时长数据库负载网络吞吐线程句柄GC回收请求".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressPending ReviewClosed草稿待办进行中已完成已关闭".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -279,7 +264,7 @@ export default function GlobalSettingsPage() {
               <div>
                 <p className="eyebrow">全局设置</p>
                 <h1>全部设置</h1>
-                <p className="muted">集中配置 Ticket 状态、状态统计刷新间隔、最近访问显示数量、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
+                <p className="muted">集中配置 Ticket 状态、状态统计刷新间隔、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
               </div>
             </section>
 
@@ -293,7 +278,7 @@ export default function GlobalSettingsPage() {
               <section className="panel nav-settings-panel" id="settings-system" aria-label="系统设置">
                 <h2>系统设置</h2>
                 {/* AP-176：两个系统变量统一放进同一张「系统变量表」，不再一个变量一个独立表单块。 */}
-                <p className="muted">系统变量统一维护在下表中（存放于后端系统变量表），修改后立即生效；顶部状态统计栏默认每 3 秒刷新，最近访问的 issue 默认最多显示 5 条。</p>
+                <p className="muted">系统变量统一维护在下表中（存放于后端系统变量表），修改后立即生效；顶部状态统计栏默认每 3 秒刷新。</p>
                 <div className="table-wrap">
                   <table className="all-issues-table" aria-label="系统变量表">
                     <thead>
@@ -325,29 +310,6 @@ export default function GlobalSettingsPage() {
                         </td>
                         <td className="muted">
                           顶部状态统计栏（待办 / 进行中 / 已完成）的自动刷新间隔，取值范围 {MIN_STATS_REFRESH_SECONDS}–{MAX_STATS_REFRESH_SECONDS} 秒，默认 3 秒。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td><strong>最近访问最多显示条数</strong></td>
-                        <td>
-                          <input
-                            id="recent-issues-limit"
-                            className="nav-settings-variable-value"
-                            type="number"
-                            min={MIN_RECENT_LIMIT}
-                            max={MAX_RECENT_LIMIT}
-                            step={1}
-                            aria-label="最近访问最多显示条数"
-                            value={recentLimit}
-                            onChange={(event) => {
-                              const next = Number(event.target.value);
-                              setRecentLimit(next);
-                              saveRecentLimit(next);
-                            }}
-                          />
-                        </td>
-                        <td className="muted">
-                          顶部「最近访问」下拉列表最多展示的 issue 条数，取值范围 {MIN_RECENT_LIMIT}–{MAX_RECENT_LIMIT} 条，默认 5 条。
                         </td>
                       </tr>
                     </tbody>
