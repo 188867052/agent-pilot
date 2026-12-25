@@ -213,41 +213,20 @@ describe("AP-89 全局仪表盘与设置", () => {
     window.localStorage.removeItem("jl:status-config");
   });
 
-  it("AP-160 / AP-176: 系统设置可配置最近访问最多显示条数，默认 5 并写入后端系统变量表", async () => {
+  it("AP-225: 去掉「最近访问」后系统变量表只保留状态统计刷新间隔", async () => {
     window.localStorage.removeItem("jl:system-variables");
     renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
 
-    const systemVarPut = (key: string) =>
-      calls.find((entry) => entry.startsWith("PUT ") && entry.includes(`/api/system-variables/${key}`) && entry.includes('"8"'));
-
-    const input = screen.getByRole("spinbutton", { name: "最近访问最多显示条数" });
-    expect((input as HTMLInputElement).value).toBe("5");
-    fireEvent.change(input, { target: { value: "8" } });
-    await waitFor(() => expect(systemVarPut("recent.maxItems")).toBeTruthy());
-    expect(window.localStorage.getItem("jl:system-variables")).toContain('"recent.maxItems":"8"');
-
-    // 恢复默认后重新回到 5，并写回系统变量表。
-    calls.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
-    await waitFor(() =>
-      expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/recent.maxItems") && entry.includes('"5"'))).toBe(true));
-    expect(window.localStorage.getItem("jl:system-variables")).toContain('"recent.maxItems":"5"');
-    window.localStorage.removeItem("jl:system-variables");
-  });
-
-  it("AP-176: 两个系统变量统一展示在同一张系统变量表里", async () => {
-    window.localStorage.removeItem("jl:system-variables");
-    renderAt("/settings", <GlobalSettingsPage />);
-    expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
-
-    // 只有一张系统变量表，两个变量各占一行，而不是各自一个独立表单块。
+    // 最近访问入口与配置均已移除：没有对应输入框，系统变量表只剩一行。
+    expect(screen.queryByRole("spinbutton", { name: "最近访问最多显示条数" })).toBeNull();
+    expect(screen.queryByText("最近访问最多显示条数")).toBeNull();
+    expect(screen.queryByText("最近访问")).toBeNull();
     const tables = screen.getAllByRole("table", { name: "系统变量表" });
     expect(tables).toHaveLength(1);
     const rows = within(tables[0]).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText("状态统计自动刷新间隔（秒）")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("最近访问最多显示条数")).toBeInTheDocument();
 
     const refreshInput = within(rows[0]).getByRole("spinbutton", { name: "状态统计自动刷新间隔（秒）" });
     expect((refreshInput as HTMLInputElement).value).toBe("3");
