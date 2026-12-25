@@ -23,3 +23,4 @@ ChangeProjectKeyToAP_once.sql
 ChangeProjectKeyToQH_once.sql
 SetProjectQHNameToQuantHubSpace_once.sql
 RenameStatusCategoryEnums_once.sql
+DataFixRenameJiraEmails_seed.sql
