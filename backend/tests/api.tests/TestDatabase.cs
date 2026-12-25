@@ -109,12 +109,12 @@ public sealed class TestDatabase : IAsyncDisposable
         await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), MigrationsRoot);
     }
 
-    public AppDbContext CreateContext()
+    public AppDbContext CreateContext(AgentPilot.Api.Infrastructure.IAppCache? cache = null)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(ConnectionString)
             .Options;
-        return new AppDbContext(options);
+        return new AppDbContext(options, cache);
     }
 
     public static IMapper CreateMapper()
