@@ -65,7 +65,7 @@ public sealed class IssueHistoryTests
 
         var columnChange = await context.IssueHistories.AsNoTracking()
             .SingleAsync(item => item.IssueId == issueId && item.Field == "columnId");
-        Assert.Equal("To Do", columnChange.OldValue);
+        Assert.Equal("Todo", columnChange.OldValue);
         Assert.Equal("In Progress", columnChange.NewValue);
     }
 
