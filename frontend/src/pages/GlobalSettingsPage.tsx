@@ -28,7 +28,7 @@ import {
 import {
   DEFAULT_STATUS_CONFIG,
   STATUS_CATEGORIES,
-  defaultStatusDisplayName,
+  STATUS_COLUMN_NAMES,
   saveStatusConfig,
   useStatusConfig
 } from "../lib/status-config";
@@ -217,7 +217,7 @@ export default function GlobalSettingsPage() {
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量系统监控CPU内存磁盘运行时长数据库负载网络吞吐线程句柄GC回收请求".includes(keyword);
-  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed草稿待办进行中已完成已关闭".includes(keyword)
+  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressPending ReviewClosed草稿待办进行中已完成已关闭".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
   const overviewVisible = !keyword || "项目设置总览项目角色自动执行操作".includes(keyword) ||
@@ -372,7 +372,7 @@ export default function GlobalSettingsPage() {
                     <tbody>
                       {STATUS_CATEGORIES.map((category) => (
                         <tr key={category}>
-                          <td><strong>{defaultStatusDisplayName(category)}</strong></td>
+                          <td><strong>{STATUS_COLUMN_NAMES[category]}</strong></td>
                           <td>
                             <input
                               aria-label={`状态名称：${category}`}
@@ -452,7 +452,7 @@ export default function GlobalSettingsPage() {
                           <tr key={project.id}>
                             <td>
                               {/* AP-122 / AP-135: 项目列统一文本 Key 徽章，项目名称链接到项目看板 */}
-                              <Link className="settings-project-link" to={`/p/${project.key}/board`}>
+                              <Link className="settings-project-link" to={`/${project.key}/board`}>
                                 <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>{" "}
                                 <span>{project.name}</span>
                               </Link>
@@ -482,7 +482,7 @@ export default function GlobalSettingsPage() {
                                     保存
                                   </button>
                                 ) : null}
-                                <Link className="button ghost small" to={`/p/${project.key}/settings`}>项目设置</Link>
+                                <Link className="button ghost small" to={`/${project.key}/settings`}>项目设置</Link>
                               </div>
                             </td>
                           </tr>
