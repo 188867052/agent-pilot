@@ -1,3 +1,4 @@
+using System.Globalization;
 using AutoMapper;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
@@ -67,6 +68,15 @@ public sealed class IssueService(
             issues = issues.Where(issue => issue.AssigneeId == null);
         if (query.Backlog == true)
             issues = issues.Where(issue => issue.SprintId == null);
+
+        // AP-207 打回：仪表盘日期柱状图点击跳转，按创建日期（UTC 日，yyyy-MM-dd）过滤当天新建的问题。
+        if (!string.IsNullOrWhiteSpace(query.CreatedDate) &&
+            DateOnly.TryParse(query.CreatedDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var createdDay))
+        {
+            var createdFrom = createdDay.ToDateTime(TimeOnly.MinValue);
+            var createdTo = createdFrom.AddDays(1);
+            issues = issues.Where(issue => issue.CreatedAtUtc >= createdFrom && issue.CreatedAtUtc < createdTo);
+        }
 
         issues = query.Sort switch
         {

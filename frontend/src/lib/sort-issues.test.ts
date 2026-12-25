@@ -17,6 +17,7 @@ function issue(overrides: Partial<IssueSummary> & { id: number }): IssueSummary 
     commentCount: 0,
     attachmentCount: 0,
     updatedAtUtc: "2026-12-20T00:00:00Z",
+    createdAtUtc: "2026-12-20T00:00:00Z",
     dueDate: null,
     rank: overrides.id,
     autoExecute: true,

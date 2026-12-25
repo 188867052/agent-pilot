@@ -73,6 +73,7 @@ export interface IssueSummary {
   dueDate: string | null;
   rank: number;
   autoExecute: boolean;
+  createdAtUtc: string;
 }
 
 export interface CommentDto {
@@ -217,6 +218,8 @@ export interface IssueFilters {
   assigneeIds?: string;
   unassigned?: boolean;
   backlog?: boolean;
+  /** AP-207 打回：只看某一天（yyyy-MM-dd）新建的问题，来自仪表盘日期柱状图跳转。 */
+  createdDate?: string;
   sort?: string;
 }
 

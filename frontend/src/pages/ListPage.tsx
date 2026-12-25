@@ -35,7 +35,7 @@ const SORT_OPTIONS = [
 
 const PREFERENCE_KEYS = [
   "search", "types", "priorities", "columnIds", "sprintIds", "assigneeIds",
-  "unassigned", "backlog", "sort", "sortBy", "sortDir", "pageSize"
+  "unassigned", "backlog", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
 ] as const;
 
 const preferenceKey = (projectKey: string) => `jl:list-filters:${projectKey}`;
@@ -99,6 +99,7 @@ export default function ListPage() {
     assigneeIds: params.get("assigneeIds") || undefined,
     unassigned: params.get("unassigned") === "1" ? true : undefined,
     backlog: params.get("backlog") === "1" ? true : undefined,
+    createdDate: params.get("createdDate") || undefined,
     sort: params.get("sort") ?? undefined
   };
 
@@ -302,6 +303,12 @@ export default function ListPage() {
           />
           仅看 Backlog
         </label>
+        {filters.createdDate ? (
+          <span className="chip created-date-chip">
+            新建于 {filters.createdDate}
+            <button type="button" className="chip-clear" aria-label="清除创建日期筛选" onClick={() => setParam("createdDate", null)}>×</button>
+          </span>
+        ) : null}
         <button type="button" className="button ghost small" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
           清空筛选
         </button>
