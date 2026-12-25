@@ -21,6 +21,22 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
     private const string AgentEmail = "agent@sso.com";
     private static readonly SemaphoreSlim RunLock = new(1, 1);
 
+    /// <summary>AP-204：默认英文状态名在面向用户的文案里统一显示为中文，自定义列名保持原样。</summary>
+    private static readonly Dictionary<string, string> StatusDisplayName = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Draft"] = "草稿",
+        ["To Do"] = "待办",
+        ["In Progress"] = "进行中",
+        ["Done"] = "已完成",
+        ["Closed"] = "已关闭"
+    };
+
+    private static string StatusName(string? columnName)
+    {
+        var name = (columnName ?? string.Empty).Trim();
+        return StatusDisplayName.TryGetValue(name, out var label) ? label : name;
+    }
+
     public async Task<AutomationTaskStateDto> GetStateAsync(CancellationToken cancellationToken = default)
     {
         var setting = await LoadSettingAsync(cancellationToken);
@@ -127,7 +143,7 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
                         {
                             IssueId = issue.Id,
                             AuthorId = actor.Id,
-                            Body = $"[Agent Pilot 自动任务] 状态：{oldColumnName} → {todoColumn.Name}。该 issue 已超过 {hours} 小时未更新，由定时任务「超时未更新 issue 自动回退」自动刷回 {todoColumn.Name}。",
+                            Body = $"[Agent Pilot 自动任务] 状态：{StatusName(oldColumnName)} → {StatusName(todoColumn.Name)}。该工单已超过 {hours} 小时未更新，由定时任务「超时未更新工单自动回退」自动刷回「{StatusName(todoColumn.Name)}」。",
                             CreatedAtUtc = now
                         });
                     }
@@ -137,8 +153,8 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
             }
 
             var message = affectedKeys.Count > 0
-                ? $"已将 {affectedKeys.Count} 个超过 {hours} 小时未更新的 In Progress issue 刷回 To Do：{string.Join("、", affectedKeys)}"
-                : $"没有超过 {hours} 小时未更新的 In Progress issue，本次无需处理";
+                ? $"已将 {affectedKeys.Count} 个超过 {hours} 小时未更新的「进行中」工单刷回「待办」：{string.Join("、", affectedKeys)}"
+                : $"没有超过 {hours} 小时未更新的「进行中」工单，本次无需处理";
 
             // 自动调度无变更时不写日志，避免每分钟刷屏；手动触发与有实际变更时保留记录。
             if (normalizedTrigger == "manual" || affectedKeys.Count > 0)

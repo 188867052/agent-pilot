@@ -89,7 +89,7 @@ export default function ServiceManagementSettings() {
       setError("超时小时数需为 1 ~ 720 之间的整数");
       return;
     }
-    void persist(task?.enabled ?? true, hours, `已保存：超过 ${hours} 小时未更新自动刷回 To Do`);
+    void persist(task?.enabled ?? true, hours, `已保存：超过 ${hours} 小时未更新自动刷回「待办」`);
   };
 
   const runNow = async () => {
@@ -113,7 +113,7 @@ export default function ServiceManagementSettings() {
         <div>
           <h2>服务管理</h2>
           <p className="muted">
-            唯一的定时任务：超过设定小时数没有更新、且状态为 In Progress 的 issue，将自动刷回 To Do。
+            唯一的定时任务：超过设定小时数没有更新、且状态为「进行中」的工单，将自动刷回「待办」。
           </p>
         </div>
       </div>
@@ -125,12 +125,12 @@ export default function ServiceManagementSettings() {
 
       {task ? (
         <>
-          <div className="stale-task-card" aria-label="超时未更新 issue 自动回退">
+          <div className="stale-task-card" aria-label="超时未更新工单自动回退">
             <div className="stale-task-head">
               <div>
-                <strong>超时未更新 issue 自动回退</strong>
+                <strong>超时未更新工单自动回退</strong>
                 <p className="muted">
-                  状态为 In Progress 且超过 {task.thresholdHours} 小时没有更新的 issue，会自动刷回 To Do。
+                  状态为「进行中」且超过 {task.thresholdHours} 小时没有更新的工单，会自动刷回「待办」。
                 </p>
               </div>
               <span className={`service-badge ${task.enabled ? "" : "service-badge-off"}`}>
@@ -188,10 +188,10 @@ export default function ServiceManagementSettings() {
             </div>
 
             <div className="stale-task-summary" aria-label="定时任务状态">
-              <span>当前符合条件：<strong>{task.staleCount}</strong> 个 issue</span>
+              <span>当前符合条件：<strong>{task.staleCount}</strong> 个工单</span>
               <span>
                 上次运行：{task.lastRunAtUtc ? formatDateTime(task.lastRunAtUtc) : "尚未运行"}
-                {task.lastRunAtUtc ? `（处理 ${task.lastAffectedCount ?? 0} 个 issue）` : ""}
+                {task.lastRunAtUtc ? `（处理 ${task.lastAffectedCount ?? 0} 个工单）` : ""}
               </span>
             </div>
           </div>

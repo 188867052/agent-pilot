@@ -90,7 +90,7 @@ public sealed class StaleIssueAutomationServiceTests
         Assert.Equal(seeded.AgentUserId, comment.AuthorId);
         Assert.Contains("[Agent Pilot 自动任务]", comment.Body);
         Assert.Contains("超过 3 小时未更新", comment.Body);
-        Assert.Contains("In Progress → To Do", comment.Body);
+        Assert.Contains("进行中 → 待办", comment.Body);
 
         var history = await after.IssueHistories.SingleAsync(h => h.IssueId == seeded.StaleIssueId);
         Assert.Equal("columnId", history.Field);
