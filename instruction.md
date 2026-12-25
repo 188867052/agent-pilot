@@ -1,6 +1,8 @@
 # Agent Pilot 项目指令
 
 > **AI 助手必读**：修改仓库前先阅读本文。主流 AI 编码工具（Cursor / Claude Code / Codex / GitHub Copilot 等）会自动发现并加载仓库根目录指令文件。
+>
+> **处理任何看板工单、动手之前必须先拉取本文的最新版本**（GitHub API `GET /repos/188867052/agent-pilot/contents/instruction.md?ref=main`，见 0.1.1）：本地副本经常滞后，按旧版规范写评论、走流程会被打回（AP-204 曾因此三次返工）。
 
 ## 0. 最高优先级规则
 
@@ -109,7 +111,8 @@ git branch -d AP-<编号> && git fetch --prune
 - **部署完成、health ok 后把状态改成 `Done`（已完成）**，并按 0.2 三行格式补 comment。
 - **不要自己改成 `Close`**；`Close` 只能由人工验收通过后关闭。
 - **更新状态一律用 MCP `move_issue`**（arguments 带 `issueId`、`issueKey`、`columnId`、`columnName`；目标列 id 从 MCP `get_project` / `get_board` 返回的列信息取）。禁止再用 `PUT /api/issues/<id>` 直接改列。
-- **每次变更 issue 状态都必须同时追加一条 comment 说明状态变更原因与当前处理策略**（如 `To Do` → `In Progress` 时说明已开始处理、`autoExecute` 取值、是否只建分支不部署）；**收尾置 `Done` 的状态说明 comment 结尾统一用「待人工验收」**，不再写「Close 留待人工验收」等措辞。评论作者必须为 Agent（`agent@sso.com`）；不要只改状态不留记录。
+- **每次变更 issue 状态都必须同时追加一条 comment 说明状态变更原因与当前处理策略**（如 `待办` → `进行中` 时说明已开始处理、`autoExecute` 取值、是否只建分支不部署）；**收尾置 `Done` 的状态说明 comment 结尾统一用「待人工验收」**，不再写「Close 留待人工验收」等措辞。评论作者必须为 Agent（`agent@sso.com`）；不要只改状态不留记录。
+- **【comment 里的状态流转一律写中文状态名（AP-204 三次打回）】**：评论正文描述工单状态变更时，统一使用中文状态名（`草稿` / `待办` / `进行中` / `已完成` / `关闭`），例如 `状态：进行中 → 已完成`；**禁止**写英文列名（Draft / To Do / In Progress / Done / Close）。看板界面已统一中文状态显示（AP-204），评论里再出现英文状态名会与页面不一致并被打回。
 - `Done` 与 `Close` 在统计上都算「完成」（计入完成数/完成点数/迭代完成判定），但 `OpenIssueCount` 会把两者都排除。
 
 ### 0.2 每次改动必须同步到看板（Track）
@@ -217,6 +220,6 @@ Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、c
 
 ## 评论身份标记（AP-131）
 
-- 任何 agent（AI 助手，如 TRAE、Work Buddy、Cursor 等）在 issue 下追加 comment 时，**正文开头必须标注自身身份**，格式为方括号标记，例如 `[TRAE]`、`[Work Buddy]`；可与状态说明写在一起：`[TRAE] 状态：To Do → In Progress…`。
+- 任何 agent（AI 助手，如 TRAE、Work Buddy、Cursor 等）在 issue 下追加 comment 时，**正文开头必须标注自身身份**，格式为方括号标记，例如 `[TRAE]`、`[Work Buddy]`；可与状态说明写在一起：`[TRAE] 状态：待办 → 进行中…`（状态名一律用中文，见 0.1 状态流转条款）。
 - 同一个 agent 在同一 issue 的后续 comment 保持同一身份标记；人工账号写入的 comment 不需要标记。
 - 目的：多个 AI 助手并行处理时，人能一眼看出每条 comment 由谁产出，便于回溯。
