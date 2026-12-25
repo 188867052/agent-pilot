@@ -110,7 +110,8 @@ public sealed record RelatedIssueDto(
     string Title,
     string ProjectName,
     ColumnCategory ColumnCategory,
-    string ColumnName);
+    string ColumnName,
+    bool IsReference = false);
 
 public sealed record AddRelatedIssueRequest(int RelatedIssueId);
 
