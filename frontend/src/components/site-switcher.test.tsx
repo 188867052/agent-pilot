@@ -18,7 +18,7 @@ function stubSites(body: unknown) {
 const SSO_SITES_PAYLOAD = {
   ssoEnabled: true,
   sites: [
-    { clientId: "agent-pilot", label: "Agent Pilot", description: "来自 SSO 的项目管理说明", url: "http://ap.example:8482", mark: "AP" },
+    { clientId: "agentpilot", label: "Agent Pilot", description: "来自 SSO 的项目管理说明", url: "http://ap.example:8482", mark: "AP" },
     { clientId: "quant", label: "QuantFold", description: "量化数据工作台", url: "http://quant.example:8080", mark: "QF" },
     { clientId: "ledger", label: "Ledger 收支账簿", description: "收支对账与账目管理", url: "http://ledger.example:8081", mark: "LG" },
     { clientId: "folio", label: "Folio 文档", description: "个人文档与知识管理", url: "http://folio.example:8085", mark: "FO" },
