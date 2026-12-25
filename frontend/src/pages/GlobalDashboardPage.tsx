@@ -243,11 +243,11 @@ export default function GlobalDashboardPage() {
                 <span className="muted tiny">按天汇总</span>
               </header>
               <div className="trend-chart">
-                {/* AP-207 打回：revert 卡片标题链接，改为每根柱子可点击跳转当天新建问题的列表 */}
+                {/* AP-207 打回：revert 卡片标题链接，改为每根柱子可点击跳转当天新建问题的列表（From/To 范围筛选） */}
                 {summary.createdLast14Days.map((day) => (
                   <Link
                     key={day.date}
-                    to={listHref({ createdDate: day.date })}
+                    to={listHref({ from: day.date, to: day.date })}
                     className="trend-column"
                     title={`${day.date}：${day.count} 个新建问题，点击查看当天列表`}
                   >
