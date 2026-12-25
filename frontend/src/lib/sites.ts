@@ -9,7 +9,7 @@ export interface SsoSite {
 
 /** 当前站点：站内路由，不参与外链跳转。 */
 export const CURRENT_SITE: SsoSite = {
-  clientId: "jira",
+  clientId: "agent-pilot",
   label: "Agent Pilot",
   description: "问题与项目管理",
   url: "/",
@@ -18,9 +18,8 @@ export const CURRENT_SITE: SsoSite = {
 };
 
 /**
- * AP-217：其它系统的入口地址以前写死在这里，线上改端口或换域名都要改前端代码重新发版，
- * 忘记同步就会出现「点进去端口不对 / 404」。现在统一由 `/api/auth/sso/sites`
- * 从统一身份认证取，各系统地址只在 SSO 一处登记。
+ * AP-217 / AP-226：其它系统的入口地址、图标与说明统一由 `/api/auth/sso/sites`
+ * 从统一身份认证取，各系统信息只在 SSO 一处登记。
  *
  * 唯一保留在本地的条目是 Workspace：它跑在用户自己的电脑上，SSO 站点清单登记在云上，
  * 拿不到「访问者这台机器」的地址。在它作为一个客户端登记进 SSO 之前，只能由本站补齐，
@@ -63,7 +62,7 @@ export function resetSsoSitesCache(): void {
 
 function normalize(raw: NonNullable<SitesResponse["sites"]>[number]): SsoSite | null {
   if (!raw?.clientId || !raw?.url) return null;
-  if (raw.clientId === CURRENT_SITE.clientId) return null;
+  // AP-226：当前站点条目也保留，切换器从中读取 SSO 下发的显示名与说明。
   return {
     clientId: raw.clientId,
     label: raw.label || raw.clientId,
