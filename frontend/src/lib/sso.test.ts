@@ -6,11 +6,11 @@ describe("buildSsoLoginUrl", () => {
     const url = new URL(buildSsoLoginUrl(
       "http://sso.local/login?clientId=jira&redirectUri=http%3A%2F%2Fjira.local%2Fcallback&state=server-state&next=%2F",
       "client-state",
-      "/p/JIRA/list"
+      "/JIRA/list"
     ));
 
     expect(url.searchParams.getAll("state")).toEqual(["client-state"]);
-    expect(url.searchParams.getAll("next")).toEqual(["/p/JIRA/list"]);
+    expect(url.searchParams.getAll("next")).toEqual(["/JIRA/list"]);
     expect(url.searchParams.get("clientId")).toBe("jira");
     expect(url.searchParams.get("redirectUri")).toBe("http://jira.local/callback");
   });
@@ -20,10 +20,10 @@ describe("buildLogoutReturnUrl", () => {
   const loginUrl = "http://sso.local/login?clientId=jira&redirectUri=http%3A%2F%2Fjira.local%2Fcallback&state=server&next=%2F";
 
   it("退出后直接回 SSO 登录页，带当前项目 next 与唯一 state", () => {
-    const path = buildLogoutReturnUrl(loginUrl, "client-state", "/p/JIRA/list?search=bug");
+    const path = buildLogoutReturnUrl(loginUrl, "client-state", "/JIRA/list?search=bug");
     const url = new URL(path, "http://sso.local");
     expect(url.pathname).toBe("/login");
-    expect(url.searchParams.get("next")).toBe("/p/JIRA/list?search=bug");
+    expect(url.searchParams.get("next")).toBe("/JIRA/list?search=bug");
     expect(url.searchParams.getAll("state")).toEqual(["client-state"]);
     expect(url.searchParams.getAll("next")).toHaveLength(1);
     expect(url.searchParams.get("clientId")).toBe("jira");

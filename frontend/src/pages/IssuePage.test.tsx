@@ -95,7 +95,7 @@ describe("IssuePage 扁平 key 路由", () => {
       ["关于", "readme"]
     ];
     for (const [label, to] of items) {
-      expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", `/p/WORKSPACE/${to}`);
+      expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", `/WORKSPACE/${to}`);
     }
   });
 
@@ -639,12 +639,12 @@ describe("IssuePage 评论操作区", () => {
 
   it("AP-166: 标题下方状态显示中文并可直接下拉修改，右侧栏不再有状态下拉", async () => {
     window.localStorage.setItem("jl:status-config", JSON.stringify({
-      labels: { InProgress: "进行中", Done: "已完成" },
-      enabled: { InProgress: true, Done: true }
+      labels: { InProgress: "进行中", PendingReview: "已完成" },
+      enabled: { InProgress: true, PendingReview: true }
     }));
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 8, name: "Done", category: "Done", sortOrder: 3, wipLimit: null }
+      { id: 8, name: "Pending Review", category: "PendingReview", sortOrder: 3, wipLimit: null }
     ];
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
       if (options?.method === "PUT" && url.includes("/issues/25")) {
@@ -681,7 +681,7 @@ describe("IssuePage 评论操作区", () => {
   it("AP-133: 去掉状态操作功能，详情页不再显示状态操作下拉", async () => {
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 8, name: "Done", category: "Done", sortOrder: 3, wipLimit: null }
+      { id: 8, name: "Pending Review", category: "PendingReview", sortOrder: 3, wipLimit: null }
     ];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
@@ -835,7 +835,7 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
             myRole: "Admin",
             members: [],
             columns: [
-              { id: 8, name: "Done", category: "Done", sortOrder: 3, wipLimit: null },
+              { id: 8, name: "Pending Review", category: "PendingReview", sortOrder: 3, wipLimit: null },
               { id: 9, name: "Closed", category: "Closed", sortOrder: 4, wipLimit: null }
             ]
           })
@@ -849,10 +849,10 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
   it("设置里显示文字为「待验证」时显示【关闭】按钮，点击后状态改为已关闭", async () => {
     // 模拟系统设置把 Done 的显示文字配置为「待验证」。
     window.localStorage.setItem("jl:status-config", JSON.stringify({
-      labels: { Draft: "草稿", Todo: "待办", InProgress: "进行中", Done: "待验证", Closed: "已关闭" },
-      enabled: { Draft: true, Todo: true, InProgress: true, Done: true, Closed: true }
+      labels: { Draft: "草稿", Todo: "待办", InProgress: "进行中", PendingReview: "待验证", Closed: "已关闭" },
+      enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
     }));
-    const calls = stub("Done", "Done");
+    const calls = stub("PendingReview", "Pending Review");
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
@@ -901,8 +901,8 @@ describe("IssuePage AP-165 已关闭不再提示逾期", () => {
     expect(document.querySelector(".due-chip")?.classList.contains("overdue")).toBe(false);
   });
 
-  it("Done 状态的 issue 同样不显示「已逾期」", async () => {
-    stubIssue("Done", "Done");
+  it("Pending Review 状态的 issue 同样不显示「已逾期」", async () => {
+    stubIssue("PendingReview", "Pending Review");
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     expect(screen.queryByText(/已逾期/)).not.toBeInTheDocument();

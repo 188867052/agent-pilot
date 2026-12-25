@@ -62,18 +62,18 @@ export default function GlobalStatusStats() {
   // AP-141 / AP-143 / AP-204: 全站状态显示统一走 resolveDisplayStatusLabel 单一入口。
   const todoLabel = resolveDisplayStatusLabel(statusConfig, "Todo");
   const progressLabel = resolveDisplayStatusLabel(statusConfig, "InProgress");
-  const doneLabel = resolveDisplayStatusLabel(statusConfig, "Done");
+  const doneLabel = resolveDisplayStatusLabel(statusConfig, "PendingReview");
 
   return (
     <div className="global-stats" aria-label="全局状态统计">
       {/* AP-103: 点击各状态统计跳转全局列表并按该状态筛选（筛选值仍用后端列名） */}
-      <Link className="stat-todo" to={`/issues?status=${encodeURIComponent("To Do")}`} title={`查看所有 ${todoLabel} 问题`}>
+      <Link className="stat-todo" to={`/issues?status=${encodeURIComponent("Todo")}`} title={`查看所有 ${todoLabel} 问题`}>
         <StatIcon kind="todo" /> {totals.todo} {todoLabel}
       </Link>
       <Link className="stat-in-progress" to={`/issues?status=${encodeURIComponent("In Progress")}`} title={`查看所有 ${progressLabel} 问题`}>
         <StatIcon kind="progress" /> {totals.inProgress} {progressLabel}
       </Link>
-      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Done")}`} title={`查看所有 ${doneLabel} 问题`}>
+      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Pending Review")}`} title={`查看所有 ${doneLabel} 问题`}>
         <StatIcon kind="done" /> {totals.done} {doneLabel}
       </Link>
     </div>

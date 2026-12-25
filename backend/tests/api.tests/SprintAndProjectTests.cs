@@ -23,7 +23,7 @@ public sealed class SprintAndProjectTests
         var ops = Assert.Single(summaries, item => item.Key == "OPS");
         var doneCount = await context.Issues.CountAsync(issue =>
             issue.ProjectId == ops.Id &&
-            (issue.Column!.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed));
+            (issue.Column!.Category == ColumnCategory.PendingReview || issue.Column.Category == ColumnCategory.Closed));
         Assert.True(doneCount > 0);
         Assert.Equal(doneCount, ops.IssueCount - ops.OpenIssueCount);
     }

@@ -19,7 +19,7 @@ const dashboard = (total: number, done: number) => ({
   doneIssues: done,
   unassignedIssues: 1,
   completionRate: total === 0 ? 0 : done / total,
-  byStatus: [{ columnId: 1, name: "To Do", category: "Todo", count: total - done }, { columnId: 2, name: "Done", category: "Done", count: done }],
+  byStatus: [{ columnId: 1, name: "To Do", category: "Todo", count: total - done }, { columnId: 2, name: "Pending Review", category: "PendingReview", count: done }],
   byType: [{ type: "Task", count: total }],
   byPriority: [{ priority: "Medium", count: total }],
   byAssignee: [{ userId: 1, name: "Agent", email: "agent@sso.com", avatarColor: "#2563eb", count: total }],

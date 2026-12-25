@@ -18,9 +18,9 @@ function renderMembers() {
         value={{ isAuthenticated: true, accountEmail: "admin@sso.com", user: admin, signIn: vi.fn(), signOut: vi.fn() }}
       >
         <ConfirmProvider>
-          <MemoryRouter initialEntries={["/p/JIRA/members"]}>
+          <MemoryRouter initialEntries={["/JIRA/members"]}>
             <Routes>
-              <Route path="/p/:projectKey/members" element={<MembersPage />} />
+              <Route path="/:projectKey/members" element={<MembersPage />} />
             </Routes>
           </MemoryRouter>
         </ConfirmProvider>

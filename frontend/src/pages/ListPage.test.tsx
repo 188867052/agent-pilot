@@ -34,13 +34,13 @@ const issues = [
   issue(2, { title: "alpha" })
 ];
 
-function renderList(path = "/p/JIRA/list") {
+function renderList(path = "/JIRA/list") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/p/:projectKey/list" element={<ListPage />} />
+          <Route path="/:projectKey/list" element={<ListPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -80,7 +80,7 @@ describe("ListPage 列排序", () => {
   });
 
   it("从 URL 读取排序参数恢复排序状态", async () => {
-    renderList("/p/JIRA/list?sortBy=title&sortDir=asc");
+    renderList("/JIRA/list?sortBy=title&sortDir=asc");
     await waitFor(() => expect(rowTitles()[0]).toContain("alpha"));
   });
 });
@@ -124,7 +124,7 @@ describe("ListPage 多选筛选与偏好", () => {
   });
 
   it("AP-207: URL 带 from / to 时透传给查询并回显日期输入", async () => {
-    renderList("/p/JIRA/list?from=2026-12-20&to=2026-12-21");
+    renderList("/JIRA/list?from=2026-12-20&to=2026-12-21");
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-21"))).toBe(true);
     expect(screen.getByLabelText("From")).toHaveValue("2026-12-20");
@@ -135,7 +135,7 @@ describe("ListPage 多选筛选与偏好", () => {
   });
 
   it("AP-207: 兼容旧 createdDate 单日链接为 From = To 范围", async () => {
-    renderList("/p/JIRA/list?createdDate=2026-12-20");
+    renderList("/JIRA/list?createdDate=2026-12-20");
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-20"))).toBe(true);
     expect(screen.getByLabelText("From")).toHaveValue("2026-12-20");

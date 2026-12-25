@@ -110,7 +110,7 @@ export default function GlobalDashboardPage() {
     .map((item) => item.name)
     .join(",");
   const doneStatusNames = summary.byStatus
-    .filter((item) => item.category === "Done" || item.category === "Closed")
+    .filter((item) => item.category === "PendingReview" || item.category === "Closed")
     .map((item) => item.name)
     .join(",");
   const allStatusNames = summary.byStatus.map((item) => item.name).join(",");
@@ -268,7 +268,7 @@ export default function GlobalDashboardPage() {
                   {summary.activeSprints.map((sprint) => (
                     <li key={`${sprint.projectKey}-${sprint.name}`} className="sprint-progress">
                       <h3>
-                        <Link to={`/p/${sprint.projectKey}/backlog`} title="查看该项目迭代">
+                        <Link to={`/${sprint.projectKey}/backlog`} title="查看该项目迭代">
                           {sprint.projectKey} · {sprint.name}
                         </Link>
                       </h3>

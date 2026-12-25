@@ -44,7 +44,7 @@ const baseProject = {
   myRole: "Admin",
   columns: [
     { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-    { id: 7, name: "Done", category: "Done", sortOrder: 2, wipLimit: null }
+    { id: 7, name: "Pending Review", category: "PendingReview", sortOrder: 2, wipLimit: null }
   ],
   members: [
     {

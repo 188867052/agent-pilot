@@ -19,9 +19,9 @@ function renderSettings() {
         <AuthContext.Provider
           value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
         >
-          <MemoryRouter initialEntries={["/p/AP/settings"]}>
+          <MemoryRouter initialEntries={["/AP/settings"]}>
             <Routes>
-              <Route path="/p/:projectKey/settings" element={<SettingsPage />} />
+              <Route path="/:projectKey/settings" element={<SettingsPage />} />
             </Routes>
           </MemoryRouter>
         </AuthContext.Provider>

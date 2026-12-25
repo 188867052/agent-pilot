@@ -21,9 +21,9 @@ describe("JIRA-36 Dashboard 数字与图表快捷链接", () => {
     expect(source).toContain("listHref(projectKey, { sprintIds: dashboard.activeSprint.id })");
   });
 
-  it("未完成与已完成列按类别拆分（Draft/Todo/InProgress vs Done/Closed）", () => {
+  it("未完成与已完成列按类别拆分（Draft/Todo/InProgress vs PendingReview/Closed）", () => {
     expect(source).toContain('item.category === "Draft" || item.category === "Todo" || item.category === "InProgress"');
-    expect(source).toContain('item.category === "Done" || item.category === "Closed"');
+    expect(source).toContain('item.category === "PendingReview" || item.category === "Closed"');
   });
 
   it("AP-207 打回：趋势卡片标题为普通文本，日期柱状图每根柱子可点击跳转当天列表", () => {

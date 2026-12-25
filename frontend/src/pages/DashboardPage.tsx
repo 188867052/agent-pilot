@@ -15,7 +15,7 @@ function listHref(projectKey: string, params: Record<string, string | number> = 
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => search.set(key, String(value)));
   const query = search.toString();
-  return `/p/${projectKey}/list${query ? `?${query}` : ""}`;
+  return `/${projectKey}/list${query ? `?${query}` : ""}`;
 }
 
 export default function DashboardPage() {
@@ -40,7 +40,7 @@ export default function DashboardPage() {
     .map((item) => item.columnId)
     .join(",");
   const doneColumnIds = dashboard.byStatus
-    .filter((item) => item.category === "Done" || item.category === "Closed")
+    .filter((item) => item.category === "PendingReview" || item.category === "Closed")
     .map((item) => item.columnId)
     .join(",");
   // 总问题：显式带全部状态列，既覆盖所有状态，也避免列表页恢复上次的筛选偏好。

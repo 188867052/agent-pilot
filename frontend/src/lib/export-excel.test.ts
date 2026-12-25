@@ -103,7 +103,7 @@ describe("buildWorkbook", () => {
   });
 
   it("数据行按类型、状态、优先级着色并带斑马纹与边框", async () => {
-    const sheet = (await buildWorkbook([makeIssue(), makeIssue({ id: 2, key: "QUANT-2", type: "Story", priority: "Lowest", columnCategory: "Done" })])).Sheets["问题列表"];
+    const sheet = (await buildWorkbook([makeIssue(), makeIssue({ id: 2, key: "QUANT-2", type: "Story", priority: "Lowest", columnCategory: "PendingReview" })])).Sheets["问题列表"];
 
     // 第 3 行：Bug / To Do / High
     expect((sheet["B3"] as { s: XLSX.CellStyle }).s.fill?.fgColor?.rgb).toBe("FFFFFFFF");

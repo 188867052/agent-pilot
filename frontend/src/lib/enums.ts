@@ -39,15 +39,18 @@ export const CATEGORY_LABEL: Record<ColumnCategory, string> = {
   Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
-  Done: "已完成",
+  PendingReview: "已完成",
   Closed: "已关闭"
 };
 
 /** AP-163: 列表页状态筛选与状态徽章统一以中文展示（接口值仍沿用后端列名 / 列 ID）。 */
 export const STATUS_NAME_LABEL: Record<string, string> = {
   Draft: "草稿",
+  Todo: "待办",
   "To Do": "待办",
   "In Progress": "进行中",
+  PendingReview: "已完成",
+  "Pending Review": "已完成",
   Done: "已完成",
   Closed: "已关闭"
 };

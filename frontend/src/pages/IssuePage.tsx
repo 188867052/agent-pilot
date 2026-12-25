@@ -222,7 +222,7 @@ export default function IssuePage() {
   const goBack = () => {
     const from = (location.state as IssueLocationState | null)?.from;
     if (from) navigate(-1);
-    else navigate(`/p/${projectKey}/board`, { replace: true });
+    else navigate(`/${projectKey}/board`, { replace: true });
   };
 
   const refreshIssue = () => {
@@ -353,8 +353,8 @@ export default function IssuePage() {
     });
 
   const deadlineDays = daysUntil(issue?.dueDate);
-  // AP-165: 已关闭（Close）/ 已完成（Done）的 issue 不再提示逾期。
-  const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "Done";
+  // AP-165: 已关闭（Closed）/ 已完成（PendingReview）的 issue 不再提示逾期。
+  const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "PendingReview";
   const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
   // AP-172: 「待验证」状态（设置里对某状态的显示文字）提供一键关闭的目标列（已关闭）。
   const closedColumn = project?.columns.find((column) => column.category === "Closed");
@@ -404,7 +404,7 @@ export default function IssuePage() {
           {projectKey ? (
             <>
               <span className="crumb-divider">/</span>
-              <Link className="project-crumb" to={`/p/${projectKey}/board`}>
+              <Link className="project-crumb" to={`/${projectKey}/board`}>
                 {/* AP-210: 导航栏不再显示项目名称文字，仅保留项目 Key 徽章 icon */}
                 <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
               </Link>
@@ -419,7 +419,7 @@ export default function IssuePage() {
           <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
             {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(navVisibility, item.key)).map((item) => (
               <Fragment key={item.to}>
-                <NavLink to={`/p/${projectKey}/${item.to}`} className="tab">
+                <NavLink to={`/${projectKey}/${item.to}`} className="tab">
                   {item.label}
                 </NavLink>
                 {item.to === "settings" && isNavVisible(navVisibility, "global:recent") ? <RecentIssuesMenu /> : null}

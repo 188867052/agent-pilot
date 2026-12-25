@@ -18,7 +18,7 @@ public sealed class IssueWorkflowTests
         var access = new ProjectAccessService(context);
         var issues = new IssueService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
-        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "To Do");
+        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "Todo");
 
         var created = await issues.CreateAsync("DEMO", adminId, new CreateIssueRequest(
             "新增：列表页支持批量修改优先级",
@@ -47,12 +47,12 @@ public sealed class IssueWorkflowTests
         var access = new ProjectAccessService(context);
         var issues = new IssueService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
-        var doneId = await TestSeed.ColumnIdAsync(context, "DEMO", "Done");
-        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "To Do");
+        var doneId = await TestSeed.ColumnIdAsync(context, "DEMO", "Pending Review");
+        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "Todo");
         var issueId = await TestSeed.IssueIdAsync(context, "DEMO", 5);
 
         var moved = await issues.MoveAsync(issueId, adminId, new MoveIssueRequest(doneId, null), CancellationToken.None);
-        Assert.Equal(ColumnCategory.Done, moved.ColumnCategory);
+        Assert.Equal(ColumnCategory.PendingReview, moved.ColumnCategory);
 
         var detail = await issues.GetAsync(issueId, adminId, CancellationToken.None);
         Assert.NotNull(detail.CompletedAtUtc);

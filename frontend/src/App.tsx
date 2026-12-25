@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-rou
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
 import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
+import { isProjectPagePath } from "./lib/project-routes";
 import { loadSystemVariables } from "./lib/system-variables";
 import type { UserDto } from "./lib/types";
 import RequireAuth from "./components/require-auth";
@@ -37,11 +38,16 @@ function NotFoundPage() {
   );
 }
 
-/** AP-216: 旧详情链接 /p/issues/AP-207 统一重定向到短链 /issues/AP-207，保留查询串与锚点。 */
-function LegacyIssuePathRedirect() {
-  const { issueKey = "" } = useParams();
+/** AP-216: 旧链接 /p/issues/AP-207 重定向到 /issues/AP-207；旧项目页 /p/AP/board 重定向到 /AP/board。 */
+function LegacyProjectPathRedirect() {
+  const params = useParams();
   const location = useLocation();
-  return <Navigate to={`/issues/${issueKey}${location.search}${location.hash}`} replace />;
+  const projectKey = params.projectKey ?? "";
+  const rest = params["*"] ?? "";
+  const target = projectKey === "issues"
+    ? `/issues/${rest}`
+    : `/${projectKey}/${rest || "board"}`;
+  return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
 }
 
 /** AP-71: 兼容历史 /login 链接，直接跳转统一身份认证。 */
@@ -84,7 +90,7 @@ export default function App() {
     // 记住退出前所在的项目页面，重新登录后直接回这里，不经过项目选择页。
     const from = `${location.pathname}${location.search}${location.hash}`;
     try {
-      if (from.startsWith("/p/")) sessionStorage.setItem("jl:login-next", from);
+      if (isProjectPagePath(location.pathname)) sessionStorage.setItem("jl:login-next", from);
     } catch {
       // 隐私模式下忽略。
     }
@@ -157,9 +163,9 @@ export default function App() {
             <Route path="/settings" element={<GlobalSettingsPage />} />
             {/* AP-128: 设置页统一到 /settings，旧 /settings/navigation 兼容重定向 */}
             <Route path="/settings/navigation" element={<Navigate to="/settings" replace />} />
-            {/* AP-216: 旧详情链接 /p/issues/:issueKey 兼容重定向到短链，避免历史评论/外部引用 404。 */}
-            <Route path="/p/issues/:issueKey" element={<LegacyIssuePathRedirect />} />
-            <Route path="/p/:projectKey" element={<ProjectLayout />}>
+            {/* AP-216: 旧链接（/p/issues/AP-207、/p/AP/board）兼容重定向到不带 /p/ 的新地址。 */}
+            <Route path="/p/:projectKey/*" element={<LegacyProjectPathRedirect />} />
+            <Route path="/:projectKey" element={<ProjectLayout />}>
               <Route index element={<Navigate to="board" replace />} />
               <Route path="board" element={<BoardPage />} />
               <Route path="list" element={<ListPage />} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../app-context";
 import { redirectToSso } from "../lib/sso";
+import { isProjectPagePath } from "../lib/project-routes";
 
 /**
  * 受保护路由的登录守卫：未登录时直接跳转 SSO 登录（不再展示站内登录页），
@@ -16,7 +17,7 @@ export default function RequireAuth() {
     if (isAuthenticated || signingOut) return;
     const next = `${location.pathname}${location.search}${location.hash}`;
     try {
-      if (next.startsWith("/p/")) sessionStorage.setItem("jl:login-next", next);
+      if (isProjectPagePath(location.pathname)) sessionStorage.setItem("jl:login-next", next);
     } catch {
       // sessionStorage 不可用时维持原有 next 行为。
     }

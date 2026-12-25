@@ -17,9 +17,9 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
     private static partial Regex ProjectKeyFilePattern();
 
     private static readonly ColumnCategory[] DefaultColumnCategories =
-        [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.Done, ColumnCategory.Closed];
+        [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.PendingReview, ColumnCategory.Closed];
 
-    private static readonly string[] DefaultColumnNames = ["Draft", "To Do", "In Progress", "Done", "Closed"];
+    private static readonly string[] DefaultColumnNames = ["Draft", "Todo", "In Progress", "Pending Review", "Closed"];
 
     [GeneratedRegex("^[A-Z][A-Z0-9]{0,9}$")]
     private static partial Regex ProjectKeyPattern();
@@ -46,14 +46,14 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 // EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，改成可翻译的枚举比较。
                 OpenIssueCount = member.Project.Issues.Count(issue =>
                     issue.Column == null ||
-                    (issue.Column.Category != ColumnCategory.Done && issue.Column.Category != ColumnCategory.Closed)),
+                    (issue.Column.Category != ColumnCategory.PendingReview && issue.Column.Category != ColumnCategory.Closed)),
                 // JIRA-51: 卡片按列精确统计 TODO / In Progress / Done / Close，不合并 Done 与 Close。
                 TodoCount = member.Project.Issues.Count(issue =>
                     issue.Column != null && issue.Column.Category == ColumnCategory.Todo),
                 InProgressCount = member.Project.Issues.Count(issue =>
                     issue.Column != null && issue.Column.Category == ColumnCategory.InProgress),
                 DoneCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.Done),
+                    issue.Column != null && issue.Column.Category == ColumnCategory.PendingReview),
                 CloseCount = member.Project.Issues.Count(issue =>
                     issue.Column != null && issue.Column.Category == ColumnCategory.Closed),
                 MemberCount = member.Project.Members.Count,

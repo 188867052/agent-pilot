@@ -20,7 +20,7 @@ public sealed class MigrationRunnerTests
 
         var demo = await context.Projects.Include(project => project.Columns).SingleAsync(project => project.Key == "DEMO");
         Assert.Equal(
-            ["Draft", "To Do", "In Progress", "In Review", "Done", "Closed"],
+            ["Draft", "Todo", "In Progress", "In Review", "Pending Review", "Closed"],
             demo.Columns.OrderBy(column => column.SortOrder).Select(column => column.Name));
 
         Assert.Single(await context.Sprints.Where(sprint => sprint.Project!.Key == "DEMO" && sprint.State == SprintState.Active).ToListAsync());
@@ -62,14 +62,14 @@ public sealed class MigrationRunnerTests
         var migrations = database.CopyMigrations();
         var onceDirectory = Path.Combine(migrations, "once");
         var scriptPath = Path.Combine(onceDirectory, "First_once.sql");
-        await File.WriteAllTextAsync(scriptPath, "CREATE TABLE [OnceProbe] ([Id] INTEGER PRIMARY KEY);");
+        await File.WriteAllTextAsync(scriptPath, "CREATE TABLE [OnceProbe] ([Id] INT NOT NULL CONSTRAINT [PK_OnceProbe] PRIMARY KEY);");
         await File.AppendAllTextAsync(Path.Combine(onceDirectory, "_Order.txt"), $"{Environment.NewLine}First_once.sql");
 
         await using (var context = database.CreateContext())
         {
             await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), migrations);
             var tables = await context.Database
-                .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM sqlite_master WHERE [type] = 'table'")
+                .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM sys.tables WHERE [type] = 'U'")
                 .ToListAsync();
             Assert.Contains("OnceProbe", tables);
         }
@@ -124,7 +124,7 @@ public sealed class MigrationRunnerTests
 
         await using var verified = database.CreateContext();
         var columns = await verified.Database
-            .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM pragma_table_info('ApiLogs')")
+            .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM sys.columns WHERE [object_id] = OBJECT_ID(N'[dbo].[ApiLogs]')")
             .ToListAsync();
         Assert.Contains("McpMethod", columns);
         Assert.Contains("McpTool", columns);

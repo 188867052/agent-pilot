@@ -53,7 +53,7 @@ public sealed class StaleIssueAutomationServiceTests
         await using var context = database.CreateContext();
         var seeded = await SeedIssuesAsync(context);
         var service = new StaleIssueAutomationService(context);
-        var todoColumnId = await TestSeed.ColumnIdAsync(context, "AP", "To Do");
+        var todoColumnId = await TestSeed.ColumnIdAsync(context, "AP", "Todo");
         var inProgressColumnId = await TestSeed.ColumnIdAsync(context, "AP", "In Progress");
 
         // 停用后自动调度不执行。
@@ -77,7 +77,7 @@ public sealed class StaleIssueAutomationServiceTests
         await using var after = database.CreateContext();
         var stale = await after.Issues.Include(i => i.Column).SingleAsync(i => i.Id == seeded.StaleIssueId);
         Assert.Equal(todoColumnId, stale.ColumnId);
-        Assert.Equal("To Do", stale.Column!.Name);
+        Assert.Equal("Todo", stale.Column!.Name);
         Assert.Null(stale.CompletedAtUtc);
         Assert.True((DateTime.UtcNow - stale.UpdatedAtUtc).TotalMinutes < 1);
 
@@ -96,7 +96,7 @@ public sealed class StaleIssueAutomationServiceTests
         Assert.Equal("columnId", history.Field);
         Assert.Equal("状态", history.FieldLabel);
         Assert.Equal("In Progress", history.OldValue);
-        Assert.Equal("To Do", history.NewValue);
+        Assert.Equal("Todo", history.NewValue);
 
         var log = await after.AutomationRunLogs.SingleAsync();
         Assert.Equal(StaleIssueAutomationService.TaskKey, log.TaskKey);
@@ -136,7 +136,7 @@ public sealed class StaleIssueAutomationServiceTests
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
         var projectId = await TestSeed.ProjectIdAsync(context, "AP");
         var inProgressId = await TestSeed.ColumnIdAsync(context, "AP", "In Progress");
-        var doneId = await TestSeed.ColumnIdAsync(context, "AP", "Done");
+        var doneId = await TestSeed.ColumnIdAsync(context, "AP", "Pending Review");
         var now = DateTime.UtcNow;
         // 基线演示数据里已有较早的 In Progress issue，先统一刷新为刚更新，避免干扰本用例的计数。
         await context.Issues.ExecuteUpdateAsync(setters => setters.SetProperty(i => i.UpdatedAtUtc, now));

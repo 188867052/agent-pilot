@@ -58,7 +58,7 @@ export default function SettingsPage() {
       if (nextKey !== projectKey) {
         queryClient.invalidateQueries({ queryKey: projectQueryKey(projectKey) });
         queryClient.invalidateQueries({ queryKey: ["projects"] });
-        navigate(`/p/${nextKey}/settings`, { replace: true });
+        navigate(`/${nextKey}/settings`, { replace: true });
         return;
       }
       setNotice("项目信息已保存");

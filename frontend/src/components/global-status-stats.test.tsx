@@ -27,9 +27,9 @@ describe("GlobalStatusStats", () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
-    expect(await screen.findByRole("link", { name: /2 待办/ })).toHaveAttribute("href", "/issues?status=To%20Do");
+    expect(await screen.findByRole("link", { name: /2 待办/ })).toHaveAttribute("href", "/issues?status=Todo");
     expect(screen.getByRole("link", { name: /1 进行中/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
-    expect(screen.getByRole("link", { name: /2 已完成/ })).toHaveAttribute("href", "/issues?status=Done");
+    expect(screen.getByRole("link", { name: /2 已完成/ })).toHaveAttribute("href", "/issues?status=Pending%20Review");
   });
 
   it("AP-132: 统计数据默认每 3 秒自动刷新，可按系统设置改为 1 秒", async () => {
