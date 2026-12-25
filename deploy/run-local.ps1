@@ -1,8 +1,8 @@
-﻿# Agent Pilot · 本地“生产模式”运行（单端口）
+# Agent Pilot · 本地“生产模式”运行（单端口）
 #
 # 用法：  powershell -ExecutionPolicy Bypass -File deploy\run-local.ps1
 # 作用：  构建前端 -> 发布 API（前端产物进 wwwroot）-> 单端口启动 http://localhost:5082
-# 说明：  使用本机 SQL Server 的 jira 数据库，首次启动自动建表并写入演示数据。
+# 说明：  使用本机 SQL Server 的 agent-pilot 数据库，首次启动自动建表并写入演示数据。
 
 $ErrorActionPreference = "Stop"
 
@@ -50,7 +50,7 @@ if ([string]::IsNullOrWhiteSpace($env:Jwt__Key)) {
 
 Push-Location $output
 try {
-    dotnet (Join-Path $output "jira.dll")
+    dotnet (Join-Path $output "agent-pilot.dll")
 }
 finally {
     Pop-Location

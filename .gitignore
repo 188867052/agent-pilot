@@ -11,23 +11,23 @@ bin/
 obj/
 out/
 artifacts/
+TestResults/
 *.user
 *.suo
 .vs/
 .idea/
 
-# 本地数据库与运行时数据（服务器数据目录在 /var/lib/jira，不入库）
+# 本地数据库备份与运行时数据（主数据库在 SQL Server，不入库）
 *.db
 *.db-shm
 *.db-wal
-*.sqlite
-*.sqlite3
+*.bak
 
 # 环境变量与本地密钥（保留示例文件）
 .env
 .env.*
 !.env.example
-!deploy/jira.env.example
+!deploy/agent-pilot.env.example
 *.pem
 *.key
 *.pfx

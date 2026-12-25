@@ -1,12 +1,12 @@
 # SSO 统一身份认证（自研，无第三方框架）
 
-与 `D:\repos\jira`、`D:\repos\quant` 配套的单点登录服务。三个项目统一部署在腾讯云 `agentpilot.ink`：
+与 `D://repos//agent-pilot`、`D:\repos\quant` 配套的单点登录服务。三个项目统一部署在腾讯云 `agentpilot.ink`：
 
 | 服务 | 端口 | systemd | 数据库 |
 |---|---|---|---|
 | SSO | 8083 | `sso.service` | `/var/lib/sso/sso.db` |
 | Quant Hub | 8080 | `qdcdata.service` | `/var/lib/qdcdata/qdcdata.db` |
-| Agent Pilot | 8082 | `jira.service` | `/var/lib/jira/jira.db` |
+| Agent Pilot | 8082 | `agent-pilot.service` | SQL Server 库 `agent-pilot` |
 
 线上入口：
 
@@ -16,7 +16,7 @@
 - Agent Pilot：<http://agentpilot.ink/>
 
 登录页不显示目标系统、不设默认系统；直接登录成功后进入 SSO 管理台，由用户选择要进入的系统。
-从 jira / quant 登录页点"SSO 登录"进入时，仍按原流程登录后回跳对应系统。
+从 Agent Pilot / quant 登录页点"SSO 登录"进入时，仍按原流程登录后回跳对应系统。
 
 ## 账号（口令均为 `123`，均为管理员）
 
@@ -62,14 +62,14 @@ cd frontend && npm install && npm run dev
 
 ## 部署
 
-三个服务均已部署到腾讯云 `agentpilot.ink`（SSH 密钥登录），部署顺序：SSO → jira / quant。
+三个服务均已部署到腾讯云 `agentpilot.ink`（SSH 密钥登录），部署顺序：SSO → agent-pilot / quant。
 
 ```powershell
 .\deploy\deploy.ps1          # 先部署 SSO，生成客户端共享密钥
 # Git Bash: bash ./deploy/deploy.sh
 ```
 
-第一次部署 SSO 时会在 `/etc/sso/sso.env` 生成两个客户端密钥；jira / quant 的 `install-server.sh`
+第一次部署 SSO 时会在 `/etc/sso/sso.env` 生成两个客户端密钥；agent-pilot / quant 的 `install-server.sh`
 会自动读取并写入各自 env 的 `Sso__ClientSecret`，后续重复部署不会覆盖。
 
 ### 线上验证结论
@@ -77,6 +77,6 @@ cd frontend && npm install && npm run dev
 - 三个服务 `systemctl` 均 active，公网 `/api/health` 均返回 200。
 - 默认/演示账号均可通过 SSO 登录；票据重放被拒（无 token 下发）。
 - 已有 SSO 会话可免密登录第二个系统；quant 影子账号自动获得 admin 角色。
-- jira 影子账号自动加入现有项目：默认管理员为 `Admin`，演示账号为 `Member`。
+- Agent Pilot 影子账号自动加入现有项目：默认管理员为 `Admin`，演示账号为 `Member`。
 
 > 代码改动（含本次部署前修复）未提交 Git；按约定仍需人工确认后再提交。

@@ -4,12 +4,12 @@ After=network.target
 
 [Service]
 Type=simple
-User=jira
-Group=jira
-WorkingDirectory=/opt/jira/current
-EnvironmentFile=/etc/jira/jira.env
+User=agent-pilot
+Group=agent-pilot
+WorkingDirectory=/opt/agent-pilot/current
+EnvironmentFile=/etc/agent-pilot/agent-pilot.env
 Environment=ASPNETCORE_URLS=http://0.0.0.0:80
-ExecStart=/opt/jira/current/jira
+ExecStart=/opt/agent-pilot/current/agent-pilot
 Restart=on-failure
 RestartSec=5
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -17,7 +17,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/jira
+ReadWritePaths=/var/lib/agent-pilot
 
 [Install]
 WantedBy=multi-user.target
