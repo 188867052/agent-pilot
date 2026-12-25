@@ -163,20 +163,27 @@ describe("AllIssuesPage", () => {
     expect(screen.queryByText("量化问题")).toBeNull();
   });
 
-  it("AP-207: URL 带 createdDate 时展示当天新建问题并显示可清除标签", async () => {
-    renderPage(["/issues?createdDate=2026-12-23"]);
+  it("AP-207: URL 带 From / To 日期范围时筛选创建时间内的问题并回显日期输入", async () => {
+    renderPage(["/issues?from=2026-12-23&to=2026-12-23"]);
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
     expect(screen.getByText("量化问题")).toBeInTheDocument();
     expect(screen.getByText("共 2 条")).toBeInTheDocument();
-    expect(screen.getByText(/新建于 2026-12-23/)).toBeInTheDocument();
-  });
+    expect(screen.getByLabelText("From")).toHaveValue("2026-12-23");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-12-23");
 
-  it("AP-207: createdDate 无匹配时展示空态，点击标签清除后恢复全量", async () => {
-    renderPage(["/issues?createdDate=2026-12-22"]);
+    // 修改 From 超出范围后无匹配，展示空态。
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-24" } });
     expect(await screen.findByText("没有符合条件的 issue")).toBeInTheDocument();
     expect(screen.queryByText("Agent Pilot 问题")).toBeNull();
+  });
 
-    fireEvent.click(screen.getByLabelText("清除创建日期筛选"));
+  it("AP-207: 兼容旧 createdDate 单日链接，并可通过 From / To 调整范围恢复", async () => {
+    renderPage(["/issues?createdDate=2026-12-22"]);
+    expect(await screen.findByText("没有符合条件的 issue")).toBeInTheDocument();
+    expect(screen.getByLabelText("From")).toHaveValue("2026-12-22");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-12-22");
+
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-23" } });
     await waitFor(() => expect(screen.getByText("共 2 条")).toBeInTheDocument());
     expect(screen.getByText("Agent Pilot 问题")).toBeInTheDocument();
   });
@@ -187,19 +194,20 @@ describe("AllIssuesPage", () => {
 
     const { container, unmount } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
-    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人"]);
+    // AP-207：新增「创建时间」列并默认可见。
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人", "创建时间"]);
 
     fireEvent.click(screen.getByRole("button", { name: "自定义列" }));
     const panel = screen.getByRole("dialog", { name: "自定义列" });
     // 显示「故事点」列
     fireEvent.click(panel.querySelector('[data-column="points"] input[type="checkbox"]')!);
-    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人", "故事点"]);
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人", "故事点", "创建时间"]);
     // 将「故事点」上移到「负责人」之前
     fireEvent.click(screen.getByRole("button", { name: "上移故事点" }));
-    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "故事点", "负责人"]);
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "故事点", "负责人", "创建时间"]);
     // 隐藏「类型」列
     fireEvent.click(panel.querySelector('[data-column="type"] input[type="checkbox"]')!);
-    expect(headers(container)).toEqual(["项目", "编号", "标题", "优先级", "状态", "故事点", "负责人"]);
+    expect(headers(container)).toEqual(["项目", "编号", "标题", "优先级", "状态", "故事点", "负责人", "创建时间"]);
 
     const saved = JSON.parse(window.localStorage.getItem("jl:global-list-columns")!);
     expect(saved.visible).not.toContain("type");
@@ -209,6 +217,17 @@ describe("AllIssuesPage", () => {
     unmount();
     const reopened = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
-    expect(headers(reopened.container)).toEqual(["项目", "编号", "标题", "优先级", "状态", "故事点", "负责人"]);
+    expect(headers(reopened.container)).toEqual(["项目", "编号", "标题", "优先级", "状态", "故事点", "负责人", "创建时间"]);
+  });
+
+  it("AP-207: 旧版本地列配置自动补上「创建时间」列", async () => {
+    window.localStorage.setItem("jl:global-list-columns", JSON.stringify({
+      order: ["project", "key", "title", "type", "priority", "column", "assignee", "points", "updated"],
+      visible: ["project", "key", "title", "type", "priority", "column", "assignee"]
+    }));
+    const { container } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    const headers = [...container.querySelectorAll(".all-issues-table thead th .th-sort")].map((btn) => btn.childNodes[0]?.textContent?.trim() ?? "");
+    expect(headers).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人", "创建时间"]);
   });
 });
