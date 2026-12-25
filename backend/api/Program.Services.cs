@@ -61,6 +61,9 @@ public partial class Program
         builder.Services.AddScoped<SsoSessionValidator>();
         builder.Services.AddSingleton<ApiLogWriter>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<ApiLogWriter>());
+        // AP-214 返工：系统监控每 2 秒采样主机 CPU / 内存 / 网络 / Top 进程并保留历史曲线。
+        builder.Services.AddSingleton<AgentPilot.Api.Monitoring.SystemMetricsService>();
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<AgentPilot.Api.Monitoring.SystemMetricsService>());
         // AP-164：唯一的定时任务——超时未更新 In Progress issue 自动刷回 To Do（后台每分钟检查开关）。
         builder.Services.AddScoped<StaleIssueAutomationService>();
         // AP-176：通用系统变量表（单表 key/value）读写服务。
