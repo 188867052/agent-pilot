@@ -2,7 +2,7 @@
 #
 # 用法：  powershell -ExecutionPolicy Bypass -File deploy\run-local.ps1
 # 作用：  构建前端 -> 发布 API（前端产物进 wwwroot）-> 单端口启动 http://localhost:5082
-# 说明：  数据库位于 deploy/data/jira.db，首次启动自动建表并写入演示数据。
+# 说明：  使用本机 SQL Server 的 jira 数据库，首次启动自动建表并写入演示数据。
 
 $ErrorActionPreference = "Stop"
 
@@ -38,7 +38,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[3/3] 启动 http://localhost:$port" -ForegroundColor Yellow
 $env:ASPNETCORE_ENVIRONMENT = "Production"
 $env:ASPNETCORE_URLS = "http://localhost:$port"
-$env:ConnectionStrings__Default = "Data Source=$(Join-Path $data 'jira.db');Pooling=True;Default Timeout=30"
+$env:ConnectionStrings__Default = "Server=localhost;Database=agent-pilot;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True"
 
 # 生产配置不落盘 Jwt:Key：优先用环境变量，否则生成一次性的本地密钥。
 if ([string]::IsNullOrWhiteSpace($env:Jwt__Key)) {

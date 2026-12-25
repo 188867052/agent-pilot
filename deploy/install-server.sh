@@ -87,8 +87,8 @@ if [[ ! -f /etc/jira/jira.env ]]; then
     umask 077
     cat > /etc/jira/jira.env <<EOF
 ASPNETCORE_ENVIRONMENT=Production
-Database__Provider=Sqlite
-ConnectionStrings__Default=Data Source=/var/lib/jira/jira.db;Pooling=True;Default Timeout=30
+Database__Provider=MSSQL
+ConnectionStrings__Default=Server=127.0.0.1;Database=agent-pilot;User Id=jira;Password=CHANGE_ME;TrustServerCertificate=True;MultipleActiveResultSets=True
 Jwt__Key=$jwt_key
 EOF
     chmod 0600 /etc/jira/jira.env
@@ -190,4 +190,4 @@ fi
 
 echo "Deployment ready: http://$(hostname -I | awk '{print $1}'):${http_port}"
 echo "API health: http://127.0.0.1:${http_port}/api/health"
-echo "SQLite data: /var/lib/jira/jira.db"
+echo "MSSQL connection: see ConnectionStrings__Default in /etc/jira/jira.env"

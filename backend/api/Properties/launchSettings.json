@@ -8,8 +8,8 @@
       "applicationUrl": "http://localhost:5082",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ConnectionStrings__Default": "Data Source=jira.db",
-        "Database__Provider": "Sqlite"
+        "ConnectionStrings__Default": "Server=localhost;Database=agent-pilot;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True",
+        "Database__Provider": "MSSQL"
       }
     }
   }
