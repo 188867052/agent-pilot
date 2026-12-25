@@ -273,11 +273,32 @@ public sealed class IssueService(
 
         var items = rows
             .Select(row => new IssueHistoryDto(
-                row.Id, row.Field, row.FieldLabel, row.OldValue, row.NewValue,
+                row.Id, row.Field, row.FieldLabel,
+                HtmlToDisplayText(row.OldValue), HtmlToDisplayText(row.NewValue),
                 mapper.Map<UserDto>(row.Actor!), row.CreatedAtUtc))
             .ToList();
 
         return new PagedResult<IssueHistoryDto>(items, current, size, total, totalPages);
+    }
+
+    /// <summary>
+    /// AP-205：变更历史展示层把富文本源码转为纯文本——img 转「[图片]」、a 保留链接文字、
+    /// 剥离其余标签并解码常见实体；数据库原文不动，历史与新记录读出来都是干净文本。
+    /// </summary>
+    internal static string? HtmlToDisplayText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return value;
+        var text = System.Text.RegularExpressions.Regex.Replace(value, "<img[^>]*/?>", "[图片]",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "<br[^>]*/?>", " ",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "<a[^>]*>(.*?)</a>", "$1",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", " ");
+        text = text.Replace("&nbsp;", " ").Replace("&lt;", "<").Replace("&gt;", ">")
+            .Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+        return text.Length == 0 ? "（空）" : text;
     }
 
     private Dictionary<string, string?> SnapshotForHistory(
