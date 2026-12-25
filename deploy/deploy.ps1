@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Server = "agentpilot.ink",
     [string]$User = "root",
     [int]$SshPort = 22,
@@ -17,11 +17,11 @@ $apiProject = Join-Path $repoRoot "backend\api\api.csproj"
 $releaseId = [DateTime]::UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'")
 $publishDir = Join-Path $repoRoot "artifacts\linux-x64-$releaseId"
 
-$archive = Join-Path $env:TEMP "jira-$releaseId.tar.gz"
+$archive = Join-Path $env:TEMP "agent-pilot-$releaseId.tar.gz"
 $remoteTarget = "${User}@${Server}"
-$remoteArchive = "/tmp/jira-$releaseId.tar.gz"
+$remoteArchive = "/tmp/agent-pilot-$releaseId.tar.gz"
 $sshScript = Join-Path $PSScriptRoot "install-server.sh"
-$serviceFile = Join-Path $PSScriptRoot "jira.service"
+$serviceFile = Join-Path $PSScriptRoot "agent-pilot.service"
 
 function Invoke-CheckedCommand {
     param([string]$Name, [string[]]$Arguments)
@@ -80,7 +80,7 @@ try {
         "--self-contained", "true", "-o", $publishDir
     )
 
-    if (-not (Test-Path (Join-Path $publishDir "jira")) -or
+    if (-not (Test-Path (Join-Path $publishDir "agent-pilot")) -or
         -not (Test-Path (Join-Path $publishDir "wwwroot\index.html"))) {
         throw "Publish output does not contain the Linux executable and frontend."
     }
@@ -98,7 +98,7 @@ try {
         "${remoteTarget}:/tmp/"
     )
 
-    Write-Host "Installing systemd service jira.service (port $HttpPort)..."
+    Write-Host "Installing systemd service agent-pilot.service (port $HttpPort)..."
     $remoteCommand = "bash /tmp/install-server.sh $remoteArchive $releaseId $HttpPort"
     Invoke-CheckedCommand "ssh" @(
         "-p", "$SshPort", "-o", "StrictHostKeyChecking=yes",
@@ -110,7 +110,7 @@ try {
     Prune-OldReleases -ArtifactsDir (Join-Path $repoRoot "artifacts") -CurrentDir $publishDir -Keep $KeepReleases
 
     Write-Host "Deployment complete: http://${Server}:$HttpPort"
-    Write-Host "Demo accounts (password Passw0rd!): admin@jira.local / maya@jira.local / leo@jira.local"
+    Write-Host "Demo accounts (password Passw0rd!): admin@agentpilot.local / maya@agentpilot.local / leo@agentpilot.local"
     Write-Host "Tencent Cloud security group must allow inbound TCP $HttpPort."
 }
 finally {
