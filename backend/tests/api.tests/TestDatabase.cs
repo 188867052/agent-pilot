@@ -1,22 +1,29 @@
 using AutoMapper;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Mapping;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AgentPilot.Api.Tests;
 
 /// <summary>
-/// 每个测试用独立的临时 SQLite 文件，跑一遍真实的 Migrations（Tables / Schema / Seeds），
+/// 每个测试用独立的临时 SQL Server 数据库，跑一遍真实的 Migrations（Tables / Schema / Seeds），
 /// 保证被测逻辑和线上启动路径完全一致。
 /// </summary>
 public sealed class TestDatabase : IAsyncDisposable
 {
-    private readonly string _directory;
+    private const string MasterConnectionString =
+        "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True";
 
-    private TestDatabase(string directory, string databasePath, string migrationsPath, string migrationsRoot)
+    private readonly string _directory;
+    private readonly string _databaseName;
+
+    private TestDatabase(string directory, string databaseName, string databasePath,
+        string migrationsPath, string migrationsRoot)
     {
         _directory = directory;
+        _databaseName = databaseName;
         DatabasePath = databasePath;
         MigrationsPath = migrationsPath;
         MigrationsRoot = migrationsRoot;
@@ -28,21 +35,31 @@ public sealed class TestDatabase : IAsyncDisposable
     /// <summary>排除线上修复脚本后的干净基线目录。</summary>
     public string MigrationsRoot { get; }
 
+    public string ConnectionString =>
+        $"Server=localhost;Database={_databaseName};Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True";
+
     public static async Task<TestDatabase> CreateAsync()
     {
         var directory = Path.Combine(Path.GetTempPath(), "jira-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        var databasePath = Path.Combine(directory, "jira.db");
+        var databaseName = "agentpilot_test_" + Guid.NewGuid().ToString("N");
+        var databasePath = databaseName; // 兼容旧测试里 DatabasePath 仅作标识的用法
         var migrationsPath = ResolveMigrationsPath();
 
+        await using (var master = new SqlConnection(MasterConnectionString))
+        {
+            await master.OpenAsync();
+            await using var command = master.CreateCommand();
+            command.CommandText = $"CREATE DATABASE [{databaseName}];";
+            await command.ExecuteNonQueryAsync();
+        }
+
         var testMigrations = Path.Combine(directory, "migrations");
-        var database = new TestDatabase(directory, databasePath, migrationsPath, testMigrations);
+        var database = new TestDatabase(directory, databaseName, databasePath, migrationsPath, testMigrations);
         // 线上 DataFix* / Remove* seed 属于针对既有库的幂等修复（改作者、删演示项目、清理成员等），
         // 不属于干净库基线；业务单元测试需要完整的演示项目与初始成员，因此在临时副本中排除。
         // DataFixSeedTests 会通过 ApplyRepairSeedAsync 单独验证这些修复脚本。
         CopyDirectory(migrationsPath, testMigrations);
-        // JIRA-54：初始与修复脚本已搬到 once，干净基线仍需排除 DataFix* / Remove*，
-        // 只保留 DemoAccounts / DemoWorkspace / ExtraProjects 等初始数据脚本。
         var onceDirectory = Path.Combine(testMigrations, "once");
         foreach (var repairScript in Directory.GetFiles(onceDirectory, "*.sql")
                      .Where(path =>
@@ -61,10 +78,17 @@ public sealed class TestDatabase : IAsyncDisposable
                 && !name.StartsWith("Remove", StringComparison.OrdinalIgnoreCase);
         }));
 
-        await using var context = database.CreateContext();
-        await SqlitePragmas.EnableWalAsync(context);
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), testMigrations);
-        return database;
+        try
+        {
+            await using var context = database.CreateContext();
+            await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), testMigrations);
+            return database;
+        }
+        catch
+        {
+            await database.DropDatabaseAsync();
+            throw;
+        }
     }
 
     /// <summary>在干净基线上单独重放一个线上修复脚本（once），验证其效果与幂等性。</summary>
@@ -88,8 +112,7 @@ public sealed class TestDatabase : IAsyncDisposable
     public AppDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite($"Data Source={DatabasePath};Pooling=False")
-            .AddInterceptors(new SqliteConnectionPragmaInterceptor())
+            .UseSqlServer(ConnectionString)
             .Options;
         return new AppDbContext(options);
     }
@@ -139,8 +162,25 @@ public sealed class TestDatabase : IAsyncDisposable
             CopyDirectory(directory, Path.Combine(target, Path.GetFileName(directory)));
     }
 
-    public ValueTask DisposeAsync()
+    private async Task DropDatabaseAsync()
     {
+        await using var master = new SqlConnection(MasterConnectionString);
+        await master.OpenAsync();
+        await using var command = master.CreateCommand();
+        command.CommandText = $"""
+            IF DB_ID(N'{_databaseName}') IS NOT NULL
+            BEGIN
+                ALTER DATABASE [{_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                DROP DATABASE [{_databaseName}];
+            END
+            """;
+        command.CommandTimeout = 30;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await DropDatabaseAsync();
         try
         {
             if (Directory.Exists(_directory))
@@ -150,7 +190,5 @@ public sealed class TestDatabase : IAsyncDisposable
         {
             // 临时目录清理失败不影响测试结论。
         }
-
-        return ValueTask.CompletedTask;
     }
 }
