@@ -356,7 +356,7 @@ export default function IssuePage() {
   // AP-165: 已关闭（Closed）/ 已完成（PendingReview）的 issue 不再提示逾期。
   const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "PendingReview";
   const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
-  // AP-172: 「待验证」状态（设置里对某状态的显示文字）提供一键关闭的目标列（已关闭）。
+  // AP-172: 「待验证」状态（PendingReview 类别，或显示文字被配置为「待验证」）提供一键关闭的目标列（已关闭）。
   const closedColumn = project?.columns.find((column) => column.category === "Closed");
   const selectedColumn = form
     ? project?.columns.find((column) => String(column.id) === String(form.columnId))
@@ -366,7 +366,8 @@ export default function IssuePage() {
     : issue
       ? resolveDisplayStatusLabel(statusConfig, issue.column.category, issue.column.name)
       : "";
-  const showQuickClose = currentStatusLabel === "待验证" && Boolean(closedColumn);
+  const currentStatusCategory = selectedColumn?.category ?? issue?.column.category;
+  const showQuickClose = (currentStatusCategory === "PendingReview" || currentStatusLabel === "待验证") && Boolean(closedColumn);
   const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
   const sortedComments = useMemo(() => {
     const list = [...(issue?.comments ?? [])];
