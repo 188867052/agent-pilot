@@ -123,14 +123,23 @@ describe("ListPage 多选筛选与偏好", () => {
     expect(screen.getByLabelText("缺陷")).toBeChecked();
   });
 
-  it("AP-207: URL 带 createdDate 时透传给查询并显示可清除标签", async () => {
+  it("AP-207: URL 带 from / to 时透传给查询并回显日期输入", async () => {
+    renderList("/p/JIRA/list?from=2026-12-20&to=2026-12-21");
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-21"))).toBe(true);
+    expect(screen.getByLabelText("From")).toHaveValue("2026-12-20");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-12-21");
+
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-22" } });
+    await waitFor(() => expect(requestedUrls().some((url) => url.includes("to=2026-12-22"))).toBe(true));
+  });
+
+  it("AP-207: 兼容旧 createdDate 单日链接为 From = To 范围", async () => {
     renderList("/p/JIRA/list?createdDate=2026-12-20");
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
-    expect(requestedUrls().some((url) => url.includes("createdDate=2026-12-20"))).toBe(true);
-    expect(screen.getByText(/新建于 2026-12-20/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByLabelText("清除创建日期筛选"));
-    await waitFor(() => expect(screen.queryByText(/新建于 2026-12-20/)).toBeNull());
+    expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-20"))).toBe(true);
+    expect(screen.getByLabelText("From")).toHaveValue("2026-12-20");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-12-20");
   });
 });
 
