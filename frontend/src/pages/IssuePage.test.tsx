@@ -835,7 +835,7 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
             myRole: "Admin",
             members: [],
             columns: [
-              { id: 8, name: "Pending Review", category: "PendingReview", sortOrder: 3, wipLimit: null },
+              { id: 8, name: columnName, category: columnCategory, sortOrder: 3, wipLimit: null },
               { id: 9, name: "Closed", category: "Closed", sortOrder: 4, wipLimit: null }
             ]
           })
@@ -847,12 +847,12 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
   }
 
   it("设置里显示文字为「待验证」时显示【关闭】按钮，点击后状态改为已关闭", async () => {
-    // 模拟系统设置把 Done 的显示文字配置为「待验证」。
+    // 模拟系统设置把 PendingReview 的显示文字配置为「待验证」。
     window.localStorage.setItem("jl:status-config", JSON.stringify({
       labels: { Draft: "草稿", Todo: "待办", InProgress: "进行中", PendingReview: "待验证", Closed: "已关闭" },
       enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
     }));
-    const calls = stub("PendingReview", "Pending Review");
+    const calls = stub("Pending Review", "PendingReview");
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
@@ -860,7 +860,16 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
     window.localStorage.removeItem("jl:status-config");
   });
 
-  it("非「待验证」状态不显示【关闭】按钮", async () => {
+  it("AP-172 追评：PendingReview 类别默认即显示【关闭】按钮（无需自定义显示文字）", async () => {
+    window.localStorage.removeItem("jl:status-config");
+    const calls = stub("Pending Review", "PendingReview");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes('"columnId":9'))).toBe(true));
+  });
+
+  it("非待验证状态（InProgress）不显示【关闭】按钮", async () => {
     stub("In Progress", "InProgress");
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
