@@ -50,9 +50,9 @@ function renderBoard() {
       <AuthContext.Provider
         value={{ isAuthenticated: true, accountEmail: "admin@jira.local", user: null, signIn: vi.fn(), signOut: vi.fn() }}
       >
-        <MemoryRouter initialEntries={["/p/JIRA/board"]}>
+        <MemoryRouter initialEntries={["/JIRA/board"]}>
           <Routes>
-            <Route path="/p/:projectKey/board" element={<BoardPage />} />
+            <Route path="/:projectKey/board" element={<BoardPage />} />
           </Routes>
         </MemoryRouter>
       </AuthContext.Provider>
