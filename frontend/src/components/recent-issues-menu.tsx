@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { clearRecentIssues, useRecentIssues } from "../lib/recent-issues";
+import { issueDetailPath } from "../hooks/use-open-issue";
 
 /** AP-153 追评：顶部导航栏「设置」右侧的最近访问 issue 下拉菜单，鼠标悬停展开。 */
 export default function RecentIssuesMenu() {
@@ -66,7 +67,7 @@ export default function RecentIssuesMenu() {
                   <Link
                     className="recent-issue-chip"
                     key={item.key}
-                    to={`/p/issues/${item.key}`}
+                    to={issueDetailPath(item.key)}
                     role="menuitem"
                     title={`${item.key} ${item.title}`}
                     onClick={() => setOpen(false)}

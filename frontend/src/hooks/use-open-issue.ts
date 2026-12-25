@@ -1,8 +1,8 @@
 import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-/** 问题详情页 URL 使用全局唯一的 issue key（如 WORKSPACE-38）。 */
-export const issueDetailPath = (issueKey: string) => `/p/issues/${issueKey}`;
+/** AP-216: 问题详情页短链使用全局唯一的 issue key（如 /issues/AP-207），与 /issues 列表共存。 */
+export const issueDetailPath = (issueKey: string) => `/issues/${issueKey}`;
 
 interface IssueLocationState {
   /** 进入详情前的完整路径（含筛选参数），用于返回时恢复视图。 */

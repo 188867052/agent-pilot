@@ -8,7 +8,7 @@ function renderRedirect() {
     <MemoryRouter initialEntries={["/p/issues/JIRA-53"]}>
       <Routes>
         <Route path="/p/issues/JIRA-53" element={<LegacyIssueRedirect legacyNumber="53" />} />
-        <Route path="/p/issues/:issueKey" element={<div data-testid="resolved" />} />
+        <Route path="/issues/:issueKey" element={<div data-testid="resolved" />} />
       </Routes>
     </MemoryRouter>
   );

@@ -127,7 +127,7 @@ export default function IssuePage() {
   const queryClient = useQueryClient();
   const { user, accountEmail, signOut } = useAuth();
 
-  // URL 形如 /p/issues/WORKSPACE-38：从中解析出全局唯一的 issue key 与项目 key。
+  // AP-216: URL 形如 /issues/WORKSPACE-38（旧 /p/issues/... 已重定向）：从中解析出全局唯一的 issue key 与项目 key。
   const parsedKey = parseIssueKey(issueKey);
   const projectKey = parsedKey?.projectKey ?? "";
   const navVisibility = useNavVisibility();

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { apiRequest } from "../api";
 import type { ProjectSummary } from "../lib/types";
+import { issueDetailPath } from "../hooks/use-open-issue";
 
 /** AP-84: 旧 JIRA-<n> 链接的目标项目 Key 从数据库项目列表动态解析，不在代码中写死。 */
 export default function LegacyIssueRedirect({ legacyNumber }: { legacyNumber: string }) {
@@ -14,13 +15,13 @@ export default function LegacyIssueRedirect({ legacyNumber }: { legacyNumber: st
       for (const project of projects) {
         try {
           await apiRequest(`/issues/key/${project.key}-${legacyNumber}`);
-          if (active) setTarget(`/p/issues/${project.key}-${legacyNumber}`);
+          if (active) setTarget(issueDetailPath(`${project.key}-${legacyNumber}`));
           return;
         } catch {
           // 该项目中不存在对应编号，继续查找下一个项目。
         }
       }
-      if (projects.length > 0 && active) setTarget(`/p/issues/${projects[0].key}-${legacyNumber}`);
+      if (projects.length > 0 && active) setTarget(issueDetailPath(`${projects[0].key}-${legacyNumber}`));
       else if (active) setTarget("/");
     })().catch(() => {
       if (active) setTarget("/");

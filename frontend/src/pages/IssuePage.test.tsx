@@ -34,7 +34,7 @@ const detail = {
   attachments: []
 };
 
-function renderIssue(path = "/p/issues/WORKSPACE-38", user: typeof detail.reporter | null = null) {
+function renderIssue(path = "/issues/WORKSPACE-38", user: typeof detail.reporter | null = null) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -44,7 +44,7 @@ function renderIssue(path = "/p/issues/WORKSPACE-38", user: typeof detail.report
         <ConfirmProvider>
           <MemoryRouter initialEntries={[path]}>
             <Routes>
-              <Route path="/p/issues/:issueKey" element={<IssuePage />} />
+              <Route path="/issues/:issueKey" element={<IssuePage />} />
             </Routes>
           </MemoryRouter>
         </ConfirmProvider>
@@ -114,7 +114,7 @@ describe("IssuePage 扁平 key 路由", () => {
 
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });
-    expect(within(menu).getByRole("menuitem")).toHaveAttribute("href", "/p/issues/WORKSPACE-38");
+    expect(within(menu).getByRole("menuitem")).toHaveAttribute("href", "/issues/WORKSPACE-38");
   });
 
   it("AP-180: 导航设置关闭「最近访问」后顶部不再显示下拉入口", async () => {
@@ -152,7 +152,7 @@ describe("IssuePage 扁平 key 路由", () => {
   });
 
   it("非法 key 显示问题不存在且不请求详情", async () => {
-    renderIssue("/p/issues/garbage");
+    renderIssue("/issues/garbage");
     expect(await screen.findByText("问题不存在")).toBeInTheDocument();
     const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.includes("/issues/key/"))).toBe(false);
@@ -308,19 +308,19 @@ describe("IssuePage 评论编辑", () => {
     screen.getAllByRole("button", { name: "编辑" }).filter((button) => button.closest(".comment"));
 
   it("自己的评论显示编辑按钮，他人评论不显示", async () => {
-    renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
+    renderIssue("/issues/WORKSPACE-38", { ...commentAuthor });
     await screen.findByText("第二条评论（较新）");
     expect(commentEditButtons()).toHaveLength(2);
   });
 
   it("以其他用户身份查看时不显示编辑按钮", async () => {
-    renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor, id: 999 });
+    renderIssue("/issues/WORKSPACE-38", { ...commentAuthor, id: 999 });
     await screen.findByText("第二条评论（较新）");
     expect(commentEditButtons()).toHaveLength(0);
   });
 
   it("编辑自己的评论改用富文本框（含工具栏）", async () => {
-    renderIssue("/p/issues/WORKSPACE-38", { ...commentAuthor });
+    renderIssue("/issues/WORKSPACE-38", { ...commentAuthor });
     await screen.findByText("第二条评论（较新）");
     expect(document.querySelector(".comment-edit textarea")).toBeNull();
     fireEvent.click(commentEditButtons()[0]);
@@ -796,7 +796,7 @@ describe("IssuePage AP-96 分配给我", () => {
   });
 
   it("负责人右侧提供「分配给我」快捷按钮并立即保存", async () => {
-    renderIssue("/p/issues/WORKSPACE-38", currentUser);
+    renderIssue("/issues/WORKSPACE-38", currentUser);
     const button = await screen.findByRole("button", { name: "分配给我" });
     fireEvent.click(button);
     await waitFor(() => {

@@ -30,7 +30,7 @@ describe("RecentIssuesMenu", () => {
     fireEvent.mouseEnter(trigger.parentElement!);
     const menu = screen.getByRole("menu", { name: "最近访问的 issue 列表" });
     const links = within(menu).getAllByRole("menuitem");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/p/issues/AP-151", "/p/issues/AP-153"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/issues/AP-151", "/issues/AP-153"]);
     expect(links[0].textContent).toContain("AP-151");
 
     fireEvent.mouseLeave(trigger.parentElement!);
@@ -48,14 +48,14 @@ describe("RecentIssuesMenu", () => {
     fireEvent.mouseEnter(screen.getByRole("button", { name: "最近访问" }).parentElement!);
     let links = within(screen.getByRole("menu", { name: "最近访问的 issue 列表" })).getAllByRole("menuitem");
     expect(links).toHaveLength(5);
-    expect(links[0].getAttribute("href")).toBe("/p/issues/AP-7");
-    expect(links[4].getAttribute("href")).toBe("/p/issues/AP-3");
+    expect(links[0].getAttribute("href")).toBe("/issues/AP-7");
+    expect(links[4].getAttribute("href")).toBe("/issues/AP-3");
 
     act(() => {
       saveRecentLimit(2);
     });
     links = within(screen.getByRole("menu", { name: "最近访问的 issue 列表" })).getAllByRole("menuitem");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/p/issues/AP-7", "/p/issues/AP-6"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/issues/AP-7", "/issues/AP-6"]);
 
     act(() => {
       saveRecentLimit(DEFAULT_RECENT_LIMIT);

@@ -26,6 +26,6 @@ describe("parseIssueKey", () => {
 
 describe("issueDetailPath", () => {
   it("生成扁平化的详情页 URL", () => {
-    expect(issueDetailPath("WORKSPACE-38")).toBe("/p/issues/WORKSPACE-38");
+    expect(issueDetailPath("WORKSPACE-38")).toBe("/issues/WORKSPACE-38");
   });
 });
