@@ -23,7 +23,7 @@ const backlog = {
   completedSprints: []
 };
 
-function renderBacklog(entry = "/p/JIRA/backlog") {
+function renderBacklog(entry = "/JIRA/backlog") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -32,7 +32,7 @@ function renderBacklog(entry = "/p/JIRA/backlog") {
       >
         <ConfirmProvider>
           <MemoryRouter initialEntries={[entry]}>
-            <Routes><Route path="/p/:projectKey/backlog" element={<BacklogPage />} /></Routes>
+            <Routes><Route path="/:projectKey/backlog" element={<BacklogPage />} /></Routes>
           </MemoryRouter>
         </ConfirmProvider>
       </AuthContext.Provider>
@@ -64,7 +64,7 @@ describe("BacklogPage 字段名、排序与筛选", () => {
   });
 
   it("打开时从 URL 读取多选类型参数（?types=Task,Bug）", async () => {
-    renderBacklog("/p/JIRA/backlog?types=Task%2CBug");
+    renderBacklog("/JIRA/backlog?types=Task%2CBug");
     expect(await screen.findByText("Beta 问题")).toBeInTheDocument();
     // 类型多选摘要应显示已选 2 项，且 Task/Bug 均可勾选。
     expect(screen.getByText(/类型 · 已选 2 项/)).toBeInTheDocument();
