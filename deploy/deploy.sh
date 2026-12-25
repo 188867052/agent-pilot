@@ -4,10 +4,10 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVER="${DEPLOY_SERVER:-122.51.32.81}"
+SERVER="${DEPLOY_SERVER:-agentpilot.ink}"
 REMOTE_USER="${DEPLOY_USER:-root}"
 SSH_PORT="${DEPLOY_SSH_PORT:-22}"
-HTTP_PORT="${DEPLOY_HTTP_PORT:-8082}"
+HTTP_PORT="${DEPLOY_HTTP_PORT:-80}"
 RELEASE_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 # 本地保留的最近发布数量（远端 install-server.sh 默认保留 5 个，可用 KEEP_RELEASES 覆盖）。
 KEEP_RELEASES="${DEPLOY_KEEP_RELEASES:-3}"

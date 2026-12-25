@@ -103,8 +103,10 @@ else
 fi
 chmod 0600 /etc/jira/jira.env
 
-# SSO 配置：幂等追加。共享密钥从 /etc/sso/sso.env 读取（SSO 首次部署时生成），
-# 保证业务系统与 SSO 的 clientSecret 完全一致；SSO 尚未部署时用占位符并告警。
+# SSO 配置：密钥只在缺失时写入（从 /etc/sso/sso.env 读取，保证与 SSO 完全一致）；
+# ServerUrl / RedirectUri 每次部署强制同步——AP-215 后入口改为域名 agentpilot.ink，
+# 且回跳端口必须跟随本次部署的 ${http_port}，否则换端口后登录会回到旧地址。
+SSO_DOMAIN="${SSO_DOMAIN:-agentpilot.ink}"
 if ! grep -q '^Sso__ClientSecret=' /etc/jira/jira.env 2>/dev/null; then
     sso_secret="replace-with-the-jira-secret-from-sso-env"
     if [[ -f /etc/sso/sso.env ]]; then
@@ -113,15 +115,22 @@ if ! grep -q '^Sso__ClientSecret=' /etc/jira/jira.env 2>/dev/null; then
     else
         echo "WARNING: /etc/sso/sso.env not found; SSO clientSecret is a placeholder. Deploy SSO first and update /etc/jira/jira.env." >&2
     fi
-    cat >> /etc/jira/jira.env <<EOF
-Sso__Enabled=true
-Sso__ServerUrl=http://122.51.32.81:8083
-Sso__ClientId=jira
-Sso__ClientSecret=$sso_secret
-Sso__RedirectUri=http://122.51.32.81:8082/api/auth/sso/callback
-EOF
-    chmod 0600 /etc/jira/jira.env
+    printf 'Sso__ClientSecret=%s\n' "$sso_secret" >> /etc/jira/jira.env
 fi
+
+sync_env_key() {
+    local key="$1" value="$2"
+    if grep -q "^${key}=" /etc/jira/jira.env 2>/dev/null; then
+        sed -i "s|^${key}=.*|${key}=${value}|" /etc/jira/jira.env
+    else
+        printf '%s=%s\n' "$key" "$value" >> /etc/jira/jira.env
+    fi
+}
+sync_env_key "Sso__Enabled" "true"
+sync_env_key "Sso__ServerUrl" "http://${SSO_DOMAIN}:8083"
+sync_env_key "Sso__ClientId" "jira"
+sync_env_key "Sso__RedirectUri" "http://${SSO_DOMAIN}:${http_port}/api/auth/sso/callback"
+chmod 0600 /etc/jira/jira.env
 
 install -m 0644 /tmp/jira.service /etc/systemd/system/jira.service
 install -d -m 0755 /etc/systemd/system/jira.service.d

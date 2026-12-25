@@ -15,8 +15,8 @@ import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(HERE, "../..");
-const BASE = (process.env.E2E_BASE ?? "http://122.51.32.81:8082").replace(/\/$/, "");
-const SSO = (process.env.E2E_SSO ?? "http://122.51.32.81:8083").replace(/\/$/, "");
+const BASE = (process.env.E2E_BASE ?? "http://agentpilot.ink").replace(/\/$/, "");
+const SSO = (process.env.E2E_SSO ?? "http://agentpilot.ink:8083").replace(/\/$/, "");
 const EMAIL = process.env.E2E_EMAIL ?? "agent@sso.com";
 const PASSWORD = process.env.E2E_PASSWORD ?? "123";
 const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? join(REPO_ROOT, "artifacts/ui-evidence/JIRA-45");
@@ -548,9 +548,9 @@ async function main() {
       mark: document.querySelector('.site-switcher-item.current .site-switcher-icon')?.textContent?.trim() ?? '',
       hasOld: document.querySelector('.site-switcher-menu').textContent.includes('Jira Lite'),
       hasSsoTitle: document.querySelector('.site-switcher-menu').textContent.includes('SSO 站点'),
-      hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('收支账簿') && a.getAttribute('href') === 'http://122.51.32.81:8081'),
-      hasQuantHub: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Quant Hub') && a.getAttribute('href') === 'http://122.51.32.81:8080'),
-      hasFolio: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Folio') && a.getAttribute('href') === 'http://122.51.32.81:8085'),
+      hasLedger: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('收支账簿') && a.getAttribute('href') === 'http://agentpilot.ink:8081'),
+      hasQuantHub: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Quant Hub') && a.getAttribute('href') === 'http://agentpilot.ink:8080'),
+      hasFolio: [...document.querySelectorAll('.site-switcher-item')].some(a => a.textContent.includes('Folio') && a.getAttribute('href') === 'http://agentpilot.ink:8085'),
       hasOldNames: ['QuantFold', '对账项目'].some(name => document.querySelector('.site-switcher-menu').textContent.includes(name))
     }))()`);
     assert(siteMenu.label === 'Agent Pilot' && siteMenu.mark === 'AP' && !siteMenu.hasOld && !siteMenu.hasSsoTitle && !siteMenu.hasOldNames && siteMenu.hasLedger && siteMenu.hasQuantHub && siteMenu.hasFolio, `站点下拉仍含旧名称/SSO 站点标题或缺少收支账簿、Quant Hub、Folio：${JSON.stringify(siteMenu)}`);
@@ -920,7 +920,7 @@ async function main() {
         .find(el => el.querySelector('.site-switcher-label')?.textContent?.trim() === '收支账簿');
       return item ? { label: item.querySelector('.site-switcher-label').textContent.trim(), href: item.getAttribute('href') } : null;
     })()`);
-    assert(reconcileSite && reconcileSite.href === "http://122.51.32.81:8081",
+    assert(reconcileSite && reconcileSite.href === "http://agentpilot.ink:8081",
       `站点下拉缺少收支账簿：${JSON.stringify(reconcileSite)}`);
     const siteShot = await cdp.screenshot("site-switcher-reconcile.png", "AP-67");
     record("AP-67 / AP-162 站点快捷链接「收支账簿」与「Quant Hub」", `站点下拉包含「${reconcileSite.label}」→ ${reconcileSite.href}，截图 ${siteShot}`);

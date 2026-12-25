@@ -29,16 +29,16 @@ describe("SiteSwitcher", () => {
     expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("menuitem", { name: /Jira Lite/ })).not.toBeInTheDocument();
     expect(screen.queryByText("SSO 站点")).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toHaveAttribute("href", "http://122.51.32.81:8080");
-    expect(screen.getByRole("menuitem", { name: /收支账簿/ })).toHaveAttribute("href", "http://122.51.32.81:8081");
-    expect(screen.getByRole("menuitem", { name: /Folio/ })).toHaveAttribute("href", "http://122.51.32.81:8085");
+    expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toHaveAttribute("href", "http://agentpilot.ink:8080");
+    expect(screen.getByRole("menuitem", { name: /收支账簿/ })).toHaveAttribute("href", "http://agentpilot.ink:8081");
+    expect(screen.getByRole("menuitem", { name: /Folio/ })).toHaveAttribute("href", "http://agentpilot.ink:8085");
     expect(screen.getByRole("menuitem", { name: /Folio/ }).textContent).toContain("个人文档与知识管理");
     expect(screen.queryByRole("menuitem", { name: /QuantFold/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /对账项目/ })).not.toBeInTheDocument();
     await vi.waitFor(() => {
       expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
     });
-    expect(screen.getByRole("menuitem", { name: /统一身份认证/ })).toHaveAttribute("href", "http://122.51.32.81:8083");
+    expect(screen.getByRole("menuitem", { name: /统一身份认证/ })).toHaveAttribute("href", "http://agentpilot.ink:8083");
   });
 
   it("hover 时自动展开站点下拉，移出后延迟收起（JIRA-56 / AP-100）", () => {

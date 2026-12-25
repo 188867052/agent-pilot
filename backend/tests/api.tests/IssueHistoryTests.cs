@@ -114,7 +114,7 @@ public sealed class IssueHistoryTests
         var current = await issues.GetAsync(issueId, adminId, CancellationToken.None);
         await issues.UpdateAsync(issueId, adminId, new UpdateIssueRequest(
             current.Title,
-            "<p></p><p>服务管理：</p><img src=\"/api/attachments/793/download\" alt=\"image.png\"><p>打开 <a href=\"http://122.51.32.81:8082\">看板</a> 检查&amp;更新</p>",
+            "<p></p><p>服务管理：</p><img src=\"/api/attachments/793/download\" alt=\"image.png\"><p>打开 <a href=\"http://agentpilot.ink\">看板</a> 检查&amp;更新</p>",
             current.Type, current.Priority, current.Column.Id, current.SprintId,
             current.Assignee?.Id, current.StoryPoints, current.DueDate, current.AutoExecute),
             CancellationToken.None);

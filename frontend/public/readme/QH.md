@@ -237,9 +237,9 @@ DEPLOY_PASS='<ssh 密码>' bash ./deploy/deploy.sh
 
 `deploy.sh` 支持 `DEPLOY_SERVER`、`DEPLOY_USER`、`DEPLOY_SSH_PORT`、`DEPLOY_HTTP_PORT` 覆盖默认值。
 
-默认访问地址为 `http://122.51.32.81:8080`。请在腾讯云安全组中允许公网入站 TCP 8080。服务器上的 SQLite 数据文件为 `/var/lib/qdcdata/qdcdata.db`；JWT 密钥在首次部署时于服务器生成并保存在 `/etc/qdcdata/qdcdata.env`。该服务器仅使用 SQLite 进行轻量演示部署。
+默认访问地址为 `http://agentpilot.ink:8080`。请在腾讯云安全组中允许公网入站 TCP 8080。服务器上的 SQLite 数据文件为 `/var/lib/qdcdata/qdcdata.db`；JWT 密钥在首次部署时于服务器生成并保存在 `/etc/qdcdata/qdcdata.env`。该服务器仅使用 SQLite 进行轻量演示部署。
 
-Swagger UI 地址为 `http://122.51.32.81:8080/swagger`，OpenAPI JSON 地址为 `http://122.51.32.81:8080/swagger/v1/swagger.json`。
+Swagger UI 地址为 `http://agentpilot.ink:8080/swagger`，OpenAPI JSON 地址为 `http://agentpilot.ink:8080/swagger/v1/swagger.json`。
 
 当前示例站点只启用 HTTP，没有 TLS。配置域名和 HTTPS 之前，不要在登录/注册页面输入真实或重复使用的密码。
 

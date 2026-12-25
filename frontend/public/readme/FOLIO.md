@@ -2,8 +2,8 @@
 
 Folio 是一个基于 **FastAPI + Vue 3 + SQLite** 的轻量文档管理平台，围绕「写作 → 整理 → 回看 → 检索」的主线，提供 Markdown 编辑、自动目录、版本历史、全文搜索与附件管理能力。
 
-- 在线地址：<http://122.51.32.81:8085>
-- 健康检查：<http://122.51.32.81:8085/api/health> → `{"status":"ok","service":"folio","version":"1.0.0",...}`
+- 在线地址：<http://agentpilot.ink:8085>
+- 健康检查：<http://agentpilot.ink:8085/api/health> → `{"status":"ok","service":"folio","version":"1.0.0",...}`
 
 ![Folio 写作台](/readme/assets/folio/workspace.png)
 
@@ -126,7 +126,7 @@ pytest -q            # 6 passed
 
 ```bash
 cd frontend
-# 默认针对线上 http://122.51.32.81:8085，使用本机 Chrome
+# 默认针对线上 http://agentpilot.ink:8085，使用本机 Chrome
 npm run test:e2e
 # 或指定地址与证据截图目录
 E2E_BASE_URL=http://127.0.0.1:8000 E2E_EVIDENCE_DIR=./artifacts/ui-evidence npx playwright test

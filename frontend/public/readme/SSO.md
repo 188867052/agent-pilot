@@ -1,6 +1,6 @@
 # SSO 统一身份认证（自研，无第三方框架）
 
-与 `D:\repos\jira`、`D:\repos\quant` 配套的单点登录服务。三个项目统一部署在腾讯云 `122.51.32.81`：
+与 `D:\repos\jira`、`D:\repos\quant` 配套的单点登录服务。三个项目统一部署在腾讯云 `agentpilot.ink`：
 
 | 服务 | 端口 | systemd | 数据库 |
 |---|---|---|---|
@@ -10,10 +10,10 @@
 
 线上入口：
 
-- SSO 管理台：<http://122.51.32.81:8083/>（先登录，再选择进入哪个系统）
-- SSO 登录页：<http://122.51.32.81:8083/login>
-- Quant Hub：<http://122.51.32.81:8080/login>
-- Agent Pilot：<http://122.51.32.81:8082/>
+- SSO 管理台：<http://agentpilot.ink:8083/>（先登录，再选择进入哪个系统）
+- SSO 登录页：<http://agentpilot.ink:8083/login>
+- Quant Hub：<http://agentpilot.ink:8080/login>
+- Agent Pilot：<http://agentpilot.ink/>
 
 登录页不显示目标系统、不设默认系统；直接登录成功后进入 SSO 管理台，由用户选择要进入的系统。
 从 jira / quant 登录页点"SSO 登录"进入时，仍按原流程登录后回跳对应系统。
@@ -62,7 +62,7 @@ cd frontend && npm install && npm run dev
 
 ## 部署
 
-三个服务均已部署到腾讯云 `122.51.32.81`（SSH 密钥登录），部署顺序：SSO → jira / quant。
+三个服务均已部署到腾讯云 `agentpilot.ink`（SSH 密钥登录），部署顺序：SSO → jira / quant。
 
 ```powershell
 .\deploy\deploy.ps1          # 先部署 SSO，生成客户端共享密钥
