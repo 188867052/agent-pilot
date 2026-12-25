@@ -111,6 +111,8 @@ export interface RelatedIssue {
   projectName: string;
   columnCategory: ColumnCategory;
   columnName: string;
+  /** AP-227 返工：该工单在描述 / 评论中引用了当前工单，自动出现在相关列表（只读）。 */
+  isReference?: boolean;
 }
 
 export interface PagedResult<T> {
