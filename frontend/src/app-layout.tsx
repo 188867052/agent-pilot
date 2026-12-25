@@ -14,7 +14,7 @@ import RecentIssuesMenu from "./components/recent-issues-menu";
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
   const { user, accountEmail, signOut } = useAuth();
-  const { data: project, isLoading, error } = useProject(projectKey);
+  const { isLoading, error } = useProject(projectKey);
   const visibility = useNavVisibility();
 
   return (
@@ -25,8 +25,8 @@ export default function ProjectLayout() {
           <span className="crumb-divider">/</span>
           <span className="project-crumb">
             {/* AP-122: 项目页顶部面包屑徽章改为与首页项目卡片一致的 Key 文本徽章 */}
+            {/* AP-210: 导航栏不再显示项目名称文字，仅保留项目 Key 徽章 icon */}
             <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
-            <span className="project-name">{project?.name ?? "加载中…"}</span>
           </span>
           {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
         </div>

@@ -402,8 +402,8 @@ export default function IssuePage() {
             <>
               <span className="crumb-divider">/</span>
               <Link className="project-crumb" to={`/p/${projectKey}/board`}>
+                {/* AP-210: 导航栏不再显示项目名称文字，仅保留项目 Key 徽章 icon */}
                 <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
-                <span className="project-name">{project?.name ?? "项目"}</span>
               </Link>
               {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
             </>
