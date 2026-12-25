@@ -30,7 +30,8 @@ export default function ProjectLayout() {
         </div>
 
         <nav className="project-tabs">
-          {PROJECT_NAV_ITEMS.filter((item) => !item.key || isNavVisible(visibility, item.key)).map((item) => (
+          {/* AP-231: 「设置」「关于」已收进右上角三点菜单，导航栏只保留项目核心视图。 */}
+          {PROJECT_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -44,7 +45,7 @@ export default function ProjectLayout() {
         {/* AP-190: 项目页状态统计改为独立居中胶囊，导航胶囊内只保留靠左的 Tab（与首页一致） */}
         {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
 
-        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
+        <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} projectKey={projectKey} />
       </header>
 
       {isLoading ? (

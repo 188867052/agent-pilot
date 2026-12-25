@@ -4695,7 +4695,64 @@ a.related-link:hover .related-title {
 
 
 
-/* AP-232: 复制 / 编辑工单弹窗加宽，给富文本编辑器与字段更多横向空间。 */
-.modal-xwide {
-  width: min(1040px, 100%);
+/* AP-231: 顶部导航栏右上角三点菜单（类似 Chrome 右上角 ⋮） */
+.header-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
 }
+
+.header-menu-trigger {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.header-menu-trigger:hover,
+.header-menu-trigger[aria-expanded="true"] {
+  background: var(--surface-2, #f1f5f9);
+  color: var(--text);
+}
+
+.header-menu-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 190px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.header-menu-heading {
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.header-menu-popover a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.header-menu-popover a:hover {
+  background: var(--surface-2, #f1f5f9);
+}
+
+.header-menu-divider {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
