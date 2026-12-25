@@ -26,6 +26,7 @@ import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../li
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import IssueCreateDialog from "../components/issue-create-dialog";
+import IssueEditDialog from "../components/issue-edit-dialog";
 import ImagePreview from "../components/image-preview";
 import { RichText } from "../components/rich-text";
 import { RichTextEditor } from "../components/rich-text-editor";
@@ -167,6 +168,8 @@ export default function IssuePage() {
   const [creatingIssue, setCreatingIssue] = useState(false);
   /** AP-65 返工：复制问题打开与新建一致的确认弹窗，仅预填标题和描述并可选择项目。 */
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
+  /** AP-212：编辑弹窗——整单字段编辑并可在弹窗内迁移项目。 */
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentDto | null>(null);
   const commentFormRef = useRef<HTMLDivElement>(null);
 
@@ -467,6 +470,16 @@ export default function IssuePage() {
 
             {canWrite ? (
               <div className="issue-action-toolbar">
+                {/* AP-212：编辑按钮放在复制问题旁边，点击弹出整单编辑框（含迁移项目）。 */}
+                <button
+                  type="button"
+                  className="button ghost small"
+                  aria-label="编辑工单"
+                  onClick={() => setEditDialogOpen(true)}
+                  title="编辑该问题的全部字段，并可迁移到其他项目"
+                >
+                  编辑
+                </button>
                 <button
                   type="button"
                   className="button ghost small"
@@ -1107,6 +1120,29 @@ export default function IssuePage() {
           onCreated={(created) => {
             refreshProject();
             navigate(issueDetailPath(created.key));
+          }}
+        />
+      ) : null}
+
+      {/* AP-212：编辑弹窗——全部字段可改，迁移项目只在本弹窗提供。 */}
+      {editDialogOpen && issue ? (
+        <IssueEditDialog
+          issue={issue}
+          selectableProjects={(projects ?? [])
+            .filter((item) => item.myRole !== "Viewer")
+            .map((item) => ({ key: item.key, name: item.name }))}
+          onClose={() => setEditDialogOpen(false)}
+          onSaved={(saved) => {
+            setEditDialogOpen(false);
+            setDraft(null);
+            setNotice("已保存");
+            refreshIssue();
+            // 迁移项目后 issue key 变化：刷新两个项目的列表并跳到新链接，避免停留在旧地址。
+            if (saved.projectKey !== projectKey) {
+              queryClient.invalidateQueries({ queryKey: ["project", saved.projectKey] });
+              queryClient.invalidateQueries({ queryKey: ["projects"] });
+              navigate(issueDetailPath(saved.key), { replace: true });
+            }
           }}
         />
       ) : null}
