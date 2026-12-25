@@ -128,17 +128,19 @@ git branch -d AP-<编号> && git fetch --prune
 - **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、merge commit、部署结果、后续决策等，**一律追加 comment**，禁止反复覆盖 description。
 - **最高优先级：禁止改动用户已在 issue 中添加的描述（description）**：无论用户填写的是纯文本、HTML、含附件引用的内容，任何 agent、脚本、seed 或批量数据修复都**不得覆盖、精简、清空或改写**已有 issue 的 description；「先备份到 comment 再精简」同样禁止。上线任何会写 `Issues.Description` 的 seed / 数据修复前必须确认不会碰用户填写的描述；发现被误改时须立即从 comment 备份或历史记录恢复原描述，并停用导致覆盖的脚本/seed。所有补充一律以 comment 追加。
 - **「影响范围」只写功能层面的影响**：说明哪些页面、功能或操作会受影响（如「所有 issue 详情页的操作区」「列表页的分页控件」），**不要写改了哪些代码文件、组件或接口**；文件级改动只写在 PR body 里，不写进 issue 记录。
-- **自动追加的 comment 统一使用以下三行格式**（每行以 `- ` 开头，不要写多余段落或标题）：
+- **自动追加的 comment 统一使用以下四行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；不要写多余段落或标题）：
   ```text
-  - PR：<PR 链接> （状态 Merged）
-  - 部署：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
-  - 线上校验：<校验方式或关键文本>，确认<功能>已上线；涉及 UI 的改动必须附 test evidence（截图上传为 issue 附件并内嵌于 comment + 可复现测试流程，见 0.3）
+  - **PR**：<PR 完整链接> （状态 Merged）
+  - **部署**：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}（纯文档/无运行代码改动时写「纯文档改动，无需部署」）
+  - **线上校验**：<校验方式或关键文本>，确认<功能>已上线；测试步骤必须附上被改动/被验证页面的完整链接（如 http://122.51.32.81:8082/settings?tab=service ），不要只写文字
+  - **Test Evidence**：涉及 UI 的改动必须附证据图（截图上传为 issue 附件并内嵌 `<img>` + 可复现测试流程，见 0.3）；无 UI 影响的改动写明「无 UI 影响，无截图」
   ```
   示例：
   ```text
-  - PR：https://github.com/188867052/agent-pilot/pull/4 （状态 Merged）
-  - 部署：2026-12-22 11:08 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
-  - 线上校验：包括“上一页/下一页/每页/分页”文本，确认分页已上线；test evidence：artifacts/ui-evidence/AP-44/board.png + 测试流程（登录 → 打开看板 → 检查分页控件）
+  - **PR**：https://github.com/188867052/agent-pilot/pull/4 （状态 Merged）
+  - **部署**：2026-12-22 11:08 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
+  - **线上校验**：打开看板 <http://122.51.32.81:8082/> 检查“上一页/下一页/每页/分页”文本，确认分页已上线
+  - **Test Evidence**：<img src="/api/attachments/88/download" alt="看板分页"> + 测试流程（登录 <http://122.51.32.81:8082/login> → 打开看板 → 检查分页控件）
   ```
 - **【AP-188】三行格式的换行是硬性要求：行与行之间必须用真实换行符 `\n` 分隔，禁止把三行拼成一行。** 前端已支持纯文本按行渲染、`- ` 自动渲染为项目符号列表、`1. ` 自动渲染为有序列表、`**加粗**` 与 `` `行内代码` `` 生效，也支持纯文本里夹带 `<img>` 证据图后其余各行仍分行；但若在 JSON 里写成空格连接的单行字符串（例如 `- PR：xxx - 部署：xxx`），前端只会看到一个长段落，无法还原成列表。发送前自查 payload 的 `body` 是否含 `\n`，发送后用 `list_comments` 读回确认换行与列表未被压平。
 - **【AP-188】纯文本 comment 里的裸尖括号按字面展示。** 正文里的 `a<b`、`{"status":"ok"}` 等不会再被当作标签解析；若要写真正的富文本，请使用成对的块级标签（`<p>` / `<ul>` / `<pre>` 等），此时按 HTML 白名单渲染，正文中的 `\n` 不再自动换算行，需自行用 `<br>` 或分段。
@@ -146,6 +148,7 @@ git branch -d AP-<编号> && git fetch --prune
 - **写 comment / description 时，裸 URL 后面必须留空格或换行，不要紧接着写中文/全角标点**（如 `http://x/y）：说明`）；需要紧贴中文时用显式 `<a href="...">...</a>`。富文本自动链接只识别 URL 合法字符，紧贴中文会让后文被吞进 href、链接打不开。
 - **【禁止假 PR / 假 issue 链接】**（AP-136）：评论里提到 PR、commit 或 ticket 时，必须给出真实可点击的链接（如 `https://github.com/188867052/agent-pilot/pull/204` 或 `<a href="/p/issues/AP-130">AP-130</a>`），**禁止**只写裸编号（如 `PR #200`）或伪造 `/p/issues/<KEY>-<数字>` 链接；前端自动链接 issue key 时必须对照后端真实项目标识白名单，**不能只用正则匹配**，避免 `UTF-8` 这类编码/版本号被误链为 `/p/issues/UTF-8`（UTF 不是项目标识）。
 - **【comment 里提到 git 分支必须写分支的 git 链接，不要写裸编号】**（AP-197）：评论正文里提到某条 git 分支时，**禁止**只写裸编号（如 `AP-196`）——它与 issue key 同形，会被前端按项目标识白名单自动链接成工单地址 `/p/issues/AP-196`，点进去是工单而不是分支，极易被误读成 ticket 链接。正确写法是直接给出该分支的 git 链接 `https://github.com/188867052/agent-pilot/tree/<分支名>`，或用富文本 `<a href="https://github.com/188867052/agent-pilot/tree/AP-196">AP-196</a>`；指向分支的 commit 时同理写成 `.../commit/<sha>` 链接。
+  - **分支已删除也要写链接（AP-204）**：收尾评论提到分支时，即使分支已随合并删除，也必须写 squash commit 链接 `https://github.com/188867052/agent-pilot/commit/<sha>` 或 PR 链接，禁止写「分支 AP-xxx 已删除」这类裸分支名。
   - **反引号包裹无效**：`` `AP-196` `` 只是行内代码样式，前端自动链接仍会把里面的裸 key 链接成工单地址，不能用来规避本条。
   - **自查方法**：写完 comment 后用 `list_comments` 读回或直接看页面——若分支名变成了指向 `/p/issues/...` 的链接，说明写成了裸编号，须改成分支 git 链接重发。
 - **【强制 UTF-8 编码，防止中文变 `?` 乱码】**（AP-130）：在 Windows 上（Git Bash / PowerShell 默认代码页常为 GBK/936），**禁止**把含中文的评论正文直接通过 `python -c "..."`、`python - <<'PY'`、`curl -d '中文'` 或 PowerShell 内联字符串传给看板接口——非 UTF-8 管道会把中文逐字替换成 `?`（AP-123 / AP-125 / AP-131 曾出现整段 `????` 评论，2026-12-24 已重写修复）。正确做法：
@@ -174,7 +177,7 @@ git branch -d AP-<编号> && git fetch --prune
 1. **截图（必选）**：自动 UI 测试在关键步骤生成 PNG 截图，保存到 `artifacts/ui-evidence/<ISSUE-KEY>/`（如 `artifacts/ui-evidence/AP-44/board.png`）；**必须将本次线上版本的真实渲染截图通过 `POST /api/issues/<IssueId>/attachments` 上传为 issue 附件，并在收尾 comment 中用 `<img src="/api/attachments/<附件ID>/download" alt="...">` 直接嵌图展示**（仅写本地路径不算完成 evidence）。截图不提交 git（必要时加入 `.gitignore`），本地留存用于上传。
 2. **测试流程**：可复现的步骤化记录，至少包含测试地址、测试账号、逐步操作、每步预期与实际结果、执行命令、通过 / 失败结论。
 
-**与顺序铁律的衔接**：自动 UI 测试未通过、或 issue comment 未附 test evidence 时，**禁止**将 issue 置为 `Done`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
+**与顺序铁律的衔接**：自动 UI 测试未通过、或 issue comment 未附 Test Evidence 时，**禁止**将 issue 置为 `Done`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
 
 ### 0.4 与 Agent Pilot 平台交互必须走 MCP（AP-189 起强制）
 
