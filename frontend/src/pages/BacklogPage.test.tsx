@@ -45,9 +45,9 @@ function renderBacklog() {
         value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
       >
         <ConfirmProvider>
-          <MemoryRouter initialEntries={["/p/JIRA/backlog"]}>
+          <MemoryRouter initialEntries={["/JIRA/backlog"]}>
             <Routes>
-              <Route path="/p/:projectKey/backlog" element={<BacklogPage />} />
+              <Route path="/:projectKey/backlog" element={<BacklogPage />} />
             </Routes>
           </MemoryRouter>
         </ConfirmProvider>
