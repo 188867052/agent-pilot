@@ -29,8 +29,8 @@ describe("JIRA-36 Dashboard 数字与图表快捷链接", () => {
   it("AP-207 打回：趋势卡片标题为普通文本，日期柱状图每根柱子可点击跳转当天列表", () => {
     // revert：卡片标题不再是链接
     expect(source).toContain('<h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>');
-    // 每根柱子是链接，带 createdDate 查询参数
-    expect(source).toContain("listHref(projectKey, { createdDate: day.date })");
-    expect(globalSource).toContain("listHref({ createdDate: day.date })");
+    // 每根柱子是链接，带 from/to 日期范围查询参数
+    expect(source).toContain("listHref(projectKey, { from: day.date, to: day.date })");
+    expect(globalSource).toContain("listHref({ from: day.date, to: day.date })");
   });
 });
