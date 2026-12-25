@@ -8,14 +8,26 @@ namespace AgentPilot.Api.Controllers;
 
 [ApiController]
 [Authorize]
-public sealed class IssuesController(IssueService issues, CommentService comments) : ControllerBase
+public sealed class IssuesController(IssueService issues, CommentService comments, IAppCache cache) : ControllerBase
 {
+    private static readonly TimeSpan IssuesListTtl = TimeSpan.FromSeconds(8);
+
     [HttpGet("api/projects/{projectKey}/issues")]
     public async Task<ActionResult<IReadOnlyList<IssueSummaryDto>>> List(
         string projectKey,
         [FromQuery] IssueQuery query,
         CancellationToken cancellationToken)
-        => Ok(await issues.QueryAsync(projectKey, User.RequireUserId(), query, cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var queryString = Request.QueryString.Value ?? string.Empty;
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"issues:{userId}:{queryString}",
+            IssuesListTtl,
+            token => issues.QueryAsync(projectKey, userId, query, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost("api/projects/{projectKey}/issues")]
     public async Task<ActionResult<IssueDetailDto>> Create(
