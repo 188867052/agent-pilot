@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import LegacyIssueRedirect from "../components/legacy-issue-redirect";
+import { RelatedIssues } from "../components/related-issues";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
 import { useAuth } from "../app-context";
@@ -679,6 +680,9 @@ export default function IssuePage() {
                   </label>
                 ) : null}
               </section>
+
+              {/* AP-227：相关工单显示在附件下方、评论上方。 */}
+              <RelatedIssues issueId={issueId} canWrite={canWrite} />
 
               <section className="activity-section">
                 <div className="activity-tabs" role="tablist" aria-label="活动页签">

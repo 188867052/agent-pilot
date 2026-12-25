@@ -1,0 +1,262 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest, toQuery } from "../api";
+import { useDebouncedValue } from "../hooks/use-debounced-value";
+import Modal from "./modal";
+import type { PagedResult, RelatedIssue } from "../lib/types";
+
+const PAGE_SIZE = 5;
+const CANDIDATE_PAGE_SIZE = 8;
+
+interface RelatedIssuesProps {
+  issueId: number;
+  canWrite: boolean;
+}
+
+/** AP-227：详情页「相关工单」区块，位于附件下方、评论上方；支持分页、添加（可搜索）与删除。 */
+export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [candidatePage, setCandidatePage] = useState(1);
+  const [error, setError] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 200);
+
+  const relatedKey = ["issue", issueId, "related"] as const;
+  const relatedQuery = useQuery({
+    queryKey: [...relatedKey, page, PAGE_SIZE],
+    queryFn: () =>
+      apiRequest<PagedResult<RelatedIssue>>(
+        `/issues/${issueId}/related?page=${page}&pageSize=${PAGE_SIZE}`
+      )
+  });
+  const result = relatedQuery.data;
+
+  useEffect(() => {
+    if (result && result.total > 0 && page > result.totalPages) setPage(result.totalPages);
+  }, [result, page]);
+
+  useEffect(() => {
+    setPage(1);
+    setError("");
+  }, [issueId]);
+
+  useEffect(() => {
+    setCandidatePage(1);
+  }, [debouncedSearch, dialogOpen]);
+
+  const candidatesQuery = useQuery({
+    queryKey: ["issue", issueId, "related", "candidates", debouncedSearch, candidatePage, CANDIDATE_PAGE_SIZE],
+    queryFn: () =>
+      apiRequest<PagedResult<RelatedIssue>>(
+        `/issues/${issueId}/related/candidates${toQuery({
+          search: debouncedSearch || undefined,
+          page: candidatePage,
+          pageSize: CANDIDATE_PAGE_SIZE
+        })}`
+      ),
+    enabled: dialogOpen
+  });
+  const candidates = candidatesQuery.data;
+
+  const refreshRelated = () => {
+    queryClient.invalidateQueries({ queryKey: relatedKey });
+  };
+
+  const addRelated = useMutation({
+    mutationFn: (relatedIssueId: number) =>
+      apiRequest<RelatedIssue>(`/issues/${issueId}/related`, {
+        method: "POST",
+        body: JSON.stringify({ relatedIssueId })
+      }),
+    onSuccess: () => {
+      setError("");
+      refreshRelated();
+      queryClient.invalidateQueries({ queryKey: ["issue", issueId, "related", "candidates"] });
+    },
+    onError: (mutationError: Error) => setError(mutationError.message)
+  });
+
+  const removeRelated = useMutation({
+    mutationFn: (relatedIssueId: number) =>
+      apiRequest(`/issues/${issueId}/related/${relatedIssueId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setError("");
+      refreshRelated();
+      queryClient.invalidateQueries({ queryKey: ["issue", issueId, "related", "candidates"] });
+    },
+    onError: (mutationError: Error) => setError(mutationError.message)
+  });
+
+  const total = result?.total ?? 0;
+  const totalPages = result?.totalPages ?? 1;
+  const currentPage = result?.page ?? 1;
+
+  return (
+    <section className="issue-related-section" aria-label="相关工单">
+      <div className="section-heading">
+        <h3>相关工单 · {total}</h3>
+        {canWrite ? (
+          <button
+            type="button"
+            className="button ghost small"
+            aria-label="添加相关工单"
+            onClick={() => {
+              setError("");
+              setSearch("");
+              setCandidatePage(1);
+              setDialogOpen(true);
+            }}
+          >
+            ＋ 添加相关工单
+          </button>
+        ) : null}
+      </div>
+
+      {error && !dialogOpen ? <p className="form-error">{error}</p> : null}
+
+      {relatedQuery.isLoading ? (
+        <p className="muted">正在加载相关工单…</p>
+      ) : relatedQuery.isError ? (
+        <p className="form-error">{(relatedQuery.error as Error).message}</p>
+      ) : total === 0 ? (
+        <p className="muted related-empty">暂无相关工单</p>
+      ) : (
+        <ul className="related-list">
+          {result?.items.map((item) => (
+            <li key={item.id} className="related-item">
+              <Link
+                to={`/issues/${encodeURIComponent(item.key)}`}
+                className="related-link"
+                title={`${item.key} ${item.title}`}
+              >
+                <span className="related-key">{item.key}</span>
+                <span className="related-title">{item.title}</span>
+              </Link>
+              {canWrite ? (
+                <button
+                  type="button"
+                  className="link-button danger"
+                  aria-label={`删除相关工单 ${item.key}`}
+                  disabled={removeRelated.isPending && removeRelated.variables === item.id}
+                  onClick={() => removeRelated.mutate(item.id)}
+                >
+                  删除
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {total > 0 && totalPages > 1 ? (
+        <div className="related-pagination">
+          <span className="muted">
+            第 {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, total)} 条 / 共 {total} 条
+          </span>
+          <div className="pagination-actions">
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+            >
+              上一页
+            </button>
+            <span className="muted">
+              第 {currentPage} / {totalPages} 页
+            </span>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {dialogOpen ? (
+        <Modal
+          title="添加相关工单"
+          subtitle="搜索 issue key 或标题，点击添加建立双向关联"
+          onClose={() => setDialogOpen(false)}
+          footer={
+            <button type="button" className="button ghost" onClick={() => setDialogOpen(false)}>
+              关闭
+            </button>
+          }
+        >
+          <div className="related-dialog">
+            <input
+              type="search"
+              className="related-search"
+              aria-label="搜索工单"
+              placeholder="搜索工单 key 或标题，如 AP-227 或 附件"
+              autoFocus
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {error ? <p className="form-error">{error}</p> : null}
+            {candidatesQuery.isLoading ? (
+              <p className="muted">正在搜索…</p>
+            ) : candidatesQuery.isError ? (
+              <p className="form-error">{(candidatesQuery.error as Error).message}</p>
+            ) : !candidates || candidates.items.length === 0 ? (
+              <p className="muted related-empty">没有可添加的工单</p>
+            ) : (
+              <ul className="related-list related-candidates">
+                {candidates.items.map((item) => (
+                  <li key={item.id} className="related-item">
+                    <span className="related-link">
+                      <span className="related-key">{item.key}</span>
+                      <span className="related-title">{item.title}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="button primary small"
+                      aria-label={`添加 ${item.key}`}
+                      disabled={addRelated.isPending && addRelated.variables === item.id}
+                      onClick={() => addRelated.mutate(item.id)}
+                    >
+                      {addRelated.isPending && addRelated.variables === item.id ? "添加中…" : "添加"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {candidates && candidates.totalPages > 1 ? (
+              <div className="related-pagination">
+                <span className="muted">
+                  共 {candidates.total} 条 · 第 {candidates.page} / {candidates.totalPages} 页
+                </span>
+                <div className="pagination-actions">
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={candidates.page <= 1}
+                    onClick={() => setCandidatePage((value) => Math.max(1, value - 1))}
+                  >
+                    上一页
+                  </button>
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={candidates.page >= candidates.totalPages}
+                    onClick={() => setCandidatePage((value) => value + 1)}
+                  >
+                    下一页
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </section>
+  );
+}

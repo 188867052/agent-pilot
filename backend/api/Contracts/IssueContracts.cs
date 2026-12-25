@@ -103,6 +103,17 @@ public sealed record IssueHistoryDto(
     UserDto Actor,
     DateTime CreatedAtUtc);
 
+/// <summary>AP-227：相关工单条目（关联列表与添加弹窗搜索共用）。</summary>
+public sealed record RelatedIssueDto(
+    int Id,
+    string Key,
+    string Title,
+    string ProjectName,
+    ColumnCategory ColumnCategory,
+    string ColumnName);
+
+public sealed record AddRelatedIssueRequest(int RelatedIssueId);
+
 /// <summary>服务端分页结果，供评论 / 变更历史等列表使用。</summary>
 public sealed record PagedResult<T>(
     IReadOnlyList<T> Items,

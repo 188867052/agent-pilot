@@ -8,7 +8,11 @@ namespace AgentPilot.Api.Controllers;
 
 [ApiController]
 [Authorize]
-public sealed class IssuesController(IssueService issues, CommentService comments, IAppCache cache) : ControllerBase
+public sealed class IssuesController(
+    IssueService issues,
+    CommentService comments,
+    RelatedIssueService relatedIssues,
+    IAppCache cache) : ControllerBase
 {
     private static readonly TimeSpan IssuesListTtl = TimeSpan.FromSeconds(8);
 
@@ -90,6 +94,46 @@ public sealed class IssuesController(IssueService issues, CommentService comment
         AddCommentRequest request,
         CancellationToken cancellationToken)
         => Ok(await comments.AddAsync(issueId, User.RequireUserId(), request, cancellationToken));
+
+    // ---------------- 相关工单（AP-227） ----------------
+    /// <summary>详情页附件下方、评论上方的相关工单列表，分页返回。</summary>
+    [HttpGet("api/issues/{issueId:int}/related")]
+    public async Task<ActionResult<PagedResult<RelatedIssueDto>>> ListRelated(
+        int issueId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = RelatedIssueService.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+        => Ok(await relatedIssues.ListAsync(issueId, User.RequireUserId(), page, pageSize, cancellationToken));
+
+    /// <summary>添加弹窗的候选搜索：按标题 / 工单 key 搜索当前用户可见的问题，排除自身与已关联项。</summary>
+    [HttpGet("api/issues/{issueId:int}/related/candidates")]
+    public async Task<ActionResult<PagedResult<RelatedIssueDto>>> SearchRelatedCandidates(
+        int issueId,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = RelatedIssueService.DefaultCandidatePageSize,
+        CancellationToken cancellationToken = default)
+        => Ok(await relatedIssues.SearchCandidatesAsync(
+            issueId, User.RequireUserId(), search, page, pageSize, cancellationToken));
+
+    /// <summary>添加相关工单（双向关联，重复添加幂等成功）。</summary>
+    [HttpPost("api/issues/{issueId:int}/related")]
+    public async Task<ActionResult<RelatedIssueDto>> AddRelated(
+        int issueId,
+        AddRelatedIssueRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await relatedIssues.AddAsync(issueId, User.RequireUserId(), request.RelatedIssueId, cancellationToken));
+
+    /// <summary>删除相关工单关系（双向一起移除）。</summary>
+    [HttpDelete("api/issues/{issueId:int}/related/{relatedIssueId:int}")]
+    public async Task<IActionResult> RemoveRelated(
+        int issueId,
+        int relatedIssueId,
+        CancellationToken cancellationToken)
+    {
+        await relatedIssues.RemoveAsync(issueId, relatedIssueId, User.RequireUserId(), cancellationToken);
+        return NoContent();
+    }
 
     // ---------------- 字段变更历史 ----------------
     [HttpGet("api/issues/{issueId:int}/history")]

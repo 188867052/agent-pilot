@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>
-/// 工单加载深度。附件的 <c>Content</c> 是 BLOB（一张截图就有几百 KB），
-/// 一旦 Include 附件导航，SQLite 就要把这些二进制整页读出来。
+/// 工单加载深度。附件的 <c>Content</c> 是 VARBINARY(MAX)（一张截图就有几百 KB），
+/// 一旦 Include 附件导航，数据库就要把这些二进制整页读出来。
 /// 因此这里所有加载都不 Include 附件：详情页需要的附件列表由
 /// <see cref="LoadIssueAsync" /> 用不含 Content 列的投影补齐（AP-167 API 响应速度优化）。
 /// </summary>
@@ -181,6 +181,9 @@ public sealed class ProjectAccessService(AppDbContext db)
         await db.Comments.Where(item => item.IssueId == issueId).ExecuteDeleteAsync(cancellationToken);
         await db.Attachments.Where(item => item.IssueId == issueId).ExecuteDeleteAsync(cancellationToken);
         await db.IssueHistories.Where(item => item.IssueId == issueId).ExecuteDeleteAsync(cancellationToken);
+        // AP-227：关联关系是双向存储的，无论当前问题作为哪一端都要一起清理。
+        await db.IssueLinks.Where(item => item.IssueId == issueId || item.RelatedIssueId == issueId)
+            .ExecuteDeleteAsync(cancellationToken);
         await db.Issues.Where(item => item.Id == issueId).ExecuteDeleteAsync(cancellationToken);
     }
 

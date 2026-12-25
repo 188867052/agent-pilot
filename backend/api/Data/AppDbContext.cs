@@ -88,6 +88,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
+    public DbSet<IssueLink> IssueLinks => Set<IssueLink>();
     public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
     public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
@@ -169,6 +170,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
                 .OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(x => x.Reporter).WithMany().HasForeignKey(x => x.ReporterId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<IssueLink>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.IssueId, x.RelatedIssueId }).IsUnique();
+            entity.HasIndex(x => x.RelatedIssueId);
+            entity.HasOne(x => x.Issue).WithMany().HasForeignKey(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.RelatedIssue).WithMany().HasForeignKey(x => x.RelatedIssueId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById)
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<Comment>(entity =>
