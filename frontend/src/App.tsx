@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
 import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
@@ -35,6 +35,13 @@ function NotFoundPage() {
       </Link>
     </main>
   );
+}
+
+/** AP-216: 旧详情链接 /p/issues/AP-207 统一重定向到短链 /issues/AP-207，保留查询串与锚点。 */
+function LegacyIssuePathRedirect() {
+  const { issueKey = "" } = useParams();
+  const location = useLocation();
+  return <Navigate to={`/issues/${issueKey}${location.search}${location.hash}`} replace />;
 }
 
 /** AP-71: 兼容历史 /login 链接，直接跳转统一身份认证。 */
@@ -143,13 +150,15 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="/" element={<ProjectsPage />} />
             <Route path="/issues" element={<AllIssuesPage />} />
+            {/* AP-216: 问题详情短链 /issues/AP-207，与 /issues 列表路由共存。 */}
+            <Route path="/issues/:issueKey" element={<IssuePage />} />
             <Route path="/dashboard" element={<GlobalDashboardPage />} />
             <Route path="/board" element={<GlobalBoardPage />} />
             <Route path="/settings" element={<GlobalSettingsPage />} />
             {/* AP-128: 设置页统一到 /settings，旧 /settings/navigation 兼容重定向 */}
             <Route path="/settings/navigation" element={<Navigate to="/settings" replace />} />
-            {/* 问题详情使用全局唯一的 key（如 WORKSPACE-38），独立于项目布局路径。 */}
-            <Route path="/p/issues/:issueKey" element={<IssuePage />} />
+            {/* AP-216: 旧详情链接 /p/issues/:issueKey 兼容重定向到短链，避免历史评论/外部引用 404。 */}
+            <Route path="/p/issues/:issueKey" element={<LegacyIssuePathRedirect />} />
             <Route path="/p/:projectKey" element={<ProjectLayout />}>
               <Route index element={<Navigate to="board" replace />} />
               <Route path="board" element={<BoardPage />} />
