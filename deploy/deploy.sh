@@ -12,7 +12,7 @@ RELEASE_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 # 本地保留的最近发布数量（远端 install-server.sh 默认保留 5 个，可用 KEEP_RELEASES 覆盖）。
 KEEP_RELEASES="${DEPLOY_KEEP_RELEASES:-3}"
 
-ARCHIVE="/tmp/jira-${RELEASE_ID}.tar.gz"
+ARCHIVE="/tmp/agent-pilot-${RELEASE_ID}.tar.gz"
 # 每次发布到独立目录；旧目录由 prune_old_releases 在成功后受控清理。
 PUBLISH_DIR="${DEPLOY_PUBLISH_DIR:-$ROOT/artifacts/linux-x64-$RELEASE_ID}"
 DEPLOY_DIR="$ROOT/deploy"
@@ -62,7 +62,7 @@ PY
 
 if [ -n "${DEPLOY_PASS:-}" ]; then
   export DEPLOY_PASS
-  ASKPASS="/tmp/jira-askpass-$$"
+  ASKPASS="/tmp/agent-pilot-askpass-$$"
   printf '#!/bin/sh\nprintf "%%s" "$DEPLOY_PASS"\n' > "$ASKPASS"
   chmod 700 "$ASKPASS"
   export SSH_ASKPASS="$ASKPASS"
@@ -76,7 +76,7 @@ echo "==> Build frontend"
 echo "==> Publish self-contained linux-x64 API"
 dotnet publish "$ROOT/backend/api/api.csproj" -c Release -r linux-x64 --self-contained true -o "$PUBLISH_DIR"
 
-if [ ! -f "$PUBLISH_DIR/jira" ] || [ ! -f "$PUBLISH_DIR/wwwroot/index.html" ]; then
+if [ ! -f "$PUBLISH_DIR/agent-pilot" ] || [ ! -f "$PUBLISH_DIR/wwwroot/index.html" ]; then
   echo "Publish output is missing the API executable or frontend files." >&2
   exit 1
 fi
@@ -85,9 +85,9 @@ echo "==> Archive $RELEASE_ID"
 tar -czf "$ARCHIVE" -C "$PUBLISH_DIR" .
 
 echo "==> Upload to $TARGET"
-scp -P "$SSH_PORT" "${SSH_OPTS[@]}" "$ARCHIVE" "$DEPLOY_DIR/install-server.sh" "$DEPLOY_DIR/jira.service" "$TARGET:/tmp/"
+scp -P "$SSH_PORT" "${SSH_OPTS[@]}" "$ARCHIVE" "$DEPLOY_DIR/install-server.sh" "$DEPLOY_DIR/agent-pilot.service" "$TARGET:/tmp/"
 
-echo "==> Install and restart jira.service"
+echo "==> Install and restart agent-pilot.service"
 ssh -p "$SSH_PORT" "${SSH_OPTS[@]}" "$TARGET" "bash /tmp/install-server.sh /tmp/$(basename "$ARCHIVE") $RELEASE_ID $HTTP_PORT"
 
 echo "==> Remote health check"
