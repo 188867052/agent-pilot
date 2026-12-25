@@ -86,6 +86,7 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
       subtitle={`工单 ${issue.key}${projectChanged ? ` → 迁移到 ${selectedKey}` : ""}`}
       onClose={onClose}
       wide
+      extraWide
       footer={
         <>
           <button type="button" className="button ghost" onClick={onClose}>
