@@ -5,8 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import IssuePage from "./IssuePage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
-import { clearRecentIssues } from "../lib/recent-issues";
-import { DEFAULT_NAV_VISIBILITY, saveNavVisibility } from "../lib/nav-visibility";
 
 const detail = {
   id: 25,
@@ -99,36 +97,29 @@ describe("IssuePage 扁平 key 路由", () => {
     }
   });
 
-  it("AP-153 追评 / AP-157: 详情页屏幕最上方导航「设置」右侧显示最近访问下拉", async () => {
-    clearRecentIssues();
+  it("AP-225: 详情页顶部导航不再显示「最近访问」入口", async () => {
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "项目导航" });
-    const trigger = screen.getByRole("button", { name: "最近访问" });
-    expect(trigger.closest(".app-header")).not.toBeNull();
-    expect(nav.contains(trigger)).toBe(true);
-    // AP-153 追评：最近访问紧贴「设置」右侧（位于「设置」与「关于」之间）
-    expect(within(nav).getByRole("link", { name: "设置" }).nextElementSibling?.contains(trigger)).toBe(true);
-    expect(within(nav).getByRole("link", { name: "关于" })).toBeInTheDocument();
-
-    fireEvent.mouseEnter(trigger.parentElement!);
-    const menu = await screen.findByRole("menu", { name: "最近访问的 issue 列表" });
-    expect(within(menu).getByRole("menuitem")).toHaveAttribute("href", "/issues/WORKSPACE-38");
+    expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
+    expect(nav.querySelector(".recent-issues-menu")).toBeNull();
+    // 「设置」右侧紧接「关于」，不再插入最近访问下拉。
+    expect(within(nav).getByRole("link", { name: "设置" }).nextElementSibling?.textContent?.trim()).toBe("关于");
   });
 
-  it("AP-180: 导航设置关闭「最近访问」后顶部不再显示下拉入口", async () => {
-    clearRecentIssues();
-    saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:recent": false });
+  it("AP-225: 历史 localStorage 里隐藏/显示最近访问的配置不再产生入口", async () => {
+    window.localStorage.setItem("jl:nav-visibility", JSON.stringify({ "global:recent": true }));
     try {
       renderIssue();
       expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
       const nav = screen.getByRole("navigation", { name: "项目导航" });
-      expect(within(nav).getByRole("link", { name: "设置" })).toBeInTheDocument();
-      expect(within(nav).getByRole("link", { name: "关于" })).toBeInTheDocument();
+      expect([...nav.children].map((el) => el.textContent?.trim())).toEqual(
+        ["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "关于"]
+      );
     } finally {
-      saveNavVisibility(DEFAULT_NAV_VISIBILITY);
+      window.localStorage.removeItem("jl:nav-visibility");
     }
   });
 
@@ -141,9 +132,9 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(nav.parentElement).toBe(header);
     expect(nav.previousElementSibling?.classList.contains("app-header-left")).toBe(true);
     expect(document.querySelector(".issue-header-right")).toBeNull();
-    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 最近访问 / 关于；AP-178 状态统计已移出导航胶囊
-    const order = [...nav.children].map((el) => (el.classList.contains("recent-issues-menu") ? "最近访问" : (el as HTMLElement).textContent?.trim()));
-    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "最近访问", "关于"]);
+    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 成员 / 设置 / 关于（AP-225 去掉最近访问）；AP-178 状态统计已移出导航胶囊
+    const order = [...nav.children].map((el) => (el as HTMLElement).textContent?.trim());
+    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "成员", "设置", "关于"]);
     expect(nav.querySelector(".global-stats")).toBeNull();
     const stats = nav.nextElementSibling!;
     expect(stats.classList.contains("global-stats")).toBe(true);
