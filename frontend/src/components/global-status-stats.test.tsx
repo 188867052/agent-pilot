@@ -18,7 +18,7 @@ describe("GlobalStatusStats", () => {
     })));
   });
 
-  it("AP-103: TODO / In Progress / Done 统计分别链接到按状态筛选的全局列表", async () => {
+  it("AP-103 / AP-204: 待办 / 进行中 / 已完成 统计分别链接到按状态筛选的全局列表", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -27,9 +27,9 @@ describe("GlobalStatusStats", () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
-    expect(await screen.findByRole("link", { name: /2 TODO/ })).toHaveAttribute("href", "/issues?status=To%20Do");
-    expect(screen.getByRole("link", { name: /1 In Progress/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
-    expect(screen.getByRole("link", { name: /2 Done/ })).toHaveAttribute("href", "/issues?status=Done");
+    expect(await screen.findByRole("link", { name: /2 待办/ })).toHaveAttribute("href", "/issues?status=To%20Do");
+    expect(screen.getByRole("link", { name: /1 进行中/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
+    expect(screen.getByRole("link", { name: /2 已完成/ })).toHaveAttribute("href", "/issues?status=Done");
   });
 
   it("AP-132: 统计数据默认每 3 秒自动刷新，可按系统设置改为 1 秒", async () => {

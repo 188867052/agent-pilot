@@ -310,7 +310,7 @@ export default function GlobalSettingsPage() {
                           />
                         </td>
                         <td className="muted">
-                          顶部状态统计栏（TODO / In Progress / Done）的自动刷新间隔，取值范围 {MIN_STATS_REFRESH_SECONDS}–{MAX_STATS_REFRESH_SECONDS} 秒，默认 3 秒。
+                          顶部状态统计栏（待办 / 进行中 / 已完成）的自动刷新间隔，取值范围 {MIN_STATS_REFRESH_SECONDS}–{MAX_STATS_REFRESH_SECONDS} 秒，默认 3 秒。
                         </td>
                       </tr>
                       <tr>

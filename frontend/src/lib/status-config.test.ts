@@ -63,10 +63,10 @@ describe("status-config", () => {
     ).toBe("已归档");
   });
 
-  it("AP-143: resolveStatLabel 默认 To Do 显示 TODO，自定义后跟随配置", () => {
-    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Todo")).toBe("TODO");
-    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "InProgress")).toBe("In Progress");
-    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Closed")).toBe("Closed");
+  it("AP-143 / AP-204: resolveStatLabel 默认状态显示中文，自定义后跟随配置", () => {
+    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Todo")).toBe("待办");
+    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "InProgress")).toBe("进行中");
+    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Closed")).toBe("已关闭");
     expect(resolveStatLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo")).toBe("待处理");
   });
 });

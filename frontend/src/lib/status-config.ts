@@ -75,10 +75,10 @@ export function resolveStatusLabel(
   return config.labels[category]?.trim() || fallback || DEFAULT_STATUS_LABELS[category];
 }
 
-/** AP-143: 顶部全局统计与项目卡片统计共用同一套显示文案（默认 To Do 显示大写 TODO）。 */
+/** AP-143 / AP-204: 顶部全局统计与项目卡片共用；未自定义时默认英文列名统一映射为中文显示。 */
 export function resolveStatLabel(config: StatusConfig, category: ColumnCategory): string {
   const label = resolveStatusLabel(config, category);
-  return category === "Todo" && label === DEFAULT_STATUS_LABELS.Todo ? "TODO" : label;
+  return label === DEFAULT_STATUS_LABELS[category] ? statusNameLabel(label, category) : label;
 }
 
 /** AP-141: 设置里自定义的状态显示文字；未自定义时返回 undefined，交给默认中文映射兜底。 */

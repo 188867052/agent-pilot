@@ -43,9 +43,9 @@ describe("ProjectsPage 项目卡片", () => {
     expect(await screen.findByText("JIRA")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
     expect(screen.getByText("问题跟踪看板")).toBeInTheDocument();
-    expect(screen.getByText("TODO")).toBeInTheDocument();
-    expect(screen.getByText("In Progress")).toBeInTheDocument();
-    expect(screen.getByText("Done")).toBeInTheDocument();
+    expect(screen.getByText("待办")).toBeInTheDocument();
+    expect(screen.getByText("进行中")).toBeInTheDocument();
+    expect(screen.getByText("已完成")).toBeInTheDocument();
   });
 
   it("JIRA-51 返工 / JIRA-58 / AP-73：统计行去掉 X 问题与成员，成员数移到顶部与 Key/管理员同排", async () => {
@@ -56,10 +56,10 @@ describe("ProjectsPage 项目卡片", () => {
     expect(stats).not.toContain("问题");
     expect(stats).not.toContain("成员");
     expect(screen.queryByText("10")).not.toBeInTheDocument();
-    expect(stats).toContain("1 TODO");
-    expect(stats).toContain("1 In Progress");
-    expect(stats).toContain("3 Done");
-    expect(stats).toContain("5 Closed");
+    expect(stats).toContain("1 待办");
+    expect(stats).toContain("1 进行中");
+    expect(stats).toContain("3 已完成");
+    expect(stats).toContain("5 已关闭");
     expect(top).toContain("2 成员");
     expect(top).toContain("管理员");
     expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(4);
@@ -67,16 +67,16 @@ describe("ProjectsPage 项目卡片", () => {
     expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
-  it("AP-94: 首页「设置」右侧汇总所有项目的 TODO / In Progress / Done 数量与 icon", async () => {
+  it("AP-94: 首页「设置」右侧汇总所有项目的待办 / 进行中 / 已完成数量与 icon", async () => {
     const { container } = renderProjects();
     await screen.findByText("JIRA");
     const stats = container.querySelector(".global-tabs .global-stats")!;
     expect(stats).not.toBeNull();
     // AP-153 追评后顶部导航在「设置」右侧先展示最近访问下拉，再是全局状态统计。
     expect(stats.previousElementSibling?.textContent?.trim()).toBe("最近访问");
-    expect(stats.textContent).toContain("1 TODO");
-    expect(stats.textContent).toContain("1 In Progress");
-    expect(stats.textContent).toContain("3 Done");
+    expect(stats.textContent).toContain("1 待办");
+    expect(stats.textContent).toContain("1 进行中");
+    expect(stats.textContent).toContain("3 已完成");
     expect(stats.querySelectorAll(".stat-icon")).toHaveLength(3);
     expect(stats.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(3);
   });
