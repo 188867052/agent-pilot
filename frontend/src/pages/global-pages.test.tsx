@@ -167,13 +167,14 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("设置页展示所有项目，管理员可修改自动执行并保存", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
-    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("全部设置");
+    expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("显示设置");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 日志");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 响应统计");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("服务管理");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["全部设置", "API 日志", "API 响应统计", "服务管理", "MCP", "系统监控"]);
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "系统监控"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
+    fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
     const apToggle = screen.getByRole("checkbox", { name: "AP 自动执行" });
@@ -203,7 +204,8 @@ describe("AP-89 全局仪表盘与设置", () => {
       expect(saved["global:projects"]).toBe(false);
     });
 
-    // 状态显示名称修改同样立即生效。
+    // 状态显示名称修改同样立即生效（AP-214：状态配置在「状态设置」菜单）。
+    fireEvent.click(screen.getByRole("button", { name: /状态设置/ }));
     fireEvent.change(screen.getByLabelText("状态名称：Todo"), { target: { value: "待处理" } });
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("jl:status-config") ?? "{}");
@@ -280,8 +282,9 @@ describe("AP-89 全局仪表盘与设置", () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
 
-    // AP-159: API 响应速度统计已从「全部设置」迁出，只在独立的「API 响应统计」菜单页展示。
+    // AP-159 / AP-214: API 响应速度统计只在独立的「API 响应统计」菜单展示。
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     expect(screen.getByRole("region", { name: "项目设置总览" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /API 响应统计/ }));
@@ -293,9 +296,10 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 响应统计");
     expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
 
-    // 切回「全部设置」后统计区域不再出现在该 tab。
-    fireEvent.click(screen.getByRole("button", { name: /全部设置/ }));
-    expect(await screen.findByRole("region", { name: "项目设置总览" })).toBeInTheDocument();
+    // 切回「显示设置」后统计区域不再出现在该 tab。
+    fireEvent.click(screen.getByRole("button", { name: /显示设置/ }));
+    expect(await screen.findByRole("table", { name: "系统变量表" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
   });
 
