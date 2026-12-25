@@ -580,7 +580,7 @@ describe("IssuePage 评论与变更历史双页签", () => {
     expect(screen.getByText("修改了 状态")).toBeInTheDocument();
     expect(screen.getByText("Medium")).toBeInTheDocument();
     const changes = Array.from(document.querySelectorAll(".history-change")).map((node) => node.textContent);
-    expect(changes.some((text) => text?.includes("In Progress"))).toBe(true);
+    expect(changes.some((text) => text?.includes("进行中"))).toBe(true);
     const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.includes("/issues/25/history?page=1"))).toBe(true);
   });

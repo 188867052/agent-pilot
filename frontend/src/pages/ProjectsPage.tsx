@@ -10,7 +10,7 @@ import { Avatar } from "../components/avatar";
 import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
 import { renderRichText } from "../lib/rich-text";
-import { resolveStatLabel, useStatusConfig } from "../lib/status-config";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
@@ -219,19 +219,19 @@ export default function ProjectsPage() {
               <div className="project-stats">
                 <span className="stat-todo">
                   <StatIcon kind="todo" />
-                  <strong>{project.todoCount}</strong> {resolveStatLabel(statusConfig, "Todo")}
+                  <strong>{project.todoCount}</strong> {resolveDisplayStatusLabel(statusConfig, "Todo")}
                 </span>
                 <span className="stat-in-progress">
                   <StatIcon kind="progress" />
-                  <strong>{project.inProgressCount}</strong> {resolveStatLabel(statusConfig, "InProgress")}
+                  <strong>{project.inProgressCount}</strong> {resolveDisplayStatusLabel(statusConfig, "InProgress")}
                 </span>
                 <span className="stat-done">
                   <StatIcon kind="done" />
-                  <strong>{project.doneCount}</strong> {resolveStatLabel(statusConfig, "Done")}
+                  <strong>{project.doneCount}</strong> {resolveDisplayStatusLabel(statusConfig, "Done")}
                 </span>
                 <span className="stat-close">
                   <StatIcon kind="close" />
-                  <strong>{project.closeCount}</strong> {resolveStatLabel(statusConfig, "Closed")}
+                  <strong>{project.closeCount}</strong> {resolveDisplayStatusLabel(statusConfig, "Closed")}
                 </span>
               </div>
               <div className="project-card-foot">

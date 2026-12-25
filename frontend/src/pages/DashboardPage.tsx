@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useDashboard, useProject } from "../hooks/use-project-data";
-import { CATEGORY_LABEL, ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { daysUntil, formatMonthDay } from "../lib/format";
 import { Avatar } from "../components/avatar";
 import { DashIcon } from "../components/dash-icon";
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const { projectKey = "" } = useParams();
   const { data: project } = useProject(projectKey);
   const { data: dashboard, isLoading, error } = useDashboard(projectKey);
+  const statusConfig = useStatusConfig();
 
   if (isLoading) return <p className="muted">正在统计…</p>;
   if (error) return <p className="form-error">{(error as Error).message}</p>;
@@ -90,8 +92,7 @@ export default function DashboardPage() {
               <li key={item.columnId}>
                 <div className="bar-label">
                   <Link to={listHref(projectKey, { columnIds: item.columnId })} title={`查看${item.name}的问题`}>
-                    <span className={`column-dot category-${item.category.toLowerCase()}`} /> {item.name}
-                    <span className="muted tiny"> · {CATEGORY_LABEL[item.category]}</span>
+                    <span className={`column-dot category-${item.category.toLowerCase()}`} /> {resolveDisplayStatusLabel(statusConfig, item.category, item.name)}
                   </Link>
                   <strong>{item.count}</strong>
                 </div>

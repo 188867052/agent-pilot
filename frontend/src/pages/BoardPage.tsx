@@ -7,7 +7,7 @@ import { useBoard, useIssueSearch, useProject, useProjects, useRefreshProject } 
 import { useBoardPageSize } from "../hooks/use-board-page-size";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
-import { resolveStatusLabel, useStatusConfig } from "../lib/status-config";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { paginate } from "../lib/pagination";
 import type { IssueSummary } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
@@ -222,7 +222,7 @@ export default function BoardPage() {
               <header className="board-column-header">
                 <div className="board-column-title">
                   <span className={`column-dot category-${column.category.toLowerCase()}`} />
-                  <strong>{resolveStatusLabel(statusConfig, column.category, column.name)}</strong>
+                  <strong>{resolveDisplayStatusLabel(statusConfig, column.category, column.name)}</strong>
                   <span className="count-pill">{visibleIssues.length}</span>
                   <span className="board-range-info muted tiny">
                     第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条

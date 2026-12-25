@@ -4,7 +4,8 @@ import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { projectQueryKey, useProjects } from "../hooks/use-project-data";
-import { CATEGORY_LABEL, ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { formatMonthDay } from "../lib/format";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
@@ -12,7 +13,7 @@ import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { Avatar } from "../components/avatar";
 import { DashIcon } from "../components/dash-icon";
-import type { Dashboard } from "../lib/types";
+import type { ColumnCategory, Dashboard } from "../lib/types";
 
 function percentage(value: number, total: number): number {
   return total === 0 ? 0 : Math.round((value / total) * 100);
@@ -29,6 +30,7 @@ function listHref(params: Record<string, string | number> = {}): string {
 export default function GlobalDashboardPage() {
   const { user, accountEmail, signOut } = useAuth();
   const { data: projects } = useProjects();
+  const statusConfig = useStatusConfig();
   const projectKeys = useMemo(() => (projects ?? []).map((item) => item.key), [projects]);
   const results = useQueries({
     queries: projectKeys.map((key) => ({
@@ -43,7 +45,7 @@ export default function GlobalDashboardPage() {
   const dashboards = useMemo(() => results.map((item) => item.data).filter((item): item is Dashboard => Boolean(item)), [results]);
 
   const summary = useMemo(() => {
-    const byStatus = new Map<string, { columnId: number; name: string; category: string; count: number }>();
+    const byStatus = new Map<string, { columnId: number; name: string; category: ColumnCategory; count: number }>();
     const byPriority = new Map<string, { priority: string; count: number }>();
     const byType = new Map<string, { type: string; count: number }>();
     const byAssignee = new Map<string, { userId: number | null; name: string; email: string | null; avatarColor: string; count: number }>();
@@ -171,8 +173,7 @@ export default function GlobalDashboardPage() {
                   <li key={`${item.name}-${item.category}`}>
                     <div className="bar-label">
                       <Link to={listHref({ statuses: item.name })} title={`查看${item.name}的问题`}>
-                        <span className={`column-dot category-${item.category.toLowerCase()}`} /> {item.name}
-                        <span className="muted tiny"> · {CATEGORY_LABEL[item.category as keyof typeof CATEGORY_LABEL] ?? item.category}</span>
+                        <span className={`column-dot category-${item.category.toLowerCase()}`} /> {resolveDisplayStatusLabel(statusConfig, item.category, item.name)}
                       </Link>
                       <strong>{item.count}</strong>
                     </div>
