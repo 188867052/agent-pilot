@@ -23,9 +23,9 @@ type GlobalIssue = IssueSummary & { projectKey: string };
 
 const STATUS_COLUMNS: { category: ColumnCategory; name: string }[] = [
   { category: "Draft", name: "Draft" },
-  { category: "Todo", name: "To Do" },
+  { category: "Todo", name: "Todo" },
   { category: "InProgress", name: "In Progress" },
-  { category: "Done", name: "Done" },
+  { category: "PendingReview", name: "Pending Review" },
   { category: "Closed", name: "Closed" }
 ];
 
