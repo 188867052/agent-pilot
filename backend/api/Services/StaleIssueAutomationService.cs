@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
@@ -37,19 +38,32 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
         return StatusDisplayName.TryGetValue(name, out var label) ? label : name;
     }
 
+    /// <summary>AP-204：改动前落库的旧英文日志文案在读取展示时统一中文化（不改数据库原文）。</summary>
+    private static string LocalizeLegacyMessage(string? message)
+    {
+        if (string.IsNullOrEmpty(message)) return string.Empty;
+        var result = Regex.Replace(message!, @"\bIn Progress\b", "进行中");
+        result = Regex.Replace(result, @"\bTo Do\b", "待办");
+        result = Regex.Replace(result, @"\bissues\b", "工单");
+        result = Regex.Replace(result, @"\bissue\b", "工单");
+        return result;
+    }
+
     public async Task<AutomationTaskStateDto> GetStateAsync(CancellationToken cancellationToken = default)
     {
         var setting = await LoadSettingAsync(cancellationToken);
         var now = DateTime.UtcNow;
         var hours = Math.Clamp(setting.StaleIssueThresholdHours, MinThresholdHours, MaxThresholdHours);
         var staleCount = await CountStaleIssuesAsync(hours, now, cancellationToken);
-        var logs = await db.AutomationRunLogs.AsNoTracking()
+        var logRows = await db.AutomationRunLogs.AsNoTracking()
             .Where(log => log.TaskKey == TaskKey)
             .OrderByDescending(log => log.RanAtUtc)
             .ThenByDescending(log => log.Id)
             .Take(MaxLogEntries)
-            .Select(log => new AutomationRunLogDto(log.Id, log.Trigger, log.RanAtUtc, log.AffectedCount, log.Message))
             .ToListAsync(cancellationToken);
+        var logs = logRows
+            .Select(log => new AutomationRunLogDto(log.Id, log.Trigger, log.RanAtUtc, log.AffectedCount, LocalizeLegacyMessage(log.Message)))
+            .ToList();
         var latest = logs.FirstOrDefault();
         return new AutomationTaskStateDto(
             setting.StaleIssueEnabled,
