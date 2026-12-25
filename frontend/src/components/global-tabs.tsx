@@ -3,7 +3,7 @@ import GlobalStatusStats from "./global-status-stats";
 import RecentIssuesMenu from "./recent-issues-menu";
 import { isNavVisible, useNavVisibility } from "../lib/nav-visibility";
 
-// AP-129 追评：全局 Tab 顺序与项目页 /p/AP/board 一致（看板 → 列表 → [Backlog] → 仪表盘 → 设置）；
+// AP-129 追评：全局 Tab 顺序与项目页 /AP/board 一致（看板 → 列表 → [Backlog] → 仪表盘 → 设置）；
 // Backlog 属于项目内迭代视图，全局无对应页面，故保留「项目」首页入口并按共享 Tab 顺序排列。
 const GLOBAL_TABS = [
   { to: "/", label: "项目", end: true, key: "global:projects" },
