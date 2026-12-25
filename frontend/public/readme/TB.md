@@ -30,7 +30,7 @@ python -m http.server 8084
 
 ## 部署到腾讯云 Linux 主机
 
-与 `D:\repos\quant`、`D:\repos\jira`、`D:\repos\sso` 一样，本服务部署在腾讯云主机 `agentpilot.ink`（SSH 密钥登录，systemd 服务 `tankbattle.service`，静态文件目录 `/opt/tankbattle/current`）。
+与 `D:\repos\quant`、`D://repos//agent-pilot`、`D:\repos\sso` 一样，本服务部署在腾讯云主机 `agentpilot.ink`（SSH 密钥登录，systemd 服务 `tankbattle.service`，静态文件目录 `/opt/tankbattle/current`）。
 
 Windows PowerShell：
 
