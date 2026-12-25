@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
@@ -26,29 +27,135 @@ public sealed class RelatedIssueService(
         int pageSize,
         CancellationToken cancellationToken)
     {
-        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
+        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
 
         var size = NormalizePageSize(pageSize, DefaultPageSize);
-        var query = db.IssueLinks.AsNoTracking()
-            .Where(link => link.IssueId == issueId)
-            .OrderBy(link => link.Id);
-        var total = await query.CountAsync(cancellationToken);
+
+        // 手动建立的「相关工单」关系（双向读取，兼容历史单向数据）。
+        var linkRows = await db.IssueLinks.AsNoTracking()
+            .Where(link => link.IssueId == issueId || link.RelatedIssueId == issueId)
+            .OrderBy(link => link.Id)
+            .Select(link => new { link.IssueId, link.RelatedIssueId })
+            .ToListAsync(cancellationToken);
+        var linkedIds = linkRows
+            .Select(link => link.IssueId == issueId ? link.RelatedIssueId : link.IssueId)
+            .Where(id => id != issueId)
+            .Distinct()
+            .ToList();
+
+        var linkedIssues = linkedIds.Count == 0
+            ? new List<RelatedIssueDto>()
+            : await db.Issues.AsNoTracking()
+                .Where(item => linkedIds.Contains(item.Id))
+                .Select(item => new RelatedIssueDto(
+                    item.Id,
+                    item.Project!.Key + "-" + item.Number.ToString(),
+                    item.Title,
+                    item.Project.Name,
+                    item.Column!.Category,
+                    item.Column.Name))
+                .ToListAsync(cancellationToken);
+        var linkedById = linkedIssues.ToDictionary(item => item.Id);
+        var combined = linkedIds.Where(linkedById.ContainsKey).Select(id => linkedById[id]).ToList();
+
+        // 被其他工单引用（描述 / 评论 / 相关工单里出现本工单 key）也并入列表，只读展示。
+        var key = $"{issue.Project!.Key}-{issue.Number}";
+        var excludeIds = combined.Select(item => item.Id).ToHashSet();
+        combined.AddRange(await ResolveReferencesAsync(issueId, key, userId, excludeIds, cancellationToken));
+
+        var total = combined.Count;
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
         var current = Math.Min(page < 1 ? 1 : page, totalPages);
-
-        var items = await query
-            .Skip((current - 1) * size)
-            .Take(size)
-            .Select(link => new RelatedIssueDto(
-                link.RelatedIssueId,
-                link.RelatedIssue!.Project!.Key + "-" + link.RelatedIssue.Number.ToString(),
-                link.RelatedIssue.Title,
-                link.RelatedIssue.Project.Name,
-                link.RelatedIssue.Column!.Category,
-                link.RelatedIssue.Column.Name))
-            .ToListAsync(cancellationToken);
+        var items = combined.Skip((current - 1) * size).Take(size).ToList();
 
         return new PagedResult<RelatedIssueDto>(items, current, size, total, totalPages);
+    }
+
+    /// <summary>查找描述或评论中提及本工单 key 的其他工单（排除已手动关联的工单）。</summary>
+    private async Task<List<RelatedIssueDto>> ResolveReferencesAsync(
+        int issueId,
+        string key,
+        int userId,
+        HashSet<int> excludeIds,
+        CancellationToken cancellationToken)
+    {
+        var pattern = new Regex(
+            $@"(?<![A-Za-z0-9]){Regex.Escape(key)}(?![0-9])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var results = new Dictionary<int, RelatedIssueDto>();
+
+        // 1) 描述中提及：先用 LIKE 缩小范围，再用正则校验完整 key，避免 AP-22 误匹配 AP-220。
+        var descriptionRows = await db.Issues.AsNoTracking()
+            .Where(item => item.Id != issueId
+                && !excludeIds.Contains(item.Id)
+                && db.ProjectMembers.Any(member => member.ProjectId == item.ProjectId && member.UserId == userId)
+                && item.Description != null
+                && item.Description.Contains(key))
+            .OrderByDescending(item => item.UpdatedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new
+            {
+                item.Id,
+                item.Number,
+                item.Title,
+                item.Description,
+                ProjectKey = item.Project!.Key,
+                ProjectName = item.Project.Name,
+                Category = item.Column!.Category,
+                ColumnName = item.Column.Name
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in descriptionRows)
+        {
+            if (pattern.IsMatch(row.Description ?? string.Empty))
+            {
+                results[row.Id] = new RelatedIssueDto(
+                    row.Id,
+                    row.ProjectKey + "-" + row.Number.ToString(),
+                    row.Title,
+                    row.ProjectName,
+                    row.Category,
+                    row.ColumnName,
+                    IsReference: true);
+            }
+        }
+
+        // 2) 评论中提及：按评论正文过滤出命中的工单。
+        var commentRows = await db.Comments.AsNoTracking()
+            .Where(comment => comment.IssueId != issueId
+                && !excludeIds.Contains(comment.IssueId)
+                && db.ProjectMembers.Any(member => member.ProjectId == comment.Issue!.ProjectId && member.UserId == userId)
+                && comment.Body.Contains(key))
+            .Select(comment => new { comment.IssueId, comment.Body })
+            .ToListAsync(cancellationToken);
+
+        var commentIssueIds = commentRows
+            .Where(row => pattern.IsMatch(row.Body))
+            .Select(row => row.IssueId)
+            .Distinct()
+            .Where(id => !results.ContainsKey(id) && !excludeIds.Contains(id))
+            .ToList();
+
+        if (commentIssueIds.Count > 0)
+        {
+            var commentIssues = await db.Issues.AsNoTracking()
+                .Where(item => commentIssueIds.Contains(item.Id))
+                .OrderByDescending(item => item.UpdatedAtUtc)
+                .ThenByDescending(item => item.Id)
+                .Select(item => new RelatedIssueDto(
+                    item.Id,
+                    item.Project!.Key + "-" + item.Number.ToString(),
+                    item.Title,
+                    item.Project.Name,
+                    item.Column!.Category,
+                    item.Column.Name,
+                    true))
+                .ToListAsync(cancellationToken);
+            foreach (var dto in commentIssues) results[dto.Id] = dto;
+        }
+
+        return results.Values.ToList();
     }
 
     public async Task<RelatedIssueDto> AddAsync(
