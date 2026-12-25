@@ -3375,6 +3375,7 @@ a.trend-column:hover .trend-label {
   width: min(680px, 100%);
 }
 
+
 @keyframes modal-in {
   from {
     opacity: 0;
@@ -4690,4 +4691,11 @@ a.related-link:hover .related-title {
 
 .related-candidates .related-item {
   background: var(--surface);
+}
+
+
+
+/* AP-232: 复制 / 编辑工单弹窗加宽，给富文本编辑器与字段更多横向空间。 */
+.modal-xwide {
+  width: min(1040px, 100%);
 }

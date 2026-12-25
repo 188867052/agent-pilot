@@ -121,6 +121,7 @@ export default function IssueCreateDialog({
       subtitle={`项目 ${effectiveKey}`}
       onClose={onClose}
       wide
+      extraWide
       footer={
         <>
           <button type="button" className="button ghost" onClick={onClose}>

@@ -8,9 +8,11 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** AP-232: 复制/编辑问题等表单弹窗使用更宽的宽度。 */
+  extraWide?: boolean;
 }
 
-export default function Modal({ title, subtitle, onClose, children, footer, wide = false }: ModalProps) {
+export default function Modal({ title, subtitle, onClose, children, footer, wide = false, extraWide = false }: ModalProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -21,7 +23,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, wide
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className={`modal ${wide ? "modal-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`modal ${wide ? "modal-wide" : ""}${extraWide ? " modal-xwide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal-header">
           <div>
             <h2>{title}</h2>
