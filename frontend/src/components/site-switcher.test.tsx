@@ -18,6 +18,7 @@ function stubSites(body: unknown) {
 const SSO_SITES_PAYLOAD = {
   ssoEnabled: true,
   sites: [
+    { clientId: "agent-pilot", label: "Agent Pilot", description: "来自 SSO 的项目管理说明", url: "http://ap.example:8482", mark: "AP" },
     { clientId: "quant", label: "QuantFold", description: "量化数据工作台", url: "http://quant.example:8080", mark: "QF" },
     { clientId: "ledger", label: "Ledger 收支账簿", description: "收支对账与账目管理", url: "http://ledger.example:8081", mark: "LG" },
     { clientId: "folio", label: "Folio 文档", description: "个人文档与知识管理", url: "http://folio.example:8085", mark: "FO" },
@@ -56,6 +57,10 @@ describe("SiteSwitcher", () => {
     await waitFor(() => {
       expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://quant.example:8080");
     });
+    // AP-226：当前项的名称/说明与其它站点一样来自 SSO，而不是前端写死。
+    expect(screen.getByRole("menuitem", { name: /Agent Pilot/ }).textContent).toContain("来自 SSO 的项目管理说明");
+    // SSO 返回的当前站条目不能在列表里再重复渲染一次。
+    expect(screen.getAllByRole("menuitem", { name: /Agent Pilot/ })).toHaveLength(1);
     expect(screen.getByRole("menuitem", { name: /Ledger 收支账簿/ })).toHaveAttribute("href", "http://ledger.example:8081");
     expect(screen.getByRole("menuitem", { name: /Folio 文档/ }).textContent).toContain("个人文档与知识管理");
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/sso/sites", expect.anything());
