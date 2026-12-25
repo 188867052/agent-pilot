@@ -5,12 +5,22 @@ import type { ColumnCategory } from "./types";
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
 export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "Done", "Closed"];
 
-export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
+/** 后端列名（英文），用于兼容反查变更历史等旧数据中的状态文字。 */
+export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
   Draft: "Draft",
   Todo: "To Do",
   InProgress: "In Progress",
   Done: "Done",
   Closed: "Closed"
+};
+
+/** AP-222: 显示名称默认就是中文，与设置页「状态」列的中文名一致，不再出现中英颠倒。 */
+export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
+  Draft: "草稿",
+  Todo: "待办",
+  InProgress: "进行中",
+  Done: "已完成",
+  Closed: "已关闭"
 };
 
 export interface StatusConfig {
@@ -26,6 +36,13 @@ export const DEFAULT_STATUS_CONFIG: StatusConfig = {
 const STORAGE_KEY = "jl:status-config";
 const CHANGE_EVENT = "jl:status-config";
 
+/** AP-222: 兼容历史配置中保存的英文列名，自动迁移为中文默认名；用户自定义中文保持原样。 */
+function normalizeLabel(category: ColumnCategory, raw?: string | null): string {
+  const value = raw?.trim();
+  if (!value || value === STATUS_COLUMN_NAMES[category]) return DEFAULT_STATUS_LABELS[category];
+  return value;
+}
+
 export function getStatusConfig(): StatusConfig {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -34,9 +51,7 @@ export function getStatusConfig(): StatusConfig {
     const labels = { ...DEFAULT_STATUS_LABELS };
     const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
     for (const category of STATUS_CATEGORIES) {
-      if (typeof parsed?.labels?.[category] === "string" && parsed.labels[category].trim()) {
-        labels[category] = parsed.labels[category].trim();
-      }
+      labels[category] = normalizeLabel(category, parsed?.labels?.[category]);
       if (typeof parsed?.enabled?.[category] === "boolean") enabled[category] = parsed.enabled[category];
     }
     return { labels, enabled };
@@ -49,7 +64,7 @@ export function saveStatusConfig(config: StatusConfig): void {
   const labels = { ...DEFAULT_STATUS_LABELS };
   const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
   for (const category of STATUS_CATEGORIES) {
-    labels[category] = config.labels[category]?.trim() || DEFAULT_STATUS_LABELS[category];
+    labels[category] = normalizeLabel(category, config.labels[category]);
     enabled[category] = config.enabled[category] !== false;
   }
   const next: StatusConfig = { labels, enabled };
@@ -73,19 +88,20 @@ export function resolveDisplayStatusLabel(
   category: ColumnCategory,
   fallback?: string
 ): string {
-  return customStatusLabel(config, category) ?? statusNameLabel(fallback ?? DEFAULT_STATUS_LABELS[category], category);
+  return customStatusLabel(config, category) ?? statusNameLabel(fallback ?? STATUS_COLUMN_NAMES[category], category);
 }
 
 /** AP-204: 状态的默认中文名（不受设置自定义影响），供设置面板标识列展示。 */
 export function defaultStatusDisplayName(category: ColumnCategory): string {
-  return statusNameLabel(DEFAULT_STATUS_LABELS[category], category);
+  return DEFAULT_STATUS_LABELS[category];
 }
 
-/** AP-204: 把后端返回的默认英文列名（如变更历史里的旧值/新值）反查类别，再走统一入口解析显示文字。 */
+/** AP-204/AP-222: 把后端返回的英文列名或中文默认名反查类别，再走统一入口解析显示文字。 */
 export function statusDisplayNameByLabel(config: StatusConfig, name: string | null | undefined): string | null | undefined {
   if (name == null) return name;
   const trimmed = name.trim();
-  const category = STATUS_CATEGORIES.find((item) => DEFAULT_STATUS_LABELS[item] === trimmed);
+  const category = STATUS_CATEGORIES.find((item) =>
+    STATUS_COLUMN_NAMES[item] === trimmed || DEFAULT_STATUS_LABELS[item] === trimmed);
   return category ? resolveDisplayStatusLabel(config, category, name) : name;
 }
 

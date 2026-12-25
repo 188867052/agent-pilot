@@ -18,7 +18,7 @@ describe("status-config", () => {
 
   it("AP-204: STATUS_CATEGORIES 与默认标签保持与后端列定义一致", () => {
     expect(STATUS_CATEGORIES).toEqual(["Draft", "Todo", "InProgress", "Done", "Closed"]);
-    expect(getStatusConfig().labels.Todo).toBe("To Do");
+    expect(getStatusConfig().labels.Todo).toBe("待办");
     expect(STATUS_CATEGORIES.every((category) => isStatusEnabled(category))).toBe(true);
   });
 
@@ -28,7 +28,7 @@ describe("status-config", () => {
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled, Closed: false }
     });
     expect(getStatusConfig().labels.Todo).toBe("待处理");
-    expect(getStatusConfig().labels.InProgress).toBe("In Progress");
+    expect(getStatusConfig().labels.InProgress).toBe("进行中");
     expect(isStatusEnabled("Todo")).toBe(true);
     expect(isStatusEnabled("Closed")).toBe(false);
     expect(getStatusConfig().enabled.Closed).toBe(false);
@@ -40,7 +40,7 @@ describe("status-config", () => {
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled, Draft: false }
     });
     saveStatusConfig(DEFAULT_STATUS_CONFIG);
-    expect(getStatusConfig().labels.Draft).toBe("Draft");
+    expect(getStatusConfig().labels.Draft).toBe("草稿");
     expect(isStatusEnabled("Draft")).toBe(true);
   });
 
@@ -78,5 +78,20 @@ describe("status-config", () => {
     expect(
       statusDisplayNameByLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "To Do")
     ).toBe("待处理");
+  });
+
+  it("AP-222: 历史保存的英文默认显示名自动迁移为中文，自定义中文不受影响", () => {
+    localStorage.setItem("jl:status-config", JSON.stringify({
+      labels: { Draft: "Draft", Todo: "To Do", InProgress: "In Progress", Done: "待验证", Closed: "Closed" },
+      enabled: { Draft: true, Todo: true, InProgress: true, Done: true, Closed: true }
+    }));
+    const cfg = getStatusConfig();
+    expect(cfg.labels.Draft).toBe("草稿");
+    expect(cfg.labels.Todo).toBe("待办");
+    expect(cfg.labels.InProgress).toBe("进行中");
+    expect(cfg.labels.Closed).toBe("已关闭");
+    expect(cfg.labels.Done).toBe("待验证");
+    expect(customStatusLabel(cfg, "Done")).toBe("待验证");
+    expect(statusDisplayNameByLabel(cfg, "Done")).toBe("待验证");
   });
 });
