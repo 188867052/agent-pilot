@@ -29,6 +29,7 @@ public partial class Program
     {
         builder.Services.Configure<AgentPilotOptions>(builder.Configuration.GetSection(AgentPilotOptions.SectionName));
         builder.Services.Configure<SsoOptions>(builder.Configuration.GetSection(SsoOptions.SectionName));
+        builder.Services.Configure<SiteDirectoryOptions>(builder.Configuration.GetSection(SiteDirectoryOptions.SectionName));
     }
 
     private static void AddCoreServices(WebApplicationBuilder builder)
@@ -49,6 +50,8 @@ public partial class Program
             options.SizeLimit = Math.Max(100, runtime.SsoSessionCacheSizeLimit));
         builder.Services.AddHttpClient();
         builder.Services.AddHttpClient<SsoClient>();
+        // AP-217：站点入口清单来自 SSO，服务端做缓存，前端不再写死任何系统地址。
+        builder.Services.AddHttpClient<SsoSiteDirectory>();
         // 统一配置所有 HttpClient（含默认与命名/typed client）的超时。
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
             options.HttpClientActions.Add(client => client.Timeout = externalTimeout));
