@@ -53,7 +53,7 @@ public sealed class SsoOptions
 
     public bool Enabled { get; set; } = true;
     public string ServerUrl { get; set; } = "http://localhost:5083";
-    public string ClientId { get; set; } = "jira";
+    public string ClientId { get; set; } = "agent-pilot";
     public string ClientSecret { get; set; } = string.Empty;
     public string RedirectUri { get; set; } = "http://localhost:5174/api/auth/sso/callback";
 
