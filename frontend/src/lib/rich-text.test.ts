@@ -32,9 +32,9 @@ describe("rich-text", () => {
 
   it("富文本 URL 后紧跟中文或全角标点时不把后文吞进链接", () => {
     const html = renderRichText(
-      "<p>看板分页实测截图（http://122.51.32.81:8082/p/JIRA/board）：分页信息已移到列头状态名后。</p>"
+      "<p>看板分页实测截图（http://agentpilot.ink/p/JIRA/board）：分页信息已移到列头状态名后。</p>"
     );
-    expect(html).toContain('href="http://122.51.32.81:8082/p/JIRA/board"');
+    expect(html).toContain('href="http://agentpilot.ink/p/JIRA/board"');
     expect(html).not.toContain("board）：分页信息已移到列头状态名后。</a>");
     expect(html).toContain("）：分页信息已移到列头状态名后。");
   });
@@ -71,7 +71,7 @@ describe("rich-text", () => {
   it("AP-188: 三行收尾格式渲染为列表项", () => {
     const html = renderRichText(
       "- PR：https://github.com/188867052/agent-pilot/pull/299 （状态 Merged）\n" +
-        "- 部署：2026-12-24 23:40 发布至 http://122.51.32.81:8082\n" +
+        "- 部署：2026-12-24 23:40 发布至 http://agentpilot.ink\n" +
         "- 线上校验：三行已分行展示"
     );
     expect(html).toContain("<ul>");

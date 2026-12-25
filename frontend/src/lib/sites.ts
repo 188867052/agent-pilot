@@ -18,19 +18,19 @@ export const SSO_SITES: SsoSite[] = [
   {
     label: "Quant Hub",
     description: "量化数据工作台",
-    url: "http://122.51.32.81:8080",
+    url: "http://agentpilot.ink:8080",
     mark: "QF"
   },
   {
     label: "收支账簿",
     description: "收支对账与账目管理",
-    url: "http://122.51.32.81:8081",
+    url: "http://agentpilot.ink:8081",
     mark: "LG"
   },
   {
     label: "Folio",
     description: "个人文档与知识管理",
-    url: "http://122.51.32.81:8085",
+    url: "http://agentpilot.ink:8085",
     mark: "FO"
   },
   {
@@ -42,7 +42,7 @@ export const SSO_SITES: SsoSite[] = [
   {
     label: "统一身份认证",
     description: "SSO 登录与管理",
-    url: "http://122.51.32.81:8083",
+    url: "http://agentpilot.ink:8083",
     mark: "SSO"
   }
 ];

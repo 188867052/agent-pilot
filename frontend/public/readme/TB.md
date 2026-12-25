@@ -10,7 +10,7 @@
 python -m http.server 8084
 ```
 
-线上地址：`http://122.51.32.81:8084`
+线上地址：`http://agentpilot.ink:8084`
 
 ## 操作
 
@@ -30,7 +30,7 @@ python -m http.server 8084
 
 ## 部署到腾讯云 Linux 主机
 
-与 `D:\repos\quant`、`D:\repos\jira`、`D:\repos\sso` 一样，本服务部署在腾讯云主机 `122.51.32.81`（SSH 密钥登录，systemd 服务 `tankbattle.service`，静态文件目录 `/opt/tankbattle/current`）。
+与 `D:\repos\quant`、`D:\repos\jira`、`D:\repos\sso` 一样，本服务部署在腾讯云主机 `agentpilot.ink`（SSH 密钥登录，systemd 服务 `tankbattle.service`，静态文件目录 `/opt/tankbattle/current`）。
 
 Windows PowerShell：
 
@@ -44,7 +44,7 @@ Git Bash / CI 非交互部署：
 bash ./deploy/deploy.sh
 ```
 
-`deploy.sh` 支持 `DEPLOY_SERVER`、`DEPLOY_USER`、`DEPLOY_SSH_PORT`、`DEPLOY_HTTP_PORT` 覆盖默认值；`deploy.ps1` 支持 `-Server` / `-User` / `-SshPort` / `-HttpPort` 参数。部署后检查 `http://122.51.32.81:8084/api/health` 返回 `{"status":"ok"}`。
+`deploy.sh` 支持 `DEPLOY_SERVER`、`DEPLOY_USER`、`DEPLOY_SSH_PORT`、`DEPLOY_HTTP_PORT` 覆盖默认值；`deploy.ps1` 支持 `-Server` / `-User` / `-SshPort` / `-HttpPort` 参数。部署后检查 `http://agentpilot.ink:8084/api/health` 返回 `{"status":"ok"}`。
 
 请在腾讯云安全组中允许公网入站 TCP 8084（与其他项目端口 8080/8081/8082/8083 一致）。
 

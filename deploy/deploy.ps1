@@ -1,8 +1,8 @@
 ﻿param(
-    [string]$Server = "122.51.32.81",
+    [string]$Server = "agentpilot.ink",
     [string]$User = "root",
     [int]$SshPort = 22,
-    [int]$HttpPort = 8082,
+    [int]$HttpPort = 80,
     [int]$KeepReleases = 3
 )
 

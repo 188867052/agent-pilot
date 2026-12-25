@@ -18,8 +18,8 @@ import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(HERE, "../..");
-const BASE = (process.env.E2E_BASE ?? "http://122.51.32.81:8082").replace(/\/$/, "");
-const SSO = (process.env.E2E_SSO ?? "http://122.51.32.81:8083").replace(/\/$/, "");
+const BASE = (process.env.E2E_BASE ?? "http://agentpilot.ink").replace(/\/$/, "");
+const SSO = (process.env.E2E_SSO ?? "http://agentpilot.ink:8083").replace(/\/$/, "");
 const EMAIL = process.env.E2E_EMAIL ?? "agent@sso.com";
 const PASSWORD = process.env.E2E_PASSWORD ?? "123";
 const OLD_KEY = process.env.E2E_OLD_KEY ?? "TANKBATTLE";

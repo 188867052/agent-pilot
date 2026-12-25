@@ -22,7 +22,7 @@ const TOOLS: { group: string; name: string; description: string }[] = [
   { group: "写入", name: "add_comment", description: "在 issue 下追加一条评论。" }
 ];
 
-const DEFAULT_ORIGIN = "http://122.51.32.81:8082";
+const DEFAULT_ORIGIN = "http://agentpilot.ink";
 const MCP_ENDPOINT = "/api/mcp";
 
 /** AP-192：MCP 调用日志面板的时间范围与表格列。 */

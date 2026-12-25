@@ -126,7 +126,7 @@ git branch -d AP-<编号> && git fetch --prune
 **每次有新的改动（代码、配置、部署、文档、界面等任何变更），都必须在所属项目（或相关项目）的看板中记录，便于 track。**
 
 - **同一需求的后续调整（样式优化、bug 修复、补充验证等）不要再新建 issue**，直接在该需求原 issue 下追加 comment；只有全新的独立需求才创建新 issue。
-- 看板地址：<http://122.51.32.81:8082>
+- 看板地址：<http://agentpilot.ink>
 - **description 只写需求**：一句话说清要做什么即可，不要写变更时间、影响范围、验证结果、线上地址等过程信息。
 - **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、merge commit、部署结果、后续决策等，**一律追加 comment**，禁止反复覆盖 description。
 - **最高优先级：禁止改动用户已在 issue 中添加的描述（description）**：无论用户填写的是纯文本、HTML、含附件引用的内容，任何 agent、脚本、seed 或批量数据修复都**不得覆盖、精简、清空或改写**已有 issue 的 description；「先备份到 comment 再精简」同样禁止。上线任何会写 `Issues.Description` 的 seed / 数据修复前必须确认不会碰用户填写的描述；发现被误改时须立即从 comment 备份或历史记录恢复原描述，并停用导致覆盖的脚本/seed。所有补充一律以 comment 追加。
@@ -134,16 +134,16 @@ git branch -d AP-<编号> && git fetch --prune
 - **自动追加的 comment 统一使用以下四行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；不要写多余段落或标题）：
   ```text
   - **PR**：<PR 完整链接> （状态 Merged）
-  - **部署**：<YYYY-MM-DD HH:mm> 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}（纯文档/无运行代码改动时写「纯文档改动，无需部署」）
-  - **线上校验**：<校验方式或关键文本>，确认<功能>已上线；测试步骤必须附上被改动/被验证页面的完整链接（如 http://122.51.32.81:8082/settings?tab=service ），不要只写文字
+  - **部署**：<YYYY-MM-DD HH:mm> 发布至 http://agentpilot.ink ，/api/health 返回 {"status":"ok"}（纯文档/无运行代码改动时写「纯文档改动，无需部署」）
+  - **线上校验**：<校验方式或关键文本>，确认<功能>已上线；测试步骤必须附上被改动/被验证页面的完整链接（如 http://agentpilot.ink/settings?tab=service ），不要只写文字
   - **Test Evidence**：涉及 UI 的改动必须附证据图（截图上传为 issue 附件并内嵌 `<img>` + 可复现测试流程，见 0.3）；无 UI 影响的改动写明「无 UI 影响，无截图」
   ```
   示例：
   ```text
   - **PR**：https://github.com/188867052/agent-pilot/pull/4 （状态 Merged）
-  - **部署**：2026-12-22 11:08 发布至 http://122.51.32.81:8082 ，/api/health 返回 {"status":"ok"}
-  - **线上校验**：打开看板 <http://122.51.32.81:8082/> 检查“上一页/下一页/每页/分页”文本，确认分页已上线
-  - **Test Evidence**：<img src="/api/attachments/88/download" alt="看板分页"> + 测试流程（登录 <http://122.51.32.81:8082/login> → 打开看板 → 检查分页控件）
+  - **部署**：2026-12-22 11:08 发布至 http://agentpilot.ink ，/api/health 返回 {"status":"ok"}
+  - **线上校验**：打开看板 <http://agentpilot.ink/> 检查“上一页/下一页/每页/分页”文本，确认分页已上线
+  - **Test Evidence**：<img src="/api/attachments/88/download" alt="看板分页"> + 测试流程（登录 <http://agentpilot.ink/login> → 打开看板 → 检查分页控件）
   ```
 - **【AP-188】三行格式的换行是硬性要求：行与行之间必须用真实换行符 `\n` 分隔，禁止把三行拼成一行。** 前端已支持纯文本按行渲染、`- ` 自动渲染为项目符号列表、`1. ` 自动渲染为有序列表、`**加粗**` 与 `` `行内代码` `` 生效，也支持纯文本里夹带 `<img>` 证据图后其余各行仍分行；但若在 JSON 里写成空格连接的单行字符串（例如 `- PR：xxx - 部署：xxx`），前端只会看到一个长段落，无法还原成列表。发送前自查 payload 的 `body` 是否含 `\n`，发送后用 `list_comments` 读回确认换行与列表未被压平。
 - **【AP-188】纯文本 comment 里的裸尖括号按字面展示。** 正文里的 `a<b`、`{"status":"ok"}` 等不会再被当作标签解析；若要写真正的富文本，请使用成对的块级标签（`<p>` / `<ul>` / `<pre>` 等），此时按 HTML 白名单渲染，正文中的 `\n` 不再自动换算行，需自行用 `<br>` 或分段。
@@ -160,7 +160,7 @@ git branch -d AP-<编号> && git fetch --prune
   - **Windows PowerShell 5.1 的 `Invoke-RestMethod` / `Invoke-WebRequest` 同样会吞中文**：`-ContentType 'application/json'` 不带 charset 时，PS5 把 `-Body <字符串>` 按 ISO-8859-1/ASCII 编码发出，中文逐字变 `?`（已实测复现）。要用 PowerShell 发请求必须传字节并声明 charset：`-Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8'`，否则改用上面第 1 种 `.py` 脚本方式。
   提交后必须读回（MCP `list_comments`）校验最新评论中不含连续 `?`（`????`）；发现乱码立即修正重发，而不是追加说明或原样保留。
 - 类型建议：新功能 `Story`、界面/配置调整 `Task`、缺陷修复 `Bug`；优先级一般 `Medium`，重要修复 `High`。
-- 本仓库即 Agent Pilot 服务本身，线上地址：<http://122.51.32.81:8082>（systemd 服务）。
+- 本仓库即 Agent Pilot 服务本身，线上地址：<http://agentpilot.ink>（systemd 服务）。
 
 完整可执行流程见 **0.4 MCP 交互规范**（AP-189 起，工单交互统一走 MCP，不再用 REST 拼 body 操作看板）。
 
@@ -186,7 +186,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 **Agent 对看板 / issue / comment 的一切读写，一律通过平台内置的 MCP 服务完成，禁止再手写 REST 拼 body 调用 `/api/issues`、`/api/comments` 等接口来操作工单。**（附件上传除外，见下）
 
-- **端点**：`POST http://122.51.32.81:8082/api/mcp`（Streamable HTTP，JSON-RPC 2.0）；说明页 <http://122.51.32.81:8082/settings?tab=mcp>（该页提供「一键测试」连通性验证，AP-185）。
+- **端点**：`POST http://agentpilot.ink/api/mcp`（Streamable HTTP，JSON-RPC 2.0）；说明页 <http://agentpilot.ink/settings?tab=mcp>（该页提供「一键测试」连通性验证，AP-185）。
 - **认证**：与 REST 相同的 `Authorization: Bearer <accessToken>`（登录/SSO 换票取得；工具以 token 所属用户身份执行，comment 作者即该账号，须为 Agent 账号）。
 - **握手顺序**：`initialize` → 发 `notifications/initialized` 通知（返回 202）→ `tools/list` → `tools/call`。未实现方法（`resources/*`、`prompts/*`）返回 -32601，不要依赖。
 - **常用工具**（`tools/call` 的 `name` + `arguments`）：
@@ -203,7 +203,7 @@ git branch -d AP-<编号> && git fetch --prune
 - **典型调用**（纯 ASCII payload，中文用 `\uXXXX` 转义，见 0.2 编码规范）：
 
 ```bash
-curl -s -X POST http://122.51.32.81:8082/api/mcp \
+curl -s -X POST http://agentpilot.ink/api/mcp \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":{"issueId":2848,"issueKey":"AP-189","body":"- PR：…\n- 部署：…\n- 线上校验：…"}}}'
 ```
