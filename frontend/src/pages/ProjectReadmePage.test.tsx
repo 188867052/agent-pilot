@@ -26,9 +26,9 @@ describe("ProjectReadmePage", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={["/p/AP/readme"]}>
+        <MemoryRouter initialEntries={["/AP/readme"]}>
           <Routes>
-            <Route path="/p/:projectKey/readme" element={<ProjectReadmePage />} />
+            <Route path="/:projectKey/readme" element={<ProjectReadmePage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -36,7 +36,7 @@ describe("ProjectReadmePage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
     expect(screen.getByText("Markdown").tagName).toBe("STRONG");
     expect(screen.queryByRole("link", { name: "打开 README 原文" })).toBeNull();
-    expect(screen.getByRole("link", { name: "返回看板" })).toHaveAttribute("href", "/p/AP/board");
+    expect(screen.getByRole("link", { name: "返回看板" })).toHaveAttribute("href", "/AP/board");
     expect(container.querySelector(".modal-backdrop")).toBeNull();
   });
 });
