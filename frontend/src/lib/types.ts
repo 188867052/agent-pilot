@@ -103,6 +103,16 @@ export interface IssueHistoryDto {
   createdAtUtc: string;
 }
 
+/** AP-227：相关工单条目。 */
+export interface RelatedIssue {
+  id: number;
+  key: string;
+  title: string;
+  projectName: string;
+  columnCategory: ColumnCategory;
+  columnName: string;
+}
+
 export interface PagedResult<T> {
   items: T[];
   page: number;
