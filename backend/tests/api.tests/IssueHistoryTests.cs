@@ -137,4 +137,13 @@ public sealed class IssueHistoryTests
         Assert.Equal("（空）", IssueService.HtmlToDisplayText("<p></p><br>"));
         Assert.Null(IssueService.HtmlToDisplayText(null));
     }
+
+    [Fact]
+    public void HtmlToDisplayText_TruncatedTagFragment_CleanedUp()
+    {
+        // 历史快照按长度截断后，残留未闭合标签碎片应被清掉（AP-205 线上取证发现）
+        Assert.Equal("服务管理： [图片]打开", IssueService.HtmlToDisplayText(
+            "<p>服务管理：</p><img src=\"/a\">打开 <a target=\"_blank\" rel=\"noopener n…"));
+        Assert.Equal("（空）", IssueService.HtmlToDisplayText("<div class=\"x"));
+    }
 }
