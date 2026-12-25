@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <AssemblyName>jira.api.tests</AssemblyName>
+    <AssemblyName>agent-pilot.api.tests</AssemblyName>
     <RootNamespace>AgentPilot.Api.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
