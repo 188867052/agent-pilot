@@ -10,5 +10,6 @@ Issues.sql
 Comments.sql
 Attachments.sql
 IssueHistories.sql
+IssueLinks.sql
 AutomationSettings.sql
 AutomationRunLogs.sql
