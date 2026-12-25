@@ -26,7 +26,7 @@ export default function ProjectReadmePage() {
           <p className="muted">项目 GitHub README 文档</p>
         </div>
         {/* AP-114: 不再显示「打开 README 原文」，统一提供返回看板入口。 */}
-        <Link className="button ghost" to={`/p/${projectKey}/board`}>返回看板</Link>
+        <Link className="button ghost" to={`/${projectKey}/board`}>返回看板</Link>
       </div>
 
       <div className="panel readme-page-body">
