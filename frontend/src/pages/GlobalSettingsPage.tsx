@@ -36,8 +36,9 @@ import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
 import McpSettings from "../components/mcp-settings";
+import SystemMonitorSettings from "../components/system-monitor-settings";
 
-type SidebarTab = "all" | "logs" | "performance" | "services" | "mcp";
+type SidebarTab = "all" | "logs" | "performance" | "services" | "mcp" | "system";
 
 /** AP-134 / AP-151 追评 / AP-159 / AP-161 / AP-158：左侧目录含「全部设置」「API 日志」「API 响应统计」「服务管理」「MCP」五个独立菜单。 */
 const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarTab }[] = [
@@ -48,10 +49,21 @@ const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: Sid
   // AP-161: 新增独立的「服务管理」菜单，支持服务开关、启动参数、日志与测试服务。
   { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" },
   // AP-158: 新增「MCP」菜单，说明 Agent 通过 MCP 接入 Agent Pilot 的端点、认证与工具。
-  { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" }
+  { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" },
+  // AP-214: 系统监控模块，实时查看 CPU / 内存 / 磁盘 / 运行时长 / 数据库状态。
+  { key: "system", label: "系统监控", anchor: "settings-system-monitor", icon: "system" }
 ];
 
 function SidebarIcon({ kind }: { kind: SidebarTab }) {
+  if (kind === "system") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="2" y="2.5" width="12" height="8" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+        <path d="M5 13.5h6M8 10.5v3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M4.5 6.5h1.5l1-2 1.5 3.5 1-1.5h2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   if (kind === "mcp") {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -204,7 +216,7 @@ export default function GlobalSettingsPage() {
   const visibleProjects = useMemo(() => (projects ?? []).filter((project) =>
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
-  const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量".includes(keyword);
+  const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔最近访问最多显示条数数量系统监控CPU内存磁盘运行时长数据库".includes(keyword);
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTo DoIn ProgressDoneClosed草稿待办进行中已完成已关闭".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
@@ -247,7 +259,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input
@@ -276,6 +288,7 @@ export default function GlobalSettingsPage() {
             {notice ? <p className="form-success" role="status">{notice}</p> : null}
             {saveAutoExecute.isError ? <p className="form-error">{(saveAutoExecute.error as Error).message}</p> : null}
 
+            {systemSettingsVisible ? <SystemMonitorSettings /> : null}
             {systemSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-system" aria-label="系统设置">
                 <h2>系统设置</h2>
