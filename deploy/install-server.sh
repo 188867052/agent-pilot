@@ -110,7 +110,7 @@ SSO_DOMAIN="${SSO_DOMAIN:-agentpilot.ink}"
 if ! grep -q '^Sso__ClientSecret=' /etc/agent-pilot/agent-pilot.env 2>/dev/null; then
     sso_secret="replace-with-the-agent-pilot-secret-from-sso-env"
     if [[ -f /etc/sso/sso.env ]]; then
-        generated="$(sed -n 's/^Sso__Clients__agent-pilot__Secret=//p' /etc/sso/sso.env | head -n1)"
+        generated="$(sed -n 's/^Sso__Clients__agentpilot__Secret=//p' /etc/sso/sso.env | head -n1)"
         [[ -n "$generated" ]] && sso_secret="$generated"
     else
         echo "WARNING: /etc/sso/sso.env not found; SSO clientSecret is a placeholder. Deploy SSO first and update /etc/agent-pilot/agent-pilot.env." >&2
@@ -128,7 +128,7 @@ sync_env_key() {
 }
 sync_env_key "Sso__Enabled" "true"
 sync_env_key "Sso__ServerUrl" "http://${SSO_DOMAIN}:8083"
-sync_env_key "Sso__ClientId" "agent-pilot"
+sync_env_key "Sso__ClientId" "agentpilot"
 sync_env_key "Sso__RedirectUri" "http://${SSO_DOMAIN}:${http_port}/api/auth/sso/callback"
 chmod 0600 /etc/agent-pilot/agent-pilot.env
 
