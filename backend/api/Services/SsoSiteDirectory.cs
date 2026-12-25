@@ -12,8 +12,8 @@ namespace AgentPilot.Api.Services;
 ///
 /// AP-217 之前这些地址写死在前端 sites.ts 里，线上改端口/域名就得改前端代码重新发版，
 /// 而且一旦忘记同步就会出现「点进去是 404 或错误端口」。
-/// 现在统一以 SSO 的 <c>/api/sso/config</c> 为目标源：各系统的 HomeUrl 只在 SSO 一处维护，
-/// 本站只做缓存与展示字段补全；SSO 不可达时返回空清单，由前端回退到本地兜底项。
+/// AP-226 起各系统的 HomeUrl / DisplayName / Icon / Description 全部来自 SSO
+/// <c>/api/sso/config</c>，本站只做缓存与归一化；SSO 不可达时返回空清单，由前端回退到本地兜底项。
 /// </summary>
 public sealed class SsoSiteDirectory(
     HttpClient http,
@@ -73,16 +73,17 @@ public sealed class SsoSiteDirectory(
 
         var payload = await response.Content
             .ReadFromJsonAsync<SsoConfigPayload>(JsonOptions, cancellationToken);
-        return Build(payload?.Targets, Sso.ClientId, Sso.ServerUrl, Catalog);
+        return Build(payload?.Targets, Sso.ClientId, Sso.ServerUrl, Catalog, payload?.Site);
     }
 
     /// <summary>
-    /// 把 SSO targets 转成展示项：过滤当前站点与缺 HomeUrl 的条目，补全图标与说明。
-    /// SSO 自身的入口不写在清单里，直接按本站已配置的 ServerUrl 追加——登录配置必须存在，
-    /// 因此这个地址天然跟随配置，不需要再维护第二份。
+    /// 把 SSO targets 转成展示项：HomeUrl 为空的条目丢弃，图标与说明直接采用 SSO 下发的值。
+    /// 当前站点也保留在清单里，前端从中取当前项的名称与说明，从而整份列表都由 SSO 驱动。
+    /// SSO 自身的入口按本站配置的 ServerUrl 拼地址，展示名/说明/图标取 SSO 的 site 元数据。
     /// </summary>
     public static IReadOnlyList<SsoSiteDto> Build(
-        IReadOnlyList<SsoTargetPayload>? targets, string selfClientId, string ssoServerUrl, SiteDirectoryOptions catalog)
+        IReadOnlyList<SsoTargetPayload>? targets, string selfClientId, string ssoServerUrl,
+        SiteDirectoryOptions catalog, SsoSiteMetaPayload? siteMeta = null)
     {
         if (targets is null || targets.Count == 0)
             return [];
@@ -92,34 +93,30 @@ public sealed class SsoSiteDirectory(
         {
             if (string.IsNullOrWhiteSpace(target.HomeUrl))
                 continue;
-            // 当前站点由前端用站内路由渲染，重复列出反而会让用户以为要跳转出去。
-            if (string.Equals(target.ClientId, selfClientId, StringComparison.OrdinalIgnoreCase))
-                continue;
 
-            var hint = catalog.Find(target.ClientId);
-            var mark = FirstNonEmpty(target.Icon, hint?.Mark, DeriveMark(target.ClientId));
+            var mark = FirstNonEmpty(target.Icon, DeriveMark(target.ClientId));
             if (string.IsNullOrEmpty(mark))
                 continue;
 
             results.Add(new SsoSiteDto(
                 target.ClientId,
                 FirstNonEmpty(target.DisplayName, target.ClientId),
-                hint?.Description ?? string.Empty,
+                target.Description?.Trim() ?? string.Empty,
                 target.HomeUrl.TrimEnd('/'),
                 mark.ToUpperInvariant()));
         }
 
-        var self = catalog.Find(SsoClientId);
         if (!string.IsNullOrWhiteSpace(ssoServerUrl)
             && Uri.TryCreate(ssoServerUrl.TrimEnd('/'), UriKind.Absolute, out var ssoUri)
             && !results.Any(item => string.Equals(item.ClientId, SsoClientId, StringComparison.OrdinalIgnoreCase)))
         {
+            var ssoMark = FirstNonEmpty(siteMeta?.Icon, "SSO").ToUpperInvariant();
             results.Add(new SsoSiteDto(
                 SsoClientId,
-                "统一身份认证",
-                self?.Description ?? "SSO 登录与管理",
+                FirstNonEmpty(siteMeta?.DisplayName, "统一身份认证"),
+                FirstNonEmpty(siteMeta?.Description, "SSO 登录与管理"),
                 $"{ssoUri.Scheme}://{ssoUri.Authority}",
-                FirstNonEmpty(self?.Mark, "SSO")));
+                ssoMark));
         }
 
         return results;
@@ -153,41 +150,28 @@ public sealed record SsoSiteDto(
 
 /// <summary>SSO <c>/api/sso/config</c> 的响应结构（只声明需要的字段）。</summary>
 public sealed record SsoConfigPayload(
-    [property: JsonPropertyName("targets")] IReadOnlyList<SsoTargetPayload>? Targets);
+    [property: JsonPropertyName("targets")] IReadOnlyList<SsoTargetPayload>? Targets,
+    [property: JsonPropertyName("site")] SsoSiteMetaPayload? Site);
 
 public sealed record SsoTargetPayload(
     [property: JsonPropertyName("clientId")] string ClientId,
     [property: JsonPropertyName("displayName")] string? DisplayName,
     [property: JsonPropertyName("homeUrl")] string? HomeUrl,
+    [property: JsonPropertyName("icon")] string? Icon,
+    [property: JsonPropertyName("description")] string? Description = null);
+
+/// <summary>SSO 自身在切换器里的展示元数据（AP-226 起由 SSO /api/sso/config 的 site 字段下发）。</summary>
+public sealed record SsoSiteMetaPayload(
+    [property: JsonPropertyName("clientId")] string? ClientId,
+    [property: JsonPropertyName("displayName")] string? DisplayName,
+    [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("icon")] string? Icon);
 
-/// <summary>
-/// 站点目录的展示补充项：SSO 只登记地址与显示名，界面还需要一行功能说明，
-/// 这里按 clientId 匹配。匹配不到就不显示说明，不影响入口本身。
-/// </summary>
+/// <summary>站点清单缓存配置（AP-226 起展示字段全部来自 SSO，本配置只保留缓存时长）。</summary>
 public sealed class SiteDirectoryOptions
 {
     public const string SectionName = "SiteDirectory";
 
     /// <summary>站点清单缓存秒数，改 SSO 配置后最多等这么久生效。</summary>
     public int CacheSeconds { get; set; } = 60;
-
-    public SiteEntryOptions[] Entries { get; set; } =
-    [
-        new() { ClientId = "quant", Mark = "QF", Description = "量化数据工作台" },
-        new() { ClientId = "ledger", Mark = "LG", Description = "收支对账与账目管理" },
-        new() { ClientId = "folio", Mark = "FO", Description = "个人文档与知识管理" },
-        new() { ClientId = "workspace", Mark = "WS", Description = "定时任务管理（本机服务）" },
-        new() { ClientId = "sso", Mark = "SSO", Description = "SSO 登录与管理" }
-    ];
-
-    public SiteEntryOptions? Find(string clientId) => Entries
-        .FirstOrDefault(item => string.Equals(item.ClientId, clientId, StringComparison.OrdinalIgnoreCase));
-}
-
-public sealed class SiteEntryOptions
-{
-    public string ClientId { get; set; } = string.Empty;
-    public string? Mark { get; set; }
-    public string? Description { get; set; }
 }

@@ -7,15 +7,16 @@ import { ApProjectIcon } from "./robot-icon";
 /** AP-100: 鼠标移出站点菜单后的延迟收起时间（毫秒），留出移动到菜单的缓冲。 */
 export const SITE_SWITCHER_CLOSE_DELAY_MS = 450;
 
-function SiteIcon({ mark }: { mark: string }) {
+function SiteIcon({ mark, current = false }: { mark: string; current?: boolean }) {
+  const robot = current || mark === CURRENT_SITE.mark;
   return (
     <span
-      className={`site-switcher-icon${mark === CURRENT_SITE.mark ? " ap-robot-badge" : ""}`}
-      style={mark === CURRENT_SITE.mark
+      className={`site-switcher-icon${robot ? " ap-robot-badge" : ""}`}
+      style={robot
         ? { background: "transparent", borderColor: "transparent" }
         : { background: projectAccentColor(mark), color: "#fff", borderColor: "transparent" }}
     >
-      {mark === CURRENT_SITE.mark ? <ApProjectIcon size={30} /> : mark}
+      {robot ? <ApProjectIcon size={30} /> : mark}
     </span>
   );
 }
@@ -52,6 +53,10 @@ export function SiteSwitcher() {
   const refresh = useCallback(() => {
     loadSsoSites().then(setSites);
   }, []);
+
+  // AP-226：当前站点与其它站点一样由 SSO 下发显示名/说明；接口未返回或不可达时回退本地品牌常量。
+  const currentSite = sites.find((site) => site.clientId === CURRENT_SITE.clientId) ?? CURRENT_SITE;
+  const otherSites = sites.filter((site) => site.clientId !== CURRENT_SITE.clientId);
 
   useEffect(() => {
     if (!open) return;
@@ -114,15 +119,15 @@ export function SiteSwitcher() {
             role="menuitem"
             onClick={cancelAndClose}
           >
-            <SiteIcon mark={CURRENT_SITE.mark} />
+            <SiteIcon mark={currentSite.mark} current />
             <span className="site-switcher-meta">
-              <span className="site-switcher-label">{CURRENT_SITE.label}</span>
-              <span className="site-switcher-desc">{CURRENT_SITE.description}</span>
+              <span className="site-switcher-label">{currentSite.label}</span>
+              <span className="site-switcher-desc">{currentSite.description}</span>
             </span>
             <span className="site-switcher-current">当前</span>
           </Link>
 
-          {sites.map((site) => (
+          {otherSites.map((site) => (
             <a
               key={site.clientId}
               href={site.url}
