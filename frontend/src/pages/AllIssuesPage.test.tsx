@@ -53,7 +53,7 @@ describe("AllIssuesPage", () => {
         return { ok: true, status: 200, json: async () => [issue("AP-1", "Agent Pilot 问题")] };
       }
       if (url.includes("/projects/QUANT/issues")) {
-        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题", { columnName: "Done", columnCategory: "Done", priority: "High", type: "Bug" })] };
+        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题", { columnName: "Pending Review", columnCategory: "PendingReview", priority: "High", type: "Bug" })] };
       }
       return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
     }));
@@ -115,8 +115,8 @@ describe("AllIssuesPage", () => {
     window.localStorage.setItem(
       "jl:status-config",
       JSON.stringify({
-        labels: { Draft: "Draft", Todo: "待处理", InProgress: "进行中", Done: "已完成", Closed: "已关闭" },
-        enabled: { Draft: true, Todo: true, InProgress: true, Done: true, Closed: true }
+        labels: { Draft: "Draft", Todo: "待处理", InProgress: "进行中", PendingReview: "已完成", Closed: "已关闭" },
+        enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
       })
     );
     const { container } = renderPage();
@@ -156,7 +156,7 @@ describe("AllIssuesPage", () => {
   });
 
   it("AP-103: URL 带 status 筛选时不被本地筛选偏好覆盖", async () => {
-    window.localStorage.setItem("jl:global-list-filters", JSON.stringify({ statuses: "Done" }));
+    window.localStorage.setItem("jl:global-list-filters", JSON.stringify({ statuses: "Pending Review" }));
     renderPage(["/issues?status=To%20Do"]);
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
     expect(screen.getByText("共 1 条")).toBeInTheDocument();
