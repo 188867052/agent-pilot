@@ -28,22 +28,22 @@ public enum IssuePriority
 /// <summary>看板列所属的状态类别，用于仪表盘统计与“完成”判定。</summary>
 public enum ColumnCategory
 {
+    Draft,
     Todo,
     InProgress,
-    Done,
-    Draft,
+    PendingReview,
     Closed
 }
 
 /// <summary>
 /// 状态类别扩展。工作流：草稿(Draft) → 待办(Todo) → 进行中(InProgress) →
-/// 待验收(Done，Agent 已 build 完成) → 关闭(Closed，验收通过)。
+/// 待验收(PendingReview，Agent 已 build 完成) → 关闭(Closed，验收通过)。
 /// 待验收与关闭都算“完成”，保持既有统计口径稳定。
 /// </summary>
 public static class ColumnCategoryExtensions
 {
     public static bool IsDone(this ColumnCategory category) =>
-        category is ColumnCategory.Done or ColumnCategory.Closed;
+        category is ColumnCategory.PendingReview or ColumnCategory.Closed;
 }
 
 /// <summary>迭代状态。</summary>
