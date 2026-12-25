@@ -11,11 +11,24 @@ namespace AgentPilot.Api.Controllers;
 [Route("api/projects")]
 public sealed class ProjectsController(
     ProjectService projects,
-    WorkflowService workflow) : ControllerBase
+    WorkflowService workflow,
+    IAppCache cache) : ControllerBase
 {
+    private static readonly TimeSpan ListTtl = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DetailTtl = TimeSpan.FromSeconds(15);
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> List(CancellationToken cancellationToken)
-        => Ok(await projects.ListAsync(User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Projects,
+            $"list:{userId}",
+            ListTtl,
+            token => projects.ListAsync(userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost]
     public async Task<ActionResult<ProjectDetailDto>> Create(
@@ -34,7 +47,16 @@ public sealed class ProjectsController(
 
     [HttpGet("{projectKey}")]
     public async Task<ActionResult<ProjectDetailDto>> Get(string projectKey, CancellationToken cancellationToken)
-        => Ok(await projects.GetAsync(projectKey, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"detail:{userId}",
+            DetailTtl,
+            token => projects.GetAsync(projectKey, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     // AP-95: 读取项目描述中 GitHub 仓库的 README.md 原文。
     [HttpGet("{projectKey}/readme")]
@@ -56,7 +78,16 @@ public sealed class ProjectsController(
     public async Task<ActionResult<IReadOnlyList<MemberDto>>> ListMembers(
         string projectKey,
         CancellationToken cancellationToken)
-        => Ok(await projects.ListMembersAsync(projectKey, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"members:{userId}",
+            DetailTtl,
+            token => projects.ListMembersAsync(projectKey, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost("{projectKey}/members")]
     public async Task<ActionResult<MemberDto>> AddMember(
@@ -91,7 +122,16 @@ public sealed class ProjectsController(
     public async Task<ActionResult<IReadOnlyList<ColumnDto>>> ListColumns(
         string projectKey,
         CancellationToken cancellationToken)
-        => Ok(await workflow.ListAsync(projectKey, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"columns:{userId}",
+            DetailTtl,
+            token => workflow.ListAsync(projectKey, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost("{projectKey}/columns")]
     public async Task<ActionResult<ColumnDto>> CreateColumn(
