@@ -25,6 +25,8 @@ function cleanupLegacyVariableStorage() {
   try {
     window.localStorage.removeItem("jl:stats-refresh-ms");
     window.localStorage.removeItem("jl:recent-issues-limit");
+    // AP-225: 最近访问功能已移除，顺带清理其本地记录。
+    window.localStorage.removeItem("jl:recent-issues");
   } catch {
     // 隐私模式下忽略清理失败。
   }
