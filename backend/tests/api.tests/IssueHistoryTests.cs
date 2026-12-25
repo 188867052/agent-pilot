@@ -100,4 +100,41 @@ public sealed class IssueHistoryTests
         Assert.Single(secondPage.Items);
         Assert.Equal("标题 1", secondPage.Items[0].NewValue);
     }
+
+    [Fact]
+    public async Task ListHistory_HtmlDescription_ShowsPlainTextNotTags()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var issues = new IssueService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var issueId = await TestSeed.IssueIdAsync(context, "OPS", 5);
+
+        var current = await issues.GetAsync(issueId, adminId, CancellationToken.None);
+        await issues.UpdateAsync(issueId, adminId, new UpdateIssueRequest(
+            current.Title,
+            "<p></p><p>服务管理：</p><img src=\"/api/attachments/793/download\" alt=\"image.png\"><p>打开 <a href=\"http://122.51.32.81:8082\">看板</a> 检查&amp;更新</p>",
+            current.Type, current.Priority, current.Column.Id, current.SprintId,
+            current.Assignee?.Id, current.StoryPoints, current.DueDate, current.AutoExecute),
+            CancellationToken.None);
+
+        var history = await issues.ListHistoryAsync(issueId, adminId, 1, 10, CancellationToken.None);
+        var descriptionChange = Assert.Single(history.Items, item => item.Field == "description");
+        Assert.DoesNotContain("<p>", descriptionChange.NewValue);
+        Assert.DoesNotContain("<img", descriptionChange.NewValue);
+        Assert.DoesNotContain("<a ", descriptionChange.NewValue);
+        Assert.Contains("[图片]", descriptionChange.NewValue);
+        Assert.Contains("看板", descriptionChange.NewValue);
+        Assert.Contains("检查&更新", descriptionChange.NewValue);
+    }
+
+    [Fact]
+    public void HtmlToDisplayText_KeepsPlainFieldsUnchanged()
+    {
+        Assert.Equal("High", IssueService.HtmlToDisplayText("High"));
+        Assert.Equal("2026-12-25", IssueService.HtmlToDisplayText("2026-12-25"));
+        Assert.Equal("（空）", IssueService.HtmlToDisplayText("<p></p><br>"));
+        Assert.Null(IssueService.HtmlToDisplayText(null));
+    }
 }
