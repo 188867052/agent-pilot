@@ -183,7 +183,8 @@ export default function DashboardPage() {
 
         <section className="panel wide">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>
+            {/* AP-207: 卡片加链接，点击跳转问题列表 */}
+            <h2 className="panel-title"><DashIcon name="trend" /> <Link to={listHref(projectKey)} title="查看问题列表">最近 14 天新建问题</Link></h2>
             <span className="muted tiny">按天统计</span>
           </header>
           <div className="trend-chart">
