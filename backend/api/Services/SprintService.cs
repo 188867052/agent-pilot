@@ -144,7 +144,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         // EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，改成可翻译的枚举比较。
         var doneColumnIds = await db.BoardColumns
             .Where(column => column.ProjectId == sprint.ProjectId &&
-                             (column.Category == ColumnCategory.Done || column.Category == ColumnCategory.Closed))
+                             (column.Category == ColumnCategory.PendingReview || column.Category == ColumnCategory.Closed))
             .Select(column => column.Id)
             .ToListAsync(cancellationToken);
 
@@ -203,11 +203,11 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
                 group.Key,
                 group.Count(),
                 group.Count(issue => issue.Column != null &&
-                                    (issue.Column.Category == ColumnCategory.Done ||
+                                    (issue.Column.Category == ColumnCategory.PendingReview ||
                                      issue.Column.Category == ColumnCategory.Closed)),
                 group.Sum(issue => issue.StoryPoints ?? 0),
                 group.Sum(issue => issue.Column != null &&
-                                  (issue.Column.Category == ColumnCategory.Done ||
+                                  (issue.Column.Category == ColumnCategory.PendingReview ||
                                    issue.Column.Category == ColumnCategory.Closed)
                     ? issue.StoryPoints ?? 0
                     : 0)))
