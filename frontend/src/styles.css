@@ -785,12 +785,14 @@ textarea {
   overflow-x: auto;
 }
 
+/* AP-208: 菜单栏全站统一基准样式——字体大小、内边距、间距以项目看板页 /p/AP/board 为唯一标准，
+   全局页 / 工单详情页 / 设置入口 / 最近访问等所有顶部导航复用同一份 .tab，不再按页面分别覆盖。 */
 .tab {
   flex: none;
-  padding: 8px 15px;
+  padding: 7px;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
@@ -2455,6 +2457,12 @@ a.issue-card .issue-card-foot .muted {
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
+}
+
+/* AP-206: 窄分辨率下触发器贴近视口右缘时翻转为右对齐，面板不再越出屏幕。 */
+.multi-select-menu.align-right {
+  left: auto;
+  right: 0;
 }
 
 /* AP-106: 覆盖触发器与菜单间的缝隙，鼠标移向菜单时不误触 mouseleave 收起。 */
@@ -4356,9 +4364,7 @@ a.assignee-name:hover {
   font-size: 13px;
 }
 @media (max-width: 1500px) {
-  .app-header > .project-tabs .tab {
-    padding: 8px 10px;
-  }
+  /* AP-208: 移除对 .tab 的按宽度覆盖，菜单项全站保持统一 13px/7px */
   .app-header .issue-project-tabs .global-stats {
     padding: 8px 6px 8px 12px;
     gap: 5px 11px;
@@ -4369,10 +4375,7 @@ a.assignee-name:hover {
     gap: 12px;
     padding: 0 14px;
   }
-  .app-header > .project-tabs .tab {
-    padding: 7px 7px;
-    font-size: 13px;
-  }
+  /* AP-208: 移除对 .tab 的按宽度覆盖，菜单项全站保持统一 13px/7px */
   .app-header .issue-project-tabs .global-stats {
     margin-left: 4px;
     padding: 7px 2px 7px 9px;
@@ -4397,10 +4400,7 @@ a.assignee-name:hover {
 .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .project-name {
   display: none;
 }
-.app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) > .project-tabs .tab {
-  padding: 7px;
-  font-size: 13px;
-}
+/* AP-208: 项目页 .tab 不再单独覆盖，统一走基样式（13px/7px），与全局页、工单页完全一致 */
 @media (max-width: 1380px) {
   .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) {
     flex-wrap: wrap;

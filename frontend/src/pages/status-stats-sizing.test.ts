@@ -33,13 +33,17 @@ describe("AP-146 状态统计与选项卡文字、上下间距加大", () => {
     expect(rule).toMatch(/height:\s*16px/);
   });
 
-  it("顶部选项卡文字与上下内边距同步加大", () => {
+  it("AP-208: 顶部选项卡全站统一为基准样式（13px / 7px），不再按页面分别覆盖", () => {
     const tab = block(".tab");
-    expect(tab).toMatch(/font-size:\s*14px/);
-    expect(tab).toMatch(/padding:\s*8px 15px/);
+    expect(tab).toMatch(/font-size:\s*13px/);
+    expect(tab).toMatch(/padding:\s*7px/);
 
     const tabs = block(".project-tabs");
     expect(tabs).toMatch(/padding:\s*4px/);
+
+    // 菜单栏统一样式：不允许再出现按页面/断点覆盖 .tab 字号或内边距的规则
+    expect(css).not.toMatch(/\.app-header\s*>\s*\.project-tabs\s+\.tab\s*\{/);
+    expect(css).not.toMatch(/:has\([^)]*\)\s*>\s*\.project-tabs\s+\.tab\s*\{/);
   });
 
   it("AP-190 项目页状态统计独立居中，导航胶囊内不再内联统计", () => {
