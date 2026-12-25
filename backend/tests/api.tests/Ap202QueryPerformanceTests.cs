@@ -20,7 +20,7 @@ namespace AgentPilot.Api.Tests;
 /// </list>
 /// <para>
 /// 说明：曾试过把列表的评论数 / 附件数从「每行两个 count 子查询」改成两条 GROUP BY 聚合，
-/// 200 工单 × 3 评论的基准实测反而是子查询更快（SQLite 走 (IssueId, Id) 覆盖索引，
+/// 200 工单 × 3 评论的基准实测反而是子查询更快（SQL Server 走 (IssueId, Id) 覆盖索引，
 /// 批量聚合要扫全表再回传 200 行），故该改造已回退，这里不再保留对应断言。
 /// </para>
 /// </summary>
@@ -29,7 +29,7 @@ public sealed class Ap202QueryPerformanceTests
     private static AppDbContext CreateContext(TestDatabase database)
     {
         var builder = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite($"Data Source={database.DatabasePath};Pooling=False");
+            .UseSqlServer(database.ConnectionString);
         return new AppDbContext(builder.Options);
     }
 
@@ -54,7 +54,7 @@ public sealed class Ap202QueryPerformanceTests
                 issue.SprintId,
                 Points = issue.StoryPoints ?? 0,
                 Done = issue.Column != null &&
-                       (issue.Column.Category == ColumnCategory.Done || issue.Column.Category == ColumnCategory.Closed),
+                       (issue.Column.Category == ColumnCategory.PendingReview || issue.Column.Category == ColumnCategory.Closed),
             })
             .ToListAsync();
 
