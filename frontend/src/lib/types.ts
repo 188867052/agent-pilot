@@ -218,7 +218,10 @@ export interface IssueFilters {
   assigneeIds?: string;
   unassigned?: boolean;
   backlog?: boolean;
-  /** AP-207 打回：只看某一天（yyyy-MM-dd）新建的问题，来自仪表盘日期柱状图跳转。 */
+  /** AP-207 打回：按创建时间（UTC 日，yyyy-MM-dd，含当日）范围筛选，来自仪表盘日期柱状图跳转。 */
+  from?: string;
+  to?: string;
+  /** 旧链接兼容：只看某一天（yyyy-MM-dd）新建的问题。 */
   createdDate?: string;
   sort?: string;
 }
