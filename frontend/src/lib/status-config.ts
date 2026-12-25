@@ -61,26 +61,6 @@ export function saveStatusConfig(config: StatusConfig): void {
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
 }
 
-export function statusLabel(category: ColumnCategory, fallback?: string): string {
-  const label = getStatusConfig().labels[category]?.trim();
-  return label || fallback || DEFAULT_STATUS_LABELS[category];
-}
-
-/** AP-143: 统一「配置标签优先、列原名兜底」解析，供看板列标题与状态下拉共用。 */
-export function resolveStatusLabel(
-  config: StatusConfig,
-  category: ColumnCategory,
-  fallback?: string
-): string {
-  return config.labels[category]?.trim() || fallback || DEFAULT_STATUS_LABELS[category];
-}
-
-/** AP-143 / AP-204: 顶部全局统计与项目卡片共用；未自定义时默认英文列名统一映射为中文显示。 */
-export function resolveStatLabel(config: StatusConfig, category: ColumnCategory): string {
-  const label = resolveStatusLabel(config, category);
-  return label === DEFAULT_STATUS_LABELS[category] ? statusNameLabel(label, category) : label;
-}
-
 /** AP-141: 设置里自定义的状态显示文字；未自定义时返回 undefined，交给默认中文映射兜底。 */
 export function customStatusLabel(config: StatusConfig, category: ColumnCategory): string | undefined {
   const label = config.labels[category]?.trim();
@@ -94,6 +74,19 @@ export function resolveDisplayStatusLabel(
   fallback?: string
 ): string {
   return customStatusLabel(config, category) ?? statusNameLabel(fallback ?? DEFAULT_STATUS_LABELS[category], category);
+}
+
+/** AP-204: 状态的默认中文名（不受设置自定义影响），供设置面板标识列展示。 */
+export function defaultStatusDisplayName(category: ColumnCategory): string {
+  return statusNameLabel(DEFAULT_STATUS_LABELS[category], category);
+}
+
+/** AP-204: 把后端返回的默认英文列名（如变更历史里的旧值/新值）反查类别，再走统一入口解析显示文字。 */
+export function statusDisplayNameByLabel(config: StatusConfig, name: string | null | undefined): string | null | undefined {
+  if (name == null) return name;
+  const trimmed = name.trim();
+  const category = STATUS_CATEGORIES.find((item) => DEFAULT_STATUS_LABELS[item] === trimmed);
+  return category ? resolveDisplayStatusLabel(config, category, name) : name;
 }
 
 export function isStatusEnabled(category: ColumnCategory): boolean {

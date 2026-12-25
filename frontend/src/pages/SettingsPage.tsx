@@ -3,12 +3,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { projectQueryKey, useProject, useRefreshProject } from "../hooks/use-project-data";
-import { CATEGORY_LABEL } from "../lib/enums";
+import { defaultStatusDisplayName, STATUS_CATEGORIES } from "../lib/status-config";
 import { useConfirm } from "../components/confirm-provider";
 import { RichTextEditor } from "../components/rich-text-editor";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
-
-const CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "Done", "Closed"];
 
 export default function SettingsPage() {
   const { projectKey = "" } = useParams();
@@ -268,9 +266,9 @@ export default function SettingsPage() {
           >
             <input value={newColumn} placeholder="新列名称，例如 QA 验证" onChange={(event) => setNewColumn(event.target.value)} />
             <select value={newCategory} onChange={(event) => setNewCategory(event.target.value as ColumnCategory)}>
-              {CATEGORIES.map((category) => (
+              {STATUS_CATEGORIES.map((category) => (
                 <option key={category} value={category}>
-                  {CATEGORY_LABEL[category]}
+                  {defaultStatusDisplayName(category)}
                 </option>
               ))}
             </select>
@@ -346,9 +344,9 @@ function ColumnRow({ projectKey, column, canEdit, isFirst, isLast, onMove, onRem
       </div>
       <input value={name} readOnly={!canEdit} onChange={(event) => setName(event.target.value)} />
       <select value={category} disabled={!canEdit} onChange={(event) => setCategory(event.target.value as ColumnCategory)}>
-        {CATEGORIES.map((item) => (
+        {STATUS_CATEGORIES.map((item) => (
           <option key={item} value={item}>
-            {CATEGORY_LABEL[item]}
+            {defaultStatusDisplayName(item)}
           </option>
         ))}
       </select>

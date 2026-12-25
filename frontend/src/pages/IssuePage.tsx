@@ -20,7 +20,7 @@ import { copyText } from "../lib/clipboard";
 import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import { resolveDisplayStatusLabel, statusDisplayNameByLabel, useStatusConfig } from "../lib/status-config";
 import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "../lib/nav-visibility";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
@@ -382,6 +382,12 @@ export default function IssuePage() {
   // 变更历史走服务端分页；切到该页签才请求，分页参数变化时自动刷新。
   const historyQuery = useIssueHistory(issueId, historyPage, historyPageSize, activeTab === "history");
   const historyResult = historyQuery.data;
+
+  // AP-204: 变更历史里状态字段的旧值/新值也统一走状态显示解析入口，避免残留英文列名。
+  const renderHistoryValue = (field: string, value: string | null) => {
+    if (value == null) return "（空）";
+    return field === "columnId" ? statusDisplayNameByLabel(statusConfig, value) ?? value : value;
+  };
 
   useEffect(() => {
     if (issue?.key && issue.title) recordRecentIssue(issue.key, issue.title);
@@ -859,9 +865,9 @@ export default function IssuePage() {
                                 <span className="muted">{formatDateTime(item.createdAtUtc)}</span>
                               </header>
                               <div className="history-change">
-                                <span className="history-old">{item.oldValue ?? "（空）"}</span>
+                                <span className="history-old">{renderHistoryValue(item.field, item.oldValue)}</span>
                                 <span className="history-arrow">→</span>
-                                <span className="history-new">{item.newValue ?? "（空）"}</span>
+                                <span className="history-new">{renderHistoryValue(item.field, item.newValue)}</span>
                               </div>
                             </div>
                           </li>

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_STATUS_CONFIG,
   STATUS_CATEGORIES,
+  customStatusLabel,
+  defaultStatusDisplayName,
   getStatusConfig,
   isStatusEnabled,
   resolveDisplayStatusLabel,
-  resolveStatLabel,
-  resolveStatusLabel,
   saveStatusConfig,
-  statusLabel
+  statusDisplayNameByLabel
 } from "./status-config";
 
 describe("status-config", () => {
@@ -16,10 +16,9 @@ describe("status-config", () => {
     localStorage.clear();
   });
 
-  it("默认与后端列定义保持一致", () => {
+  it("AP-204: STATUS_CATEGORIES 与默认标签保持与后端列定义一致", () => {
     expect(STATUS_CATEGORIES).toEqual(["Draft", "Todo", "InProgress", "Done", "Closed"]);
-    expect(statusLabel("Todo")).toBe("To Do");
-    expect(statusLabel("InProgress")).toBe("In Progress");
+    expect(getStatusConfig().labels.Todo).toBe("To Do");
     expect(STATUS_CATEGORIES.every((category) => isStatusEnabled(category))).toBe(true);
   });
 
@@ -28,8 +27,8 @@ describe("status-config", () => {
       labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理", InProgress: "   " },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled, Closed: false }
     });
-    expect(statusLabel("Todo")).toBe("待处理");
-    expect(statusLabel("InProgress")).toBe("In Progress");
+    expect(getStatusConfig().labels.Todo).toBe("待处理");
+    expect(getStatusConfig().labels.InProgress).toBe("In Progress");
     expect(isStatusEnabled("Todo")).toBe(true);
     expect(isStatusEnabled("Closed")).toBe(false);
     expect(getStatusConfig().enabled.Closed).toBe(false);
@@ -41,14 +40,8 @@ describe("status-config", () => {
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled, Draft: false }
     });
     saveStatusConfig(DEFAULT_STATUS_CONFIG);
-    expect(statusLabel("Draft")).toBe("Draft");
+    expect(getStatusConfig().labels.Draft).toBe("Draft");
     expect(isStatusEnabled("Draft")).toBe(true);
-  });
-
-  it("AP-143: resolveStatusLabel 配置标签优先，缺省时回退列原名", () => {
-    expect(resolveStatusLabel(DEFAULT_STATUS_CONFIG, "Todo", "待办")).toBe("To Do");
-    expect(resolveStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo", "待办")).toBe("待处理");
-    expect(resolveStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "  " } }, "Todo", "待办")).toBe("待办");
   });
 
   it("AP-141: resolveDisplayStatusLabel 设置文字优先，未设置时回退中文映射", () => {
@@ -63,10 +56,27 @@ describe("status-config", () => {
     ).toBe("已归档");
   });
 
-  it("AP-143 / AP-204: resolveStatLabel 默认状态显示中文，自定义后跟随配置", () => {
-    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Todo")).toBe("待办");
-    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "InProgress")).toBe("进行中");
-    expect(resolveStatLabel(DEFAULT_STATUS_CONFIG, "Closed")).toBe("已关闭");
-    expect(resolveStatLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo")).toBe("待处理");
+  it("AP-204: customStatusLabel 只返回用户自定义文字", () => {
+    expect(customStatusLabel(DEFAULT_STATUS_CONFIG, "Todo")).toBeUndefined();
+    expect(customStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "  " } }, "Todo")).toBeUndefined();
+    expect(customStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo")).toBe("待处理");
+  });
+
+  it("AP-204: defaultStatusDisplayName 给设置面板提供统一中文名", () => {
+    expect(defaultStatusDisplayName("Draft")).toBe("草稿");
+    expect(defaultStatusDisplayName("Todo")).toBe("待办");
+    expect(defaultStatusDisplayName("InProgress")).toBe("进行中");
+    expect(defaultStatusDisplayName("Done")).toBe("已完成");
+    expect(defaultStatusDisplayName("Closed")).toBe("已关闭");
+  });
+
+  it("AP-204: statusDisplayNameByLabel 按英文列名反查类别统一显示", () => {
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "To Do")).toBe("待办");
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "In Progress")).toBe("进行中");
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "QA 验证")).toBe("QA 验证");
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, null)).toBeNull();
+    expect(
+      statusDisplayNameByLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "To Do")
+    ).toBe("待处理");
   });
 });

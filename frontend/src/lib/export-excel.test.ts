@@ -35,7 +35,7 @@ describe("issuesToRows", () => {
       "QUANT-1",
       "测试标题",
       "缺陷",
-      "To Do",
+      "待办",
       "高",
       "陈曦",
       3,

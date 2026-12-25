@@ -9,7 +9,7 @@ import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../li
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { paginate } from "../lib/pagination";
 import { projectAccentStyle } from "../lib/project-color";
-import { resolveStatusLabel, useStatusConfig } from "../lib/status-config";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import MultiSelect from "../components/multi-select";
@@ -266,7 +266,7 @@ export default function GlobalBoardPage() {
                 <header className="board-column-header">
                   <div className="board-column-title">
                     <span className={`column-dot category-${column.category.toLowerCase()}`} />
-                    <strong>{resolveStatusLabel(statusConfig, column.category, column.name)}</strong>
+                    <strong>{resolveDisplayStatusLabel(statusConfig, column.category, column.name)}</strong>
                     <span className="count-pill">{items.length}</span>
                     <span className="board-range-info muted tiny">
                       第 {paged.start}–{paged.end} 条 / 共 {paged.total} 条

@@ -189,7 +189,7 @@ describe("BoardPage 列内分页", () => {
     }));
 
     renderBoard();
-    await screen.findByText("To Do");
+    await screen.findByText("待办");
     expect(document.querySelector(".board-pagination")).toBeNull();
     expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
   });

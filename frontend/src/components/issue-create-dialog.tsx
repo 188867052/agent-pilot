@@ -4,6 +4,7 @@ import { apiRequest } from "../api";
 import { useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { copyTitle } from "../lib/issue-title";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
 import Modal from "./modal";
 import { RichTextEditor, type RichTextEditorApi } from "./rich-text-editor";
@@ -43,6 +44,7 @@ export default function IssueCreateDialog({
   onCreated
 }: Props) {
   const isCopyMode = initialTitle !== undefined || initialDescription !== undefined;
+  const statusConfig = useStatusConfig();
   const canSelectProject = Boolean(selectableProjects?.length);
   const [selectedKey, setSelectedKey] = useState(projectKey);
   const effectiveKey = canSelectProject ? selectedKey : projectKey;
@@ -204,7 +206,7 @@ export default function IssueCreateDialog({
             <select value={resolvedColumnId} onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}>
               {effectiveColumns.map((column) => (
                 <option key={column.id} value={column.id}>
-                  {column.name}
+                  {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
                 </option>
               ))}
             </select>

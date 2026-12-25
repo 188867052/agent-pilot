@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useProjects } from "../hooks/use-project-data";
-import { resolveStatLabel, useStatusConfig } from "../lib/status-config";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 
 export type StatIconKind = "todo" | "progress" | "done" | "close" | "members";
 
@@ -59,10 +59,10 @@ export default function GlobalStatusStats() {
     };
   }, [projects]);
 
-  // AP-141 / AP-143: 显示文字取自 AP-138 全局状态配置，与项目卡片统计共用解析函数。
-  const todoLabel = resolveStatLabel(statusConfig, "Todo");
-  const progressLabel = resolveStatLabel(statusConfig, "InProgress");
-  const doneLabel = resolveStatLabel(statusConfig, "Done");
+  // AP-141 / AP-143 / AP-204: 全站状态显示统一走 resolveDisplayStatusLabel 单一入口。
+  const todoLabel = resolveDisplayStatusLabel(statusConfig, "Todo");
+  const progressLabel = resolveDisplayStatusLabel(statusConfig, "InProgress");
+  const doneLabel = resolveDisplayStatusLabel(statusConfig, "Done");
 
   return (
     <div className="global-stats" aria-label="全局状态统计">

@@ -1,6 +1,7 @@
 import type * as XlsxModule from "xlsx-js-style";
 import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "./enums";
 import { formatDateTime } from "./format";
+import { getStatusConfig, resolveDisplayStatusLabel } from "./status-config";
 import type { ColumnCategory, IssuePriority, IssueSummary, IssueType } from "./types";
 
 /** 工作表列定义：表头 + 从 IssueSummary 取值的方式。 */
@@ -8,7 +9,8 @@ const COLUMNS: { header: string; width: number; value: (issue: IssueSummary) => 
   { header: "编号", width: 15, value: (issue) => issue.key },
   { header: "标题", width: 52, value: (issue) => issue.title },
   { header: "类型", width: 11, value: (issue) => ISSUE_TYPE_LABEL[issue.type] ?? issue.type },
-  { header: "状态", width: 16, value: (issue) => issue.columnName },
+  // AP-204: 状态与页面徽章共用同一解析入口，导出同样显示统一状态名。
+  { header: "状态", width: 16, value: (issue) => resolveDisplayStatusLabel(getStatusConfig(), issue.columnCategory, issue.columnName) },
   { header: "优先级", width: 11, value: (issue) => PRIORITY_LABEL[issue.priority] ?? issue.priority },
   { header: "负责人", width: 26, value: (issue) => issue.assignee?.displayName ?? "未分配" },
   { header: "故事点", width: 11, value: (issue) => issue.storyPoints ?? "" },
