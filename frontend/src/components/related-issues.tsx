@@ -135,7 +135,9 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 <span className="related-key">{item.key}</span>
                 <span className="related-title">{item.title}</span>
               </Link>
-              {canWrite ? (
+              {item.isReference ? (
+                <span className="related-ref-badge" title="在描述或评论中引用了当前工单">引用</span>
+              ) : canWrite ? (
                 <button
                   type="button"
                   className="link-button danger"
