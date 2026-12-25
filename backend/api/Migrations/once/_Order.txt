@@ -22,3 +22,4 @@ SeedJiraActiveSprint_once.sql
 ChangeProjectKeyToAP_once.sql
 ChangeProjectKeyToQH_once.sql
 SetProjectQHNameToQuantHubSpace_once.sql
+RenameStatusCategoryEnums_once.sql
