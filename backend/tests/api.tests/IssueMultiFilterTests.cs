@@ -64,4 +64,38 @@ public sealed class IssueMultiFilterTests
         var otherDay = await issues.QueryAsync("OPS", memberId, new IssueQuery { CreatedDate = "2020-01-16" }, CancellationToken.None);
         Assert.DoesNotContain(1, Numbers(otherDay));
     }
+
+    [Fact]
+    public async Task Query_FiltersByCreatedRangeFromTo()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var issues = new IssueService(context, access, TestDatabase.CreateMapper());
+        var memberId = await TestSeed.UserIdAsync(context, TestSeed.MayaEmail);
+
+        // AP-207 打回：新增 From / To 创建时间范围过滤器（UTC 日，含首尾两天）。
+        var firstId = await TestSeed.IssueIdAsync(context, "OPS", 1);
+        var secondId = await TestSeed.IssueIdAsync(context, "OPS", 2);
+        var first = await context.Issues.SingleAsync(item => item.Id == firstId);
+        first.CreatedAtUtc = new DateTime(2020, 2, 10, 0, 0, 0, DateTimeKind.Utc);
+        var second = await context.Issues.SingleAsync(item => item.Id == secondId);
+        second.CreatedAtUtc = new DateTime(2020, 2, 12, 23, 59, 0, DateTimeKind.Utc);
+        await context.SaveChangesAsync();
+
+        var both = await issues.QueryAsync("OPS", memberId, new IssueQuery { From = "2020-02-10", To = "2020-02-12" }, CancellationToken.None);
+        Assert.Contains(1, Numbers(both));
+        Assert.Contains(2, Numbers(both));
+
+        var onlyFirstDay = await issues.QueryAsync("OPS", memberId, new IssueQuery { From = "2020-02-10", To = "2020-02-10" }, CancellationToken.None);
+        Assert.Equal(new[] { 1 }, Numbers(onlyFirstDay).Where(number => number == 1 || number == 2));
+
+        var fromOnly = await issues.QueryAsync("OPS", memberId, new IssueQuery { From = "2020-02-11" }, CancellationToken.None);
+        Assert.DoesNotContain(1, Numbers(fromOnly));
+        Assert.Contains(2, Numbers(fromOnly));
+
+        var toOnly = await issues.QueryAsync("OPS", memberId, new IssueQuery { To = "2020-02-11" }, CancellationToken.None);
+        Assert.Contains(1, Numbers(toOnly));
+        Assert.DoesNotContain(2, Numbers(toOnly));
+    }
 }

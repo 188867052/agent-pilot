@@ -4,7 +4,7 @@ import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { formatMonthDay, formatRelative } from "../lib/format";
+import { formatMonthDay, formatMonthDayTime, formatRelative } from "../lib/format";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
   DEFAULT_PAGE_SIZE,
@@ -35,7 +35,7 @@ const SORT_OPTIONS = [
 
 const PREFERENCE_KEYS = [
   "search", "types", "priorities", "columnIds", "sprintIds", "assigneeIds",
-  "unassigned", "backlog", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
+  "unassigned", "backlog", "from", "to", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
 ] as const;
 
 const preferenceKey = (projectKey: string) => `jl:list-filters:${projectKey}`;
@@ -85,6 +85,8 @@ export default function ListPage() {
 
   const [params, setParams] = useSearchParams();
   const paramString = params.toString();
+  // AP-207 打回：创建时间范围筛选 From / To（UTC 日，含首尾），兼容旧链接的单日 createdDate 参数。
+  const legacyCreatedDate = params.get("createdDate") || "";
   const filters: IssueFilters = {
     search: params.get("search") ?? undefined,
     type: (params.get("type") as IssueType) || undefined,
@@ -99,7 +101,8 @@ export default function ListPage() {
     assigneeIds: params.get("assigneeIds") || undefined,
     unassigned: params.get("unassigned") === "1" ? true : undefined,
     backlog: params.get("backlog") === "1" ? true : undefined,
-    createdDate: params.get("createdDate") || undefined,
+    from: params.get("from") || legacyCreatedDate || undefined,
+    to: params.get("to") || legacyCreatedDate || undefined,
     sort: params.get("sort") ?? undefined
   };
 
@@ -143,7 +146,7 @@ export default function ListPage() {
   const sortBy: SortField | null =
     rawSortBy === "key" || rawSortBy === "title" || rawSortBy === "column" ||
     rawSortBy === "priority" || rawSortBy === "assignee" || rawSortBy === "points" ||
-    rawSortBy === "updated"
+    rawSortBy === "created" || rawSortBy === "updated"
       ? rawSortBy
       : null;
   const sortDir: "asc" | "desc" = params.get("sortDir") === "asc" ? "asc" : "desc";
@@ -303,12 +306,42 @@ export default function ListPage() {
           />
           仅看 Backlog
         </label>
-        {filters.createdDate ? (
-          <span className="chip created-date-chip">
-            新建于 {filters.createdDate}
-            <button type="button" className="chip-clear" aria-label="清除创建日期筛选" onClick={() => setParam("createdDate", null)}>×</button>
-          </span>
-        ) : null}
+        <div className="date-range-filter" role="group" aria-label="创建时间范围">
+          <label className="date-range-field">
+            <span>From</span>
+            <input
+              type="date"
+              aria-label="From"
+              value={filters.from ?? ""}
+              max={filters.to || undefined}
+              onChange={(event) => {
+                const next = new URLSearchParams(params);
+                next.delete("createdDate");
+                if (event.target.value) next.set("from", event.target.value);
+                else next.delete("from");
+                next.delete("page");
+                setParams(next, { replace: true });
+              }}
+            />
+          </label>
+          <label className="date-range-field">
+            <span>To</span>
+            <input
+              type="date"
+              aria-label="To"
+              value={filters.to ?? ""}
+              min={filters.from || undefined}
+              onChange={(event) => {
+                const next = new URLSearchParams(params);
+                next.delete("createdDate");
+                if (event.target.value) next.set("to", event.target.value);
+                else next.delete("to");
+                next.delete("page");
+                setParams(next, { replace: true });
+              }}
+            />
+          </label>
+        </div>
         <button type="button" className="button ghost small" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
           清空筛选
         </button>
@@ -350,6 +383,11 @@ export default function ListPage() {
                   点 <span aria-hidden="true">{sortIndicator("points")}</span>
                 </button>
               </th>
+              <th className="col-created">
+                <button type="button" className={`th-sort ${sortBy === "created" ? "active" : ""}`} onClick={() => toggleSort("created")}>
+                  创建 <span aria-hidden="true">{sortIndicator("created")}</span>
+                </button>
+              </th>
               <th className="col-updated">
                 <button type="button" className={`th-sort ${sortBy === "updated" ? "active" : ""}`} onClick={() => toggleSort("updated")}>
                   更新 <span aria-hidden="true">{sortIndicator("updated")}</span>
@@ -383,6 +421,7 @@ export default function ListPage() {
                   </span>
                 </td>
                 <td className="col-points">{issue.storyPoints ?? "—"}</td>
+                <td className="col-created muted tiny">{formatMonthDayTime(issue.createdAtUtc)}</td>
                 <td className="col-updated muted tiny">{formatRelative(issue.updatedAtUtc)}</td>
               </tr>
             ))}

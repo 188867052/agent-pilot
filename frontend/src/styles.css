@@ -2398,6 +2398,40 @@ a.issue-card .issue-card-foot .muted {
   min-width: 120px;
 }
 
+/* AP-207: 创建时间范围筛选（From / To 两个日期输入）。 */
+.date-range-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.date-range-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.date-range-field input[type="date"] {
+  width: auto;
+  padding: 4px 6px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.date-range-field input[type="date"]:focus {
+  box-shadow: none;
+  outline: none;
+}
+
 /* 多选下拉：摘要像普通筛选框，展开后是勾选列表。 */
 .filter-pagination-info {
   font-size: 11px;

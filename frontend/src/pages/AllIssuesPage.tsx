@@ -35,7 +35,7 @@ type GlobalIssue = IssueSummary & { projectKey: string };
 
 const PREFERENCE_KEYS = [
   "search", "projects", "types", "priorities", "statuses", "assignees",
-  "unassigned", "createdDate", "sortBy", "sortDir", "pageSize"
+  "unassigned", "from", "to", "createdDate", "sortBy", "sortDir", "pageSize"
 ] as const;
 /** AP-103: 兼容旧版单值筛选参数，URL 带这些参数时不应被本地偏好覆盖。 */
 const LEGACY_FILTER_KEYS = ["project", "type", "priority", "status", "assignee"] as const;
@@ -110,6 +110,8 @@ export default function AllIssuesPage() {
         return <Avatar user={issue.assignee} size={22} />;
       case "points":
         return issue.storyPoints ?? "—";
+      case "created":
+        return formatMonthDayTime(issue.createdAtUtc);
       case "updated":
         // AP-113：更新时间精确到分钟
         return formatMonthDayTime(issue.updatedAtUtc);
@@ -144,8 +146,11 @@ export default function AllIssuesPage() {
   const selectedStatuses = parseValues(params, "statuses", "status");
   const selectedAssignees = parseValues(params, "assignees", "assignee");
   const unassignedOnly = params.get("unassigned") === "1";
-  // AP-207 打回：仪表盘日期柱状图跳转带的按天创建日期筛选（yyyy-MM-dd，UTC 日）。
-  const createdDate = params.get("createdDate") || "";
+  // AP-207 打回：仪表盘日期柱状图跳转带 From / To 日期范围筛选（yyyy-MM-dd，UTC 日，含首尾两天）。
+  // 兼容旧链接的单日 createdDate 参数。
+  const legacyCreatedDate = params.get("createdDate") || "";
+  const createdFrom = params.get("from") || legacyCreatedDate;
+  const createdTo = params.get("to") || legacyCreatedDate;
   const searchParam = params.get("search") ?? "";
   const [searchText, setSearchText] = useState(searchParam);
 
@@ -153,7 +158,7 @@ export default function AllIssuesPage() {
   const sortBy: SortField | null =
     rawSortBy === "project" || rawSortBy === "key" || rawSortBy === "title" ||
     rawSortBy === "type" || rawSortBy === "priority" || rawSortBy === "column" ||
-    rawSortBy === "assignee" || rawSortBy === "points" || rawSortBy === "updated"
+    rawSortBy === "assignee" || rawSortBy === "points" || rawSortBy === "created" || rawSortBy === "updated"
       ? rawSortBy
       : null;
   const sortDir: "asc" | "desc" = params.get("sortDir") === "asc" ? "asc" : "desc";
@@ -220,14 +225,16 @@ export default function AllIssuesPage() {
       if (selectedStatuses.length > 0 && !selectedStatuses.includes(issue.columnName)) return false;
       if (selectedAssignees.length > 0 && !(issue.assignee?.displayName && selectedAssignees.includes(issue.assignee.displayName))) return false;
       if (unassignedOnly && issue.assignee) return false;
-      if (createdDate && issue.createdAtUtc.slice(0, 10) !== createdDate) return false;
+      const createdDay = issue.createdAtUtc.slice(0, 10);
+      if (createdFrom && createdDay < createdFrom) return false;
+      if (createdTo && createdDay > createdTo) return false;
       if (term) {
         const basic = `${issue.key} ${issue.title} ${issue.projectKey}`.toLowerCase().includes(term);
         if (!basic && !searchMatchIds.has(issue.id)) return false;
       }
       return true;
     });
-  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdDate, searchText, searchMatchIds]);
+  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdFrom, createdTo, searchText, searchMatchIds]);
 
   const sortedIssues = useMemo(
     () => (sortBy ? sortIssues(filteredIssues, sortBy, sortDir) : filteredIssues),
@@ -276,7 +283,7 @@ export default function AllIssuesPage() {
   const activeFilterCount = [
     selectedProjects.length, selectedTypes.length, selectedPriorities.length,
     selectedStatuses.length, selectedAssignees.length,
-    unassignedOnly ? 1 : 0, createdDate ? 1 : 0, searchParam ? 1 : 0
+    unassignedOnly ? 1 : 0, createdFrom ? 1 : 0, createdTo ? 1 : 0, searchParam ? 1 : 0
   ].reduce((sum, count) => sum + count, 0);
 
   return (
@@ -360,12 +367,42 @@ export default function AllIssuesPage() {
             />
             仅看未分配
           </label>
-          {createdDate ? (
-            <span className="chip created-date-chip">
-              新建于 {createdDate}
-              <button type="button" className="chip-clear" aria-label="清除创建日期筛选" onClick={() => setParam("createdDate", null)}>×</button>
-            </span>
-          ) : null}
+          <div className="date-range-filter" role="group" aria-label="创建时间范围">
+            <label className="date-range-field">
+              <span>From</span>
+              <input
+                type="date"
+                aria-label="From"
+                value={createdFrom}
+                max={createdTo || undefined}
+                onChange={(event) => {
+                  const next = new URLSearchParams(params);
+                  next.delete("createdDate");
+                  if (event.target.value) next.set("from", event.target.value);
+                  else next.delete("from");
+                  next.delete("page");
+                  setParams(next, { replace: true });
+                }}
+              />
+            </label>
+            <label className="date-range-field">
+              <span>To</span>
+              <input
+                type="date"
+                aria-label="To"
+                value={createdTo}
+                min={createdFrom || undefined}
+                onChange={(event) => {
+                  const next = new URLSearchParams(params);
+                  next.delete("createdDate");
+                  if (event.target.value) next.set("to", event.target.value);
+                  else next.delete("to");
+                  next.delete("page");
+                  setParams(next, { replace: true });
+                }}
+              />
+            </label>
+          </div>
           <button
             type="button"
             className="button ghost small"

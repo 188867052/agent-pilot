@@ -19,8 +19,14 @@ public sealed class IssueQuery
     public string? SprintIds { get; set; }
     public string? AssigneeIds { get; set; }
 
-    /// <summary>只看某一天（yyyy-MM-dd，按创建时间 UTC 日）新建的问题，供仪表盘日期柱状图跳转使用。</summary>
+    /// <summary>只看某一天（yyyy-MM-dd，按创建时间 UTC 日）新建的问题，供旧链接兼容。</summary>
     public string? CreatedDate { get; set; }
+
+    /// <summary>AP-207：创建时间范围起点（yyyy-MM-dd，含当日，UTC 日）。</summary>
+    public string? From { get; set; }
+
+    /// <summary>AP-207：创建时间范围终点（yyyy-MM-dd，含当日，UTC 日）。</summary>
+    public string? To { get; set; }
 
     /// <summary>只看未分配的问题。</summary>
     public bool? Unassigned { get; set; }
