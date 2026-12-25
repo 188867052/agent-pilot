@@ -1,3 +1,4 @@
+using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,8 +8,77 @@ namespace AgentPilot.Api.Data;
 /// 表结构与索引的唯一来源是 <c>Migrations/Tables/*.sql</c>；
 /// 这里的配置只负责键、类型转换与关系，不创建数据库结构。
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCache? cache = null) : DbContext(options)
 {
+    /// <summary>AP-224：保存成功后按受影响项目递增缓存版本号，保证读缓存写后立即失效。</summary>
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var impacts = CollectCacheImpacts();
+        var result = await base.SaveChangesAsync(cancellationToken);
+        if (result > 0 && cache is not null) await ApplyCacheImpactsAsync(impacts);
+        return result;
+    }
+
+    private sealed class CacheImpacts
+    {
+        public HashSet<int> ProjectIds { get; } = [];
+        public bool Projects { get; set; }
+        public bool SystemVariables { get; set; }
+    }
+
+    private CacheImpacts CollectCacheImpacts()
+    {
+        var impacts = new CacheImpacts();
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+            switch (entry.Entity)
+            {
+                case SystemVariable:
+                    impacts.SystemVariables = true;
+                    break;
+                case Project project:
+                    impacts.Projects = true;
+                    if (project.Id > 0) impacts.ProjectIds.Add(project.Id);
+                    break;
+                case ProjectMember member:
+                    impacts.Projects = true;
+                    impacts.ProjectIds.Add(member.ProjectId);
+                    break;
+                case BoardColumn column:
+                    impacts.Projects = true;
+                    impacts.ProjectIds.Add(column.ProjectId);
+                    break;
+                case Sprint sprint:
+                    impacts.Projects = true;
+                    impacts.ProjectIds.Add(sprint.ProjectId);
+                    break;
+                case Issue issue:
+                    impacts.Projects = true;
+                    impacts.ProjectIds.Add(issue.ProjectId);
+                    break;
+            }
+        }
+        return impacts;
+    }
+
+    private async Task ApplyCacheImpactsAsync(CacheImpacts impacts)
+    {
+        var scopes = new List<string>();
+        if (impacts.SystemVariables) scopes.Add(CacheScopes.SystemVariables);
+        if (impacts.Projects) scopes.Add(CacheScopes.Projects);
+        if (impacts.ProjectIds.Count > 0)
+        {
+            var ids = impacts.ProjectIds.ToList();
+            var keys = await Projects.AsNoTracking()
+                .Where(project => ids.Contains(project.Id))
+                .Select(project => project.Key)
+                .ToListAsync(CancellationToken.None);
+            scopes.AddRange(keys.Select(CacheScopes.Project));
+        }
+        if (scopes.Count > 0) await cache!.BumpScopesAsync(scopes);
+    }
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
