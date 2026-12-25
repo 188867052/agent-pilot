@@ -9,7 +9,7 @@ export interface SsoSite {
 
 /** 当前站点：站内路由，不参与外链跳转。 */
 export const CURRENT_SITE: SsoSite = {
-  clientId: "agent-pilot",
+  clientId: "agentpilot",
   label: "Agent Pilot",
   description: "问题与项目管理",
   url: "/",
