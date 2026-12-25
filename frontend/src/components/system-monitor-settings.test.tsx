@@ -3,45 +3,42 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SystemMonitorSettings from "./system-monitor-settings";
 
+const mb = 1024 * 1024;
 const payload = {
-  hostName: "ap-server",
-  osDescription: "Linux 6.8",
-  frameworkDescription: ".NET 10.0.0",
-  startedAtUtc: "2026-12-26T00:00:00Z",
+  collectedAtUtc: "2026-12-26T01:02:05Z",
+  platform: "Linux",
+  osDescription: "Ubuntu 26.04 LTS (X64)",
   uptimeSeconds: 3725,
-  processorCount: 4,
-  hostCpuPercent: 23.4,
-  load1: 0.42,
-  load5: 0.38,
-  load15: 0.31,
-  processCpuPercent: 12.5,
-  processThreads: 27,
-  processOpenFiles: 88,
-  workingSetBytes: 180 * 1024 * 1024,
-  privateMemoryBytes: 220 * 1024 * 1024,
-  managedHeapBytes: 64 * 1024 * 1024,
-  gen0Collections: 12,
-  gen1Collections: 3,
-  gen2Collections: 1,
-  systemTotalMemoryBytes: 8 * 1024 * 1024 * 1024,
-  systemAvailableMemoryBytes: 5 * 1024 * 1024 * 1024,
-  memoryUsagePercent: 37.5,
-  disks: [{ name: "/", totalBytes: 100 * 1024 * 1024 * 1024, freeBytes: 60 * 1024 * 1024 * 1024, usedPercent: 40 }],
-  networkRxBytes: 2 * 1024 * 1024 * 1024,
-  networkTxBytes: 1024 * 1024 * 1024,
-  networkRxBytesPerSecond: 2048,
-  networkTxBytesPerSecond: 1024,
-  databaseName: "jira",
-  databaseHealthy: true,
-  databaseLatencyMs: 2.35,
-  databaseSizeBytes: 512 * 1024 * 1024,
-  databaseSessions: 7,
-  databaseServerVersion: "Developer Edition 16.0.1000.6",
-  requestsLast5Min: 42,
-  requestErrorsLast5Min: 1,
-  averageRequestMsLast5Min: 18.7,
-  maxRequestMsLast5Min: 120,
-  collectedAtUtc: "2026-12-26T01:02:05Z"
+  sampleIntervalSeconds: 2,
+  cpu: { usagePercent: 23.4, processUsagePercent: 12.5, processorCount: 4, source: "/proc/stat" },
+  memory: { totalBytes: 8192 * mb, usedBytes: 3072 * mb, availableBytes: 5120 * mb, usagePercent: 37.5, processWorkingSetBytes: 180 * mb },
+  network: {
+    receiveBytesPerSecond: 2048,
+    sendBytesPerSecond: 1024,
+    totalReceivedBytes: 2048 * mb,
+    totalSentBytes: 1024 * mb,
+    interfaces: [{ name: "eth0", receivedBytes: 2048 * mb, sentBytes: 1024 * mb }]
+  },
+  database: {
+    provider: "SqlServer",
+    path: "/var/opt/mssql/data/agent-pilot.mdf",
+    fileSizeBytes: 400 * mb,
+    walSizeBytes: 112 * mb,
+    shmSizeBytes: 0,
+    totalSizeBytes: 512 * mb,
+    lastModifiedUtc: "2026-12-26T01:00:00Z",
+    diskTotalBytes: 100 * 1024 * mb,
+    diskFreeBytes: 60 * 1024 * mb
+  },
+  selfProcess: { pid: 144199, name: "agent-pilot", workingSetBytes: 180 * mb, privateBytes: 220 * mb, threads: 27, managedHeapBytes: 64 * mb },
+  topProcesses: [
+    { pid: 144199, name: "agent-pilot", workingSetBytes: 180 * mb, privateBytes: 220 * mb, threads: 27 },
+    { pid: 53130, name: "sqlservr", workingSetBytes: 3200 * mb, privateBytes: 15900 * mb, threads: 93 }
+  ],
+  history: [
+    { atUtc: "2026-12-26T01:02:01Z", cpuPercent: 20, memoryPercent: 36, receiveBytesPerSecond: 1024, sendBytesPerSecond: 512 },
+    { atUtc: "2026-12-26T01:02:03Z", cpuPercent: 23.4, memoryPercent: 37.5, receiveBytesPerSecond: 2048, sendBytesPerSecond: 1024 }
+  ]
 };
 
 describe("SystemMonitorSettings", () => {
@@ -55,7 +52,7 @@ describe("SystemMonitorSettings", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("AP-214 打回: 展示主机 CPU、负载、网络吞吐、进程线程、数据库详情与最近 5 分钟 API 请求", async () => {
+  it("AP-214 返工: 与 QuantHub /admin/system 一致展示 CPU / 内存 / 网络 / 数据库、历史曲线、Top 进程与数据库磁盘明细", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -69,22 +66,24 @@ describe("SystemMonitorSettings", () => {
     expect(screen.getByTestId("monitor-host-cpu").textContent).toContain("4 核");
     expect(screen.getByTestId("monitor-host-cpu").textContent).toContain("12.5%");
     expect(screen.getByTestId("monitor-memory").textContent).toContain("37.5%");
-    expect(screen.getByTestId("monitor-load").textContent).toContain("0.42");
-    expect(screen.getByTestId("monitor-load").textContent).toContain("0.38");
-    expect(screen.getByTestId("monitor-uptime").textContent).toContain("1 小时 2 分");
-    expect(screen.getByTestId("monitor-database").textContent).toContain("正常");
-    expect(screen.getByTestId("monitor-database").textContent).toContain("2.35 ms");
     expect(screen.getByTestId("monitor-network").textContent).toContain("2.0 KB/s");
-    expect(screen.getByTestId("monitor-process").textContent).toContain("27 线程");
-    expect(screen.getByTestId("monitor-process").textContent).toContain("打开文件 88");
-    expect(screen.getByTestId("monitor-requests").textContent).toContain("42 次");
-    expect(screen.getByTestId("monitor-requests").textContent).toContain("平均 18.7 ms");
-    expect(screen.getByTestId("monitor-requests").textContent).toContain("失败 1");
-    expect(screen.getByText("ap-server")).toBeTruthy();
-    expect(screen.getByText(".NET 10.0.0")).toBeTruthy();
-    expect(screen.getByText("40.0%")).toBeTruthy();
-    expect(screen.getByText("Developer Edition 16.0.1000.6")).toBeTruthy();
-    expect(screen.getByText("Gen0 12 · Gen1 3 · Gen2 1")).toBeTruthy();
-    expect(screen.getByText("近 5 分钟 API 请求").parentElement?.textContent).toContain("失败 1 次");
+    expect(screen.getByTestId("monitor-database").textContent).toContain("512.0 MB");
+    expect(screen.getByTestId("monitor-database").textContent).toContain("400.0 MB");
+
+    // 历史曲线与 Top 进程表
+    expect(screen.getByText("CPU 使用率")).toBeTruthy();
+    expect(screen.getByText("内存使用率")).toBeTruthy();
+    expect(screen.getByText("网络吞吐（↓ 接收 / ↑ 发送）")).toBeTruthy();
+    expect(screen.getByText("内存占用 Top 10 进程")).toBeTruthy();
+    const table = screen.getByRole("table", { name: "内存占用 Top 10 进程" });
+    expect(table.textContent).toContain("agent-pilot");
+    expect(table.textContent).toContain("本服务");
+    expect(table.textContent).toContain("sqlservr");
+
+    // 数据库与网卡明细
+    expect(screen.getByText("/var/opt/mssql/data/agent-pilot.mdf")).toBeTruthy();
+    expect(screen.getByText("数据库与磁盘")).toBeTruthy();
+    expect(screen.getByText("网卡累计流量")).toBeTruthy();
+    expect(screen.getByText("Ubuntu 26.04 LTS (X64)")).toBeTruthy();
   });
 });
