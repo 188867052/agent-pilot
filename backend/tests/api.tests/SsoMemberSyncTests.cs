@@ -91,7 +91,7 @@ public sealed class SsoMemberSyncTests
             ["Jwt:Issuer"] = "AgentPilot.Api",
             ["Jwt:Audience"] = "AgentPilot.Web",
             ["Sso:ServerUrl"] = "http://localhost:5083",
-            ["Sso:ClientId"] = "jira",
+            ["Sso:ClientId"] = "agent-pilot",
             ["Sso:ClientSecret"] = "secret",
             ["Sso:RedirectUri"] = "http://localhost/api/auth/sso/callback"
         })
