@@ -5,7 +5,7 @@ using AgentPilot.Api.Services;
 
 namespace AgentPilot.Api.Tests;
 
-/// <summary>AP-158: MCP 服务端协议处理与工具调用（使用真实 SQLite 迁移种子库）。</summary>
+/// <summary>AP-158: MCP 服务端协议处理与工具调用（使用真实 MSSQL 迁移种子库）。</summary>
 public sealed class McpServiceTests
 {
     private static async Task<(McpService Mcp, AppDbContext Context, int AdminId)> CreateAsync(TestDatabase database)
@@ -256,10 +256,10 @@ public sealed class McpServiceTests
         var moved = await mcp.HandleAsync(ToolRequest("move_issue", new
         {
             issueKey,
-            columnName = "Done"
+            columnName = "Pending Review"
         }), adminId, CancellationToken.None);
         Assert.False(ToolPayload(moved!).IsError());
-        Assert.Equal("Done", Structured(moved!)!["columnCategory"]!.GetValue<string>());
+        Assert.Equal("PendingReview", Structured(moved!)!["columnCategory"]!.GetValue<string>());
 
         // 6) list_issue_history 能看到字段变更
         var history = await mcp.HandleAsync(ToolRequest("list_issue_history", new
