@@ -3,14 +3,14 @@ import { statusNameLabel } from "./enums";
 import type { ColumnCategory } from "./types";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
-export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "Done", "Closed"];
+export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "PendingReview", "Closed"];
 
 /** 后端列名（英文），用于兼容反查变更历史等旧数据中的状态文字。 */
 export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
   Draft: "Draft",
-  Todo: "To Do",
+  Todo: "Todo",
   InProgress: "In Progress",
-  Done: "Done",
+  PendingReview: "Pending Review",
   Closed: "Closed"
 };
 
@@ -19,7 +19,7 @@ export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
   Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
-  Done: "已完成",
+  PendingReview: "已完成",
   Closed: "已关闭"
 };
 
@@ -30,16 +30,24 @@ export interface StatusConfig {
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
-  enabled: { Draft: true, Todo: true, InProgress: true, Done: true, Closed: true }
+  enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
 };
 
 const STORAGE_KEY = "jl:status-config";
 const CHANGE_EVENT = "jl:status-config";
 
+/** AP-222: 兼容旧版状态名（To Do / Done），反查类别时一并识别。 */
+const LEGACY_STATUS_COLUMN_NAMES: Partial<Record<ColumnCategory, string[]>> = {
+  Todo: ["To Do"],
+  PendingReview: ["Done"]
+};
+
 /** AP-222: 兼容历史配置中保存的英文列名，自动迁移为中文默认名；用户自定义中文保持原样。 */
 function normalizeLabel(category: ColumnCategory, raw?: string | null): string {
   const value = raw?.trim();
-  if (!value || value === STATUS_COLUMN_NAMES[category]) return DEFAULT_STATUS_LABELS[category];
+  const isDefaultName = value === STATUS_COLUMN_NAMES[category]
+    || (LEGACY_STATUS_COLUMN_NAMES[category]?.includes(value ?? "") ?? false);
+  if (!value || isDefaultName) return DEFAULT_STATUS_LABELS[category];
   return value;
 }
 
@@ -51,8 +59,11 @@ export function getStatusConfig(): StatusConfig {
     const labels = { ...DEFAULT_STATUS_LABELS };
     const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
     for (const category of STATUS_CATEGORIES) {
-      labels[category] = normalizeLabel(category, parsed?.labels?.[category]);
-      if (typeof parsed?.enabled?.[category] === "boolean") enabled[category] = parsed.enabled[category];
+      // AP-222: 历史配置里 Done 类别改名为 PendingReview，读取时兼容旧键。
+      const rawLabel = parsed?.labels?.[category] ?? (category === "PendingReview" ? parsed?.labels?.Done : undefined);
+      const rawEnabled = parsed?.enabled?.[category] ?? (category === "PendingReview" ? parsed?.enabled?.Done : undefined);
+      labels[category] = normalizeLabel(category, rawLabel);
+      if (typeof rawEnabled === "boolean") enabled[category] = rawEnabled;
     }
     return { labels, enabled };
   } catch {
@@ -101,7 +112,9 @@ export function statusDisplayNameByLabel(config: StatusConfig, name: string | nu
   if (name == null) return name;
   const trimmed = name.trim();
   const category = STATUS_CATEGORIES.find((item) =>
-    STATUS_COLUMN_NAMES[item] === trimmed || DEFAULT_STATUS_LABELS[item] === trimmed);
+    STATUS_COLUMN_NAMES[item] === trimmed
+    || DEFAULT_STATUS_LABELS[item] === trimmed
+    || (LEGACY_STATUS_COLUMN_NAMES[item]?.includes(trimmed) ?? false));
   return category ? resolveDisplayStatusLabel(config, category, name) : name;
 }
 
