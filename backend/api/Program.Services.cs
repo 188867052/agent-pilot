@@ -189,6 +189,7 @@ public partial class Program
         builder.Services.AddScoped<WorkflowService>();
         builder.Services.AddScoped<IssueService>();
         builder.Services.AddScoped<CommentService>();
+        builder.Services.AddScoped<RelatedIssueService>();
         builder.Services.AddScoped<SprintService>();
         builder.Services.AddScoped<BoardService>();
         builder.Services.AddScoped<DashboardService>();
