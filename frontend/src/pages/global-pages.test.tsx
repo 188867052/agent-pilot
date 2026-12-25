@@ -37,7 +37,7 @@ let staleTaskState = {
   lastRunAtUtc: "2026-12-24T08:00:00Z",
   lastAffectedCount: 1,
   logs: [
-    { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已自动刷回 1 个超过 3 小时未更新的 issue" }
+    { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」" }
   ]
 };
 
@@ -72,7 +72,7 @@ describe("AP-89 全局仪表盘与设置", () => {
       lastRunAtUtc: "2026-12-24T08:00:00Z",
       lastAffectedCount: 1,
       logs: [
-        { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已自动刷回 1 个超过 3 小时未更新的 issue" }
+        { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」" }
       ]
     };
     vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
@@ -88,7 +88,7 @@ describe("AP-89 全局仪表盘与设置", () => {
         return { ok: true, status: 200, json: async () => dashboard(5, 1) };
       }
       if (url.endsWith("/api/automation/stale-issue-task/run") && init?.method === "POST") {
-        const message = `已将 ${staleTaskState.staleCount} 个超过 ${staleTaskState.thresholdHours} 小时未更新的 issue 刷回 To Do`;
+        const message = `已将 ${staleTaskState.staleCount} 个超过 ${staleTaskState.thresholdHours} 小时未更新的「进行中」工单刷回「待办」`;
         const affectedCount = staleTaskState.staleCount;
         staleTaskState = {
           ...staleTaskState,
@@ -320,7 +320,7 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
   });
 
-  it("AP-164: 「服务管理」只保留超时未更新 issue 自动回退定时任务，可设置小时数、开关与手动触发", async () => {
+  it("AP-164: 「服务管理」只保留超时未更新工单自动回退定时任务，可设置小时数、开关与手动触发", async () => {
     const { container } = renderAt("/settings", <GlobalSettingsPage />);
     expect(await screen.findByText("Agent Pilot")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "服务管理" })).toBeNull();
@@ -335,16 +335,16 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(within(region).queryByRole("table")).toBeNull();
     expect(within(region).queryByText(/启动参数/)).toBeNull();
     expect(within(region).queryByText(/定时表达式/)).toBeNull();
-    expect(await within(region).findByText(/当前符合条件/)).toHaveTextContent("当前符合条件：2 个 issue");
+    expect(await within(region).findByText(/当前符合条件/)).toHaveTextContent("当前符合条件：2 个工单");
     expect(within(region).getByText("已启用")).toBeInTheDocument();
-    expect(within(logRegion).getByText(/已自动刷回 1 个/)).toBeInTheDocument();
+    expect(within(logRegion).getByText(/已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」/)).toBeInTheDocument();
 
     // 设置超时小时数并保存。
     const hoursInput = screen.getByRole("spinbutton", { name: "超时未更新小时数" });
     expect((hoursInput as HTMLInputElement).value).toBe("3");
     fireEvent.change(hoursInput, { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "保存定时任务设置" }));
-    expect(await screen.findByText("已保存：超过 5 小时未更新自动刷回 To Do")).toBeInTheDocument();
+    expect(await screen.findByText("已保存：超过 5 小时未更新自动刷回「待办」")).toBeInTheDocument();
     await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/api/automation/stale-issue-task") && call.includes('"thresholdHours":5'))).toBe(true));
 
     // 开关：关闭后立即落库并刷新状态文本。
@@ -367,8 +367,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.click(screen.getByRole("button", { name: "手动触发定时任务" }));
     expect(await screen.findByText(/已手动触发/)).toBeInTheDocument();
     expect(calls.some((call) => call.startsWith("POST") && call.includes("/api/automation/stale-issue-task/run"))).toBe(true);
-    await waitFor(() => expect(within(logRegion).getByText(/已将 2 个超过 5 小时未更新的 issue 刷回 To Do/)).toBeInTheDocument());
-    expect(within(region).getByText(/当前符合条件/)).toHaveTextContent("当前符合条件：0 个 issue");
+    await waitFor(() => expect(within(logRegion).getByText(/已将 2 个超过 5 小时未更新的「进行中」工单刷回「待办」/)).toBeInTheDocument());
+    expect(within(region).getByText(/当前符合条件/)).toHaveTextContent("当前符合条件：0 个工单");
     expect(within(logRegion).getByText("手动")).toBeInTheDocument();
     expect(within(logRegion).getByText("自动")).toBeInTheDocument();
   });
