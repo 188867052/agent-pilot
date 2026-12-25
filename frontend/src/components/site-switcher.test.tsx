@@ -1,18 +1,43 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SITE_SWITCHER_CLOSE_DELAY_MS, SiteSwitcher } from "./site-switcher";
+import { resetSsoSitesCache } from "../lib/sites";
+
+/** SSO 站点清单接口的假返回：字段形态与 /api/auth/sso/sites 一致。 */
+function stubSites(body: unknown) {
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => body
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+const SSO_SITES_PAYLOAD = {
+  ssoEnabled: true,
+  sites: [
+    { clientId: "quant", label: "QuantFold", description: "量化数据工作台", url: "http://quant.example:8080", mark: "QF" },
+    { clientId: "ledger", label: "Ledger 收支账簿", description: "收支对账与账目管理", url: "http://ledger.example:8081", mark: "LG" },
+    { clientId: "folio", label: "Folio 文档", description: "个人文档与知识管理", url: "http://folio.example:8085", mark: "FO" },
+    { clientId: "sso", label: "统一身份认证", description: "SSO 登录与管理", url: "http://sso.example:8083", mark: "SSO" }
+  ]
+};
 
 describe("SiteSwitcher", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, type: "opaque" })));
+    resetSsoSitesCache();
+    stubSites(SSO_SITES_PAYLOAD);
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it("shows SSO sites after clicking the toggle", async () => {
+  it("AP-217: 站点入口来自 SSO 接口，不再使用代码写死的地址", async () => {
+    const fetchMock = stubSites(SSO_SITES_PAYLOAD);
+    resetSsoSitesCache();
     render(
       <MemoryRouter>
         <SiteSwitcher />
@@ -21,24 +46,116 @@ describe("SiteSwitcher", () => {
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(screen.getByText("Agent Pilot")).toBeInTheDocument();
-    expect(screen.queryByText("Jira Lite")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
 
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Agent Pilot/ })).toHaveAttribute("title", "返回 Agent Pilot 项目列表");
-    expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("menuitem", { name: /Jira Lite/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("SSO 站点")).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toHaveAttribute("href", "http://agentpilot.ink:8080");
-    expect(screen.getByRole("menuitem", { name: /收支账簿/ })).toHaveAttribute("href", "http://agentpilot.ink:8081");
-    expect(screen.getByRole("menuitem", { name: /Folio/ })).toHaveAttribute("href", "http://agentpilot.ink:8085");
-    expect(screen.getByRole("menuitem", { name: /Folio/ }).textContent).toContain("个人文档与知识管理");
-    expect(screen.queryByRole("menuitem", { name: /QuantFold/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /对账项目/ })).not.toBeInTheDocument();
-    await vi.waitFor(() => {
+    const current = screen.getByRole("menuitem", { name: /Agent Pilot/ });
+    expect(current).toHaveAttribute("href", "/");
+    expect(current.textContent).toContain("当前");
+
+    await waitFor(() => {
+      expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://quant.example:8080");
+    });
+    expect(screen.getByRole("menuitem", { name: /Ledger 收支账簿/ })).toHaveAttribute("href", "http://ledger.example:8081");
+    expect(screen.getByRole("menuitem", { name: /Folio 文档/ }).textContent).toContain("个人文档与知识管理");
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/sso/sites", expect.anything());
+  });
+
+  it("AP-217: 地址完全跟随接口返回，代码里没有任何系统地址", async () => {
+    stubSites({
+      ssoEnabled: true,
+      sites: [
+        { clientId: "quant", label: "QuantFold", description: "", url: "http://10.0.0.9:9001", mark: "QF" },
+        { clientId: "ledger", label: "Ledger 收支账簿", description: "", url: "http://10.0.0.9:9002", mark: "LG" }
+      ]
+    });
+    resetSsoSitesCache();
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("menuitem", { name: /QuantFold/ })).toHaveAttribute("href", "http://10.0.0.9:9001");
+    });
+    expect(screen.getByRole("menuitem", { name: /Ledger 收支账簿/ })).toHaveAttribute("href", "http://10.0.0.9:9002");
+    // 未登记在本机兜底清单里的条目不会因为接口缺失而被伪造出来。
+    expect(screen.queryByRole("menuitem", { name: /统一身份认证/ })).not.toBeInTheDocument();
+  });
+
+  it("AP-217: Workspace 是本机服务，SSO 清单缺失时由本站补齐", async () => {
+    stubSites({ ssoEnabled: true, sites: [{ clientId: "folio", label: "Folio", url: "http://folio.example:8085", mark: "FO" }] });
+    resetSsoSitesCache();
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+
+    await waitFor(() => {
       expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
     });
-    expect(screen.getByRole("menuitem", { name: /统一身份认证/ })).toHaveAttribute("href", "http://agentpilot.ink:8083");
+  });
+
+  it("AP-217: Workspace 一旦登记进 SSO，就以 SSO 返回的地址为准", async () => {
+    stubSites({
+      ssoEnabled: true,
+      sites: [{ clientId: "workspace", label: "Workspace", description: "定时任务管理", url: "http://192.168.1.7:8000", mark: "WS" }]
+    });
+    resetSsoSitesCache();
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://192.168.1.7:8000");
+    });
+    expect(screen.getAllByRole("menuitem", { name: /Workspace/ })).toHaveLength(1);
+  });
+
+  it("AP-217: 接口失败时不渲染外链，也不缓存坏结果，下次展开会重试", async () => {
+    const fetchMock = vi.fn(async () => { throw new Error("Connection refused"); });
+    vi.stubGlobal("fetch", fetchMock);
+    resetSsoSitesCache();
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    // 只剩当前站点与本机 Workspace，不会留下任何错误的旧地址。
+    expect(screen.getByRole("menuitem", { name: /Agent Pilot/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Workspace/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Quant/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("接口成功结果复用缓存，重复展开不重复请求", async () => {
+    const fetchMock = stubSites(SSO_SITES_PAYLOAD);
+    resetSsoSitesCache();
+    render(
+      <MemoryRouter>
+        <SiteSwitcher />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: /Folio 文档/ })).toBeInTheDocument());
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: /Folio 文档/ })).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("hover 时自动展开站点下拉，移出后延迟收起（JIRA-56 / AP-100）", () => {
@@ -64,24 +181,7 @@ describe("SiteSwitcher", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("AP-76: 撤回探测，Workspace 入口默认显示", () => {
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      throw new Error("Connection refused");
-    }));
-    render(
-      <MemoryRouter>
-        <SiteSwitcher />
-      </MemoryRouter>
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
-    expect(screen.getByRole("menu")).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Workspace/ })).toHaveAttribute("href", "http://localhost:8000");
-    expect(screen.getByRole("menuitem", { name: /Quant Hub/ })).toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("closes the menu on Escape", () => {
+  it("closes the menu on Escape", async () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
