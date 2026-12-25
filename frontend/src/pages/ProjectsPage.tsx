@@ -78,7 +78,7 @@ export default function ProjectsPage() {
       method: "POST",
       body: JSON.stringify({ key: key.trim().toUpperCase(), name: name.trim(), description: description.trim() || null })
     }),
-    onSuccess: (project) => navigate(`/p/${project.key}/board`)
+    onSuccess: (project) => navigate(`/${project.key}/board`)
   });
 
   return (
@@ -194,12 +194,12 @@ export default function ProjectsPage() {
               onClick={(event) => {
                 // AP-86: 描述中的 git / URL 链接可独立点击，不触发卡片跳转。
                 if ((event.target as HTMLElement).closest("a") || dragJustEndedRef.current) return;
-                navigate(`/p/${project.key}/board`);
+                navigate(`/${project.key}/board`);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  navigate(`/p/${project.key}/board`);
+                  navigate(`/${project.key}/board`);
                 }
               }}
             >
@@ -227,7 +227,7 @@ export default function ProjectsPage() {
                 </span>
                 <span className="stat-done">
                   <StatIcon kind="done" />
-                  <strong>{project.doneCount}</strong> {resolveDisplayStatusLabel(statusConfig, "Done")}
+                  <strong>{project.doneCount}</strong> {resolveDisplayStatusLabel(statusConfig, "PendingReview")}
                 </span>
                 <span className="stat-close">
                   <StatIcon kind="close" />
