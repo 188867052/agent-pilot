@@ -9,8 +9,10 @@ namespace AgentPilot.Api.Controllers;
 
 [ApiController]
 [Authorize]
-public sealed class SprintsController(SprintService sprints, ProjectAccessService access) : ControllerBase
+public sealed class SprintsController(SprintService sprints, ProjectAccessService access, IAppCache cache) : ControllerBase
 {
+    private static readonly TimeSpan SprintsTtl = TimeSpan.FromSeconds(10);
+
     [HttpGet("api/projects/{projectKey}/sprints")]
     public async Task<ActionResult<IReadOnlyList<SprintDto>>> List(
         string projectKey,
@@ -18,12 +20,27 @@ public sealed class SprintsController(SprintService sprints, ProjectAccessServic
     {
         var project = await access.FindProjectAsync(projectKey, cancellationToken);
         await access.RequireProjectAsync(project.Key, User.RequireUserId(), ProjectRole.Viewer, cancellationToken);
-        return Ok(await sprints.GetSprintsAsync(project, cancellationToken));
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(project.Key),
+            "sprints",
+            SprintsTtl,
+            token => sprints.GetSprintsAsync(project, token),
+            cancellationToken);
+        return Ok(result);
     }
 
     [HttpGet("api/projects/{projectKey}/backlog")]
     public async Task<ActionResult<BacklogDto>> Backlog(string projectKey, CancellationToken cancellationToken)
-        => Ok(await sprints.GetBacklogAsync(projectKey, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"backlog:{userId}",
+            SprintsTtl,
+            token => sprints.GetBacklogAsync(projectKey, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost("api/projects/{projectKey}/sprints")]
     public async Task<ActionResult<SprintDto>> Create(
