@@ -11,9 +11,9 @@ describe("nav-visibility (AP-117)", () => {
   it("保存后写入 localStorage 并派发变更事件，隐藏指定链接", () => {
     const events: Event[] = [];
     window.addEventListener("jl:nav-visibility-change", (e) => events.push(e));
-    const saved = saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:dashboard": false, "project:readme": false });
+    const saved = saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:dashboard": false, "project:members": false });
     expect(isNavVisible(saved, "global:dashboard")).toBe(false);
-    expect(isNavVisible(saved, "project:readme")).toBe(false);
+    expect(isNavVisible(saved, "project:members")).toBe(false);
     expect(isNavVisible(saved, "global:projects")).toBe(true);
     expect(events).toHaveLength(1);
     expect(JSON.parse(window.localStorage.getItem("jl:nav-visibility") ?? "{}")["global:dashboard"]).toBe(false);
