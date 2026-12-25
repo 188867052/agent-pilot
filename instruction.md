@@ -16,6 +16,7 @@
 - **优先级排序（AP-101）**：每次从看板选取下一个待处理 ticket 时，优先处理优先级高的任务（`Highest` > `High` > `Medium` > `Low`），同优先级按编号顺序。
 
 - **PR merge 到主干后立即删除该 PR 的分支（AP-203，所有项目通用）**：任何项目（AP / QH / CLOUD / SSO / WS 等）的 PR 只要确认 `merged: true`，**紧接着就必须删掉它的 head 分支（远端 + 本地）**，不允许留下已合并的僵尸分支。固定顺序：`GET /repos/{repo}/pulls/<PR号>` 确认 `merged: true` → `DELETE /repos/{repo}/git/refs/heads/<分支名>` 删远端 → 本地 `git branch -d <分支名>` + `git fetch --prune` → 复查 `GET /repos/{repo}/git/ref/heads/<分支名>` 返回 404 视为完成。**只删本工单自己创建、且已确认合并的那个分支**；禁止批量清理分支、禁止删除未合并或他人正在使用的分支。删除动作在部署与工单收尾之前完成即可，不必等工单置 `Done`；若删除失败（分支保护、无权限等），不影响本工单收尾，但须在收尾 comment 注明未删除的分支名与原因。
+- **AP-233：收尾 comment 必须逐条列出本次合并后删除的分支**：每条已删除分支单独一行 `- **已删除分支**：<分支名或 PR 链接>`，多个分支逐行列出；没有删除则写 `- **已删除分支**：无`。分支名按 AP-197 写成行内代码或 git 链接，避免被自动识别为工单。
 
 - **commit title 必须带 issue 编号**，统一格式：`<type>: AP-<编号> <简短描述>`（例如 `fix: AP-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应项目的看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
 
@@ -131,12 +132,13 @@ git branch -d AP-<编号> && git fetch --prune
 - **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、merge commit、部署结果、后续决策等，**一律追加 comment**，禁止反复覆盖 description。
 - **最高优先级：禁止改动用户已在 issue 中添加的描述（description）**：无论用户填写的是纯文本、HTML、含附件引用的内容，任何 agent、脚本、seed 或批量数据修复都**不得覆盖、精简、清空或改写**已有 issue 的 description；「先备份到 comment 再精简」同样禁止。上线任何会写 `Issues.Description` 的 seed / 数据修复前必须确认不会碰用户填写的描述；发现被误改时须立即从 comment 备份或历史记录恢复原描述，并停用导致覆盖的脚本/seed。所有补充一律以 comment 追加。
 - **「影响范围」只写功能层面的影响**：说明哪些页面、功能或操作会受影响（如「所有 issue 详情页的操作区」「列表页的分页控件」），**不要写改了哪些代码文件、组件或接口**；文件级改动只写在 PR body 里，不写进 issue 记录。
-- **自动追加的 comment 统一使用以下四行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；不要写多余段落或标题）：
+- **自动追加的 comment 统一使用以下四行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；AP-233 起如删除过 PR 分支，追加 `- **已删除分支**：…` 一行；不要写多余段落或标题）：
   ```text
   - **PR**：<PR 完整链接> （状态 Merged）
   - **部署**：<YYYY-MM-DD HH:mm> 发布至 http://agentpilot.ink ，/api/health 返回 {"status":"ok"}（纯文档/无运行代码改动时写「纯文档改动，无需部署」）
   - **线上校验**：<校验方式或关键文本>，确认<功能>已上线；测试步骤必须附上被改动/被验证页面的完整链接（如 http://agentpilot.ink/settings?tab=service ），不要只写文字
   - **Test Evidence**：涉及 UI 的改动必须附证据图（截图上传为 issue 附件并内嵌 `<img>` + 可复现测试流程，见 0.3）；无 UI 影响的改动写明「无 UI 影响，无截图」
+  - **已删除分支**：`AP-<编号>`（AP-233：合并后实际删除的 PR 分支；多个逐行列出，没有则写「无」）
   ```
   示例：
   ```text
@@ -213,7 +215,7 @@ curl -s -X POST http://agentpilot.ink/api/mcp \
 
 ## 1. 项目概览
 
-Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、comment、SSO 登录。后端 .NET 10 + SQLite，前端 React/Vite/TypeScript。
+Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、comment、SSO 登录。后端 .NET 10 + SQL Server (MSSQL)，前端 React/Vite/TypeScript。
 
 - 本仓库路径：`agent-pilot`（`https://github.com/188867052/agent-pilot`）
 - 关联项目：`D:\repos\sso`（统一身份认证，端口 8083）、`D:\repos\quant`、`D:\repos\workspace`
