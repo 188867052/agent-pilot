@@ -26,8 +26,10 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
     private static readonly Dictionary<string, string> StatusDisplayName = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Draft"] = "草稿",
+        ["Todo"] = "待办",
         ["To Do"] = "待办",
         ["In Progress"] = "进行中",
+        ["Pending Review"] = "已完成",
         ["Done"] = "已完成",
         ["Closed"] = "已关闭"
     };
