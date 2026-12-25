@@ -170,11 +170,51 @@ public sealed class IssueService(
 
         // 变更历史：在改动前拍一份快照，保存后逐字段 diff 写历史。
         // 导航属性在改外键后不会自动刷新，因此新值只查显示名、不写回导航，避免 EF 跟踪冲突。
-        var before = SnapshotForHistory(issue, issue.Assignee?.DisplayName, issue.Sprint?.Name, issue.Column?.Name);
+        var before = SnapshotForHistory(issue, project.Name, issue.Assignee?.DisplayName, issue.Sprint?.Name, issue.Column?.Name);
         // 默认沿用原显示名；只有对应外键真的变化时才替换，避免未改字段被记成变更。
         string? newAssigneeName = issue.Assignee?.DisplayName;
         string? newSprintName = issue.Sprint?.Name;
         string? newColumnName = issue.Column?.Name;
+        string newProjectName = project.Name;
+
+        // AP-212：编辑弹窗可把工单移到另一个项目。先按目标项目鉴权，重取项目内序号并落到目标项目的列；
+        // 原项目的迭代 / 负责人不属于新项目，按请求值归一化（在目标项目仍可用则保留，否则清空）。
+        var targetKey = TextOrNull(request.TargetProjectKey);
+        var migrated = targetKey is not null && !string.Equals(targetKey, project.Key, StringComparison.OrdinalIgnoreCase);
+        int? effectiveAssigneeId = request.AssigneeId;
+        int? effectiveSprintId = request.SprintId;
+        int? effectiveColumnId = request.ColumnId;
+        if (migrated)
+        {
+            var (targetProject, _) = await access.RequireProjectAsync(targetKey!, userId, ProjectRole.Member, cancellationToken);
+            var nextNumber = (await db.Issues
+                .Where(item => item.ProjectId == targetProject.Id)
+                .MaxAsync(item => (int?)item.Number, cancellationToken) ?? 0) + 1;
+            var landingColumn = (effectiveColumnId is int wantedColumnId
+                ? await db.BoardColumns.FirstOrDefaultAsync(
+                    item => item.Id == wantedColumnId && item.ProjectId == targetProject.Id, cancellationToken)
+                : null) ?? await ResolveColumnAsync(targetProject, null, cancellationToken);
+
+            issue.ProjectId = targetProject.Id;
+            issue.Number = nextNumber;
+            issue.ColumnId = landingColumn.Id;
+            issue.Rank = await NextRankAsync(landingColumn.Id, issue.Id, cancellationToken);
+            ApplyCompletion(issue, landingColumn, DateTime.UtcNow);
+
+            if (effectiveAssigneeId is int assigneeCandidate &&
+                !await db.ProjectMembers.AnyAsync(
+                    item => item.ProjectId == targetProject.Id && item.UserId == assigneeCandidate, cancellationToken))
+                effectiveAssigneeId = null;
+            if (effectiveSprintId is int sprintCandidate &&
+                !await db.Sprints.AnyAsync(
+                    item => item.Id == sprintCandidate && item.ProjectId == targetProject.Id && item.State != SprintState.Completed, cancellationToken))
+                effectiveSprintId = null;
+
+            effectiveColumnId = landingColumn.Id;
+            newProjectName = targetProject.Name;
+            newColumnName = landingColumn.Name;
+            project = targetProject;
+        }
 
         if (request.Title is not null)
             issue.Title = RequireTitle(request.Title);
@@ -186,8 +226,8 @@ public sealed class IssueService(
         if (request.Priority is IssuePriority priority)
             issue.Priority = priority;
 
-        await ValidateAssigneeAsync(project.Id, request.AssigneeId, cancellationToken);
-        issue.AssigneeId = request.AssigneeId;
+        await ValidateAssigneeAsync(project.Id, effectiveAssigneeId, cancellationToken);
+        issue.AssigneeId = effectiveAssigneeId;
         newAssigneeName = issue.AssigneeId is int resolvedAssigneeId
             ? await db.Users.AsNoTracking()
                 .Where(item => item.Id == resolvedAssigneeId)
@@ -200,7 +240,7 @@ public sealed class IssueService(
         issue.DueDate = request.DueDate;
         if (request.AutoExecute is bool autoExecute)
             issue.AutoExecute = autoExecute;
-        issue.SprintId = await ResolveSprintIdAsync(project.Id, request.SprintId, cancellationToken);
+        issue.SprintId = await ResolveSprintIdAsync(project.Id, effectiveSprintId, cancellationToken);
         newSprintName = issue.SprintId is int resolvedSprintId
             ? await db.Sprints.AsNoTracking()
                 .Where(item => item.Id == resolvedSprintId)
@@ -208,7 +248,7 @@ public sealed class IssueService(
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
-        if (request.ColumnId is int columnId && columnId != issue.ColumnId)
+        if (effectiveColumnId is int columnId && columnId != issue.ColumnId)
         {
             var column = await ResolveColumnAsync(project, columnId, cancellationToken);
             issue.ColumnId = column.Id;
@@ -219,7 +259,7 @@ public sealed class IssueService(
 
         var now = DateTime.UtcNow;
         issue.UpdatedAtUtc = now;
-        var after = SnapshotForHistory(issue, newAssigneeName, newSprintName, newColumnName);
+        var after = SnapshotForHistory(issue, newProjectName, newAssigneeName, newSprintName, newColumnName);
         RecordHistory(issue, userId, before, after, now);
         await db.SaveChangesAsync(cancellationToken);
         _logger?.LogInformation(
@@ -304,9 +344,10 @@ public sealed class IssueService(
     }
 
     private Dictionary<string, string?> SnapshotForHistory(
-        Issue issue, string? assigneeName, string? sprintName, string? columnName) => new()
+        Issue issue, string? projectName, string? assigneeName, string? sprintName, string? columnName) => new()
     {
         ["title"] = issue.Title,
+        ["projectId"] = projectName,
         ["description"] = Truncate(issue.Description),
         ["type"] = issue.Type.ToString(),
         ["priority"] = issue.Priority.ToString(),
@@ -348,6 +389,7 @@ public sealed class IssueService(
         ("description", "描述"),
         ("type", "类型"),
         ("priority", "优先级"),
+        ("projectId", "项目"),
         ("columnId", "状态"),
         ("sprintId", "迭代"),
         ("assigneeId", "负责人"),

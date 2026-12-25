@@ -69,7 +69,9 @@ public sealed record UpdateIssueRequest(
     int? AssigneeId,
     int? StoryPoints,
     DateTime? DueDate,
-    bool? AutoExecute);
+    bool? AutoExecute,
+    // AP-212：编辑弹窗改项目时传目标项目 Key；为空/与当前项目一致则不迁移。
+    string? TargetProjectKey = null);
 
 /// <summary>拖拽：移动到目标列，落到 BeforeIssueId 之前（为空则落在列尾）。</summary>
 public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId);
