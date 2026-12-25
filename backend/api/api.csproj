@@ -14,7 +14,8 @@
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="15.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+    <PackageReference Include="StackExchange.Redis" Version="3.6.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.0.1" />
   </ItemGroup>
   <ItemGroup>
@@ -36,17 +37,13 @@
   </ItemGroup>
 
   <Target Name="CopyFrontendToOutput" AfterTargets="Build" Condition="Exists('..\..\frontend\dist')">
-    <Copy SourceFiles="@(FrontendDist)"
-          DestinationFiles="@(FrontendDist->'$(OutDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(FrontendDist)" DestinationFiles="@(FrontendDist->'$(OutDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
   <Target Name="CopyFrontendToPublish" AfterTargets="ComputeFilesToPublish" Condition="Exists('..\..\frontend\dist')">
     <ItemGroup>
       <_FrontendPublishFile Include="..\..\frontend\dist\**\*" />
-      <ResolvedFileToPublish Include="@(_FrontendPublishFile->'%(FullPath)')"
-                             RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)"
-                             CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(_FrontendPublishFile->'%(FullPath)')" RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 </Project>
