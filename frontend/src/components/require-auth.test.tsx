@@ -9,7 +9,7 @@ vi.mock("../lib/sso", () => ({
   redirectToSso: vi.fn(async () => undefined)
 }));
 
-function renderGuard(isAuthenticated: boolean, initialPath = "/p/DEMO/board", signingOut = false) {
+function renderGuard(isAuthenticated: boolean, initialPath = "/DEMO/board", signingOut = false) {
   return render(
     <AuthContext.Provider
       value={{
@@ -24,7 +24,7 @@ function renderGuard(isAuthenticated: boolean, initialPath = "/p/DEMO/board", si
       <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route element={<RequireAuth />}>
-            <Route path="/p/:projectKey/board" element={<div>board page</div>} />
+            <Route path="/:projectKey/board" element={<div>board page</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -37,7 +37,7 @@ describe("RequireAuth", () => {
 
   it("未登录时直接跳转 SSO 而不展示站内登录页", () => {
     renderGuard(false);
-    expect(redirectToSso).toHaveBeenCalledWith("/p/DEMO/board");
+    expect(redirectToSso).toHaveBeenCalledWith("/DEMO/board");
     expect(screen.queryByText("login page")).toBeNull();
     expect(screen.getByText(/统一身份认证/)).toBeInTheDocument();
   });
@@ -49,7 +49,7 @@ describe("RequireAuth", () => {
   });
 
   it("全局登出过程中不抢先跳转 SSO 登录页，避免中止 /logout", () => {
-    renderGuard(false, "/p/DEMO/board", true);
+    renderGuard(false, "/DEMO/board", true);
     expect(redirectToSso).not.toHaveBeenCalled();
     expect(screen.getByText(/正在退出所有系统/)).toBeInTheDocument();
   });
