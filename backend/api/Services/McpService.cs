@@ -602,7 +602,7 @@ public sealed class McpService(
             IssueRefProperties(new JsonObject
             {
                 ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
-                ["columnName"] = Prop("string", "目标状态列名称，如 To Do / In Progress / Done（与 columnId 二选一）。"),
+                ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Pending Review（与 columnId 二选一）。"),
                 ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。")
             })));
 
