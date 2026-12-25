@@ -295,6 +295,8 @@ public sealed class IssueService(
         text = System.Text.RegularExpressions.Regex.Replace(text, "<a[^>]*>(.*?)</a>", "$1",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
         text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", " ");
+        // 历史快照按长度截断，截断点可能落在标签中间留下未闭合碎片（如 <a target="_blank" rel="noopener n…）
+        text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]*$", "");
         text = text.Replace("&nbsp;", " ").Replace("&lt;", "<").Replace("&gt;", ">")
             .Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
         text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
