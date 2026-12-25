@@ -31,11 +31,14 @@ import ServiceManagementSettings from "../components/service-management-settings
 import McpSettings from "../components/mcp-settings";
 import SystemMonitorSettings from "../components/system-monitor-settings";
 
-type SidebarTab = "all" | "logs" | "performance" | "services" | "mcp" | "system";
+type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "system";
+type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "system";
 
-/** AP-134 / AP-151 追评 / AP-159 / AP-161 / AP-158：左侧目录含「全部设置」「API 日志」「API 响应统计」「服务管理」「MCP」五个独立菜单。 */
-const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarTab }[] = [
-  { key: "all", label: "全部设置", anchor: "settings-top", icon: "all" },
+/** AP-214 返工：原「全部设置」拆分为「显示设置」「状态设置」「项目设置」三个独立菜单。 */
+const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarIconKind }[] = [
+  { key: "display", label: "显示设置", anchor: "settings-display", icon: "display" },
+  { key: "status", label: "状态设置", anchor: "settings-status", icon: "status" },
+  { key: "projects", label: "项目设置", anchor: "settings-projects", icon: "projects" },
   { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" },
   // AP-159: API 日志下面新增「API 响应统计」菜单，独立展示 API 响应速度统计。
   { key: "performance", label: "API 响应统计", anchor: "settings-api-performance", icon: "performance" },
@@ -47,7 +50,7 @@ const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: Sid
   { key: "system", label: "系统监控", anchor: "settings-system-monitor", icon: "system" }
 ];
 
-function SidebarIcon({ kind }: { kind: SidebarTab }) {
+function SidebarIcon({ kind }: { kind: SidebarIconKind }) {
   if (kind === "system") {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -126,7 +129,13 @@ export default function GlobalSettingsPage() {
   const rawTab = params.get("tab");
   const activeTab: SidebarTab = SIDEBAR_ITEMS.some((item) => item.key === rawTab)
     ? (rawTab as SidebarTab)
-    : "all";
+    : "display";
+  const settingsTabTitle = activeTab === "status" ? "状态设置" : activeTab === "projects" ? "项目设置" : "显示设置";
+  const settingsTabDescription = activeTab === "status"
+    ? "全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效。"
+    : activeTab === "projects"
+      ? "查看各项目角色与自动执行开关，管理员可直接调整并保存。"
+      : "集中配置顶部导航链接的显示/隐藏与状态统计自动刷新间隔，修改后立即生效。";
 
   useEffect(() => {
     if (!projects) return;
@@ -230,7 +239,7 @@ export default function GlobalSettingsPage() {
                   aria-current={activeTab === item.key ? "page" : undefined}
                   onClick={() => {
                     const next = new URLSearchParams(params);
-                    if (item.key === "all") next.delete("tab");
+                    if (item.key === "display") next.delete("tab");
                     else next.set("tab", item.key);
                     setParams(next);
                     document.querySelector(".nav-settings-main")?.scrollTo({ top: 0 });
@@ -263,8 +272,8 @@ export default function GlobalSettingsPage() {
             <section className="page-heading compact nav-settings-heading">
               <div>
                 <p className="eyebrow">全局设置</p>
-                <h1>全部设置</h1>
-                <p className="muted">集中配置 Ticket 状态、状态统计刷新间隔、顶部导航链接与各项目的自动执行开关；「设置」入口始终保留。</p>
+                <h1>{settingsTabTitle}</h1>
+                <p className="muted">{settingsTabDescription}</p>
               </div>
             </section>
 
@@ -273,8 +282,7 @@ export default function GlobalSettingsPage() {
             {notice ? <p className="form-success" role="status">{notice}</p> : null}
             {saveAutoExecute.isError ? <p className="form-error">{(saveAutoExecute.error as Error).message}</p> : null}
 
-            {systemSettingsVisible ? <SystemMonitorSettings /> : null}
-            {systemSettingsVisible ? (
+            {activeTab === "display" && systemSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-system" aria-label="系统设置">
                 <h2>系统设置</h2>
                 {/* AP-176：两个系统变量统一放进同一张「系统变量表」，不再一个变量一个独立表单块。 */}
@@ -318,7 +326,7 @@ export default function GlobalSettingsPage() {
               </section>
             ) : null}
 
-            {statusSettingsVisible ? (
+            {activeTab === "status" && statusSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-status" aria-label="状态配置">
                 <h2>状态配置</h2>
                 <p className="muted">全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效，issue 状态选择与全局看板同步。</p>
@@ -367,7 +375,7 @@ export default function GlobalSettingsPage() {
               </section>
             ) : null}
 
-            {visibleNavGroups.map((group) => (
+            {activeTab === "display" && visibleNavGroups.map((group) => (
               <section
                 className="panel nav-settings-panel"
                 key={group.title}
@@ -391,7 +399,7 @@ export default function GlobalSettingsPage() {
               </section>
             ))}
 
-            {overviewVisible ? (
+            {activeTab === "projects" && overviewVisible ? (
               <section className="panel nav-settings-panel" id="settings-overview" aria-label="项目设置总览">
                 <h2>项目设置总览</h2>
                 <div className="table-wrap">

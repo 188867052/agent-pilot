@@ -4695,15 +4695,50 @@ a.related-link:hover .related-title {
 
 
 
-/* AP-227 返工：被其他工单在描述 / 评论中引用时自动出现在相关列表，以只读徽标标识。 */
-.related-ref-badge {
-  flex: 0 0 auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #eff6ff;
-  color: #2563eb;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
+/* AP-214 返工：系统监控面板（与 QuantHub /admin/system 内容一致） */
+.monitor-panel .panel-header { align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.monitor-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.monitor-live { color: #16a34a; font-size: 13px; font-weight: 600; }
+.monitor-live.paused { color: #d97706; }
+.monitor-refresh { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.monitor-refresh select { padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.monitor-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.monitor-metric-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface); border-top: 3px solid var(--accent, #2563eb); }
+.monitor-metric-card.tone-lime { border-top-color: #65a30d; }
+.monitor-metric-card.tone-blue { border-top-color: #2563eb; }
+.monitor-metric-card.tone-purple { border-top-color: #7c3aed; }
+.monitor-metric-card.tone-amber { border-top-color: #d97706; }
+.monitor-metric-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.monitor-metric-card strong { display: block; font-size: 24px; line-height: 1.2; margin-bottom: 8px; }
+.monitor-metric-card p { margin: 8px 0 0; }
+.monitor-progress { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.monitor-progress span { display: block; height: 100%; border-radius: 999px; background: currentColor; color: #2563eb; }
+.monitor-chart-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.monitor-chart-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); }
+.monitor-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.monitor-chart-head span { display: block; font-size: 12px; color: var(--muted); }
+.monitor-chart-head strong { font-size: 18px; }
+.monitor-sparkline { width: 100%; height: 62px; margin: 8px 0 4px; display: block; }
+.monitor-spark-area { fill: rgba(37, 99, 235, 0.12); }
+.monitor-spark-line { fill: none; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.monitor-spark-secondary { fill: none; stroke: #7c3aed; stroke-width: 1.6; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.monitor-chart-foot { font-size: 12px; color: var(--muted); }
+.monitor-detail-panel { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface); margin-top: 16px; }
+.monitor-detail-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.monitor-detail-heading h3 { margin: 0; font-size: 16px; }
+.monitor-detail-list { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; padding: 0; }
+.monitor-detail-list li { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, #f8fafc); }
+.monitor-detail-list li span { font-size: 12px; color: var(--muted); }
+.monitor-detail-list li em { font-style: normal; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.monitor-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.monitor-detail-grid .monitor-detail-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.monitor-self-row { font-weight: 600; }
+.monitor-self-tag { color: var(--muted); font-size: 12px; }
+.monitor-runtime-bar { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.monitor-runtime-bar b { color: var(--text); }
+.monitor-runtime-note { margin-top: 6px; }
+@media (max-width: 1100px) {
+  .monitor-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-chart-grid, .monitor-detail-grid { grid-template-columns: 1fr; }
+  .monitor-detail-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
