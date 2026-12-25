@@ -43,7 +43,7 @@ public sealed class ProjectAutoMergeTests
         var projects = new ProjectService(context, access, TestDatabase.CreateMapper());
         var issues = new IssueService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
-        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "To Do");
+        var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "Todo");
 
         var project = await projects.GetAsync("DEMO", adminId, CancellationToken.None);
         await projects.UpdateAsync("DEMO", adminId,
