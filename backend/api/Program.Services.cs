@@ -30,6 +30,7 @@ public partial class Program
         builder.Services.Configure<AgentPilotOptions>(builder.Configuration.GetSection(AgentPilotOptions.SectionName));
         builder.Services.Configure<SsoOptions>(builder.Configuration.GetSection(SsoOptions.SectionName));
         builder.Services.Configure<SiteDirectoryOptions>(builder.Configuration.GetSection(SiteDirectoryOptions.SectionName));
+        builder.Services.Configure<CacheOptions>(builder.Configuration.GetSection(CacheOptions.SectionName));
     }
 
     private static void AddCoreServices(WebApplicationBuilder builder)
@@ -39,10 +40,12 @@ public partial class Program
         var externalTimeout = TimeSpan.FromSeconds(Math.Max(1, runtime.ExternalHttpTimeoutSeconds));
 
         builder.Services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlite(builder.Configuration.GetConnectionString("Default"))
-                // busy_timeout / synchronous 是连接级设置，靠拦截器在每个新连接上执行。
-                .AddInterceptors(new SqliteConnectionPragmaInterceptor()));
+            options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
 
+        // AP-224：Redis 读缓存（未配置连接串时退化为进程内缓存；异常时自动降级直查）。
+        builder.Services.AddSingleton<IAppCache>(provider => new RedisAppCache(
+            provider.GetRequiredService<IOptions<CacheOptions>>().Value,
+            provider.GetRequiredService<ILogger<RedisAppCache>>()));
         builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         builder.Services.AddScoped<TokenService>();
         // SSO 会话校验结果短缓存，避免每个请求都跨服务调用；容量受控防止内存无界增长。
