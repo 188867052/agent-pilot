@@ -24,8 +24,8 @@ public sealed class IssueMultiFilterTests
         var byPriority = await issues.QueryAsync("OPS", memberId, new IssueQuery { Priorities = "High,Low" }, CancellationToken.None);
         Assert.Equal(new[] { 2, 4, 5 }, Numbers(byPriority));
 
-        var todoId = await TestSeed.ColumnIdAsync(context, "OPS", "To Do");
-        var doneId = await TestSeed.ColumnIdAsync(context, "OPS", "Done");
+        var todoId = await TestSeed.ColumnIdAsync(context, "OPS", "Todo");
+        var doneId = await TestSeed.ColumnIdAsync(context, "OPS", "Pending Review");
         var byColumn = await issues.QueryAsync("OPS", memberId, new IssueQuery { ColumnIds = $"{todoId},{doneId}" }, CancellationToken.None);
         Assert.Equal(new[] { 3, 4, 5 }, Numbers(byColumn));
 
