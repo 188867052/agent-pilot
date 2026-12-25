@@ -20,14 +20,14 @@ describe("rich-text", () => {
   it("纯文本描述里的链接和 issue key 可点击", () => {
     const html = renderRichText("见 https://example.com 与 WORKSPACE-5。");
     expect(html).toContain('href="https://example.com"');
-    expect(html).toContain('href="/p/issues/WORKSPACE-5"');
+    expect(html).toContain('href="/issues/WORKSPACE-5"');
     expect(html).toContain("target=\"_blank\"");
   });
 
   it("富文本 HTML 文本节点里的 issue key 可点击", () => {
     const html = renderRichText("<p>关联 JIRA-3 与 WORKSPACE-5，详见文档。</p>");
-    expect(html).toContain('href="/p/issues/JIRA-3"');
-    expect(html).toContain('href="/p/issues/WORKSPACE-5"');
+    expect(html).toContain('href="/issues/JIRA-3"');
+    expect(html).toContain('href="/issues/WORKSPACE-5"');
   });
 
   it("富文本 URL 后紧跟中文或全角标点时不把后文吞进链接", () => {
@@ -51,10 +51,10 @@ describe("rich-text", () => {
 
   it("AP-136: UTF-8 等非项目标识不会被误链接成 issue", () => {
     const html = renderRichText("AP-130 补充 UTF-8 编码规则，PR #200 已合并。");
-    expect(html).toContain('href="/p/issues/AP-130"');
-    expect(html).not.toContain('href="/p/issues/UTF-8"');
+    expect(html).toContain('href="/issues/AP-130"');
+    expect(html).not.toContain('href="/issues/UTF-8"');
     expect(html).toContain("UTF-8 编码规则");
-    expect(html).not.toContain('href="/p/issues/PR-200"');
+    expect(html).not.toContain('href="/issues/PR-200"');
   });
 
   it("过滤非附件来源的图片", () => {
