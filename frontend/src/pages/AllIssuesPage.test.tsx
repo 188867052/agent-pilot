@@ -20,6 +20,7 @@ const issue = (key: string, title: string, overrides: Record<string, unknown> = 
   commentCount: 0,
   attachmentCount: 0,
   updatedAtUtc: "2026-12-23T00:00:00Z",
+  createdAtUtc: "2026-12-23T00:00:00Z",
   dueDate: null,
   rank: 0,
   autoExecute: true,
@@ -160,6 +161,24 @@ describe("AllIssuesPage", () => {
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
     expect(screen.getByText("共 1 条")).toBeInTheDocument();
     expect(screen.queryByText("量化问题")).toBeNull();
+  });
+
+  it("AP-207: URL 带 createdDate 时展示当天新建问题并显示可清除标签", async () => {
+    renderPage(["/issues?createdDate=2026-12-23"]);
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(screen.getByText("量化问题")).toBeInTheDocument();
+    expect(screen.getByText("共 2 条")).toBeInTheDocument();
+    expect(screen.getByText(/新建于 2026-12-23/)).toBeInTheDocument();
+  });
+
+  it("AP-207: createdDate 无匹配时展示空态，点击标签清除后恢复全量", async () => {
+    renderPage(["/issues?createdDate=2026-12-22"]);
+    expect(await screen.findByText("没有符合条件的 issue")).toBeInTheDocument();
+    expect(screen.queryByText("Agent Pilot 问题")).toBeNull();
+
+    fireEvent.click(screen.getByLabelText("清除创建日期筛选"));
+    await waitFor(() => expect(screen.getByText("共 2 条")).toBeInTheDocument());
+    expect(screen.getByText("Agent Pilot 问题")).toBeInTheDocument();
   });
 
   it("AP-108: 自定义显示字段与顺序并持久化", async () => {

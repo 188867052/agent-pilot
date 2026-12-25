@@ -184,17 +184,22 @@ export default function DashboardPage() {
 
         <section className="panel wide">
           <header className="panel-header">
-            {/* AP-207: 卡片加链接，点击跳转问题列表 */}
-            <h2 className="panel-title"><DashIcon name="trend" /> <Link to={listHref(projectKey)} title="查看问题列表">最近 14 天新建问题</Link></h2>
+            <h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>
             <span className="muted tiny">按天统计</span>
           </header>
           <div className="trend-chart">
+            {/* AP-207 打回：revert 卡片标题链接，改为每根柱子可点击跳转当天新建问题的列表 */}
             {dashboard.createdLast14Days.map((day) => (
-              <div key={day.date} className="trend-column" title={`${day.date}：${day.count} 个`}>
+              <Link
+                key={day.date}
+                to={listHref(projectKey, { createdDate: day.date })}
+                className="trend-column"
+                title={`${day.date}：${day.count} 个新建问题，点击查看当天列表`}
+              >
                 <span className="trend-value">{day.count > 0 ? day.count : ""}</span>
                 <div className="trend-bar" style={{ height: `${Math.max(4, (day.count / maxTrend) * 100)}%` }} />
                 <span className="trend-label">{day.date.slice(5)}</span>
-              </div>
+              </Link>
             ))}
           </div>
         </section>

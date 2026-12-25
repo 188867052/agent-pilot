@@ -20,6 +20,7 @@ function makeIssue(overrides: Partial<IssueSummary> = {}): IssueSummary {
     commentCount: 2,
     attachmentCount: 1,
     updatedAtUtc: "2026-12-21T10:30:00Z",
+    createdAtUtc: "2026-12-21T10:30:00Z",
     dueDate: "2026-12-25T00:00:00Z",
     rank: 0,
     autoExecute: true,

@@ -20,7 +20,8 @@ public sealed record IssueSummaryDto(
     DateTime UpdatedAtUtc,
     DateTime? DueDate,
     double Rank,
-    bool AutoExecute);
+    bool AutoExecute,
+    DateTime CreatedAtUtc);
 
 public sealed record IssueDetailDto(
     int Id,

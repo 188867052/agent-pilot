@@ -35,7 +35,7 @@ type GlobalIssue = IssueSummary & { projectKey: string };
 
 const PREFERENCE_KEYS = [
   "search", "projects", "types", "priorities", "statuses", "assignees",
-  "unassigned", "sortBy", "sortDir", "pageSize"
+  "unassigned", "createdDate", "sortBy", "sortDir", "pageSize"
 ] as const;
 /** AP-103: 兼容旧版单值筛选参数，URL 带这些参数时不应被本地偏好覆盖。 */
 const LEGACY_FILTER_KEYS = ["project", "type", "priority", "status", "assignee"] as const;
@@ -144,6 +144,8 @@ export default function AllIssuesPage() {
   const selectedStatuses = parseValues(params, "statuses", "status");
   const selectedAssignees = parseValues(params, "assignees", "assignee");
   const unassignedOnly = params.get("unassigned") === "1";
+  // AP-207 打回：仪表盘日期柱状图跳转带的按天创建日期筛选（yyyy-MM-dd，UTC 日）。
+  const createdDate = params.get("createdDate") || "";
   const searchParam = params.get("search") ?? "";
   const [searchText, setSearchText] = useState(searchParam);
 
@@ -218,13 +220,14 @@ export default function AllIssuesPage() {
       if (selectedStatuses.length > 0 && !selectedStatuses.includes(issue.columnName)) return false;
       if (selectedAssignees.length > 0 && !(issue.assignee?.displayName && selectedAssignees.includes(issue.assignee.displayName))) return false;
       if (unassignedOnly && issue.assignee) return false;
+      if (createdDate && issue.createdAtUtc.slice(0, 10) !== createdDate) return false;
       if (term) {
         const basic = `${issue.key} ${issue.title} ${issue.projectKey}`.toLowerCase().includes(term);
         if (!basic && !searchMatchIds.has(issue.id)) return false;
       }
       return true;
     });
-  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, searchText, searchMatchIds]);
+  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdDate, searchText, searchMatchIds]);
 
   const sortedIssues = useMemo(
     () => (sortBy ? sortIssues(filteredIssues, sortBy, sortDir) : filteredIssues),
@@ -273,7 +276,7 @@ export default function AllIssuesPage() {
   const activeFilterCount = [
     selectedProjects.length, selectedTypes.length, selectedPriorities.length,
     selectedStatuses.length, selectedAssignees.length,
-    unassignedOnly ? 1 : 0, searchParam ? 1 : 0
+    unassignedOnly ? 1 : 0, createdDate ? 1 : 0, searchParam ? 1 : 0
   ].reduce((sum, count) => sum + count, 0);
 
   return (
@@ -357,6 +360,12 @@ export default function AllIssuesPage() {
             />
             仅看未分配
           </label>
+          {createdDate ? (
+            <span className="chip created-date-chip">
+              新建于 {createdDate}
+              <button type="button" className="chip-clear" aria-label="清除创建日期筛选" onClick={() => setParam("createdDate", null)}>×</button>
+            </span>
+          ) : null}
           <button
             type="button"
             className="button ghost small"

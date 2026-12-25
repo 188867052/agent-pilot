@@ -19,6 +19,9 @@ public sealed class IssueQuery
     public string? SprintIds { get; set; }
     public string? AssigneeIds { get; set; }
 
+    /// <summary>只看某一天（yyyy-MM-dd，按创建时间 UTC 日）新建的问题，供仪表盘日期柱状图跳转使用。</summary>
+    public string? CreatedDate { get; set; }
+
     /// <summary>只看未分配的问题。</summary>
     public bool? Unassigned { get; set; }
 

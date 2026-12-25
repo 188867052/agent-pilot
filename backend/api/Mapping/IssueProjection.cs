@@ -33,5 +33,6 @@ public static class IssueProjection
         issue.UpdatedAtUtc,
         issue.DueDate,
         issue.Rank,
-        issue.AutoExecute);
+        issue.AutoExecute,
+        issue.CreatedAtUtc);
 }

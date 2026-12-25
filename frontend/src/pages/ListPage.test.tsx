@@ -21,6 +21,7 @@ function issue(id: number, overrides: Partial<IssueSummary> = {}): IssueSummary 
     commentCount: 0,
     attachmentCount: 0,
     updatedAtUtc: "2026-12-20T00:00:00Z",
+    createdAtUtc: "2026-12-20T00:00:00Z",
     dueDate: null,
     rank: id,
     autoExecute: true,
@@ -120,6 +121,16 @@ describe("ListPage 多选筛选与偏好", () => {
     renderList();
     await waitFor(() => expect(requestedUrls().some((url) => url.includes("types=Bug") && url.includes("search=alpha"))).toBe(true));
     expect(screen.getByLabelText("缺陷")).toBeChecked();
+  });
+
+  it("AP-207: URL 带 createdDate 时透传给查询并显示可清除标签", async () => {
+    renderList("/p/JIRA/list?createdDate=2026-12-20");
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    expect(requestedUrls().some((url) => url.includes("createdDate=2026-12-20"))).toBe(true);
+    expect(screen.getByText(/新建于 2026-12-20/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("清除创建日期筛选"));
+    await waitFor(() => expect(screen.queryByText(/新建于 2026-12-20/)).toBeNull());
   });
 });
 
