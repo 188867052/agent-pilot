@@ -31,7 +31,7 @@ public sealed class SsoSiteDirectoryTests
         var sites = SsoSiteDirectory.Build(targets, "agent-pilot", "http://sso.example:8083", Catalog());
 
         // AP-226：当前站点也保留在清单里，由前端取当前项的名称与说明；HomeUrl 为空的条目直接丢弃。
-        var jira = Assert.Single(sites, item => item.ClientId == "agent-pilot");
+        var jira = Assert.Single(sites, item => item.ClientId == "agentpilot");
         Assert.Equal("问题与项目管理", jira.Description);
         Assert.DoesNotContain(sites, item => item.ClientId == "ledger");
 
@@ -95,7 +95,7 @@ public sealed class SsoSiteDirectoryTests
         var handler = new CountingHandler("""{"targets":[{"clientId":"quant","displayName":"QuantFold","homeUrl":"http://q.example:8080","icon":"QF","description":"量化数据工作台"}],"site":{"clientId":"sso","displayName":"统一身份认证","description":"SSO 登录与管理","icon":"SSO"}}""");
         var directory = new SsoSiteDirectory(
             new HttpClient(handler), cache, NullLogger<SsoSiteDirectory>.Instance,
-            Options.Create(new SsoOptions { Enabled = true, ServerUrl = "http://sso.example:8083", ClientId = "agent-pilot" }),
+            Options.Create(new SsoOptions { Enabled = true, ServerUrl = "http://sso.example:8083", ClientId = "agentpilot" }),
             Options.Create(new SiteDirectoryOptions { CacheSeconds = 60 }));
 
         var first = await directory.GetSitesAsync(CancellationToken.None);
@@ -121,7 +121,7 @@ public sealed class SsoSiteDirectoryTests
         var handler = new CountingHandler("", HttpStatusCode.BadGateway);
         var directory = new SsoSiteDirectory(
             new HttpClient(handler), cache, NullLogger<SsoSiteDirectory>.Instance,
-            Options.Create(new SsoOptions { Enabled = true, ServerUrl = "http://sso.example:8083", ClientId = "agent-pilot" }),
+            Options.Create(new SsoOptions { Enabled = true, ServerUrl = "http://sso.example:8083", ClientId = "agentpilot" }),
             Options.Create(new SiteDirectoryOptions { CacheSeconds = 60 }));
 
         Assert.Empty(await directory.GetSitesAsync(CancellationToken.None));
@@ -134,7 +134,7 @@ public sealed class SsoSiteDirectoryTests
         var handler = new CountingHandler("""{"targets":[]}""");
         var directory = new SsoSiteDirectory(
             new HttpClient(handler), cache, NullLogger<SsoSiteDirectory>.Instance,
-            Options.Create(new SsoOptions { Enabled = false, ServerUrl = "http://sso.example:8083", ClientId = "agent-pilot" }),
+            Options.Create(new SsoOptions { Enabled = false, ServerUrl = "http://sso.example:8083", ClientId = "agentpilot" }),
             Options.Create(new SiteDirectoryOptions { CacheSeconds = 60 }));
 
         Assert.Empty(await directory.GetSitesAsync(CancellationToken.None));
