@@ -44,7 +44,7 @@ const STATUS_TINT: Record<ColumnCategory, Tint> = {
   Draft: { fill: "FFF1F5F9", color: "FF94A3B8" },
   Todo: { fill: "FFF1F5F9", color: "FF475569" },
   InProgress: { fill: "FFDBEAFE", color: "FF1D4ED8" },
-  Done: { fill: "FFDCFCE7", color: "FF15803D" },
+  PendingReview: { fill: "FFDCFCE7", color: "FF15803D" },
   Closed: { fill: "FFE2E8F0", color: "FF475569" }
 };
 
