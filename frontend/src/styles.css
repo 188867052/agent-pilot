@@ -761,13 +761,7 @@ textarea {
   border: 0;
 }
 
-.project-name {
-  color: var(--text-soft);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* AP-210: 导航栏不再显示项目名称文字，.project-name 样式已随之下线 */
 
 .project-tabs {
   display: flex;
@@ -4205,10 +4199,6 @@ a.assignee-name:hover {
   .column-row {
     grid-template-columns: 48px 1fr;
   }
-
-  .project-crumb .project-name {
-    display: none;
-  }
 }
 
 /* SSO 单点登录入口 */
@@ -4396,8 +4386,7 @@ a.assignee-name:hover {
   gap: 6px;
 }
 .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .site-switcher > .brand > .brand-text,
-.app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .crumb-divider,
-.app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .project-name {
+.app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .crumb-divider {
   display: none;
 }
 /* AP-208: 项目页 .tab 不再单独覆盖，统一走基样式（13px/7px），与全局页、工单页完全一致 */
