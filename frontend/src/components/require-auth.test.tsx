@@ -42,9 +42,10 @@ describe("RequireAuth", () => {
     expect(screen.getByText(/统一身份认证/)).toBeInTheDocument();
   });
 
-  it("已登录时渲染受保护内容", () => {
+  it("已登录时渲染受保护内容", async () => {
     renderGuard(true);
-    expect(screen.getByText("board page")).toBeInTheDocument();
+    // AP-253：先等界面配置加载完成，再渲染受保护页面。
+    expect(await screen.findByText("board page")).toBeInTheDocument();
     expect(redirectToSso).not.toHaveBeenCalled();
   });
 

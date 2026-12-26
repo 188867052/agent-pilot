@@ -5,7 +5,6 @@ import { apiRequest, authStorage } from "./api";
 import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
 import { isProjectPagePath } from "./lib/project-routes";
 import { loadSystemVariables } from "./lib/system-variables";
-import { loadUiSettings } from "./lib/ui-settings";
 import type { UserDto } from "./lib/types";
 import RequireAuth from "./components/require-auth";
 import SsoLogoutPage from "./pages/SsoLogoutPage";
@@ -130,11 +129,6 @@ export default function App() {
   // AP-176：登录后拉取后端系统变量表（刷新间隔 / 最近访问条数等），供全局设置与各页面读取。
   useEffect(() => {
     if (auth.isAuthenticated) void loadSystemVariables();
-  }, [auth.isAuthenticated]);
-
-  // AP-253：登录后拉取数据库里的界面展示配置（状态显示名、导航显隐、列表列配置、筛选偏好）覆盖本地首屏缓存。
-  useEffect(() => {
-    if (auth.isAuthenticated) void loadUiSettings();
   }, [auth.isAuthenticated]);
 
   useEffect(() => {
