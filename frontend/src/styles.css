@@ -4090,6 +4090,13 @@ a.trend-column:hover .trend-label {
   padding: 0;
 }
 
+/* AP-239: 评论编辑态仍要保留编辑器的最小高度与内边距，JIRA-38 的只读规则不能把编辑区压扁成一行。 */
+.comment-body .comment-edit .rich-content,
+.comment-body .comment-edit .rich-content.ProseMirror {
+  min-height: 160px;
+  padding: 12px 14px;
+}
+
 .rich-content:focus {
   outline: none;
 }
