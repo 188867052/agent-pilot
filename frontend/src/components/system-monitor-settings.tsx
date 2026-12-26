@@ -4,6 +4,7 @@ import { apiRequest } from "../api";
 
 type MetricSample = { atUtc: string; cpuPercent: number; memoryPercent: number; receiveBytesPerSecond: number; sendBytesPerSecond: number };
 type NetworkInterfaceStat = { name: string; receivedBytes: number; sentBytes: number };
+type DiskVolume = { mountPoint: string; device: string; fileSystem: string; role: string; totalBytes: number; usedBytes: number; freeBytes: number; usagePercent: number };
 type SystemMetrics = {
   collectedAtUtc: string;
   platform: string;
@@ -14,6 +15,7 @@ type SystemMetrics = {
   memory: { totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number; processWorkingSetBytes: number };
   network: { receiveBytesPerSecond: number; sendBytesPerSecond: number; totalReceivedBytes: number; totalSentBytes: number; interfaces: NetworkInterfaceStat[] };
   database: { provider: string; path: string; fileSizeBytes: number; walSizeBytes: number; shmSizeBytes: number; totalSizeBytes: number; lastModifiedUtc: string | null; diskTotalBytes: number; diskFreeBytes: number };
+  disks?: DiskVolume[];
   selfProcess: { pid: number; name: string; workingSetBytes: number; privateBytes: number; threads: number; managedHeapBytes: number };
   topProcesses: Array<{ pid: number; name: string; workingSetBytes: number; privateBytes: number; threads: number }>;
   history: MetricSample[];
@@ -80,13 +82,15 @@ export default function SystemMonitorSettings() {
   const txHistory = useMemo(() => history.map((sample) => sample.sendBytesPerSecond), [history]);
   const networkPeak = useMemo(() => Math.max(1, ...rxHistory, ...txHistory), [rxHistory, txHistory]);
   const lastUpdated = dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
+  const disks = data?.disks ?? [];
+  const dataDisks = disks.filter((disk) => disk.role !== "system");
 
   return (
     <section className="panel nav-settings-panel monitor-panel" id="settings-system-monitor" aria-label="系统监控">
       <div className="panel-header">
         <div>
           <h2>系统监控</h2>
-          <p className="muted">实时查看服务器 CPU、内存、网络吞吐、数据库文件大小与内存占用 Top 10 进程。</p>
+          <p className="muted">实时查看服务器 CPU、内存、网络吞吐、数据库文件大小、系统盘 / 数据盘容量与内存占用 Top 10 进程。</p>
         </div>
         <div className="monitor-toolbar">
           <span className={`monitor-live${refreshSeconds === 0 ? " paused" : ""}`}>● {refreshSeconds === 0 ? "已暂停" : "实时采集中"}</span>
@@ -175,6 +179,39 @@ export default function SystemMonitorSettings() {
                         <td>{formatBytes(item.workingSetBytes)}</td>
                         <td>{formatBytes(item.privateBytes)}</td>
                         <td>{item.threads}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="monitor-detail-panel" aria-label="磁盘容量">
+            <div className="monitor-detail-heading">
+              <h3>磁盘容量（系统盘 / 数据盘）</h3>
+              <span className="muted tiny">{disks.length} 个磁盘卷{dataDisks.length > 0 ? ` · 数据盘 ${dataDisks.length} 个` : ""}</span>
+            </div>
+            {disks.length === 0 ? <p className="muted">未采集到磁盘卷信息。</p> : (
+              <div className="table-wrap">
+                <table className="all-issues-table" aria-label="磁盘容量">
+                  <thead><tr><th>磁盘</th><th>挂载点</th><th>设备</th><th>文件系统</th><th>总量</th><th>已用</th><th>可用</th><th>使用率</th></tr></thead>
+                  <tbody>
+                    {disks.map((disk) => (
+                      <tr key={disk.mountPoint} data-testid={`disk-row-${disk.mountPoint}`} className={disk.role === "system" ? undefined : "monitor-data-disk-row"}>
+                        <td>{disk.role === "system" ? "系统盘" : "数据盘"}</td>
+                        <td><code>{disk.mountPoint}</code></td>
+                        <td><code>{disk.device}</code></td>
+                        <td>{disk.fileSystem || "—"}</td>
+                        <td>{formatBytes(disk.totalBytes)}</td>
+                        <td>{formatBytes(disk.usedBytes)}</td>
+                        <td>{formatBytes(disk.freeBytes)}</td>
+                        <td>
+                          <span className="monitor-disk-usage">
+                            <span className="monitor-progress"><span style={{ width: `${Math.max(0, Math.min(100, disk.usagePercent))}%` }} /></span>
+                            <b>{disk.usagePercent.toFixed(1)}%</b>
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
