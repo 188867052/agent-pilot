@@ -4442,10 +4442,7 @@ a.trend-column:hover .trend-label {
 .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .app-header-left {
   gap: 6px;
 }
-.app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .site-switcher > .brand > .brand-text,
-.app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) .crumb-divider {
-  display: none;
-}
+/* AP-234: 项目页（含 /AP/board）顶栏左上角与全局页一致，完整显示站点 icon + 「Agent Pilot」文字 + 站点切换箭头 + 面包屑分隔符 */
 /* AP-208: 项目页 .tab 不再单独覆盖，统一走基样式（13px/7px），与全局页、工单页完全一致 */
 @media (max-width: 1380px) {
   .app-header:has(> .project-tabs:not(.issue-project-tabs):not(.global-tabs)) {
