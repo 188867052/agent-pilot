@@ -1,8 +1,9 @@
-CREATE TABLE IF NOT EXISTS [ProjectMembers] (
-    [ProjectId] INTEGER NOT NULL,
-    [UserId] INTEGER NOT NULL,
-    [Role] TEXT NOT NULL,
-    [JoinedAtUtc] TEXT NOT NULL,
+IF OBJECT_ID(N'[dbo].[ProjectMembers]', N'U') IS NULL
+CREATE TABLE [dbo].[ProjectMembers] (
+    [ProjectId] INT NOT NULL,
+    [UserId] INT NOT NULL,
+    [Role] NVARCHAR(16) NOT NULL,
+    [JoinedAtUtc] DATETIME2(7) NOT NULL,
     CONSTRAINT [PK_ProjectMembers] PRIMARY KEY ([ProjectId], [UserId]),
     CONSTRAINT [FK_ProjectMembers_Projects_ProjectId]
         FOREIGN KEY ([ProjectId]) REFERENCES [Projects] ([Id]) ON DELETE CASCADE,
@@ -10,4 +11,5 @@ CREATE TABLE IF NOT EXISTS [ProjectMembers] (
         FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS [IX_ProjectMembers_UserId] ON [ProjectMembers] ([UserId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[ProjectMembers]') AND name = N'IX_ProjectMembers_UserId')
+CREATE INDEX [IX_ProjectMembers_UserId] ON [dbo].[ProjectMembers] ([UserId]);
