@@ -204,6 +204,13 @@ describe("AP-89 全局仪表盘与设置", () => {
       expect(saved["global:projects"]).toBe(false);
     });
 
+    // AP-237: 系统设置可配置是否显示「其他站点快捷链接」下拉。
+    fireEvent.click(screen.getByRole("checkbox", { name: "全局导航链接：显示其他站点快捷链接" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("jl:nav-visibility") ?? "{}");
+      expect(saved["global:sites"]).toBe(false);
+    });
+
     // 状态显示名称修改同样立即生效（AP-214：状态配置在「状态设置」菜单）。
     fireEvent.click(screen.getByRole("button", { name: /状态设置/ }));
     fireEvent.change(screen.getByLabelText("状态名称：Todo"), { target: { value: "待处理" } });
