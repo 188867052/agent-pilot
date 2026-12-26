@@ -1,20 +1,23 @@
-CREATE TABLE IF NOT EXISTS [ApiLogs] (
-    [Id] INTEGER NOT NULL CONSTRAINT [PK_ApiLogs] PRIMARY KEY AUTOINCREMENT,
-    [RequestedAtUtc] TEXT NOT NULL,
-    [RequestedAtUnixMs] INTEGER NOT NULL,
-    [Method] TEXT NOT NULL,
-    [Path] TEXT NOT NULL,
-    [QueryString] TEXT NULL,
-    [RouteTemplate] TEXT NULL,
-    [StatusCode] INTEGER NOT NULL,
-    [DurationMs] INTEGER NOT NULL,
-    [Succeeded] INTEGER NOT NULL,
+IF OBJECT_ID(N'[dbo].[ApiLogs]', N'U') IS NULL
+CREATE TABLE [dbo].[ApiLogs] (
+    [Id] BIGINT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_ApiLogs] PRIMARY KEY,
+    [RequestedAtUtc] DATETIMEOFFSET(7) NOT NULL,
+    [RequestedAtUnixMs] BIGINT NOT NULL,
+    [Method] NVARCHAR(12) NOT NULL,
+    [Path] NVARCHAR(MAX) NOT NULL,
+    [QueryString] NVARCHAR(MAX) NULL,
+    [RouteTemplate] NVARCHAR(MAX) NULL,
+    [StatusCode] INT NOT NULL,
+    [DurationMs] BIGINT NOT NULL,
+    [Succeeded] BIT NOT NULL,
     -- AP-192：MCP 端点专用列，记录 JSON-RPC 方法与被调用的 MCP 工具名。
-    [McpMethod] TEXT NULL,
-    [McpTool] TEXT NULL
+    [McpMethod] NVARCHAR(50) NULL,
+    [McpTool] NVARCHAR(80) NULL
 );
 
-CREATE INDEX IF NOT EXISTS [IX_ApiLogs_RequestedAtUnixMs] ON [ApiLogs] ([RequestedAtUnixMs]);
-CREATE INDEX IF NOT EXISTS [IX_ApiLogs_DurationMs] ON [ApiLogs] ([DurationMs]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[ApiLogs]') AND name = N'IX_ApiLogs_RequestedAtUnixMs')
+CREATE INDEX [IX_ApiLogs_RequestedAtUnixMs] ON [dbo].[ApiLogs] ([RequestedAtUnixMs]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[ApiLogs]') AND name = N'IX_ApiLogs_DurationMs')
+CREATE INDEX [IX_ApiLogs_DurationMs] ON [dbo].[ApiLogs] ([DurationMs]);
 -- AP-192：不在新增列 [McpTool] 上建索引。表脚本会被逐字执行，且执行时机早于
 -- SchemaSynchronizer 补列，老库上列还不存在，建索引会让服务启动即失败。
