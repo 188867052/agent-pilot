@@ -92,6 +92,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
     public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
+    public DbSet<ReleaseLog> ReleaseLogs => Set<ReleaseLog>();
     public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -260,6 +261,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.Trigger).HasMaxLength(16).IsRequired();
             entity.Property(x => x.Message).HasMaxLength(2000).IsRequired();
             entity.HasIndex(x => new { x.TaskKey, x.RanAtUtc });
+        });
+
+        // AP-219：Release 发布日志。
+        modelBuilder.Entity<ReleaseLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ProjectName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ReleaseId).HasMaxLength(64);
+            entity.HasIndex(x => x.StartedAtUtc);
         });
     }
 }
