@@ -70,17 +70,23 @@ public sealed class IssueService(
             issues = issues.Where(issue => issue.SprintId == null);
 
         // AP-207 打回：新建 From / To 日期范围过滤器（UTC 日，含首尾两天），兼容旧 CreatedDate 单日参数。
+        // AP-238：dateType=updated 时 From / To 改为按更新时间 UpdatedAtUtc 过滤，缺省仍按创建时间。
+        var filterByUpdated = string.Equals(query.DateType, "updated", StringComparison.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(query.From) &&
             DateOnly.TryParse(query.From, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fromDay))
         {
             var fromUtc = fromDay.ToDateTime(TimeOnly.MinValue);
-            issues = issues.Where(issue => issue.CreatedAtUtc >= fromUtc);
+            issues = filterByUpdated
+                ? issues.Where(issue => issue.UpdatedAtUtc >= fromUtc)
+                : issues.Where(issue => issue.CreatedAtUtc >= fromUtc);
         }
         if (!string.IsNullOrWhiteSpace(query.To) &&
             DateOnly.TryParse(query.To, CultureInfo.InvariantCulture, DateTimeStyles.None, out var toDay))
         {
             var toUtcExclusive = toDay.AddDays(1).ToDateTime(TimeOnly.MinValue);
-            issues = issues.Where(issue => issue.CreatedAtUtc < toUtcExclusive);
+            issues = filterByUpdated
+                ? issues.Where(issue => issue.UpdatedAtUtc < toUtcExclusive)
+                : issues.Where(issue => issue.CreatedAtUtc < toUtcExclusive);
         }
         if (!string.IsNullOrWhiteSpace(query.CreatedDate) &&
             DateOnly.TryParse(query.CreatedDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var createdDay))
