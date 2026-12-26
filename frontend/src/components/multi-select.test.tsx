@@ -46,4 +46,36 @@ describe("MultiSelect", () => {
     expect((details[0] as HTMLDetailsElement).open).toBe(false);
     expect((details[1] as HTMLDetailsElement).open).toBe(true);
   });
+
+  it("面板越出视口右缘时翻转为右对齐（AP-206 窄分辨率兼容）", () => {
+    const rect = (right: number) =>
+      ({ x: 0, y: 0, top: 0, left: right - 180, right, bottom: 260, width: 180, height: 260, toJSON: () => ({}) }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("multi-select-menu") ? rect(window.innerWidth + 20) : rect(window.innerWidth - 100);
+    });
+    try {
+      const { container } = render(<MultiSelect label="负责人" options={options} selected={[]} onChange={vi.fn()} />);
+      const details = container.querySelector("details") as HTMLDetailsElement;
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+      expect(container.querySelector(".multi-select-menu")!.classList.contains("align-right")).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("面板未越界时保持默认左对齐（AP-206）", () => {
+    const rect = (right: number) =>
+      ({ x: 0, y: 0, top: 0, left: right - 180, right, bottom: 260, width: 180, height: 260, toJSON: () => ({}) }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect(window.innerWidth - 50));
+    try {
+      const { container } = render(<MultiSelect label="负责人" options={options} selected={[]} onChange={vi.fn()} />);
+      const details = container.querySelector("details") as HTMLDetailsElement;
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+      expect(container.querySelector(".multi-select-menu")!.classList.contains("align-right")).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
