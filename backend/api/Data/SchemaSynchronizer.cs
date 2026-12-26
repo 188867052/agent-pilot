@@ -7,7 +7,7 @@ using AgentPilot.Api.Models;
 namespace AgentPilot.Api.Data;
 
 /// <summary>
-/// 声明式 schema 同步：以 Migrations/Tables/*.sql 为唯一来源，
+/// 声明式 schema 同步（SQL Server）：以 Migrations/Tables/*.sql 为唯一来源，
 /// 自动把线上库对齐到脚本定义——新增列、创建/重建/删除索引。
 /// 列的 rename/delete 不做自动推断，仅告警提示手写 once 脚本。
 /// </summary>
@@ -15,14 +15,14 @@ public static class SchemaSynchronizer
 {
     private const string LogTable = "__MigrationLogs";
 
-    // CREATE TABLE IF NOT EXISTS [T] ( ... ); —— 非贪婪匹配到第一个顶层 ");"
+    // CREATE TABLE [dbo].[T] ( ... ); —— 非贪婪匹配到第一个顶层 ");"
     private static readonly Regex CreateTablePattern = new(
-        @"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\[(?<table>[^\]]+)\]\s*\((?<body>.*?)\)\s*;",
+        @"CREATE\s+TABLE\s+(?:\[dbo\]\.)?\[(?<table>[^\]]+)\]\s*\((?<body>.*?)\)\s*;",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
-    // CREATE [UNIQUE] INDEX [IF NOT EXISTS] [name] ON [table] (cols) [WHERE ...];
+    // CREATE [UNIQUE] INDEX [name] ON [dbo].[table] (cols) [WHERE ...];
     private static readonly Regex CreateIndexPattern = new(
-        @"CREATE\s+(?<unique>UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\[(?<name>[^\]]+)\]\s+ON\s+\[(?<table>[^\]]+)\]\s*\((?<cols>.*?)\)\s*(?<where>WHERE\b.*?)?\s*;",
+        @"CREATE\s+(?<unique>UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\[(?<name>[^\]]+)\]\s+ON\s+(?:\[dbo\]\.)?\[(?<table>[^\]]+)\]\s*\((?<cols>.*?)\)\s*(?<where>WHERE\b.*?)?\s*;",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
     // 以 [ColumnName] 开头的列定义行；表级约束（CONSTRAINT/PRIMARY/UNIQUE/FOREIGN/CHECK）不以 [ 开头。
@@ -58,8 +58,7 @@ public static class SchemaSynchronizer
                     ? CollapseWhitespace(indexMatch.Groups["where"].Value)
                     : string.Empty;
                 var whereClause = where.Length > 0 ? " " + where : string.Empty;
-                // 去掉 IF NOT EXISTS，便于定义变化时原样重建。
-                var rebuildSql = $"CREATE {uniqueKeyword}INDEX [{name}] ON [{table}] ({cols}){whereClause};";
+                var rebuildSql = $"CREATE {uniqueKeyword}INDEX [{name}] ON [dbo].[{table}] ({cols}){whereClause};";
                 indexes.Add(new IndexDefinition(name, table, rebuildSql,
                     NormalizeIndexSql(uniqueKeyword.Trim(), cols, where)));
             }
@@ -80,7 +79,7 @@ public static class SchemaSynchronizer
 
             var name = match.Groups["name"].Value;
             var definition = match.Groups["definition"].Value.Trim().TrimEnd(',').Trim();
-            // 去掉行尾注释，避免把注释带进 ADD COLUMN。
+            // 去掉行尾注释，避免把注释带进 ADD。
             var commentIndex = definition.IndexOf("--", StringComparison.Ordinal);
             if (commentIndex >= 0) definition = definition[..commentIndex].Trim();
             if (definition.Length == 0) continue;
@@ -127,11 +126,11 @@ public static class SchemaSynchronizer
             var actualColumns = await LoadColumnsAsync(connection, table.Name, cancellationToken);
             var actualIndexes = await LoadIndexesAsync(connection, table.Name, cancellationToken);
 
-            // 新增列：线上缺失则按脚本定义补上。
+            // 新增列：线上缺失则按脚本定义补上（T-SQL 用 ALTER TABLE ADD）。
             foreach (var column in table.Columns)
             {
                 if (actualColumns.Contains(column.Name, StringComparer.OrdinalIgnoreCase)) continue;
-                var ddl = $"ALTER TABLE [{table.Name}] ADD COLUMN [{column.Name}] {column.Definition};";
+                var ddl = $"ALTER TABLE [dbo].[{table.Name}] ADD [{column.Name}] {column.Definition};";
                 await ExecuteDdlAsync(connection, ddl, table.Name, $"add column {column.Name}", writeLog, batchId, applied, cancellationToken);
                 applied++;
             }
@@ -151,8 +150,7 @@ public static class SchemaSynchronizer
             {
                 if (!expectedByName.TryGetValue(actual.Name, out var expected))
                 {
-                    // 线上多出的用户索引：脚本已删除，自动 DROP。
-                    var ddl = $"DROP INDEX [{actual.Name}];";
+                    var ddl = $"DROP INDEX [{actual.Name}] ON [dbo].[{table.Name}];";
                     await ExecuteDdlAsync(connection, ddl, table.Name, $"drop index {actual.Name}", writeLog, batchId, applied, cancellationToken);
                     applied++;
                     continue;
@@ -160,8 +158,7 @@ public static class SchemaSynchronizer
                 if (string.Equals(expected.NormalizedSql, actual.NormalizedSql, StringComparison.Ordinal))
                     continue;
 
-                // 定义变化：先删后建。
-                await ExecuteDdlAsync(connection, $"DROP INDEX [{actual.Name}];", table.Name,
+                await ExecuteDdlAsync(connection, $"DROP INDEX [{actual.Name}] ON [dbo].[{table.Name}];", table.Name,
                     $"rebuild index {actual.Name} (drop)", writeLog, batchId, applied, cancellationToken);
                 applied++;
                 await ExecuteDdlAsync(connection, expected.RebuildSql, table.Name,
@@ -207,8 +204,8 @@ public static class SchemaSynchronizer
     {
         var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT [name] FROM pragma_table_info(@Table);";
-        AddParameter(command, "@Table", table);
+        command.CommandText = "SELECT [name] FROM sys.columns WHERE [object_id] = OBJECT_ID(@Table);";
+        AddParameter(command, "@Table", $"[dbo].[{table}]");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken)) columns.Add(reader.GetString(0));
         return columns;
@@ -221,18 +218,35 @@ public static class SchemaSynchronizer
     {
         var indexes = new List<ActualIndex>();
         await using var command = connection.CreateCommand();
-        // sql IS NOT NULL 排除 sqlite_autoindex_*（UNIQUE/PK 约束自动建，无法 DROP）。
+        // 仅比较显式创建的非聚集索引：排除主键/唯一约束产生的内部索引，避免误删。
         command.CommandText = """
-            SELECT [name], [sql] FROM sqlite_master
-            WHERE type = 'index' AND tbl_name = @Table AND [sql] IS NOT NULL;
+            SELECT i.[name], i.[is_unique], ISNULL(i.[filter_definition], N''),
+                   STUFF((
+                       SELECT ', ' + QUOTENAME(c.[name])
+                       FROM sys.index_columns ic
+                       JOIN sys.columns c ON c.[object_id] = ic.[object_id] AND c.[column_id] = ic.[column_id]
+                       WHERE ic.[object_id] = i.[object_id]
+                         AND ic.[index_id] = i.[index_id]
+                         AND ic.[is_included_column] = 0
+                       ORDER BY ic.[key_ordinal]
+                       FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS [cols]
+            FROM sys.indexes i
+            WHERE i.[object_id] = OBJECT_ID(@Table)
+              AND i.[type] = 2
+              AND i.[is_primary_key] = 0
+              AND i.[is_unique_constraint] = 0
+              AND i.[is_hypothetical] = 0;
             """;
-        AddParameter(command, "@Table", table);
+        AddParameter(command, "@Table", $"[dbo].[{table}]");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
             var name = reader.GetString(0);
-            var sql = reader.GetString(1);
-            indexes.Add(new ActualIndex(name, NormalizeStoredIndexSql(sql)));
+            var unique = reader.GetBoolean(1);
+            var filter = reader.GetString(2);
+            var cols = reader.GetString(3);
+            indexes.Add(new ActualIndex(name,
+                NormalizeIndexSql(unique ? "UNIQUE" : string.Empty, cols, filter)));
         }
         return indexes;
     }
@@ -241,8 +255,8 @@ public static class SchemaSynchronizer
         DbConnection connection, string table, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @Name;";
-        AddParameter(command, "@Name", table);
+        command.CommandText = "SELECT COUNT(*) FROM sys.tables WHERE [object_id] = OBJECT_ID(@Name) AND [type] = 'U';";
+        AddParameter(command, "@Name", $"[dbo].[{table}]");
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
     }
 
@@ -251,21 +265,13 @@ public static class SchemaSynchronizer
         var prefix = uniqueKeyword.Equals("UNIQUE", StringComparison.Ordinal)
             ? "CREATE UNIQUE INDEX"
             : "CREATE INDEX";
-        var whereClause = where.Length > 0 ? " " + where : string.Empty;
-        return $"{prefix} ON ({cols}){whereClause}".Trim();
+        var whereClause = where.Length > 0 ? " " + NormalizeWhere(where) : string.Empty;
+        return $"{prefix} ON ({CollapseWhitespace(cols)}){whereClause}".Trim();
     }
 
-    private static string NormalizeStoredIndexSql(string sql)
-    {
-        // 去掉 IF NOT EXISTS 与索引名，保留 UNIQUE 标志、列与 WHERE，用于和期望定义对比。
-        var normalized = CollapseWhitespace(sql).Trim().TrimEnd(';').Trim();
-        var unique = Regex.IsMatch(normalized, @"^CREATE\s+UNIQUE\s+INDEX", RegexOptions.IgnoreCase);
-        normalized = Regex.Replace(normalized,
-            @"^CREATE\s+(UNIQUE\s+)?INDEX\s+(IF\s+NOT\s+EXISTS\s+)?\[[^\]]+\]\s+ON\s+\[[^\]]+\]\s*",
-            string.Empty, RegexOptions.IgnoreCase).Trim();
-        var prefix = unique ? "CREATE UNIQUE INDEX" : "CREATE INDEX";
-        return $"{prefix} ON {normalized}";
-    }
+    /// <summary>消除 SQL Server 存储 filter_definition 时去掉的 = 两侧空格差异。</summary>
+    private static string NormalizeWhere(string where)
+        => Regex.Replace(CollapseWhitespace(where).TrimEnd(';'), @"\s*=\s*", "=");
 
     private static string CollapseWhitespace(string value)
         => Regex.Replace(value, @"\s+", " ").Trim();
@@ -278,4 +284,3 @@ public static class SchemaSynchronizer
         command.Parameters.Add(parameter);
     }
 }
-
