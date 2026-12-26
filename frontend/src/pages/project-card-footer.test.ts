@@ -15,4 +15,11 @@ describe("AP-74 首页项目卡片底部贴底", () => {
     expect(block("\\.project-stats")).toMatch(/margin-top:\s*auto/);
     expect(block("\\.project-description")).toMatch(/min-height:\s*40px/);
   });
+
+  it("AP-248: 项目卡片描述按块级富文本渲染，段落不再强制 inline", () => {
+    const paragraphRule = css.match(/\.project-description p\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(paragraphRule).not.toMatch(/display:\s*inline/);
+    expect(css).toContain(".project-description ul,");
+    expect(css).toContain(".project-description strong,");
+  });
 });

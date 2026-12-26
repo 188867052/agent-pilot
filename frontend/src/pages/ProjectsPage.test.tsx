@@ -165,4 +165,32 @@ describe("ProjectsPage 项目卡片", () => {
     await vi.waitFor(() => expect(calls).toContain("POST /api/projects"));
     expect(calls.some((call) => call.includes("attachments"))).toBe(false);
   });
+
+  it("AP-248: 项目卡片描述按富文本渲染段落、加粗、列表与链接", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/api/projects")) {
+        return {
+          ok: true, status: 200,
+          json: async () => [{
+            id: 6, key: "WS", name: "我的工作台",
+            description: "<p>定时任务管理：<strong>任务编排</strong>与自动化运维。</p><p><a href=\"https://example.com/ws\">示例站点</a></p><ul><li>列表项一</li><li>列表项二</li></ul>",
+            issueCount: 1, openIssueCount: 1, todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 0,
+            memberCount: 2, myRole: "Admin", lead: null
+          }]
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+    const { container } = renderProjects();
+    await screen.findByText("WS");
+    const description = container.querySelector(".project-description")!;
+    const paragraphs = description.querySelectorAll(":scope > p");
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0].textContent).toBe("定时任务管理：任务编排与自动化运维。");
+    expect(description.querySelector("strong")?.textContent).toBe("任务编排");
+    expect(description.querySelectorAll("ul li")).toHaveLength(2);
+    const link = description.querySelector("a");
+    expect(link).toHaveAttribute("href", "https://example.com/ws");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
 });
