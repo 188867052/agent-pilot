@@ -14,7 +14,8 @@ namespace AgentPilot.Api.Services;
 public sealed class RelatedIssueService(
     AppDbContext db,
     ProjectAccessService access,
-    ILogger<RelatedIssueService>? logger = null)
+    ILogger<RelatedIssueService>? logger = null,
+    IAppCache? cache = null)
 {
     public const int DefaultPageSize = 5;
     public const int MaxPageSize = 50;
@@ -212,11 +213,13 @@ public sealed class RelatedIssueService(
     /// <summary>删除关联关系（双向成对移除）；两端都已不存在时按幂等成功处理。</summary>
     public async Task RemoveAsync(int issueId, int relatedIssueId, int userId, CancellationToken cancellationToken)
     {
-        await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light);
+        var (_, projectKey) = await access.RequireIssueTargetAsync(issueId, null, userId, ProjectRole.Member, cancellationToken);
         await db.IssueLinks
             .Where(link => (link.IssueId == issueId && link.RelatedIssueId == relatedIssueId)
                         || (link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
             .ExecuteDeleteAsync(cancellationToken);
+        // AP-224 返工：相关工单删除走 ExecuteDelete 不经过 SaveChanges，需手动失效该项目读缓存。
+        if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Project(projectKey)]);
     }
 
     /// <summary>添加弹窗的候选搜索：只返回当前用户有权限的项目里的问题，排除自身与已关联项。</summary>
