@@ -4,5 +4,5 @@
 -- 放在种子顺序末尾，避免早于账号/项目种子执行时误判。
 
 DELETE FROM [ProjectMembers]
-WHERE [Role] = 'Member'
-  AND [UserId] IN (SELECT [Id] FROM [Users] WHERE [Email] LIKE '%@sso.com');
+WHERE [Role] = N'Member'
+  AND [UserId] IN (SELECT [Id] FROM [Users] WHERE [Email] LIKE N'%@sso.com');
