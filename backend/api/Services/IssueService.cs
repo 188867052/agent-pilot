@@ -33,6 +33,58 @@ public sealed class IssueService(
         CancellationToken cancellationToken)
     {
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
+        var issues = BuildFilteredQuery(project, query);
+
+        issues = ApplyOrdering(issues, query.Sort);
+
+        // 多取一条判断是否超限，避免把整个项目一次性加载进内存。
+        var limit = Math.Max(1, _runtime.MaxIssuesPerQuery);
+        var rows = await issues.Select(IssueProjection.Summary)
+            .Take(limit + 1)
+            .ToListAsync(cancellationToken);
+        if (rows.Count > limit)
+            throw new DomainException(
+                $"查询结果超过 {limit} 条，请增加筛选条件后重试。",
+                StatusCodes.Status400BadRequest);
+
+        return string.Equals(query.Sort, "priority", StringComparison.OrdinalIgnoreCase)
+            ? rows.OrderByDescending(issue => issue.Priority).ThenByDescending(issue => issue.UpdatedAtUtc).ToList()
+            : rows;
+    }
+
+    /// <summary>
+    /// AP-240：数据库侧分页查询——先 COUNT 再在数据库侧 Skip/Take，避免 MCP list_issues 等场景
+    /// 先把全部匹配行物化进内存再切片。筛选与排序语义与 <see cref="QueryAsync" /> 完全一致。
+    /// </summary>
+    public async Task<(int Total, IReadOnlyList<IssueSummaryDto> Items)> QueryPageAsync(
+        string projectKey,
+        int userId,
+        IssueQuery query,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
+        var issues = BuildFilteredQuery(project, query);
+        var limit = Math.Max(1, _runtime.MaxIssuesPerQuery);
+        var total = await issues.CountAsync(cancellationToken);
+        if (total > limit)
+            throw new DomainException(
+                $"查询结果超过 {limit} 条，请增加筛选条件后重试。",
+                StatusCodes.Status400BadRequest);
+
+        var current = Math.Max(1, page);
+        var size = Math.Clamp(pageSize, 1, 200);
+        var items = await ApplyOrdering(issues, query.Sort)
+            .Skip((current - 1) * size)
+            .Take(size)
+            .Select(IssueProjection.Summary)
+            .ToListAsync(cancellationToken);
+        return (total, items);
+    }
+
+    private IQueryable<Issue> BuildFilteredQuery(Project project, IssueQuery query)
+    {
         var issues = db.Issues.AsNoTracking().Where(issue => issue.ProjectId == project.Id);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -96,27 +148,16 @@ public sealed class IssueService(
             issues = issues.Where(issue => issue.CreatedAtUtc >= createdFrom && issue.CreatedAtUtc < createdTo);
         }
 
-        issues = query.Sort switch
-        {
-            "updated" => issues.OrderByDescending(issue => issue.UpdatedAtUtc),
-            "created" => issues.OrderByDescending(issue => issue.CreatedAtUtc),
-            _ => issues.OrderBy(issue => issue.Rank)
-        };
-
-        // 多取一条判断是否超限，避免把整个项目一次性加载进内存。
-        var limit = Math.Max(1, _runtime.MaxIssuesPerQuery);
-        var rows = await issues.Select(IssueProjection.Summary)
-            .Take(limit + 1)
-            .ToListAsync(cancellationToken);
-        if (rows.Count > limit)
-            throw new DomainException(
-                $"查询结果超过 {limit} 条，请增加筛选条件后重试。",
-                StatusCodes.Status400BadRequest);
-
-        return string.Equals(query.Sort, "priority", StringComparison.OrdinalIgnoreCase)
-            ? rows.OrderByDescending(issue => issue.Priority).ThenByDescending(issue => issue.UpdatedAtUtc).ToList()
-            : rows;
+        return issues;
     }
+
+    private static IQueryable<Issue> ApplyOrdering(IQueryable<Issue> issues, string? sort) => sort switch
+    {
+        "updated" => issues.OrderByDescending(issue => issue.UpdatedAtUtc),
+        "created" => issues.OrderByDescending(issue => issue.CreatedAtUtc),
+        "priority" => issues.OrderByDescending(issue => issue.Priority).ThenByDescending(issue => issue.UpdatedAtUtc),
+        _ => issues.OrderBy(issue => issue.Rank)
+    };
 
     public async Task<IssueDetailDto> GetAsync(int issueId, int userId, CancellationToken cancellationToken)
     {

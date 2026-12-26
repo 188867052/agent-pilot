@@ -378,6 +378,114 @@ public sealed class McpServiceTests
         Assert.True(ToolPayload(response!).IsError());
         Assert.Contains("未知工具", ToolText(response!));
     }
+
+    private static async Task<(McpService Mcp, AppDbContext Context, AgentPilot.Api.Infrastructure.IAppCache Cache, int AdminId)> CreateWithCacheAsync(TestDatabase database)
+    {
+        var cache = new AgentPilot.Api.Infrastructure.RedisAppCache(
+            new AgentPilot.Api.Infrastructure.CacheOptions { Enabled = true, ConnectionString = string.Empty },
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AgentPilot.Api.Infrastructure.RedisAppCache>.Instance);
+        var context = database.CreateContext(cache);
+        var access = new ProjectAccessService(context);
+        var mapper = TestDatabase.CreateMapper();
+        var sprints = new SprintService(context, access);
+        var mcp = new McpService(
+            context,
+            new ProjectService(context, access, mapper),
+            access,
+            new IssueService(context, access, mapper),
+            new CommentService(context, access, mapper),
+            new BoardService(context, access, sprints, mapper),
+            new DashboardService(context, access),
+            sprints,
+            cache);
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        return (mcp, context, cache, adminId);
+    }
+
+    [Fact]
+    public async Task AP240_ReadToolsUseCache_AndWritesInvalidateIt()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, cache, adminId) = await CreateWithCacheAsync(database);
+        await using var _ = context;
+        using var __ = cache as IDisposable;
+
+        var created = await mcp.HandleAsync(ToolRequest("create_issue", new
+        {
+            projectKey = "DEMO",
+            title = "AP-240 缓存测试",
+            description = "<p>cache</p>"
+        }), adminId, CancellationToken.None);
+        var issueKey = Structured(created!)!["key"]!.GetValue<string>();
+
+        // 第一次读取回填缓存，第二次命中缓存（JSON 往返后结构完整）
+        var first = await mcp.HandleAsync(ToolRequest("get_issue", new { issueKey }), adminId, CancellationToken.None);
+        var second = await mcp.HandleAsync(ToolRequest("get_issue", new { issueKey }), adminId, CancellationToken.None);
+        Assert.Equal(issueKey, Structured(second!)!["key"]!.GetValue<string>());
+        Assert.Equal("AP-240 缓存测试", Structured(second!)!["title"]!.GetValue<string>());
+        Assert.Empty(Structured(second!)!["comments"]!.AsArray());
+
+        // 写操作（add_comment）会刷新工单更新时间并递增项目作用域版本号，读缓存立即失效
+        var commented = await mcp.HandleAsync(
+            ToolRequest("add_comment", new { issueKey, body = "AP-240 轻量写入测试" }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(commented!).IsError());
+
+        var afterComment = await mcp.HandleAsync(ToolRequest("get_issue", new { issueKey }), adminId, CancellationToken.None);
+        var comments = Structured(afterComment!)!["comments"]!.AsArray();
+        Assert.Single(comments);
+        Assert.Equal("AP-240 轻量写入测试", comments[0]!["body"]!.GetValue<string>());
+
+        var listedComments = await mcp.HandleAsync(
+            ToolRequest("list_comments", new { issueKey }), adminId, CancellationToken.None);
+        Assert.Contains("AP-240 轻量写入测试", ToolText(listedComments!));
+
+        // update_issue 后 get_issue 命中新版本缓存
+        var updated = await mcp.HandleAsync(ToolRequest("update_issue", new
+        {
+            issueKey,
+            title = "AP-240 缓存更新"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(updated!).IsError());
+        var afterUpdate = await mcp.HandleAsync(ToolRequest("get_issue", new { issueKey }), adminId, CancellationToken.None);
+        Assert.Equal("AP-240 缓存更新", Structured(afterUpdate!)!["title"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AP240_ListIssues_PaginatesInDatabase_AndMoveStillWorksWithLightTarget()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var page1 = Structured((await mcp.HandleAsync(ToolRequest("list_issues", new
+        {
+            projectKey = "DEMO", page = 1, pageSize = 2, sort = "updated"
+        }), adminId, CancellationToken.None))!)!;
+        var page2 = Structured((await mcp.HandleAsync(ToolRequest("list_issues", new
+        {
+            projectKey = "DEMO", page = 2, pageSize = 2, sort = "updated"
+        }), adminId, CancellationToken.None))!)!;
+
+        Assert.True(page1["total"]!.GetValue<int>() >= 2);
+        Assert.Equal(page1["total"]!.GetValue<int>(), page2["total"]!.GetValue<int>());
+        var ids1 = page1["items"]!.AsArray().Select(item => item!["id"]!.GetValue<int>()).ToList();
+        var ids2 = page2["items"]!.AsArray().Select(item => item!["id"]!.GetValue<int>()).ToList();
+        Assert.True(ids1.Count <= 2);
+        Assert.DoesNotContain(ids1[0], ids2);
+
+        // 轻量定位路径下 move_issue 通过列名移动仍然正常
+        var created = await mcp.HandleAsync(ToolRequest("create_issue", new
+        {
+            projectKey = "DEMO", title = "AP-240 轻量移动测试"
+        }), adminId, CancellationToken.None);
+        var issueKey = Structured(created!)!["key"]!.GetValue<string>();
+        var moved = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey, columnName = "In Progress"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(moved!).IsError());
+        Assert.Equal("InProgress", Structured(moved!)!["columnCategory"]!.GetValue<string>());
+    }
 }
 
 internal static class McpTestJsonExtensions
