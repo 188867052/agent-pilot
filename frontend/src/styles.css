@@ -4610,8 +4610,6 @@ a.trend-column:hover .trend-label {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  max-height: 220px;
-  overflow-y: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
