@@ -9,45 +9,62 @@ using AgentPilot.Api.Models;
 namespace AgentPilot.Api.Services;
 
 /// <summary>
-/// 自研 SSO 客户端：把浏览器带来的一次性票据交给 SSO 服务端校验，
+/// AP-251：SSO 登录/登出地址拼接改由公共组件库 <c>SharedKit.Auth.SsoClient</c> 提供（<c>BuildLoginUrl</c> / <c>BuildLogoutUrl</c>）。
+/// 票据校验仍保留本项目实现：本项目需要 SSO 返回的 <c>sessionHash</c> 写入 token 的 <c>sso_sid</c> claim，
+/// 用于 SSO 全局登出即时失效（SsoSessionValidator）；SharedKit 1.1.0 的 <c>SsoIdentity</c> 只有 Email/DisplayName，
+/// 尚不包含 SessionHash，待共享包补充后再切换为 <c>ValidateTicketAsync</c>。
 /// 校验通过后按邮箱查找或创建本地影子账号，再签发本站 JWT。
-/// 不依赖任何第三方认证框架。
 /// </summary>
-public sealed class SsoClient(
-    HttpClient http,
-    IConfiguration configuration,
-    AppDbContext db,
-    IPasswordHasher<User> passwordHasher,
-    TokenService tokens,
-    ILogger<SsoClient> logger,
-    IOptions<SsoOptions>? ssoOptions = null)
+public sealed class SsoClient
 {
-    private SsoOptions Config { get; } = ssoOptions?.Value ?? SsoOptions.FromConfiguration(configuration);
-    private string ServerUrl => Config.ServerUrl.TrimEnd('/');
-    private string ClientId => Config.ClientId;
-    private string ClientSecret => Config.ClientSecret;
-    private string RedirectUri => Config.RedirectUri;
+    private readonly HttpClient http;
+    private readonly IConfiguration configuration;
+    private readonly AppDbContext db;
+    private readonly IPasswordHasher<User> passwordHasher;
+    private readonly TokenService tokens;
+    private readonly ILogger<SsoClient> logger;
+    private readonly SsoOptions config;
+    private readonly SharedKit.Auth.SsoClient shared;
 
-    public string BuildLoginUrl(string state, string next)
+    public SsoClient(
+        HttpClient http,
+        IConfiguration configuration,
+        AppDbContext db,
+        IPasswordHasher<User> passwordHasher,
+        TokenService tokens,
+        ILogger<SsoClient> logger,
+        IOptions<SsoOptions>? ssoOptions = null)
     {
-        var query = new Dictionary<string, string>
+        this.http = http;
+        this.configuration = configuration;
+        this.db = db;
+        this.passwordHasher = passwordHasher;
+        this.tokens = tokens;
+        this.logger = logger;
+        config = ssoOptions?.Value ?? SsoOptions.FromConfiguration(configuration);
+        shared = new SharedKit.Auth.SsoClient(new SharedKit.Auth.SsoOptions
         {
-            ["clientId"] = ClientId,
-            ["redirectUri"] = RedirectUri,
-            ["state"] = state,
-            ["next"] = next
-        };
-        return $"{ServerUrl}/login?{string.Join('&', query.Select(item =>
-            $"{Uri.EscapeDataString(item.Key)}={Uri.EscapeDataString(item.Value)}"))}";
+            ServerUrl = config.ServerUrl,
+            ClientId = config.ClientId,
+            ClientSecret = config.ClientSecret,
+            RedirectUri = config.RedirectUri,
+            AllowInvalidCertificate = true,
+        }, http);
     }
 
-    public string BuildLogoutUrl()
-        => $"{ServerUrl}/logout";
+    private string ServerUrl => config.ServerUrl.TrimEnd('/');
+    private string ClientId => config.ClientId;
+    private string ClientSecret => config.ClientSecret;
+    private string RedirectUri => config.RedirectUri;
+
+    public string BuildLoginUrl(string state, string next) => shared.BuildLoginUrl(state, next);
+
+    public string BuildLogoutUrl() => shared.BuildLogoutUrl();
 
     public async Task<SsoResult> RedeemAsync(
         string ticket, string state, string next, CancellationToken cancellationToken)
     {
-        // 1. 服务器到服务器校验票据（clientSecret 不下发浏览器）。
+        // 1. 服务器到服务器校验票据（clientSecret 不下发浏览器）；保留 sessionHash 供 SSO 全局登出校验。
         var response = await http.PostAsJsonAsync($"{ServerUrl}/api/sso/tickets/validate", new
         {
             ticket,

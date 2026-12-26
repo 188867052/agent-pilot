@@ -61,6 +61,6 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <ProjectReference Include="..\vendor\sharedkit\SharedKit.csproj" />
+    <PackageReference Include="SharedKit" Version="1.1.0" />
   </ItemGroup>
 </Project>

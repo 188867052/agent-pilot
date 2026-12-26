@@ -2,16 +2,17 @@ using System.Text.RegularExpressions;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
-using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using SharedKit.Configuration;
 
 namespace AgentPilot.Api.Services;
 
 /// <summary>
-/// AP-176：通用「系统变量表」读写。所有全局系统变量（如状态统计刷新间隔、最近访问条数）统一存到
-/// SystemVariables 单表的 key/value 行里，不再为每个变量单独建表；前端各页面统一通过本服务读取。
+/// AP-176 / AP-251：通用「系统变量表」读写。存储与脱敏/默认值等通用逻辑统一走公共组件库
+/// <see cref="SharedKit.Configuration.SystemVariableService"/>（通过 <see cref="ISystemVariableStore"/> 适配本项目的
+/// SystemVariables 单表 key/value 行）；本类只保留本项目的变量命名规则（小写点分标识、64 字符内）与对外 DTO。
 /// </summary>
-public sealed partial class SystemVariableService(AppDbContext db)
+public sealed partial class SystemVariableService
 {
     public const int MaxKeyLength = 64;
     public const int MaxValueLength = 500;
@@ -22,15 +23,20 @@ public sealed partial class SystemVariableService(AppDbContext db)
     /// <summary>最近访问最多显示条数，AP-160 的配置迁到系统变量表。</summary>
     public const string RecentMaxItemsKey = "recent.maxItems";
 
+    private readonly SharedKit.Configuration.SystemVariableService _shared;
+
+    public SystemVariableService(AppDbContext db)
+    {
+        _shared = new SharedKit.Configuration.SystemVariableService(new SystemVariableStore(db));
+    }
+
     [GeneratedRegex("^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)*$")]
     private static partial Regex KeyPattern();
 
     public async Task<IReadOnlyList<SystemVariableDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await db.SystemVariables.AsNoTracking()
-            .OrderBy(row => row.Key)
-            .ToListAsync(cancellationToken);
-        return rows.Select(row => new SystemVariableDto(row.Key, row.Value, row.UpdatedAtUtc)).ToList();
+        var views = await _shared.ListAsync(cancellationToken);
+        return views.Select(row => new SystemVariableDto(row.Name, row.Value ?? string.Empty, row.UpdatedAtUtc)).ToList();
     }
 
     public async Task<SystemVariableDto> SetAsync(string key, string value, CancellationToken cancellationToken = default)
@@ -42,19 +48,44 @@ public sealed partial class SystemVariableService(AppDbContext db)
         if (normalizedValue.Length > MaxValueLength)
             throw new DomainException($"变量值过长（最多 {MaxValueLength} 个字符）。");
 
-        var row = await db.SystemVariables.FirstOrDefaultAsync(item => item.Key == normalizedKey, cancellationToken);
-        var now = DateTime.UtcNow;
-        if (row is null)
+        var saved = await _shared.UpsertAsync(normalizedKey, normalizedValue, cancellationToken: cancellationToken);
+        return new SystemVariableDto(saved.Name, saved.Value ?? string.Empty, saved.UpdatedAtUtc);
+    }
+
+    /// <summary>把本项目的 SystemVariables 单表适配成共享组件的存储抽象。</summary>
+    private sealed class SystemVariableStore(AppDbContext db) : ISystemVariableStore
+    {
+        public async Task<IReadOnlyList<SystemVariableEntry>> ListAsync(CancellationToken cancellationToken = default)
         {
-            row = new SystemVariable { Key = normalizedKey, Value = normalizedValue, UpdatedAtUtc = now };
-            db.SystemVariables.Add(row);
+            var rows = await db.SystemVariables.AsNoTracking()
+                .OrderBy(row => row.Key)
+                .ToListAsync(cancellationToken);
+            return rows.Select(row => new SystemVariableEntry(row.Key, row.Value, UpdatedAtUtc: row.UpdatedAtUtc)).ToList();
         }
-        else
+
+        public async Task UpsertAsync(SystemVariableEntry entry, CancellationToken cancellationToken = default)
         {
-            row.Value = normalizedValue;
-            row.UpdatedAtUtc = now;
+            var row = await db.SystemVariables.FirstOrDefaultAsync(item => item.Key == entry.Name, cancellationToken);
+            var now = entry.UpdatedAtUtc == default ? DateTime.UtcNow : entry.UpdatedAtUtc;
+            if (row is null)
+            {
+                db.SystemVariables.Add(new Models.SystemVariable { Key = entry.Name, Value = entry.Value, UpdatedAtUtc = now });
+            }
+            else
+            {
+                row.Value = entry.Value;
+                row.UpdatedAtUtc = now;
+            }
+            await db.SaveChangesAsync(cancellationToken);
         }
-        await db.SaveChangesAsync(cancellationToken);
-        return new SystemVariableDto(row.Key, row.Value, row.UpdatedAtUtc);
+
+        public async Task<bool> DeleteAsync(string name, CancellationToken cancellationToken = default)
+        {
+            var row = await db.SystemVariables.FirstOrDefaultAsync(item => item.Key == name, cancellationToken);
+            if (row is null) return false;
+            db.SystemVariables.Remove(row);
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
     }
 }

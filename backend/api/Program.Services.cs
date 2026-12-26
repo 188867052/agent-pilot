@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Mapping;
@@ -12,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using SharedKit.AspNetCore.RateLimiting;
 
 public partial class Program
 {
@@ -93,12 +93,21 @@ public partial class Program
                 .AllowAnyMethod()));
     }
 
-    /// <summary>登录按 TCP 对端 IP 限流，避免 PBKDF2 被当成 CPU DoS 反复触发。</summary>
+    /// <summary>
+    /// AP-251：登录按 TCP 对端 IP 限流（避免 PBKDF2 被当成 CPU DoS 反复触发）统一走
+    /// <c>SharedKit.AspNetCore.RateLimiting.AddSharedRateLimiting</c>，配额取本项目的 AgentPilot:LoginPermitPerMinute；
+    /// 仅额外保留本项目原有的 429 JSON 提示体。
+    /// </summary>
     private static void AddRateLimiting(WebApplicationBuilder builder)
     {
+        builder.Services.AddSharedRateLimiting(new SharedRateLimitOptions
+        {
+            LoginPermitPerMinute = Math.Max(1, builder.Configuration
+                .GetSection(AgentPilotOptions.SectionName).Get<AgentPilotOptions>()?.LoginPermitPerMinute
+                ?? new AgentPilotOptions().LoginPermitPerMinute)
+        });
         builder.Services.AddRateLimiter(options =>
         {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -106,17 +115,6 @@ public partial class Program
                 await context.HttpContext.Response.WriteAsync(
                     """{"message":"请求过于频繁，请稍后再试。"}""", cancellationToken);
             };
-
-            options.AddPolicy(RateLimitPolicies.Login, http => RateLimitPartition.GetFixedWindowLimiter(
-                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = Math.Max(1, http.RequestServices
-                        .GetRequiredService<IOptions<AgentPilotOptions>>().Value.LoginPermitPerMinute),
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                }));
         });
     }
 

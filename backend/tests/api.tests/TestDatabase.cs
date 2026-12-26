@@ -109,7 +109,7 @@ public sealed class TestDatabase : IAsyncDisposable
         await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), MigrationsRoot);
     }
 
-    public AppDbContext CreateContext(AgentPilot.Api.Infrastructure.IAppCache? cache = null)
+    public AppDbContext CreateContext(SharedKit.AspNetCore.Caching.IAppCache? cache = null)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(ConnectionString)
