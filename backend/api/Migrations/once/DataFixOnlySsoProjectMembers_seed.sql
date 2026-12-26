@@ -4,7 +4,7 @@
 -- 幂等：重复执行时已是目标状态，不再改动。
 DELETE FROM [ProjectMembers]
 WHERE [UserId] NOT IN (
-    SELECT [Id] FROM [Users] WHERE [Email] IN ('admin@sso.com', 'agent@sso.com')
+    SELECT [Id] FROM [Users] WHERE [Email] IN (N'admin@sso.com', N'agent@sso.com')
 )
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'admin@sso.com')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'agent@sso.com');
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'admin@sso.com')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'agent@sso.com');
