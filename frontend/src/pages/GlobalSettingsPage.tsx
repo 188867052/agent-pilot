@@ -30,9 +30,10 @@ import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
 import McpSettings from "../components/mcp-settings";
 import SystemMonitorSettings from "../components/system-monitor-settings";
+import ReleaseLogSettings from "../components/release-log-settings";
 
-type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "system";
-type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "system";
+type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "releases" | "system";
+type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "system";
 
 /** AP-214 返工：原「全部设置」拆分为「显示设置」「状态设置」「项目设置」三个独立菜单。 */
 const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarIconKind }[] = [
@@ -46,6 +47,8 @@ const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: Sid
   { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" },
   // AP-158: 新增「MCP」菜单，说明 Agent 通过 MCP 接入 Agent Pilot 的端点、认证与工具。
   { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" },
+  // AP-219: 新增「Release 日志」菜单，展示各项目发布包大小与发布起止时间（可搜索、可排序）。
+  { key: "releases", label: "Release 日志", anchor: "settings-release-logs", icon: "release" },
   // AP-214: 系统监控模块，实时查看 CPU / 内存 / 磁盘 / 运行时长 / 数据库状态。
   { key: "system", label: "系统监控", anchor: "settings-system-monitor", icon: "system" }
 ];
@@ -66,6 +69,14 @@ function SidebarIcon({ kind }: { kind: SidebarIconKind }) {
         <path d="M5.5 10.5 10.5 5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         <path d="M4 8 2.8 9.2a2.4 2.4 0 0 0 3.4 3.4L7.5 11.3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         <path d="M12 8 13.2 6.8a2.4 2.4 0 0 0-3.4-3.4L8.5 4.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === "release") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M8 2.2 13.2 4.8v6.4L8 13.8 2.8 11.2V4.8L8 2.2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        <path d="M2.8 4.8 8 7.4l5.2-2.6M8 7.4v6.4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
       </svg>
     );
   }
@@ -253,7 +264,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input

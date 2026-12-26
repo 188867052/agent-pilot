@@ -68,6 +68,7 @@ public partial class Program
         builder.Services.AddScoped<StaleIssueAutomationService>();
         // AP-176：通用系统变量表（单表 key/value）读写服务。
         builder.Services.AddScoped<SystemVariableService>();
+        builder.Services.AddScoped<ReleaseLogService>();
         builder.Services.AddHostedService<StaleIssueAutomationWorker>();
 
         builder.Services.AddControllers().AddJsonOptions(options =>
