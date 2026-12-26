@@ -20,6 +20,7 @@ interface SingleSelectProps {
  */
 export default function SingleSelect({ value, options, onChange, className = "", ariaLabel }: SingleSelectProps) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const current = options.find((option) => option.value === value);
   const summary = current?.label ?? options[0]?.label ?? "";
 
@@ -29,15 +30,24 @@ export default function SingleSelect({ value, options, onChange, className = "",
     if (detailsRef.current) detailsRef.current.open = false;
   };
 
+  // AP-206：触发器贴近视口右缘时，面板翻转为右对齐，避免越出屏幕。
+  const handleToggle = () => {
+    registerDropdownToggle(detailsRef.current);
+    const menu = menuRef.current;
+    if (menu && detailsRef.current?.open) {
+      menu.classList.toggle("align-right", menu.getBoundingClientRect().right > window.innerWidth - 8);
+    }
+  };
+
   return (
     <details
       className={`multi-select single-select ${className}`.trim()}
       ref={detailsRef}
-      onToggle={() => registerDropdownToggle(detailsRef.current)}
+      onToggle={handleToggle}
       aria-label={ariaLabel}
     >
       <summary title={summary}>{summary}<span aria-hidden="true">▾</span></summary>
-      <div className="multi-select-menu">
+      <div className="multi-select-menu" ref={menuRef}>
         {options.map((option) => (
           <button
             type="button"
