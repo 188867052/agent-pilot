@@ -2,11 +2,22 @@
 # Agent Pilot 远端安装脚本。
 # 与同机上的 quant 完全隔离：本脚本只碰 agent-pilot / /opt/agent-pilot / /etc/agent-pilot / /var/lib/agent-pilot，
 # 不会 load/restart/stop qdcdata.service，也不会读写 /var/lib/qdcdata 下的库。
+#
+# 用法（AP-249 起支持增量发布）：
+#   install-server.sh <archive> <release_id> <port> [full|incremental] [base_release_id]
+#   - full（默认）：archive 是完整 tar.gz（含 release-manifest.json 与 SHA256SUMS）；
+#   - incremental：archive 只含新增/变更文件 + 新 release-manifest.json + 新 SHA256SUMS；
+#     由 stage-release.sh 从 /opt/agent-pilot/releases/<base_release_id> 硬链接复用未变更文件并逐文件校验；
+#   - 增量前置条件或校验失败时以退出码 42 退出，调用方（deploy.sh / deploy.ps1）据此自动回退全量整包重传。
 set -Eeuo pipefail
 
 archive="${1:?deployment archive required}"
 release_id="${2:?release id required}"
 http_port="${3:?HTTP port required}"
+mode="${4:-full}"
+base_release_id="${5:-}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+stage_script="${STAGE_RELEASE_SCRIPT:-$script_dir/stage-release.sh}"
 
 if [[ "$(id -u)" -ne 0 ]]; then
     echo "Run this installer as root." >&2
@@ -28,7 +39,28 @@ if [[ "$(uname -m)" != "x86_64" ]]; then
     exit 1
 fi
 
-for command_name in tar systemctl curl ss; do
+if [[ "$mode" != "full" && "$mode" != "incremental" ]]; then
+    echo "Invalid deployment mode: $mode (expected full|incremental)." >&2
+    exit 1
+fi
+
+if [[ "$mode" == "incremental" ]]; then
+    if [[ ! "$base_release_id" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then
+        echo "Incremental deployment requires a valid base release id." >&2
+        exit 42
+    fi
+    if [[ "$base_release_id" == "$release_id" ]]; then
+        echo "Base release id must differ from the new release id." >&2
+        exit 42
+    fi
+fi
+
+if [[ ! -f "$stage_script" ]]; then
+    echo "Required staging script is missing: $stage_script" >&2
+    exit 1
+fi
+
+for command_name in tar systemctl curl ss sha256sum; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
         echo "Required command is missing: $command_name" >&2
         exit 1
@@ -60,14 +92,22 @@ install -d -o agent-pilot -g agent-pilot -m 0750 /var/lib/agent-pilot
 
 release_dir="/opt/agent-pilot/releases/$release_id"
 staging_dir="/opt/agent-pilot/releases/.${release_id}.staging"
-rm -rf -- "$staging_dir"
-install -d -m 0755 "$staging_dir"
-tar -xzf "$archive" -C "$staging_dir"
+base_dir=""
+if [[ "$mode" == "incremental" ]]; then
+    base_dir="/opt/agent-pilot/releases/$base_release_id"
+    if [[ ! -f "$base_dir/release-manifest.json" || ! -f "$base_dir/SHA256SUMS" ]]; then
+        echo "Base release $base_release_id has no manifest (not published by the incremental pipeline); falling back to full upload." >&2
+        exit 42
+    fi
+fi
 
-if [[ ! -f "$staging_dir/agent-pilot" || ! -f "$staging_dir/wwwroot/index.html" ]]; then
-    echo "The uploaded bundle is missing the API executable or frontend files." >&2
+set +e
+bash "$stage_script" "$mode" "$archive" "$staging_dir" ${base_dir:+"$base_dir"}
+stage_rc=$?
+set -e
+if [[ "$stage_rc" -ne 0 ]]; then
     rm -rf -- "$staging_dir"
-    exit 1
+    exit "$stage_rc"
 fi
 
 find "$staging_dir" -type d -exec chmod 0755 {} +
