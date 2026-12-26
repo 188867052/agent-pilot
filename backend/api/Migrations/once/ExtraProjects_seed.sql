@@ -5,99 +5,99 @@
 -- 项目
 -- ---------------------------------------------------------------------------
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'QUANT', 'Quant', '量化数据工作台：策略研究、因子分析与数据管道。',
-       (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
-       datetime('now')
-WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'QUANT');
+SELECT N'QUANT', N'Quant', N'量化数据工作台：策略研究、因子分析与数据管道。',
+       (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@jira.local'),
+       SYSUTCDATETIME()
+WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = N'QUANT');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'SSO', 'SSO', '统一身份认证：登录、权限与单点登录管理。',
-       (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
-       datetime('now')
-WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'SSO');
+SELECT N'SSO', N'SSO', N'统一身份认证：登录、权限与单点登录管理。',
+       (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@jira.local'),
+       SYSUTCDATETIME()
+WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = N'SSO');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'JIRA', 'Agent Pilot', '问题与项目管理：Agent Pilot 自身的迭代与缺陷跟踪。',
-       (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
-       datetime('now')
-WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'JIRA');
+SELECT N'JIRA', N'Agent Pilot', N'问题与项目管理：Agent Pilot 自身的迭代与缺陷跟踪。',
+       (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@jira.local'),
+       SYSUTCDATETIME()
+WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = N'JIRA');
 
 INSERT INTO [Projects] ([Key], [Name], [Description], [LeadUserId], [CreatedAtUtc])
-SELECT 'WORKSPACE', 'Workspace', '定时任务管理：任务编排、调度与自动化运维。',
-       (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local'),
-       datetime('now')
-WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = 'WORKSPACE');
+SELECT N'WORKSPACE', N'Workspace', N'定时任务管理：任务编排、调度与自动化运维。',
+       (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@jira.local'),
+       SYSUTCDATETIME()
+WHERE NOT EXISTS (SELECT 1 FROM [Projects] WHERE [Key] = N'WORKSPACE');
 
 -- 已存在但描述为空的项目补充默认描述；已有描述（例如 Jira 的 repo 地址）保持不变。
 UPDATE [Projects]
 SET [Description] = CASE [Key]
-    WHEN 'QUANT' THEN '量化数据工作台：策略研究、因子分析与数据管道。'
-    WHEN 'SSO' THEN '统一身份认证：登录、权限与单点登录管理。'
-    WHEN 'JIRA' THEN '问题与项目管理：Agent Pilot 自身的迭代与缺陷跟踪。'
-    WHEN 'WORKSPACE' THEN '定时任务管理：任务编排、调度与自动化运维。'
+    WHEN N'QUANT' THEN N'量化数据工作台：策略研究、因子分析与数据管道。'
+    WHEN N'SSO' THEN N'统一身份认证：登录、权限与单点登录管理。'
+    WHEN N'JIRA' THEN N'问题与项目管理：Agent Pilot 自身的迭代与缺陷跟踪。'
+    WHEN N'WORKSPACE' THEN N'定时任务管理：任务编排、调度与自动化运维。'
 END
-WHERE [Key] IN ('QUANT', 'SSO', 'JIRA', 'WORKSPACE')
-  AND ([Description] IS NULL OR TRIM([Description]) = '');
+WHERE [Key] IN (N'QUANT', N'SSO', N'JIRA', N'WORKSPACE')
+  AND ([Description] IS NULL OR TRIM([Description]) = N'');
 
 -- ---------------------------------------------------------------------------
 -- 成员：覆盖本地演示账号与 SSO 账号，确保当前登录用户能看到这四个项目。
 -- ---------------------------------------------------------------------------
-DROP TABLE IF EXISTS temp._extra_members;
-CREATE TEMP TABLE _extra_members (Email TEXT, Role TEXT);
+DROP TABLE IF EXISTS #_extra_members;
+CREATE TABLE #_extra_members (Email NVARCHAR(MAX), Role NVARCHAR(MAX));
 
-INSERT INTO _extra_members VALUES
-    ('admin@jira.local', 'Admin'),
-    ('maya@jira.local', 'Admin'),
-    ('admin@sso.com', 'Admin'),
-    ('agent@sso.com', 'Admin');
+INSERT INTO #_extra_members VALUES
+    (N'admin@jira.local', N'Admin'),
+    (N'maya@jira.local', N'Admin'),
+    (N'admin@sso.com', N'Admin'),
+    (N'agent@sso.com', N'Admin');
 
 INSERT INTO [ProjectMembers] ([ProjectId], [UserId], [Role], [JoinedAtUtc])
-SELECT project.[Id], account.[Id], seed.[Role], datetime('now')
+SELECT project.[Id], account.[Id], seed.[Role], SYSUTCDATETIME()
 FROM [Projects] project
-JOIN _extra_members seed ON 1 = 1
+JOIN #_extra_members seed ON 1 = 1
 JOIN [Users] account ON account.[Email] = seed.[Email]
-WHERE project.[Key] IN ('QUANT', 'SSO', 'JIRA', 'WORKSPACE')
+WHERE project.[Key] IN (N'QUANT', N'SSO', N'JIRA', N'WORKSPACE')
   AND NOT EXISTS (
       SELECT 1 FROM [ProjectMembers] member
       WHERE member.[ProjectId] = project.[Id] AND member.[UserId] = account.[Id]);
 
-DROP TABLE temp._extra_members;
+DROP TABLE #_extra_members;
 
 -- ---------------------------------------------------------------------------
 -- 默认工作流列：Draft / To Do / In Progress / Done / Close
 -- 幂等按列名跳过：已存在的项目列不会被覆盖；线上老项目由 DATAFIX 补列/改名。
 -- ---------------------------------------------------------------------------
-DROP TABLE IF EXISTS temp._extra_columns;
-CREATE TEMP TABLE _extra_columns (ProjectKey TEXT, Name TEXT, Category TEXT, SortOrder INTEGER, WipLimit INTEGER);
+DROP TABLE IF EXISTS #_extra_columns;
+CREATE TABLE #_extra_columns (ProjectKey NVARCHAR(MAX), Name NVARCHAR(MAX), Category NVARCHAR(MAX), SortOrder INT, WipLimit INT);
 
-INSERT INTO _extra_columns VALUES
-    ('QUANT', 'Draft', 'Draft', 0, NULL),
-    ('QUANT', 'To Do', 'Todo', 1, NULL),
-    ('QUANT', 'In Progress', 'InProgress', 2, 5),
-    ('QUANT', 'Done', 'Done', 3, NULL),
-    ('QUANT', 'Close', 'Closed', 4, NULL),
-    ('SSO', 'Draft', 'Draft', 0, NULL),
-    ('SSO', 'To Do', 'Todo', 1, NULL),
-    ('SSO', 'In Progress', 'InProgress', 2, 5),
-    ('SSO', 'Done', 'Done', 3, NULL),
-    ('SSO', 'Close', 'Closed', 4, NULL),
-    ('JIRA', 'Draft', 'Draft', 0, NULL),
-    ('JIRA', 'To Do', 'Todo', 1, NULL),
-    ('JIRA', 'In Progress', 'InProgress', 2, 5),
-    ('JIRA', 'Done', 'Done', 3, NULL),
-    ('JIRA', 'Close', 'Closed', 4, NULL),
-    ('WORKSPACE', 'Draft', 'Draft', 0, NULL),
-    ('WORKSPACE', 'To Do', 'Todo', 1, NULL),
-    ('WORKSPACE', 'In Progress', 'InProgress', 2, 5),
-    ('WORKSPACE', 'Done', 'Done', 3, NULL),
-    ('WORKSPACE', 'Close', 'Closed', 4, NULL);
+INSERT INTO #_extra_columns VALUES
+    (N'QUANT', N'Draft', N'Draft', 0, NULL),
+    (N'QUANT', N'To Do', N'Todo', 1, NULL),
+    (N'QUANT', N'In Progress', N'InProgress', 2, 5),
+    (N'QUANT', N'Done', N'Done', 3, NULL),
+    (N'QUANT', N'Close', N'Closed', 4, NULL),
+    (N'SSO', N'Draft', N'Draft', 0, NULL),
+    (N'SSO', N'To Do', N'Todo', 1, NULL),
+    (N'SSO', N'In Progress', N'InProgress', 2, 5),
+    (N'SSO', N'Done', N'Done', 3, NULL),
+    (N'SSO', N'Close', N'Closed', 4, NULL),
+    (N'JIRA', N'Draft', N'Draft', 0, NULL),
+    (N'JIRA', N'To Do', N'Todo', 1, NULL),
+    (N'JIRA', N'In Progress', N'InProgress', 2, 5),
+    (N'JIRA', N'Done', N'Done', 3, NULL),
+    (N'JIRA', N'Close', N'Closed', 4, NULL),
+    (N'WORKSPACE', N'Draft', N'Draft', 0, NULL),
+    (N'WORKSPACE', N'To Do', N'Todo', 1, NULL),
+    (N'WORKSPACE', N'In Progress', N'InProgress', 2, 5),
+    (N'WORKSPACE', N'Done', N'Done', 3, NULL),
+    (N'WORKSPACE', N'Close', N'Closed', 4, NULL);
 
 INSERT INTO [BoardColumns] ([ProjectId], [Name], [Category], [SortOrder], [WipLimit])
 SELECT project.[Id], seed.[Name], seed.[Category], seed.[SortOrder], seed.[WipLimit]
-FROM _extra_columns seed
+FROM #_extra_columns seed
 JOIN [Projects] project ON project.[Key] = seed.[ProjectKey]
 WHERE NOT EXISTS (
-    SELECT 1 FROM [BoardColumns] column
-    WHERE column.[ProjectId] = project.[Id] AND column.[Name] = seed.[Name]);
+    SELECT 1 FROM [BoardColumns] col
+    WHERE col.[ProjectId] = project.[Id] AND col.[Name] = seed.[Name]);
 
-DROP TABLE temp._extra_columns;
+DROP TABLE #_extra_columns;
