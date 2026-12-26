@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>评论与附件：都挂在问题上，权限跟随项目成员身份。</summary>
-public sealed class CommentService(AppDbContext db, ProjectAccessService access, IMapper mapper)
+public sealed class CommentService(AppDbContext db, ProjectAccessService access, IMapper mapper, IAppCache? cache = null)
 {
     public const long MaxAttachmentBytes = 10 * 1024 * 1024;
 
@@ -231,13 +231,15 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         var row = await db.Attachments
             .AsNoTracking()
             .Where(item => item.Id == attachmentId)
-            .Select(item => new { item.Id, item.UploaderId, ProjectId = item.Issue!.ProjectId })
+            .Select(item => new { item.Id, item.UploaderId, ProjectId = item.Issue!.ProjectId, ProjectKey = item.Issue!.Project!.Key })
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new DomainException("附件不存在。", StatusCodes.Status404NotFound);
 
         await EnsureAllowedAsync(row.ProjectId, row.UploaderId, userId, cancellationToken);
 
         await db.Attachments.Where(item => item.Id == row.Id).ExecuteDeleteAsync(cancellationToken);
+        // AP-224 返工：批量删除不经过 SaveChanges，需手动失效该项目读缓存（issue 详情里的附件列表）。
+        if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Project(row.ProjectKey)]);
     }
 
     private async Task EnsureAllowedAsync(int projectId, int ownerId, int userId, CancellationToken cancellationToken)
