@@ -4,4 +4,4 @@
 -- 幂等：重复执行时已无 Member 成员，不再改动。放在种子顺序末尾。
 
 DELETE FROM [ProjectMembers]
-WHERE [Role] = 'Member';
+WHERE [Role] = N'Member';
