@@ -10,7 +10,7 @@ const agentsPayload = [
     status: "working",
     currentIssueKey: "AP-211",
     currentTask: "实现 Agent 管理模块",
-    workStartedAtUtc: new Date(Date.now() - 192000).toISOString(),
+    workStartedAtUtc: new Date(Date.now() - 192000).toISOString().replace(/Z$/, ""),
     durationSeconds: 192,
     lastHeartbeatAtUtc: new Date().toISOString(),
     updatedAtUtc: new Date().toISOString(),
