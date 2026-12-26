@@ -46,4 +46,7 @@
       <ResolvedFileToPublish Include="@(_FrontendPublishFile->'%(FullPath)')" RelativePath="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
+  <ItemGroup>
+    <ProjectReference Include="..\vendor\sharedkit\SharedKit.csproj" />
+  </ItemGroup>
 </Project>
