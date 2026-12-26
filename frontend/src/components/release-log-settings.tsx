@@ -24,12 +24,29 @@ type ReleaseLogPage = {
 const COLUMNS: { key: string; label: string }[] = [
   { key: "project", label: "项目名称" },
   { key: "packageSize", label: "包大小" },
+  { key: "duration", label: "耗时" },
   { key: "startedAt", label: "开始时间" },
   { key: "finishedAt", label: "结束时间" }
 ];
 
 function defaultSortDir(key: string): "asc" | "desc" {
-  return key === "startedAt" || key === "finishedAt" || key === "packageSize" ? "desc" : "asc";
+  return key === "startedAt" || key === "finishedAt" || key === "packageSize" || key === "duration" ? "desc" : "asc";
+}
+
+/** AP-219 返工：按开始/结束时间计算发布耗时并格式化为易读文本（如「3 分 16 秒」）。 */
+export function formatReleaseDuration(startedAtUtc: string, finishedAtUtc: string): string {
+  const started = Date.parse(startedAtUtc);
+  const finished = Date.parse(finishedAtUtc);
+  if (!Number.isFinite(started) || !Number.isFinite(finished) || finished < started) return "—";
+  const totalMs = finished - started;
+  if (totalMs < 1000) return `${totalMs} 毫秒`;
+  const totalSeconds = Math.round(totalMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return minutes > 0 ? `${hours} 小时 ${minutes} 分` : `${hours} 小时`;
+  if (minutes > 0) return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分`;
+  return `${seconds} 秒`;
 }
 
 /** AP-219：字节数格式化为易读的包大小（B / KB / MB / GB）。 */
@@ -164,6 +181,7 @@ export default function ReleaseLogSettings() {
                       {item.releaseId ? <code className="release-log-id" title={item.releaseId}>{item.releaseId}</code> : null}
                     </td>
                     <td title={`${item.packageSizeBytes} 字节`}>{formatPackageSize(item.packageSizeBytes)}</td>
+                    <td title={`${item.startedAtUtc} → ${item.finishedAtUtc}`} className="release-log-duration">{formatReleaseDuration(item.startedAtUtc, item.finishedAtUtc)}</td>
                     <td title={item.startedAtUtc}>{formatDateTime(item.startedAtUtc)}</td>
                     <td title={item.finishedAtUtc}>{formatDateTime(item.finishedAtUtc)}</td>
                   </tr>

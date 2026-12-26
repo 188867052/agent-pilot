@@ -31,6 +31,10 @@ public sealed class ReleaseLogService(AppDbContext db)
             "project" => ascending ? query.OrderBy(item => item.ProjectName) : query.OrderByDescending(item => item.ProjectName),
             "packagesize" => ascending ? query.OrderBy(item => item.PackageSizeBytes) : query.OrderByDescending(item => item.PackageSizeBytes),
             "finishedat" => ascending ? query.OrderBy(item => item.FinishedAtUtc) : query.OrderByDescending(item => item.FinishedAtUtc),
+            // AP-219 返工：耗时 = 结束时间 - 开始时间，支持按耗时升/降序排序。
+            "duration" => ascending
+                ? query.OrderBy(item => EF.Functions.DateDiffMillisecond(item.StartedAtUtc, item.FinishedAtUtc))
+                : query.OrderByDescending(item => EF.Functions.DateDiffMillisecond(item.StartedAtUtc, item.FinishedAtUtc)),
             "releaseid" => ascending ? query.OrderBy(item => item.ReleaseId) : query.OrderByDescending(item => item.ReleaseId),
             _ => ascending ? query.OrderBy(item => item.StartedAtUtc) : query.OrderByDescending(item => item.StartedAtUtc)
         };

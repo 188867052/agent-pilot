@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ReleaseLogSettings, { formatPackageSize } from "./release-log-settings";
+import ReleaseLogSettings, { formatPackageSize, formatReleaseDuration } from "./release-log-settings";
 
 const payload = {
   items: [
@@ -79,5 +79,22 @@ describe("ReleaseLogSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "搜索" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     expect(String(vi.mocked(fetch).mock.calls[1][0])).toContain("search=Quant");
+  });
+
+  it("AP-219 返工: 表格新增耗时列并支持按耗时排序", async () => {
+    render(<ReleaseLogSettings />);
+    const section = await screen.findByRole("region", { name: "Release 日志列表" });
+    expect(within(section).getByRole("columnheader", { name: /耗时/ })).toBeInTheDocument();
+    expect(within(section).getByText("3 分 16 秒")).toBeInTheDocument();
+    expect(within(section).getByText("2 分")).toBeInTheDocument();
+    expect(formatReleaseDuration("2026-12-26T02:59:44Z", "2026-12-26T03:03:00Z")).toBe("3 分 16 秒");
+    expect(formatReleaseDuration("2026-12-26T03:00:00Z", "2026-12-26T03:00:00Z")).toBe("0 毫秒");
+    expect(formatReleaseDuration("bad", "2026-12-26T03:00:00Z")).toBe("—");
+
+    fireEvent.click(screen.getByRole("button", { name: "按耗时排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const url = String(vi.mocked(fetch).mock.calls[1][0]);
+    expect(url).toContain("sortBy=duration");
+    expect(url).toContain("sortDir=desc");
   });
 });
