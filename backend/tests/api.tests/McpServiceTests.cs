@@ -272,6 +272,49 @@ public sealed class McpServiceTests
     }
 
     [Fact]
+    public async Task MoveIssue_ExpectedFromColumn_CasSucceedsOnceThenReturnsConflict()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var created = await mcp.HandleAsync(ToolRequest("create_issue", new
+        {
+            projectKey = "DEMO",
+            title = "AP-213 条件移动测试",
+            description = "<p>CAS move</p>"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(created!).IsError());
+        var createdNode = Structured(created!)!;
+        var issueKey = createdNode["key"]!.GetValue<string>();
+        var sourceColumnId = createdNode["column"]!["id"]!.GetValue<int>();
+        var sourceColumnName = createdNode["column"]!["name"]!.GetValue<string>();
+
+        // 1) 通过列名 expectedFrom 条件移动到 In Progress：成功
+        var moved = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey,
+            columnName = "In Progress",
+            expectedFrom = sourceColumnName
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(moved!).IsError());
+        Assert.Equal("InProgress", Structured(moved!)!["columnCategory"]!.GetValue<string>());
+
+        // 2) 另一个 Agent 仍携带旧的期望列 id 来抢：返回冲突错误，工单保持在 In Progress
+        var conflict = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey,
+            columnName = "Pending Review",
+            expectedFromColumnId = sourceColumnId
+        }), adminId, CancellationToken.None);
+        Assert.True(ToolPayload(conflict!).IsError());
+        Assert.Contains("已被他人领取或移动", ToolText(conflict!));
+
+        var fetched = await mcp.HandleAsync(ToolRequest("get_issue", new { issueKey }), adminId, CancellationToken.None);
+        Assert.Equal("InProgress", Structured(fetched!)!["column"]!["category"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task ListIssues_SupportsFiltersAndPagination()
     {
         await using var database = await TestDatabase.CreateAsync();
