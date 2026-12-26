@@ -65,7 +65,7 @@ schema 声明了 `additionalProperties:false` 与 `required`（`McpService.cs:49
 落地方案：批量分支入口先判 `array.GetArrayLength() > 32` 直接返回 `-32600`，与既有体积限制形成双闸门。
 
 **P2-6 MCP 端点未挂限流策略**
-全站仅登录接口有 `[EnableRateLimiting(RateLimitPolicies.Login)]`（`AuthController.cs:21`），`McpController` 无任何限流。失控 agent 的循环调用足以把 SQLite 打满。限流基建其实**已经齐备**，挂上即可，三处改动：
+全站仅登录接口有 `[EnableRateLimiting(RateLimitPolicies.Login)]`（`AuthController.cs:21`），`McpController` 无任何限流。失控 agent 的循环调用足以把数据库打满。限流基建其实**已经齐备**，挂上即可，三处改动：
 1. `backend/api/Infrastructure/RateLimitPolicies.cs:4` 增加 `Mcp` 策略常量；
 2. `Program.Services.cs:83-98` 的 `AddRateLimiting` 里按 `RateLimitPartition` 加 fixed-window 策略（分区键取 JWT 的 userId 而非仅 IP，与实际调用方对齐）；
 3. `McpController` 类上挂 `[EnableRateLimiting(RateLimitPolicies.Mcp)]`。
