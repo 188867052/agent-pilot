@@ -3329,6 +3329,28 @@ a.trend-column:hover .trend-label {
   font-size: 13px;
 }
 
+/* AP-246：新建问题弹窗的草稿自动保存提示条。 */
+.issue-draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 13px;
+}
+
+.issue-draft-restored {
+  font-weight: 600;
+}
+
+.issue-draft-bar .button {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
 .settings-page .panel {
   margin-bottom: 16px;
 }
