@@ -68,6 +68,8 @@ public partial class Program
         builder.Services.AddScoped<StaleIssueAutomationService>();
         // AP-176：通用系统变量表（单表 key/value）读写服务。
         builder.Services.AddScoped<SystemVariableService>();
+        // AP-253：界面展示配置持久化（原 localStorage 的全局/个人配置落库）。
+        builder.Services.AddScoped<UiSettingsService>();
         builder.Services.AddScoped<ReleaseLogService>();
         builder.Services.AddScoped<AgentActivityLogService>();
         // AP-211：Agent 管理（状态/任务/处理时长、指令队列）。

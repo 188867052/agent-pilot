@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { statusNameLabel } from "./enums";
 import type { ColumnCategory } from "./types";
+import { persistUiSetting } from "./ui-settings";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
 export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "PendingReview", "Closed"];
@@ -84,6 +85,8 @@ export function saveStatusConfig(config: StatusConfig): void {
   } catch {
     // 隐私模式忽略。
   }
+  // AP-253：状态显示名与启用开关是全局配置，同步落库（localStorage 仅作首屏缓存）。
+  persistUiSetting("status-config", next);
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
 }
 

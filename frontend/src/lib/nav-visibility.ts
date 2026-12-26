@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { persistUiSetting } from "./ui-settings";
 
 export const PROJECT_NAV_ITEMS = [
   { to: "board", label: "看板", key: "project:board" },
@@ -70,6 +71,8 @@ export function saveNavVisibility(next: NavVisibility): NavVisibility {
   snapshot = cleaned;
   if (typeof window !== "undefined") {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned)); } catch { /* 忽略存储不可用 */ }
+    // AP-253：导航显示/隐藏是站点级配置，同步落库（localStorage 仅作首屏缓存）。
+    persistUiSetting("nav-visibility", cleaned);
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }
   return cleaned;

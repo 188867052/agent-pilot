@@ -23,6 +23,7 @@ import GlobalTabs from "../components/global-tabs";
 import ColumnCustomizer from "../components/column-customizer";
 import ExcelIcon from "../components/excel-icon";
 import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
+import { GLOBAL_LIST_FILTER_BUCKET, readListFilterPrefs, saveListFilterPrefs } from "../lib/ui-settings";
 import { RelativeTime } from "../components/relative-time";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
@@ -39,21 +40,10 @@ const PREFERENCE_KEYS = [
 ] as const;
 /** AP-103: 兼容旧版单值筛选参数，URL 带这些参数时不应被本地偏好覆盖。 */
 const LEGACY_FILTER_KEYS = ["project", "type", "priority", "status", "assignee"] as const;
-const PREFERENCE_KEY = "jl:global-list-filters";
 
+/** AP-253：全局列表筛选偏好按登录用户落库，localStorage 仅作首屏缓存（旧键 jl:global-list-filters 兼容读取）。 */
 function readPreferences(): Record<string, string> {
-  try {
-    const raw = window.localStorage.getItem(PREFERENCE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== "object") return {};
-    const result: Record<string, string> = {};
-    Object.entries(parsed).forEach(([name, value]) => {
-      if (typeof value === "string") result[name] = value;
-    });
-    return result;
-  } catch {
-    return {};
-  }
+  return readListFilterPrefs(GLOBAL_LIST_FILTER_BUCKET);
 }
 
 function writePreferences(params: URLSearchParams) {
@@ -63,7 +53,7 @@ function writePreferences(params: URLSearchParams) {
     if (value) saved[name] = value;
   });
   try {
-    window.localStorage.setItem(PREFERENCE_KEY, JSON.stringify(saved));
+    saveListFilterPrefs(GLOBAL_LIST_FILTER_BUCKET, saved);
   } catch {
     // 隐私模式下 localStorage 可能不可用；筛选仍然通过 URL 正常工作。
   }
@@ -87,6 +77,22 @@ export default function AllIssuesPage() {
   // AP-108: 列表字段显示与顺序可自定义并持久化。
   const [columnConfig, setColumnConfig] = useState(loadColumnConfig);
   useEffect(() => saveColumnConfig(columnConfig), [columnConfig]);
+  // AP-253：数据库里的列配置 / 全局筛选偏好加载完成后刷新页面状态。
+  useEffect(() => {
+    const onLoaded = () => {
+      setColumnConfig(loadColumnConfig());
+      const current = new URLSearchParams(window.location.search);
+      if ([...PREFERENCE_KEYS, ...LEGACY_FILTER_KEYS].some((name) => current.has(name)) || current.has("page")) return;
+      const saved = readPreferences();
+      const names = Object.keys(saved);
+      if (names.length === 0) return;
+      const next = new URLSearchParams();
+      names.forEach((name) => next.set(name, saved[name]));
+      setParams(next, { replace: true });
+    };
+    window.addEventListener("jl:ui-settings-loaded", onLoaded);
+    return () => window.removeEventListener("jl:ui-settings-loaded", onLoaded);
+  }, [setParams]);
   const activeColumns = useMemo(
     () => columnConfig.order.filter((key) => columnConfig.visible.includes(key)),
     [columnConfig]
