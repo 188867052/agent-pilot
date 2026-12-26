@@ -14,6 +14,13 @@ namespace AgentPilot.Api.Services;
 /// <summary>工具调用自身的参数 / 业务错误，转成 MCP isError 结果而不是 JSON-RPC 协议错误。</summary>
 public sealed class McpToolException(string message) : Exception(message);
 
+/// <summary>AP-240：MCP 只读工具缓存结果使用的命名类型（匿名类型无法经 JSON 往返反序列化）。</summary>
+public sealed record McpProjectRef(string Key, string Name, ProjectRole MyRole);
+
+public sealed record McpWhoAmI(UserDto User, IReadOnlyList<McpProjectRef> Projects);
+
+public sealed record McpPagedIssues(int Total, int Page, int PageSize, IReadOnlyList<IssueSummaryDto> Items);
+
 /// <summary>
 /// AP-158: Agent Pilot MCP 服务端核心逻辑（JSON-RPC 2.0，Streamable HTTP）。
 /// 只依赖现有领域服务，工具执行身份即当前 JWT 用户，权限与 REST API 完全一致。
@@ -26,8 +33,22 @@ public sealed class McpService(
     CommentService comments,
     BoardService board,
     DashboardService dashboard,
-    SprintService sprints)
+    SprintService sprints,
+    IAppCache? cache = null)
 {
+    /// <summary>AP-240：MCP 只读工具的读缓存 TTL（写操作由 AppDbContext 递增作用域版本号立即失效）。</summary>
+    private static readonly TimeSpan ReadCacheTtl = TimeSpan.FromSeconds(8);
+
+    private async Task<T> CachedAsync<T>(
+        string scope,
+        string key,
+        Func<CancellationToken, Task<T>> factory,
+        CancellationToken cancellationToken) where T : class
+        => cache is null ? await factory(cancellationToken) : await cache.GetOrCreateAsync(scope, key, ReadCacheTtl, factory, cancellationToken);
+
+    private static string ArgsKey(JsonElement args)
+        => args.ValueKind == JsonValueKind.Object ? args.GetRawText() : string.Empty;
+
     public const string ServerName = "agent-pilot";
     public const string ServerVersion = "1.0.0";
     public const string LatestProtocolVersion = "2025-06-18";
@@ -179,18 +200,51 @@ public sealed class McpService(
         switch (name)
         {
             case "whoami":
-                return await WhoAmIAsync(userId, cancellationToken);
+                return await CachedAsync(
+                    CacheScopes.Projects,
+                    $"mcp:whoami:{userId}",
+                    token => WhoAmIAsync(userId, token),
+                    cancellationToken);
             case "list_projects":
-                return await projects.ListAsync(userId, cancellationToken);
+                return await CachedAsync(
+                    CacheScopes.Projects,
+                    $"mcp:list_projects:{userId}",
+                    token => projects.ListAsync(userId, token),
+                    cancellationToken);
             case "get_project":
-                return await projects.GetAsync(RequireString(args, "projectKey"), userId, cancellationToken);
+            {
+                var projectKey = RequireString(args, "projectKey");
+                return await CachedAsync(
+                    CacheScopes.Project(projectKey),
+                    $"mcp:get_project:{userId}",
+                    token => projects.GetAsync(projectKey, userId, token),
+                    cancellationToken);
+            }
             case "get_board":
-                return await board.GetAsync(
-                    RequireString(args, "projectKey"), userId, GetInt(args, "sprintId"), cancellationToken);
+            {
+                var projectKey = RequireString(args, "projectKey");
+                var sprintId = GetInt(args, "sprintId");
+                return await CachedAsync(
+                    CacheScopes.Project(projectKey),
+                    $"mcp:get_board:{userId}:{sprintId?.ToString(CultureInfo.InvariantCulture) ?? "all"}",
+                    token => board.GetAsync(projectKey, userId, sprintId, token),
+                    cancellationToken);
+            }
             case "list_issues":
-                return await ListIssuesAsync(args, userId, cancellationToken);
+            {
+                var projectKey = RequireString(args, "projectKey");
+                return await CachedAsync(
+                    CacheScopes.Project(projectKey),
+                    $"mcp:list_issues:{userId}:{ArgsKey(args)}",
+                    token => ListIssuesAsync(args, userId, token),
+                    cancellationToken);
+            }
             case "get_issue":
-                return await ResolveIssueAsync(args, userId, cancellationToken);
+                return await CachedAsync(
+                    CacheScopes.Projects,
+                    $"mcp:get_issue:{userId}:{ArgsKey(args)}",
+                    token => ResolveIssueAsync(args, userId, token),
+                    cancellationToken);
             case "create_issue":
                 return await CreateIssueAsync(args, userId, cancellationToken);
             case "update_issue":
@@ -200,31 +254,59 @@ public sealed class McpService(
             case "add_comment":
                 return await AddCommentAsync(args, userId, cancellationToken);
             case "list_comments":
-                return await ListCommentsAsync(args, userId, cancellationToken);
+            {
+                var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                return await CachedAsync(
+                    CacheScopes.Project(target.ProjectKey),
+                    $"mcp:list_comments:{target.IssueId}:{userId}",
+                    token => ListCommentsCoreAsync(target.IssueId, userId, token),
+                    cancellationToken);
+            }
             case "list_sprints":
-                return await ListSprintsAsync(args, userId, cancellationToken);
+            {
+                var projectKey = RequireString(args, "projectKey");
+                return await CachedAsync(
+                    CacheScopes.Project(projectKey),
+                    $"mcp:list_sprints:{userId}",
+                    token => ListSprintsCoreAsync(projectKey, userId, token),
+                    cancellationToken);
+            }
             case "get_dashboard":
-                return await dashboard.GetAsync(RequireString(args, "projectKey"), userId, cancellationToken);
+            {
+                var projectKey = RequireString(args, "projectKey");
+                return await CachedAsync(
+                    CacheScopes.Project(projectKey),
+                    $"mcp:dashboard:{userId}",
+                    token => dashboard.GetAsync(projectKey, userId, token),
+                    cancellationToken);
+            }
             case "list_issue_history":
-                return await ListIssueHistoryAsync(args, userId, cancellationToken);
+            {
+                var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                var page = Math.Max(1, GetInt(args, "page") ?? 1);
+                var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 20, 1, 100);
+                return await CachedAsync(
+                    CacheScopes.Project(target.ProjectKey),
+                    $"mcp:issue_history:{target.IssueId}:{userId}:{page}:{pageSize}",
+                    token => issues.ListHistoryAsync(target.IssueId, userId, page, pageSize, token),
+                    cancellationToken);
+            }
             default:
                 throw new McpToolException($"未知工具：{name}。可调用 tools/list 查看可用工具。");
         }
     }
 
-    private async Task<object?> WhoAmIAsync(int userId, CancellationToken cancellationToken)
+    private async Task<McpWhoAmI> WhoAmIAsync(int userId, CancellationToken cancellationToken)
     {
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == userId, cancellationToken)
             ?? throw new McpToolException("当前登录用户不存在。");
         var projectList = await projects.ListAsync(userId, cancellationToken);
-        return new
-        {
-            user = new UserDto(user.Id, user.Email, user.DisplayName, user.AvatarColor),
-            projects = projectList.Select(item => new { item.Key, item.Name, item.MyRole }).ToList()
-        };
+        return new McpWhoAmI(
+            new UserDto(user.Id, user.Email, user.DisplayName, user.AvatarColor),
+            projectList.Select(item => new McpProjectRef(item.Key, item.Name, item.MyRole)).ToList());
     }
 
-    private async Task<object?> ListIssuesAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    private async Task<McpPagedIssues> ListIssuesAsync(JsonElement args, int userId, CancellationToken cancellationToken)
     {
         var projectKey = RequireString(args, "projectKey");
         var query = new IssueQuery
@@ -239,11 +321,12 @@ public sealed class McpService(
             Backlog = GetBool(args, "backlog"),
             Sort = GetString(args, "sort")
         };
-        var all = await issues.QueryAsync(projectKey, userId, query, cancellationToken);
         var page = Math.Max(1, GetInt(args, "page") ?? 1);
         var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 50, 1, 200);
-        var items = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-        return new { total = all.Count, page, pageSize, items };
+        // AP-240：数据库侧 COUNT + Skip/Take，不再把全部匹配行加载进内存后再切片。
+        var (total, items) = await issues.QueryPageAsync(
+            projectKey, userId, query, page, pageSize, cancellationToken);
+        return new McpPagedIssues(total, page, pageSize, items);
     }
 
     private async Task<object?> CreateIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
@@ -295,14 +378,17 @@ public sealed class McpService(
 
     private async Task<object?> MoveIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
     {
-        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+        // AP-240：只需要 issue id 与所属项目 key，轻量定位即可，不再加载完整详情（含评论/附件元数据）。
+        var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Member, cancellationToken);
+        var issueId = target.IssueId;
+        var projectKey = target.ProjectKey;
         var columnId = GetInt(args, "columnId");
         if (columnId is null && Has(args, "columnName"))
         {
             var columnName = GetString(args, "columnName")?.Trim();
             if (!string.IsNullOrWhiteSpace(columnName))
             {
-                var project = await projects.GetAsync(current.ProjectKey, userId, cancellationToken);
+                var project = await projects.GetAsync(projectKey, userId, cancellationToken);
                 var match = project.Columns.FirstOrDefault(item =>
                     string.Equals(item.Name, columnName, StringComparison.OrdinalIgnoreCase));
                 if (match is not null)
@@ -310,7 +396,7 @@ public sealed class McpService(
                 else
                 {
                     var available = string.Join(" / ", project.Columns.OrderBy(item => item.SortOrder).Select(item => $"{item.Name}(id={item.Id})"));
-                    throw new McpToolException($"项目 {current.ProjectKey} 不存在状态列「{columnName}」。可用列：{available}。");
+                    throw new McpToolException($"项目 {projectKey} 不存在状态列「{columnName}」。可用列：{available}。");
                 }
             }
         }
@@ -322,49 +408,56 @@ public sealed class McpService(
         var expectedFromName = (GetString(args, "expectedFrom") ?? GetString(args, "expectedFromColumnName"))?.Trim();
         if (expectedFromColumnId is null && !string.IsNullOrWhiteSpace(expectedFromName))
         {
-            var project = await projects.GetAsync(current.ProjectKey, userId, cancellationToken);
+            var project = await projects.GetAsync(projectKey, userId, cancellationToken);
             var expectedMatch = project.Columns.FirstOrDefault(item =>
                 string.Equals(item.Name, expectedFromName, StringComparison.OrdinalIgnoreCase));
             if (expectedMatch is null)
             {
                 var available = string.Join(" / ", project.Columns.OrderBy(item => item.SortOrder).Select(item => $"{item.Name}(id={item.Id})"));
-                throw new McpToolException($"项目 {current.ProjectKey} 不存在期望列「{expectedFromName}」。可用列：{available}。");
+                throw new McpToolException($"项目 {projectKey} 不存在期望列「{expectedFromName}」。可用列：{available}。");
             }
             expectedFromColumnId = expectedMatch.Id;
         }
 
         return await issues.MoveAsync(
-            current.Id, userId,
+            issueId, userId,
             new MoveIssueRequest(columnId.Value, GetInt(args, "beforeIssueId"), expectedFromColumnId),
             cancellationToken);
     }
 
     private async Task<object?> AddCommentAsync(JsonElement args, int userId, CancellationToken cancellationToken)
     {
-        var current = await ResolveIssueAsync(args, userId, cancellationToken);
+        // AP-240：评论只需要 issue id，轻量定位后直接写入，避免先 ResolveIssueAsync 加载完整详情。
+        var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Member, cancellationToken);
         var body = RequireString(args, "body");
-        return await comments.AddAsync(current.Id, userId, new AddCommentRequest(body), cancellationToken);
+        return await comments.AddAsync(target.IssueId, userId, new AddCommentRequest(body), cancellationToken);
     }
 
-    private async Task<object?> ListCommentsAsync(JsonElement args, int userId, CancellationToken cancellationToken)
-    {
-        var current = await ResolveIssueAsync(args, userId, cancellationToken);
-        return await comments.ListAsync(current.Id, userId, cancellationToken);
-    }
+    private async Task<IReadOnlyList<CommentDto>> ListCommentsCoreAsync(int issueId, int userId, CancellationToken cancellationToken)
+        => await comments.ListAsync(issueId, userId, cancellationToken);
 
-    private async Task<object?> ListSprintsAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SprintDto>> ListSprintsCoreAsync(string projectKey, int userId, CancellationToken cancellationToken)
     {
-        var projectKey = RequireString(args, "projectKey");
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
         return await sprints.GetSprintsAsync(project, cancellationToken);
     }
 
-    private async Task<object?> ListIssueHistoryAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    /// <summary>AP-240：只用 issueKey / issueId 定位目标（投影 id 与项目 key）并完成成员权限校验。</summary>
+    private async Task<(int IssueId, string ProjectKey)> ResolveIssueTargetAsync(
+        JsonElement args,
+        int userId,
+        ProjectRole minimum,
+        CancellationToken cancellationToken)
     {
-        var current = await ResolveIssueAsync(args, userId, cancellationToken);
-        var page = Math.Max(1, GetInt(args, "page") ?? 1);
-        var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 20, 1, 100);
-        return await issues.ListHistoryAsync(current.Id, userId, page, pageSize, cancellationToken);
+        var key = GetString(args, "issueKey");
+        if (!string.IsNullOrWhiteSpace(key))
+            return await access.RequireIssueTargetAsync(
+                null, key.Trim(), userId, minimum, cancellationToken);
+
+        var id = GetInt(args, "issueId")
+            ?? throw new McpToolException("必须提供 issueKey（如 AP-1）或 issueId。");
+        return await access.RequireIssueTargetAsync(
+            id, null, userId, minimum, cancellationToken);
     }
 
     /// <summary>按 issueKey（如 AP-1）或 issueId 定位 issue，二者至少提供一个。</summary>
