@@ -4668,6 +4668,15 @@ a.related-link:hover .related-title {
   text-underline-offset: 2px;
 }
 
+/* AP-243: 相关工单的 issue id 前面展示状态徽章，紧凑尺寸与 key 胶囊对齐。 */
+.related-link .status-chip {
+  flex: none;
+  align-self: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .related-key {
   flex: none;
   padding: 1px 7px;
