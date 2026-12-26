@@ -1,6 +1,6 @@
 # QuantHub Data Platform
 
-一个面向量化研究的数据产品网站 MVP，包含 React 前端、ASP.NET Core Web API 和 SQLite 数据库。视觉与信息架构参考了数据目录类产品，但使用独立品牌、文案和页面素材。
+一个面向量化研究的数据产品网站 MVP，包含 React 前端、ASP.NET Core Web API 和 SQL Server 数据库。视觉与信息架构参考了数据目录类产品，但使用独立品牌、文案和页面素材。
 
 > 当前行情数据是用于展示结构和 API 工作流的模拟样本，不是真实行情，也不应作为投资依据。项目不包含真实数据源授权、在线支付、邮件验证或生产级账户管理。
 
@@ -25,7 +25,7 @@ frontend/               React、Vite、响应式网站
 - 管理员可创建角色、配置权限，并为用户分配角色；客服权限可用于处理客户工单
 - 所有 `/api` 请求自动写入 `ApiLogs` 日志表；管理后台「API 日志」页提供统计、检索、筛选、排序、分页、详情与清理（需 `logs.manage` 权限）
 - 管理后台「用户登录记录」页检索成功/失败的登录尝试，支持按邮箱、IP、客户端和日期搜索（需 `logs.manage` 权限）
-- 管理后台「系统监控」页（需 `system.monitor` 权限）：每 2 秒采样 CPU、内存、网络吞吐，展示趋势图、网卡累计流量、SQLite 主文件/WAL/SHM 大小与磁盘容量
+- 管理后台「系统监控」页（需 `system.monitor` 权限）：每 2 秒采样 CPU、内存、网络吞吐，展示趋势图、网卡累计流量、SQL Server 数据库文件大小与磁盘容量
 - 管理后台「Release 执行记录」页（需 `releases.view` 权限）：按批次查看每次发布/启动执行的 SQL 脚本、状态、耗时与校验和
 - 管理后台「百度网盘链接」页（需 `netdisk.manage` 权限）：维护分享链接与提取码、分类、文件大小、过期时间、访问人数上限、排序与启停状态；支持搜索筛选排序、一键复制（仅链接+提取码）、**手动检测链接是否可以打开并标记「是否已失效」**，打开链接计入访问人数，达到上限/过期/停用/已失效后拒绝访问
 - 每次启动执行幂等表定义脚本和种子脚本，并通过一次性脚本日志管理迁移和演示数据
@@ -33,7 +33,7 @@ frontend/               React、Vite、响应式网站
 
 ## 本地运行
 
-需要 .NET 10 SDK 和 Node.js 20.19+（或 22.12+）。本地开发与云端演示统一使用 SQLite，默认数据库文件 `qdcdata.db` 位于启动目录，并已通过 `.gitignore` 排除，不会提交到仓库。
+需要 .NET 10 SDK 和 Node.js 20.19+（或 22.12+）。本地开发与云端部署统一使用 SQL Server，通过连接串 `Database__ConnectionString` 指定数据库。
 
 打开两个 PowerShell 终端，并在两个终端中先进入项目目录：
 
@@ -167,7 +167,7 @@ GET    /api/admin/login-records?search=example.com&page=1&pageSize=20&result=fai
 GET    /api/admin/system
 ```
 
-`SystemMetricsService` 作为后台服务每 2 秒采样一次并保留最近 60 个点：Linux 读取 `/proc/stat`、`/proc/meminfo`、`/proc/net/dev`，Windows 使用 `GetSystemTimes`、`GlobalMemoryStatusEx` 与网卡统计。响应含 CPU（整机与进程）、内存、网络实时速率与累计流量、各网卡明细、SQLite 主文件/WAL/SHM 大小、磁盘容量与历史采样点；数据库文件路径由连接串解析，容器虚拟网卡已排除以避免重复计数。
+`SystemMetricsService` 作为后台服务每 2 秒采样一次并保留最近 60 个点：Linux 读取 `/proc/stat`、`/proc/meminfo`、`/proc/net/dev`，Windows 使用 `GetSystemTimes`、`GlobalMemoryStatusEx` 与网卡统计。响应含 CPU（整机与进程）、内存、网络实时速率与累计流量、各网卡明细、SQL Server 数据库文件大小、磁盘容量与历史采样点；数据库文件路径由连接串解析，容器虚拟网卡已排除以避免重复计数。
 
 Release 执行记录端点（需 Bearer Token 与 `releases.view` 权限）：
 
@@ -203,7 +203,7 @@ GET /api/admin/orders/export?status=Confirmed&search=customer@example.com
 
 ### 数据库浏览与导出（需 `database.view` 权限）
 
-管理后台 `/admin/database` 使用以下只读接口（只执行 SELECT / PRAGMA，表名经白名单校验）：
+管理后台 `/admin/database` 使用以下只读接口（只执行 SELECT，表名经白名单校验）：
 
 ```http
 GET /api/admin/database/tables
@@ -227,7 +227,7 @@ Windows 上需安装 Node.js 20.19+/22.12+、.NET 10 SDK 和 OpenSSH Client，�
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\deploy.ps1
 ```
 
-脚本会构建 React、发布 Linux x64 自包含 API、通过 SCP 上传，并在腾讯云主机配置 `qdcdata` systemd 服务和持久化 SQLite 数据库。SSH 密码由 OpenSSH 交互询问，不保存在脚本中；推荐配置 SSH 公钥登录。
+脚本会构建 React、发布 Linux x64 自包含 API、通过 SCP 上传，并在腾讯云主机配置 `qdcdata` systemd 服务和持久化 SQL Server 数据库。SSH 密码由 OpenSSH 交互询问，不保存在脚本中；推荐配置 SSH 公钥登录。
 
 需要在 Git Bash / CI 中非交互部署时，可使用等价脚本并通过环境变量传入密码（密码不写入仓库）：
 
@@ -237,7 +237,7 @@ DEPLOY_PASS='<ssh 密码>' bash ./deploy/deploy.sh
 
 `deploy.sh` 支持 `DEPLOY_SERVER`、`DEPLOY_USER`、`DEPLOY_SSH_PORT`、`DEPLOY_HTTP_PORT` 覆盖默认值。
 
-默认访问地址为 `http://agentpilot.ink:8080`。请在腾讯云安全组中允许公网入站 TCP 8080。服务器上的 SQLite 数据文件为 `/var/lib/qdcdata/qdcdata.db`；JWT 密钥在首次部署时于服务器生成并保存在 `/etc/qdcdata/qdcdata.env`。该服务器仅使用 SQLite 进行轻量演示部署。
+默认访问地址为 `http://agentpilot.ink:8080`。请在腾讯云安全组中允许公网入站 TCP 8080。服务器上使用 SQL Server 数据库；JWT 密钥在首次部署时于服务器生成并保存在 `/etc/qdcdata/qdcdata.env`。
 
 Swagger UI 地址为 `http://agentpilot.ink:8080/swagger`，OpenAPI JSON 地址为 `http://agentpilot.ink:8080/swagger/v1/swagger.json`。
 
@@ -245,7 +245,7 @@ Swagger UI 地址为 `http://agentpilot.ink:8080/swagger`，OpenAPI JSON 地址�
 
 ## 配置与上线注意事项
 
-- 生产环境通过 systemd 设置 `Database__Provider=Sqlite`，数据库文件存放在 `/var/lib/qdcdata/qdcdata.db`；本地开发同样使用 SQLite。切勿将演示 SQLite 方案视作高并发生产数据库。
+- 生产环境通过 systemd 设置 `Database__Provider=SqlServer` 与连接串；本地开发同样使用 SQL Server。
 - `appsettings.Development.json` 中的 JWT key 仅供本地开发使用；生产环境通过环境变量或密钥管理系统设置至少 32 字节的 `Jwt__Key`。
 - 首次管理员通过环境变量 `Bootstrap__AdminEmail` 配置；在服务器环境文件中设置该邮箱后重启 API。完成一次初始化后，可在管理后台分配其余账户和权限。
 - 登录令牌目前保存在浏览器 `localStorage`；已支持登录后自助修改密码，上线前仍应评估改用安全的 HttpOnly Cookie、限流、邮箱验证、密码找回和账户审计。
