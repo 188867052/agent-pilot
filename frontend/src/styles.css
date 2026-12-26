@@ -1996,15 +1996,74 @@ textarea {
 }
 
 /* AP-72: 项目描述支持富文本展示，同时固定两行高度避免卡片下方区域跳动。 */
+/* AP-248: 段落/列表/标题按富文本块级结构渲染，不再把 <p> 压成 inline 导致多段文字粘连；仍由 clamp-2 截断为两行。 */
 .project-description {
   min-height: 40px;
   line-height: 1.5;
   font-size: 13px;
 }
 
-.project-description p {
-  display: inline;
+.project-description p,
+.project-description h1,
+.project-description h2,
+.project-description h3 {
   margin: 0;
+}
+
+.project-description h1,
+.project-description h2,
+.project-description h3 {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.project-description ul,
+.project-description ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.project-description li {
+  margin: 0;
+}
+
+.project-description strong,
+.project-description b {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.project-description em,
+.project-description i {
+  font-style: italic;
+}
+
+.project-description u {
+  text-decoration: underline;
+}
+
+.project-description s {
+  text-decoration: line-through;
+}
+
+.project-description code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  font-size: 12px;
+}
+
+.project-description blockquote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid var(--border-strong);
+}
+
+.project-description hr {
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 
 /* AP-86: 项目描述里的仓库 / URL 以明显可点击链接样式展示。 */
