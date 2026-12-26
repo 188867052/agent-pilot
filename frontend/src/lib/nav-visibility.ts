@@ -16,7 +16,9 @@ export const NAV_LINK_GROUPS = [
       { key: "global:projects", label: "项目" },
       { key: "global:issues", label: "列表" },
       { key: "global:dashboard", label: "仪表盘" },
-      { key: "global:stats", label: "顶部状态统计" }
+      { key: "global:stats", label: "顶部状态统计" },
+      // AP-237: 控制顶部左上角「其他站点快捷链接」下拉是否展示。
+      { key: "global:sites", label: "其他站点快捷链接" }
     ]
   },
   {
