@@ -47,6 +47,12 @@ public sealed class ReleaseLogServiceTests
         Assert.Equal(2, paged.TotalPages);
         Assert.Single(paged.Items);
         Assert.Equal("20261225T120000Z", paged.Items[0].ReleaseId);
+
+        // AP-219 返工：按耗时排序（第二条 2 分钟最短，第三条 5 分钟最长）。
+        var byDurationAsc = await service.QueryAsync(null, "duration", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal("20261226T010000Z", byDurationAsc.Items[0].ReleaseId);
+        var byDurationDesc = await service.QueryAsync(null, "duration", "desc", 1, 20, CancellationToken.None);
+        Assert.Equal("20261225T120000Z", byDurationDesc.Items[0].ReleaseId);
     }
 
     [Fact]
