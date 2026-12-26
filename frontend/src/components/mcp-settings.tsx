@@ -38,7 +38,9 @@ const LOG_COLUMNS: { key: string; label: string }[] = [
   { key: "mcpmethod", label: "JSON-RPC 方法" },
   { key: "mcptool", label: "MCP 工具" },
   { key: "status", label: "状态码" },
-  { key: "duration", label: "耗时" }
+  { key: "duration", label: "耗时" },
+  // AP-247：展示每次 MCP 响应的字节数换算后的 KB 大小。
+  { key: "responsebytes", label: "Response 大小（KB）" }
 ];
 
 const LOG_PAGE_SIZE = 10;
@@ -56,6 +58,7 @@ type McpLogItem = {
   requestedAtUtc: string;
   statusCode: number;
   durationMs: number;
+  responseBytes: number;
   succeeded: boolean;
   mcpMethod: string | null;
   mcpTool: string | null;
@@ -70,7 +73,13 @@ type McpLogPage = {
 };
 
 function logSortDir(key: string): "asc" | "desc" {
-  return key === "time" || key === "status" || key === "duration" ? "desc" : "asc";
+  return key === "time" || key === "status" || key === "duration" || key === "responsebytes" ? "desc" : "asc";
+}
+
+/** AP-247：把响应体字节数换算成 KB 展示（保留 1 位小数）。 */
+function formatResponseKb(bytes: number | null | undefined): string {
+  const value = typeof bytes === "number" && Number.isFinite(bytes) ? bytes : 0;
+  return `${(value / 1024).toFixed(1)} KB`;
 }
 
 /** AP-185：一键测试的期望工具清单（服务端应全部提供）。 */
@@ -527,6 +536,7 @@ function McpCallLogs() {
                     <td><code>{item.mcpTool || "—"}</code></td>
                     <td><span className={`api-log-status ${item.succeeded ? "ok" : "failed"}`}>{item.statusCode}</span></td>
                     <td>{formatDuration(item.durationMs)}</td>
+                    <td title={`${item.responseBytes ?? 0} 字节`}>{formatResponseKb(item.responseBytes)}</td>
                   </tr>
                 ))}
               </tbody>
