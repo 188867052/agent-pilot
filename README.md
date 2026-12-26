@@ -12,7 +12,7 @@ Agent Pilot 是一套轻量级项目与问题 tracking 系统，包含看板、�
 
 ## 技术栈
 
-- 后端：.NET 10 / ASP.NET Core / EF Core / SQLite
+- 后端：.NET 10 / ASP.NET Core / EF Core / SQL Server (MSSQL)
 - 前端：React / TypeScript / Vite / TanStack Query / Vitest
 - 部署：Linux systemd 服务（`deploy/deploy.sh`）
 
