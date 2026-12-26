@@ -13,3 +13,4 @@ IssueHistories.sql
 IssueLinks.sql
 AutomationSettings.sql
 AutomationRunLogs.sql
+ReleaseLogs.sql
