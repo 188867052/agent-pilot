@@ -21,14 +21,14 @@ public sealed class SsoSiteDirectoryTests
     {
         var targets = new[]
         {
-            new SsoTargetPayload("agent-pilot", "Agent Pilot", "http://ap.example/", "AP", "问题与项目管理"),
+            new SsoTargetPayload("agentpilot", "Agent Pilot", "http://ap.example/", "AP", "问题与项目管理"),
             new SsoTargetPayload("quant", "QuantFold", "http://ap.example:8080/", null, "量化数据工作台"),
             new SsoTargetPayload("ledger", "Ledger 收支账簿", "  ", "LG", "收支对账与账目管理"),
             new SsoTargetPayload("folio", null, "http://ap.example:8085", "fo"),
             new SsoTargetPayload("xy", "Tiny", "http://ap.example:9000", null)
         };
 
-        var sites = SsoSiteDirectory.Build(targets, "agent-pilot", "http://sso.example:8083", Catalog());
+        var sites = SsoSiteDirectory.Build(targets, "agentpilot", "http://sso.example:8083", Catalog());
 
         // AP-226：当前站点也保留在清单里，由前端取当前项的名称与说明；HomeUrl 为空的条目直接丢弃。
         var jira = Assert.Single(sites, item => item.ClientId == "agentpilot");
@@ -54,7 +54,7 @@ public sealed class SsoSiteDirectoryTests
         var targets = new[] { new SsoTargetPayload("quant", "QuantFold", "http://ap.example:8080", "QF", "量化数据工作台") };
         var meta = new SsoSiteMetaPayload("sso", "统一认证门户", "单点登录与权限管理", "so");
 
-        var sites = SsoSiteDirectory.Build(targets, "agent-pilot", "http://sso.example:8083/", Catalog(), meta);
+        var sites = SsoSiteDirectory.Build(targets, "agentpilot", "http://sso.example:8083/", Catalog(), meta);
 
         var sso = Assert.Single(sites, item => item.ClientId == SsoSiteDirectory.SsoClientId);
         // 端口要保住：8083 这类非默认端口被丢掉就会点到别的系统。
@@ -73,7 +73,7 @@ public sealed class SsoSiteDirectoryTests
             new SsoTargetPayload("sso", "统一认证门户", "http://portal.example", "SS", "来自 SSO 的说明")
         };
 
-        var sites = SsoSiteDirectory.Build(targets, "agent-pilot", "http://sso.example:8083", Catalog());
+        var sites = SsoSiteDirectory.Build(targets, "agentpilot", "http://sso.example:8083", Catalog());
 
         var sso = Assert.Single(sites, item => item.ClientId == SsoSiteDirectory.SsoClientId);
         Assert.Equal("http://portal.example", sso.Url);
@@ -84,8 +84,8 @@ public sealed class SsoSiteDirectoryTests
     [Fact]
     public void Build_EmptyTargets_ReturnsEmpty()
     {
-        Assert.Empty(SsoSiteDirectory.Build(null, "agent-pilot", "http://sso.example:8083", Catalog()));
-        Assert.Empty(SsoSiteDirectory.Build([], "agent-pilot", "http://sso.example:8083", Catalog()));
+        Assert.Empty(SsoSiteDirectory.Build(null, "agentpilot", "http://sso.example:8083", Catalog()));
+        Assert.Empty(SsoSiteDirectory.Build([], "agentpilot", "http://sso.example:8083", Catalog()));
     }
 
     [Fact]
