@@ -439,6 +439,45 @@ public sealed class IssueService(
             .FirstOrDefaultAsync(item => item.Id == request.ColumnId && item.ProjectId == issue.ProjectId, cancellationToken)
             ?? throw new DomainException("目标列不存在。", StatusCodes.Status404NotFound);
 
+        // AP-213 方案 A：条件移动（CAS）。Agent 领取工单时传入期望的当前列，服务端用单条带 WHERE ColumnId=期望值
+        // 的 UPDATE 原子完成「检查 + 移动」；rows=0 说明工单已被他人移动/领取，直接返回冲突而不是覆盖别人的领取。
+        if (request.ExpectedFromColumnId is int expectedFromColumnId)
+        {
+            var expectedColumn = await db.BoardColumns.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == expectedFromColumnId && item.ProjectId == issue.ProjectId, cancellationToken)
+                ?? throw new DomainException("期望的当前列不存在。", StatusCodes.Status404NotFound);
+
+            var conditionalRank = await ResolveDropRankAsync(issue, column, request.BeforeIssueId, cancellationToken);
+            var conditionalNow = DateTime.UtcNow;
+            var conditionalCompletedAt = column.Category.IsDone() ? (issue.CompletedAtUtc ?? conditionalNow) : (DateTime?)null;
+
+            var rows = await db.Issues
+                .Where(item => item.Id == issue.Id && item.ColumnId == expectedFromColumnId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.ColumnId, column.Id)
+                    .SetProperty(item => item.Rank, conditionalRank)
+                    .SetProperty(item => item.CompletedAtUtc, conditionalCompletedAt)
+                    .SetProperty(item => item.UpdatedAtUtc, conditionalNow), cancellationToken);
+
+            if (rows == 0)
+            {
+                var current = await db.Issues.AsNoTracking()
+                    .Where(item => item.Id == issue.Id)
+                    .Select(item => new
+                    {
+                        ColumnName = item.Column != null ? item.Column.Name : "未知",
+                        AssigneeName = item.Assignee != null ? item.Assignee.DisplayName : null
+                    })
+                    .SingleAsync(cancellationToken);
+                var assigneeText = string.IsNullOrWhiteSpace(current.AssigneeName) ? "未分配" : current.AssigneeName;
+                throw new DomainException(
+                    $"工单已被他人领取或移动：当前状态为「{current.ColumnName}」，不再是期望列「{expectedColumn.Name}」（负责人：{assigneeText}），本次移动未执行。请先 get_issue 查看最新状态。",
+                    StatusCodes.Status409Conflict);
+            }
+
+            return await SummaryAsync(issue.Id, cancellationToken);
+        }
+
         var newRank = await ResolveDropRankAsync(issue, column, request.BeforeIssueId, cancellationToken);
 
         issue.ColumnId = column.Id;
