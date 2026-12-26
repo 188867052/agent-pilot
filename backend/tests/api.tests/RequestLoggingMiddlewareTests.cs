@@ -144,6 +144,56 @@ public sealed class RequestLoggingMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_AP247_LogsResponseBodyBytesAndKeepsResponseContent()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var services = new ServiceCollection();
+        services.AddSingleton<AppDbContext>(_ => database.CreateContext());
+        await using var provider = services.BuildServiceProvider();
+        var writer = new ApiLogWriter(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ApiLogWriter>.Instance);
+        await writer.StartAsync(CancellationToken.None);
+
+        var payload = System.Text.Encoding.UTF8.GetBytes("{\"status\":\"ok\",\"size\":2048}");
+        var originalBody = new MemoryStream();
+        var middleware = new RequestLoggingMiddleware(
+            async http =>
+            {
+                http.Response.StatusCode = 200;
+                await http.Response.Body.WriteAsync(payload, CancellationToken.None);
+            },
+            new CapturingLogger(),
+            Options.Create(new AgentPilotOptions()),
+            writer);
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/mcp";
+        context.Response.Body = originalBody;
+
+        await middleware.InvokeAsync(context);
+
+        // 响应内容原样透传，不能被统计流吞掉。
+        Assert.Equal(payload, originalBody.ToArray());
+
+        ApiLog? logged = null;
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (logged is null && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(50, CancellationToken.None);
+            await using var probe = database.CreateContext();
+            logged = await probe.ApiLogs.AsNoTracking()
+                .Where(log => log.Path == "/api/mcp")
+                .OrderByDescending(log => log.Id)
+                .FirstOrDefaultAsync(CancellationToken.None);
+        }
+
+        Assert.NotNull(logged);
+        Assert.Equal(payload.Length, logged!.ResponseBytes);
+        await writer.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task InvokeAsync_AP192_LeavesNonMcpRequestWithoutMcpColumns()
     {
         var middleware = new RequestLoggingMiddleware(
