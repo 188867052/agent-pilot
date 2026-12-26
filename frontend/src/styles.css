@@ -4868,3 +4868,6 @@ a.related-link:hover .related-title {
 
 /* AP-219: Release 日志表格中的发布编号 */
 .release-log-id { display: block; margin-top: 2px; font-size: 12px; color: #64748b; }
+
+/* AP-220: Agent 处理日志表格中的关联工单 */
+.agent-activity-issue { display: block; margin-top: 2px; font-size: 12px; color: #64748b; }

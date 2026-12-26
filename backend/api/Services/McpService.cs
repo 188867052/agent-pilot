@@ -34,7 +34,8 @@ public sealed class McpService(
     BoardService board,
     DashboardService dashboard,
     SprintService sprints,
-    IAppCache? cache = null)
+    IAppCache? cache = null,
+    AgentActivityLogService? activities = null)
 {
     /// <summary>AP-240：MCP 只读工具的读缓存 TTL（写操作由 AppDbContext 递增作用域版本号立即失效）。</summary>
     private static readonly TimeSpan ReadCacheTtl = TimeSpan.FromSeconds(8);
@@ -63,6 +64,7 @@ public sealed class McpService(
 
     private const string Instructions =
         "Agent Pilot MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
+        "处理工单时可用 report_agent_activity 登记 Agent 处理日志（项目名称、Agent 名称、起止时间、关联工单与说明），用 list_agent_activities 查询日志。" +
         "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
 
     /// <summary>
@@ -291,6 +293,10 @@ public sealed class McpService(
                     token => issues.ListHistoryAsync(target.IssueId, userId, page, pageSize, token),
                     cancellationToken);
             }
+            case "report_agent_activity":
+                return await ReportAgentActivityAsync(args, userId, cancellationToken);
+            case "list_agent_activities":
+                return await ListAgentActivitiesAsync(args, cancellationToken);
             default:
                 throw new McpToolException($"未知工具：{name}。可调用 tools/list 查看可用工具。");
         }
@@ -440,6 +446,46 @@ public sealed class McpService(
     {
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
         return await sprints.GetSprintsAsync(project, cancellationToken);
+    }
+
+    /// <summary>AP-220：登记一条 Agent 处理日志（Agent 名称缺省取当前登录用户显示名）。</summary>
+    private async Task<object?> ReportAgentActivityAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var agentName = GetString(args, "agentName");
+        if (string.IsNullOrWhiteSpace(agentName))
+        {
+            agentName = await db.Users.AsNoTracking()
+                .Where(user => user.Id == userId)
+                .Select(user => user.DisplayName)
+                .FirstOrDefaultAsync(cancellationToken) ?? "Agent";
+        }
+        var startedAt = GetDate(args, "startedAt")
+            ?? throw new McpToolException("缺少必填参数 startedAt（ISO 8601 时间，如 2026-12-26T03:00:00Z）。");
+        var finishedAt = GetDate(args, "finishedAt")
+            ?? throw new McpToolException("缺少必填参数 finishedAt（ISO 8601 时间，如 2026-12-26T03:05:00Z）。");
+        var request = new CreateAgentActivityLogRequest(
+            RequireString(args, "projectName"),
+            agentName,
+            GetString(args, "issueKey"),
+            startedAt,
+            finishedAt,
+            GetString(args, "summary"));
+        var logs = activities ?? new AgentActivityLogService(db);
+        return await logs.AddAsync(request, userId, cancellationToken);
+    }
+
+    private async Task<object?> ListAgentActivitiesAsync(JsonElement args, CancellationToken cancellationToken)
+    {
+        var logs = activities ?? new AgentActivityLogService(db);
+        var page = Math.Max(1, GetInt(args, "page") ?? 1);
+        var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 20, 1, 100);
+        return await logs.QueryAsync(
+            GetString(args, "search"),
+            GetString(args, "sortBy"),
+            GetString(args, "sortDir"),
+            page,
+            pageSize,
+            cancellationToken);
     }
 
     /// <summary>AP-240：只用 issueKey / issueId 定位目标（投影 id 与项目 key）并完成成员权限校验。</summary>
@@ -753,6 +799,32 @@ public sealed class McpService(
                 ["page"] = Prop("integer", "可选，页码，默认 1。"),
                 ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
             })));
+
+        tools.Add(Tool(
+            "report_agent_activity",
+            "AP-220：登记一条 Agent 处理日志（项目名称、Agent 名称、开始/结束时间、关联工单与处理说明），供全局设置「Agent 处理日志」查看。",
+            new JsonObject
+            {
+                ["projectName"] = Prop("string", "项目名称（必填，如 Agent Pilot）。"),
+                ["agentName"] = Prop("string", "Agent 名称，如 Work Buddy；缺省取当前登录用户显示名。"),
+                ["issueKey"] = Prop("string", "可选，关联工单编号（如 AP-220）。"),
+                ["startedAt"] = Prop("string", "开始时间（必填，ISO 8601，如 2026-12-26T03:00:00Z）。"),
+                ["finishedAt"] = Prop("string", "结束时间（必填，ISO 8601，如 2026-12-26T03:05:00Z）。"),
+                ["summary"] = Prop("string", "可选，处理说明 / 结果摘要（最多 1000 字符）。")
+            },
+            "projectName", "startedAt", "finishedAt"));
+
+        tools.Add(Tool(
+            "list_agent_activities",
+            "AP-220：查询 Agent 处理日志，支持关键词搜索（项目名称 / Agent 名称 / 关联工单 / 处理说明）、排序与分页。",
+            new JsonObject
+            {
+                ["search"] = Prop("string", "可选，关键词。"),
+                ["sortBy"] = Prop("string", "可选，排序字段：processedAt（默认）/ agentName / projectName / startedAt / finishedAt。"),
+                ["sortDir"] = Prop("string", "可选，排序方向：desc（默认）/ asc。"),
+                ["page"] = Prop("integer", "可选，页码，默认 1。"),
+                ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
+            }));
 
         return tools;
     }

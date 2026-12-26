@@ -9,6 +9,7 @@ Agent Pilot 是一套轻量级项目与问题 tracking 系统，包含看板、�
 - **Agent 自动执行**：按 `autoExecute` 开关自动建分支、提 PR、合并、部署并回填 issue 记录与 test evidence。
 - **README 文档**：项目导航栏「设置」旁的 **README** 按钮读取本项目 GitHub 仓库的 `README.md`，并以 Markdown 格式渲染。
 - **MCP 服务**：提供 MCP 端点（`POST /api/mcp`，JSON-RPC 2.0 / Streamable HTTP），Agent 可通过 MCP 工具读取与操作项目、看板、issue 与评论；设置页「MCP」菜单可查看接入说明与工具清单。
+- **Release 日志 / Agent 处理日志**：全局设置页提供「Release 日志」（发布包大小、起止时间、项目名称）与「Agent 处理日志」（处理时间、Agent 名称、起止时间、项目名称、处理说明）两个日志模块，均支持搜索、排序与分页。
 
 ## 技术栈
 
@@ -33,8 +34,8 @@ Agent Pilot 内置 MCP（Model Context Protocol）服务端，端点：`POST /ap
 - **认证**：与 REST API 相同的 `Authorization: Bearer <accessToken>`；工具以 token 所属用户的身份执行，权限遵循项目角色（Viewer < Member < Admin）。
 - **协议方法**：`initialize`、`ping`、`tools/list`、`tools/call`（支持批量 JSON-RPC 请求；通知类消息返回 202 无响应体；`GET` / `DELETE /api/mcp` 返回 405）。
 - **可用工具**：
-  - 查询：`whoami`、`list_projects`、`get_project`、`get_board`、`list_issues`、`get_issue`、`list_comments`、`list_sprints`、`get_dashboard`、`list_issue_history`
-  - 写入：`create_issue`、`update_issue`、`move_issue`、`add_comment`
+  - 查询：`whoami`、`list_projects`、`get_project`、`get_board`、`list_issues`、`get_issue`、`list_comments`、`list_sprints`、`get_dashboard`、`list_issue_history`、`list_agent_activities`
+  - 写入：`create_issue`、`update_issue`、`move_issue`、`add_comment`、`report_agent_activity`
 
 MCP 客户端（支持 HTTP MCP 的桌面客户端）配置示例：
 
