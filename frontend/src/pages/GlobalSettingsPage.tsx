@@ -31,9 +31,10 @@ import ServiceManagementSettings from "../components/service-management-settings
 import McpSettings from "../components/mcp-settings";
 import SystemMonitorSettings from "../components/system-monitor-settings";
 import ReleaseLogSettings from "../components/release-log-settings";
+import AgentActivityLogSettings from "../components/agent-activity-log-settings";
 
-type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "releases" | "system";
-type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "system";
+type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "releases" | "agents" | "system";
+type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
 
 /** AP-214 返工：原「全部设置」拆分为「显示设置」「状态设置」「项目设置」三个独立菜单。 */
 const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarIconKind }[] = [
@@ -49,6 +50,8 @@ const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: Sid
   { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" },
   // AP-219: 新增「Release 日志」菜单，展示各项目发布包大小与发布起止时间（可搜索、可排序）。
   { key: "releases", label: "Release 日志", anchor: "settings-release-logs", icon: "release" },
+  // AP-220: 新增「Agent 处理日志」菜单，展示各 Agent 处理时间、Agent 名称、项目名称与起止时间（可搜索、可排序）。
+  { key: "agents", label: "Agent 处理日志", anchor: "settings-agent-activity-logs", icon: "agent" },
   // AP-214: 系统监控模块，实时查看 CPU / 内存 / 磁盘 / 运行时长 / 数据库状态。
   { key: "system", label: "系统监控", anchor: "settings-system-monitor", icon: "system" }
 ];
@@ -77,6 +80,14 @@ function SidebarIcon({ kind }: { kind: SidebarIconKind }) {
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path d="M8 2.2 13.2 4.8v6.4L8 13.8 2.8 11.2V4.8L8 2.2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
         <path d="M2.8 4.8 8 7.4l5.2-2.6M8 7.4v6.4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === "agent") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="3" y="5" width="10" height="8" rx="2" stroke="currentColor" strokeWidth="1.3" />
+        <path d="M8 2.2V5M6 8.2h.01M10 8.2h.01M5.5 11h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
       </svg>
     );
   }
@@ -264,7 +275,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input
