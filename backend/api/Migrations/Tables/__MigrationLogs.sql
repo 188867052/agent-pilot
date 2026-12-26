@@ -1,17 +1,19 @@
-CREATE TABLE IF NOT EXISTS [__MigrationLogs] (
-    [Id] INTEGER PRIMARY KEY AUTOINCREMENT,
-    [BatchId] TEXT NOT NULL DEFAULT '',
-    [ScriptType] TEXT NOT NULL,
-    [Name] TEXT NOT NULL,
-    [Checksum] TEXT NOT NULL,
-    [Status] TEXT NOT NULL,
-    [DurationMs] INTEGER NOT NULL DEFAULT 0,
-    [Message] TEXT NOT NULL DEFAULT '',
-    [AppliedAt] TEXT NOT NULL
+IF OBJECT_ID(N'[dbo].[__MigrationLogs]', N'U') IS NULL
+CREATE TABLE [dbo].[__MigrationLogs] (
+    [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK___MigrationLogs] PRIMARY KEY,
+    [BatchId] NVARCHAR(128) NOT NULL DEFAULT (N''),
+    [ScriptType] NVARCHAR(32) NOT NULL,
+    [Name] NVARCHAR(120) NOT NULL,
+    [Checksum] NVARCHAR(MAX) NOT NULL,
+    [Status] NVARCHAR(16) NOT NULL,
+    [DurationMs] INT NOT NULL DEFAULT (0),
+    [Message] NVARCHAR(MAX) NOT NULL DEFAULT (N''),
+    [AppliedAt] DATETIME2(7) NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS [IX___MigrationLogs_Once]
-    ON [__MigrationLogs] ([Name])
-    WHERE [ScriptType] = 'Once' AND [Status] = 'Applied';
-CREATE INDEX IF NOT EXISTS [IX___MigrationLogs_Batch] ON [__MigrationLogs] ([BatchId]);
-CREATE INDEX IF NOT EXISTS [IX___MigrationLogs_Type_Status] ON [__MigrationLogs] ([ScriptType], [Status]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[__MigrationLogs]') AND name = N'IX___MigrationLogs_Once')
+CREATE UNIQUE INDEX [IX___MigrationLogs_Once] ON [dbo].[__MigrationLogs] ([Name]) WHERE [ScriptType] = 'Once' AND [Status] = 'Applied';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[__MigrationLogs]') AND name = N'IX___MigrationLogs_Batch')
+CREATE INDEX [IX___MigrationLogs_Batch] ON [dbo].[__MigrationLogs] ([BatchId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[__MigrationLogs]') AND name = N'IX___MigrationLogs_Type_Status')
+CREATE INDEX [IX___MigrationLogs_Type_Status] ON [dbo].[__MigrationLogs] ([ScriptType], [Status]);
