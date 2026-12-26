@@ -1,6 +1,6 @@
 # 云算力平台（Cloud）
 
-云算力平台 Web 应用，基于 .NET 10 / ASP.NET Core Web API + SQLite 与 React / Vite 前端，提供算力资源管理、订单与后台管理能力。
+云算力平台 Web 应用，基于 .NET 10 / ASP.NET Core Web API + SQL Server 与 React / Vite 前端，提供算力资源管理、订单与后台管理能力。
 
 ## 功能
 
