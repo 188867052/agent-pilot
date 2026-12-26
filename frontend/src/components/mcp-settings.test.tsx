@@ -13,6 +13,7 @@ const LOGS_PAYLOAD = {
       requestedAtUtc: "2026-12-24T10:00:00Z",
       statusCode: 200,
       durationMs: 12,
+      responseBytes: 2048,
       succeeded: true,
       mcpMethod: "tools/call",
       mcpTool: "add_comment"
@@ -22,6 +23,7 @@ const LOGS_PAYLOAD = {
       requestedAtUtc: "2026-12-24T10:01:00Z",
       statusCode: 200,
       durationMs: 4,
+      responseBytes: 512,
       succeeded: true,
       mcpMethod: "tools/list",
       mcpTool: null
@@ -209,6 +211,29 @@ describe("McpSettings MCP 调用日志", () => {
         .filter((item: any[]) => String(item[0]).includes("search=add_comment"))
         .at(-1);
       expect(call).toBeTruthy();
+    });
+  });
+
+  it("AP-247: 展示 Response 大小列并按 KB 显示、支持按大小排序", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
+      if (String(input).startsWith("/api/logs")) return logsResponse();
+      return { status: 405, text: async () => "" };
+    }));
+    renderSettings();
+
+    const table = await screen.findByRole("table", { name: "MCP 调用日志" });
+    expect(within(table).getByText("Response 大小（KB）")).toBeInTheDocument();
+    expect(within(table).getByText("2.0 KB")).toBeInTheDocument();
+    expect(within(table).getByText("0.5 KB")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "按Response 大小（KB）排序" }));
+
+    await waitFor(() => {
+      const call = (globalThis.fetch as any).mock.calls
+        .filter((item: any[]) => String(item[0]).includes("sortBy=responsebytes"))
+        .at(-1);
+      expect(call).toBeTruthy();
+      expect(String(call[0])).toContain("sortDir=desc");
     });
   });
 
