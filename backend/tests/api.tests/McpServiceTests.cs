@@ -129,7 +129,8 @@ public sealed class McpServiceTests
                  {
                      "whoami", "list_projects", "get_project", "get_board", "list_issues", "get_issue",
                      "create_issue", "update_issue", "move_issue", "add_comment", "list_comments",
-                     "list_sprints", "get_dashboard", "list_issue_history"
+                     "list_sprints", "get_dashboard", "list_issue_history",
+                     "report_agent_activity", "list_agent_activities"
                  })
             Assert.Contains(expected, names);
 
@@ -377,6 +378,50 @@ public sealed class McpServiceTests
 
         Assert.True(ToolPayload(response!).IsError());
         Assert.Contains("未知工具", ToolText(response!));
+    }
+
+    [Fact]
+    public async Task AP220_ReportAndListAgentActivities_RoundTrip()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var reported = await mcp.HandleAsync(ToolRequest("report_agent_activity", new
+        {
+            projectName = "Agent Pilot",
+            agentName = "Work Buddy",
+            issueKey = "AP-220",
+            startedAt = "2026-12-26T03:00:00Z",
+            finishedAt = "2026-12-26T03:10:00Z",
+            summary = "AP-220 处理日志测试"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(reported!).IsError());
+        var node = Structured(reported!)!;
+        Assert.Equal("Agent Pilot", node["projectName"]!.GetValue<string>());
+        Assert.Equal("Work Buddy", node["agentName"]!.GetValue<string>());
+        Assert.Equal("AP-220", node["issueKey"]!.GetValue<string>());
+
+        var listed = await mcp.HandleAsync(ToolRequest("list_agent_activities", new
+        {
+            search = "Work Buddy",
+            sortBy = "processedAt",
+            sortDir = "desc",
+            page = 1,
+            pageSize = 10
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(listed!).IsError());
+        Assert.True(Structured(listed!)!["total"]!.GetValue<int>() >= 1);
+        Assert.Contains("AP-220 处理日志测试", ToolText(listed!));
+
+        var bad = await mcp.HandleAsync(ToolRequest("report_agent_activity", new
+        {
+            projectName = "Agent Pilot",
+            startedAt = "2026-12-26T03:10:00Z",
+            finishedAt = "2026-12-26T03:00:00Z"
+        }), adminId, CancellationToken.None);
+        Assert.True(ToolPayload(bad!).IsError());
+        Assert.Contains("结束时间不能早于开始时间", ToolText(bad!));
     }
 
     private static async Task<(McpService Mcp, AppDbContext Context, AgentPilot.Api.Infrastructure.IAppCache Cache, int AdminId)> CreateWithCacheAsync(TestDatabase database)
