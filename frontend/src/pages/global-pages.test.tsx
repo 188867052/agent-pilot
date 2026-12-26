@@ -106,6 +106,22 @@ describe("AP-89 全局仪表盘与设置", () => {
           json: async () => ({ executed: true, affectedCount, message, affectedIssues: ["AP-2", "AP-3"], state: staleTaskState })
         };
       }
+      if (url.includes("/api/automation/stale-issue-task/logs")) {
+        if (init?.method === "DELETE") {
+          const deletedCount = staleTaskState.logs.length;
+          staleTaskState = { ...staleTaskState, logs: [] };
+          return { ok: true, status: 200, json: async () => ({ deletedCount, message: `已清理 ${deletedCount} 条运行日志` }) };
+        }
+        const parsed = new URL(url, "http://localhost");
+        const page = Number(parsed.searchParams.get("page") ?? "1");
+        const pageSize = Number(parsed.searchParams.get("pageSize") ?? "10");
+        const start = (page - 1) * pageSize;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ items: staleTaskState.logs.slice(start, start + pageSize), total: staleTaskState.logs.length, page, pageSize })
+        };
+      }
       if (isStaleTaskUrl(url)) {
         if (init?.method === "PUT" && init.body) {
           const payload = JSON.parse(String(init.body));
@@ -328,6 +344,7 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(await within(region).findByText(/当前符合条件/)).toHaveTextContent("当前符合条件：2 个工单");
     expect(within(region).getByText("已启用")).toBeInTheDocument();
     expect(within(logRegion).getByText(/已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」/)).toBeInTheDocument();
+    expect(await within(logRegion).findByText("第 1 / 1 页 · 共 1 条")).toBeInTheDocument();
 
     // 设置超时小时数并保存。
     const hoursInput = screen.getByRole("spinbutton", { name: "超时未更新小时数" });
@@ -361,6 +378,37 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(within(region).getByText(/当前符合条件/)).toHaveTextContent("当前符合条件：0 个工单");
     expect(within(logRegion).getByText("手动")).toBeInTheDocument();
     expect(within(logRegion).getByText("自动")).toBeInTheDocument();
+  });
+
+  it("WS-30: 运行日志支持分页浏览与一键清理", async () => {
+    staleTaskState = {
+      ...staleTaskState,
+      logs: Array.from({ length: 12 }, (_, index) => ({
+        id: 100 + index,
+        trigger: index % 2 === 0 ? "manual" : "auto",
+        ranAtUtc: "2026-12-24T08:00:00Z",
+        affectedCount: 0,
+        message: `第 ${index + 1} 条运行日志`
+      }))
+    };
+    renderAt("/settings", <GlobalSettingsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /服务管理/ }));
+
+    const logRegion = await screen.findByRole("region", { name: "定时任务运行日志" });
+    expect(await within(logRegion).findByText("第 1 / 2 页 · 共 12 条")).toBeInTheDocument();
+    expect(within(logRegion).getByText("第 1 条运行日志")).toBeInTheDocument();
+    expect(within(logRegion).queryByText("第 11 条运行日志")).toBeNull();
+
+    fireEvent.click(within(logRegion).getByRole("button", { name: "运行日志下一页" }));
+    expect(await within(logRegion).findByText("第 2 / 2 页 · 共 12 条")).toBeInTheDocument();
+    expect(within(logRegion).getByText("第 11 条运行日志")).toBeInTheDocument();
+    expect(within(logRegion).getByText("第 12 条运行日志")).toBeInTheDocument();
+
+    fireEvent.click(within(logRegion).getByRole("button", { name: "清理运行日志" }));
+    fireEvent.click(await screen.findByRole("button", { name: "确认清理" }));
+    expect(await screen.findByText("已清理 12 条运行日志")).toBeInTheDocument();
+    await waitFor(() => expect(within(logRegion).getByText("暂无运行记录")).toBeInTheDocument());
+    expect(calls.some((call) => call.startsWith("DELETE") && call.includes("/api/automation/stale-issue-task/logs"))).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { formatDateTime } from "../lib/format";
+import { useConfirm } from "./confirm-provider";
 
 type RunLog = {
   id: number;
@@ -19,6 +20,18 @@ type TaskState = {
   logs: RunLog[];
 };
 
+type RunLogPage = {
+  items: RunLog[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+type CleanupResult = {
+  deletedCount: number;
+  message: string;
+};
+
 type RunResult = {
   executed: boolean;
   affectedCount: number;
@@ -28,6 +41,8 @@ type RunResult = {
 };
 
 const ENDPOINT = "/automation/stale-issue-task";
+/** WS-30：运行日志每页条数（后端分页）。 */
+const LOG_PAGE_SIZE = 10;
 
 function triggerLabel(trigger: string): string {
   return trigger === "auto" ? "自动" : "手动";
@@ -41,10 +56,31 @@ export default function ServiceManagementSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // WS-30：运行日志独立分页加载，支持清理全部日志。
+  const [logs, setLogs] = useState<RunLog[]>([]);
+  const [logTotal, setLogTotal] = useState(0);
+  const [logPage, setLogPage] = useState(1);
+  const [logLoading, setLogLoading] = useState(true);
+  const [logError, setLogError] = useState("");
+  const [cleaning, setCleaning] = useState(false);
+  const confirm = useConfirm();
 
   const applyState = (next: TaskState) => {
     setTask(next);
     setHoursDraft(String(next.thresholdHours));
+  };
+
+  const loadLogs = (page: number) => {
+    setLogLoading(true);
+    setLogError("");
+    apiRequest<RunLogPage>(`${ENDPOINT}/logs?page=${page}&pageSize=${LOG_PAGE_SIZE}`)
+      .then((data) => {
+        setLogs(data.items);
+        setLogTotal(data.total);
+        setLogPage(data.page);
+      })
+      .catch((requestError: Error) => setLogError(requestError.message))
+      .finally(() => setLogLoading(false));
   };
 
   const load = () => {
@@ -58,6 +94,7 @@ export default function ServiceManagementSettings() {
 
   useEffect(() => {
     load();
+    loadLogs(1);
   }, []);
 
   const persist = async (enabled: boolean, hours: number, successText: string) => {
@@ -100,12 +137,36 @@ export default function ServiceManagementSettings() {
       const result = await apiRequest<RunResult>(`${ENDPOINT}/run`, { method: "POST" });
       applyState(result.state);
       setNotice(`已手动触发：${result.message}`);
+      loadLogs(1);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "手动触发失败");
     } finally {
       setBusy(false);
     }
   };
+
+  const clearLogs = async () => {
+    const ok = await confirm({
+      message: `确定清理全部 ${logTotal} 条运行日志？清理后不可恢复。`,
+      danger: true,
+      confirmLabel: "确认清理"
+    });
+    if (!ok) return;
+    setCleaning(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await apiRequest<CleanupResult>(`${ENDPOINT}/logs`, { method: "DELETE" });
+      setNotice(result.message || `已清理 ${result.deletedCount} 条运行日志`);
+      loadLogs(1);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "清理运行日志失败");
+    } finally {
+      setCleaning(false);
+    }
+  };
+
+  const logTotalPages = Math.max(1, Math.ceil(logTotal / LOG_PAGE_SIZE));
 
   return (
     <section className="panel nav-settings-panel" id="settings-services" aria-label="服务管理">
@@ -199,10 +260,24 @@ export default function ServiceManagementSettings() {
           <div className="service-logs" role="region" aria-label="定时任务运行日志">
             <div className="nav-settings-toolbar">
               <h3>运行日志</h3>
+              <div className="service-log-actions">
+                <button
+                  type="button"
+                  className="button ghost small"
+                  aria-label="清理运行日志"
+                  disabled={cleaning || logLoading || logTotal === 0}
+                  onClick={() => void clearLogs()}
+                >
+                  {cleaning ? "正在清理…" : "清理日志"}
+                </button>
+              </div>
             </div>
-            {task.logs.length === 0 ? <p className="muted">暂无运行记录</p> : (
+            {logError ? <p className="form-error" role="alert">{logError}</p> : null}
+            {logLoading && logs.length === 0 ? <p className="muted">正在加载运行日志…</p> : null}
+            {!logLoading && !logError && logTotal === 0 ? <p className="muted">暂无运行记录</p> : null}
+            {logs.length > 0 ? (
               <ul className="service-log-list">
-                {task.logs.map((entry) => (
+                {logs.map((entry) => (
                   <li className="service-log-line" key={entry.id}>
                     <span className="service-log-time">{formatDateTime(entry.ranAtUtc)}</span>{" "}
                     <span className="service-log-level">{triggerLabel(entry.trigger)}</span>{" "}
@@ -210,7 +285,30 @@ export default function ServiceManagementSettings() {
                   </li>
                 ))}
               </ul>
-            )}
+            ) : null}
+            {logTotal > 0 ? (
+              <div className="service-log-pagination" aria-label="运行日志分页">
+                <span>第 {logPage} / {logTotalPages} 页 · 共 {logTotal} 条</span>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  aria-label="运行日志上一页"
+                  disabled={logLoading || logPage <= 1}
+                  onClick={() => loadLogs(logPage - 1)}
+                >
+                  上一页
+                </button>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  aria-label="运行日志下一页"
+                  disabled={logLoading || logPage >= logTotalPages}
+                  onClick={() => loadLogs(logPage + 1)}
+                >
+                  下一页
+                </button>
+              </div>
+            ) : null}
           </div>
         </>
       ) : null}

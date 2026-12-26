@@ -4847,3 +4847,21 @@ a.related-link:hover .related-title {
   .monitor-chart-grid, .monitor-detail-grid { grid-template-columns: 1fr; }
   .monitor-detail-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* WS-30：服务管理运行日志的清理按钮与分页条 */
+.service-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.service-log-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}

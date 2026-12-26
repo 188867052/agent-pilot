@@ -21,6 +21,17 @@ public sealed class AutomationController(StaleIssueAutomationService automation)
         CancellationToken cancellationToken)
         => Ok(await automation.UpdateSettingsAsync(request.Enabled, request.ThresholdHours, cancellationToken));
 
+    [HttpGet("logs")]
+    public async Task<ActionResult<AutomationRunLogPageDto>> GetLogs(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = StaleIssueAutomationService.DefaultLogPageSize,
+        CancellationToken cancellationToken = default)
+        => Ok(await automation.GetLogsAsync(page, pageSize, cancellationToken));
+
+    [HttpDelete("logs")]
+    public async Task<ActionResult<AutomationLogCleanupResultDto>> ClearLogs(CancellationToken cancellationToken)
+        => Ok(await automation.ClearLogsAsync(cancellationToken));
+
     [HttpPost("run")]
     public async Task<ActionResult<AutomationRunResultDto>> Run(CancellationToken cancellationToken)
         => Ok(await automation.RunAsync("manual", cancellationToken));

@@ -18,7 +18,10 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
     public const int DefaultThresholdHours = 3;
     public const int MinThresholdHours = 1;
     public const int MaxThresholdHours = 720;
-    public const int MaxLogEntries = 50;
+    /// <summary>WS-30：自动保留的日志上限提高到 500 条，页面支持分页浏览与手动清理。</summary>
+    public const int MaxLogEntries = 500;
+    public const int DefaultLogPageSize = 20;
+    public const int MaxLogPageSize = 100;
     private const string AgentEmail = "agent@sso.com";
     private static readonly SemaphoreSlim RunLock = new(1, 1);
 
@@ -74,6 +77,42 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
             latest?.RanAtUtc,
             latest?.AffectedCount,
             logs);
+    }
+
+    /// <summary>WS-30：按时间倒序分页查询运行日志（page 从 1 开始，pageSize 限制在 1~100）。</summary>
+    public async Task<AutomationRunLogPageDto> GetLogsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var currentPage = Math.Max(1, page);
+        var size = Math.Clamp(pageSize <= 0 ? DefaultLogPageSize : pageSize, 1, MaxLogPageSize);
+        var query = db.AutomationRunLogs.AsNoTracking().Where(log => log.TaskKey == TaskKey);
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderByDescending(log => log.RanAtUtc)
+            .ThenByDescending(log => log.Id)
+            .Skip((currentPage - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+        var items = rows
+            .Select(log => new AutomationRunLogDto(log.Id, log.Trigger, log.RanAtUtc, log.AffectedCount, LocalizeLegacyMessage(log.Message)))
+            .ToList();
+        return new AutomationRunLogPageDto(items, total, currentPage, size);
+    }
+
+    /// <summary>WS-30：清空该定时任务的全部运行日志。</summary>
+    public async Task<AutomationLogCleanupResultDto> ClearLogsAsync(CancellationToken cancellationToken = default)
+    {
+        await RunLock.WaitAsync(cancellationToken);
+        try
+        {
+            var deleted = await db.AutomationRunLogs
+                .Where(log => log.TaskKey == TaskKey)
+                .ExecuteDeleteAsync(cancellationToken);
+            return new AutomationLogCleanupResultDto(deleted, deleted == 0 ? "没有可清理的运行日志" : $"已清理 {deleted} 条运行日志");
+        }
+        finally
+        {
+            RunLock.Release();
+        }
     }
 
     public async Task<AutomationTaskStateDto> UpdateSettingsAsync(

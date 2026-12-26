@@ -114,6 +114,50 @@ public sealed class StaleIssueAutomationServiceTests
         Assert.Equal(1, await after.Comments.CountAsync(c => c.IssueId == seeded.StaleIssueId));
     }
 
+    [Fact]
+    public async Task GetLogsAsync_PaginatesNewestFirst_AndClearLogsAsync_RemovesAllLogs()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTime.UtcNow;
+        for (var i = 1; i <= 25; i++)
+        {
+            context.AutomationRunLogs.Add(new AutomationRunLog
+            {
+                TaskKey = StaleIssueAutomationService.TaskKey,
+                Trigger = i % 2 == 0 ? "auto" : "manual",
+                RanAtUtc = now.AddMinutes(-i),
+                AffectedCount = 0,
+                Message = $"log-{i}"
+            });
+        }
+        await context.SaveChangesAsync();
+        var service = new StaleIssueAutomationService(context);
+
+        var first = await service.GetLogsAsync(1, 10);
+        Assert.Equal(25, first.Total);
+        Assert.Equal(1, first.Page);
+        Assert.Equal(10, first.PageSize);
+        Assert.Equal(10, first.Items.Count);
+        Assert.Equal("log-1", first.Items[0].Message);
+
+        var last = await service.GetLogsAsync(3, 10);
+        Assert.Equal(3, last.Page);
+        Assert.Equal(5, last.Items.Count);
+        Assert.Equal("log-25", last.Items[^1].Message);
+
+        var clamped = await service.GetLogsAsync(0, 999);
+        Assert.Equal(1, clamped.Page);
+        Assert.Equal(StaleIssueAutomationService.MaxLogPageSize, clamped.PageSize);
+
+        var cleaned = await service.ClearLogsAsync();
+        Assert.Equal(25, cleaned.DeletedCount);
+        Assert.Contains("25", cleaned.Message);
+        var empty = await service.GetLogsAsync(1, 10);
+        Assert.Equal(0, empty.Total);
+        Assert.Empty(empty.Items);
+    }
+
     private sealed record SeededIssues(int StaleIssueId, string StaleIssueKey, int FreshIssueId, int DoneIssueId, int AgentUserId);
 
     private static async Task<SeededIssues> SeedIssuesAsync(AppDbContext context)
