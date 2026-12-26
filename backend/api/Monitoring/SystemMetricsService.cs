@@ -19,10 +19,15 @@ public sealed class SystemMetricsService : BackgroundService
     public const int SampleIntervalSeconds = 2;
     private const int MaxSamples = 60;
 
+    /// <summary>AP-253：数据库只保留最近 24 小时采样，超过 5 分钟清理一次过期行。</summary>
+    private static readonly TimeSpan SampleRetention = TimeSpan.FromHours(24);
+    private static readonly TimeSpan PruneInterval = TimeSpan.FromMinutes(5);
+
     private readonly object _gate = new();
     private readonly List<MetricSample> _history = [];
     private readonly IConfiguration _configuration;
     private readonly ILogger<SystemMetricsService> _logger;
+    private readonly IServiceScopeFactory? _scopeFactory;
     private readonly Process _process = Process.GetCurrentProcess();
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
 
@@ -32,10 +37,14 @@ public sealed class SystemMetricsService : BackgroundService
     private DateTimeOffset _previousSampleAt;
     private MetricsSnapshot _snapshot;
 
-    public SystemMetricsService(IConfiguration configuration, ILogger<SystemMetricsService> logger)
+    public SystemMetricsService(
+        IConfiguration configuration,
+        ILogger<SystemMetricsService> logger,
+        IServiceScopeFactory? scopeFactory = null)
     {
         _configuration = configuration;
         _logger = logger;
+        _scopeFactory = scopeFactory;
         _snapshot = new MetricsSnapshot(
             _startedAt,
             new CpuMetrics(0, 0, Environment.ProcessorCount, ResolveCpuSource()),
@@ -321,7 +330,10 @@ public sealed class SystemMetricsService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // AP-253：启动时先从数据库恢复最近 60 个采样点，重启后历史曲线不再清空。
+        await LoadHistoryAsync(stoppingToken);
         Sample();
+        var lastPruneAt = DateTimeOffset.UtcNow;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(SampleIntervalSeconds));
         try
         {
@@ -335,12 +347,100 @@ public sealed class SystemMetricsService : BackgroundService
                 {
                     _logger.LogDebug(exception, "System metrics sampling failed; keeping previous snapshot.");
                 }
+                try
+                {
+                    await PersistLatestSampleAsync(stoppingToken);
+                    if (DateTimeOffset.UtcNow - lastPruneAt >= PruneInterval)
+                    {
+                        await PruneExpiredSamplesAsync(stoppingToken);
+                        lastPruneAt = DateTimeOffset.UtcNow;
+                    }
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    // 数据库短暂不可用时仅记录调试日志，采样与内存历史继续工作。
+                    _logger.LogDebug(exception, "System metrics persistence failed; keeping in-memory history only.");
+                }
             }
         }
         catch (OperationCanceledException)
         {
             // Normal shutdown.
         }
+    }
+
+    /// <summary>AP-253：从数据库读取最近 MaxSamples 个采样点填充内存历史（失败时保持空历史）。</summary>
+    private async Task LoadHistoryAsync(CancellationToken cancellationToken)
+    {
+        if (_scopeFactory is null) return;
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var rows = await db.SystemMetricSamples.AsNoTracking()
+                .OrderByDescending(row => row.CollectedAtUtc)
+                .ThenByDescending(row => row.Id)
+                .Take(MaxSamples)
+                .ToListAsync(cancellationToken);
+            rows.Reverse();
+            lock (_gate)
+            {
+                _history.Clear();
+                foreach (var row in rows)
+                {
+                    _history.Add(new MetricSample(
+                        new DateTimeOffset(DateTime.SpecifyKind(row.CollectedAtUtc, DateTimeKind.Utc)),
+                        row.CpuPercent,
+                        row.MemoryPercent,
+                        row.ReceiveBytesPerSecond,
+                        row.SendBytesPerSecond));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogDebug(exception, "Unable to load system metric history from database.");
+        }
+    }
+
+    /// <summary>AP-253：把最新一个采样点写入数据库。</summary>
+    private async Task PersistLatestSampleAsync(CancellationToken cancellationToken)
+    {
+        if (_scopeFactory is null) return;
+        MetricSample? latest;
+        lock (_gate)
+        {
+            latest = _history.Count > 0 ? _history[^1] : null;
+        }
+        if (latest is null) return;
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.SystemMetricSamples.Add(new Models.SystemMetricSample
+        {
+            CollectedAtUtc = latest.AtUtc.UtcDateTime,
+            CpuPercent = latest.CpuPercent,
+            MemoryPercent = latest.MemoryPercent,
+            ReceiveBytesPerSecond = latest.ReceiveBytesPerSecond,
+            SendBytesPerSecond = latest.SendBytesPerSecond,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>AP-253：清理超过保留期的历史采样行，避免表无限增长。</summary>
+    private async Task PruneExpiredSamplesAsync(CancellationToken cancellationToken)
+    {
+        if (_scopeFactory is null) return;
+        var cutoff = DateTime.UtcNow - SampleRetention;
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.SystemMetricSamples
+            .Where(row => row.CollectedAtUtc < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     private void Sample()

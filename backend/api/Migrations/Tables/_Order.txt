@@ -17,3 +17,5 @@ ReleaseLogs.sql
 AgentActivityLogs.sql
 Agents.sql
 AgentCommands.sql
+UiSettings.sql
+SystemMetricSamples.sql

@@ -173,6 +173,15 @@ export default function GlobalSettingsPage() {
     });
   }, [projects]);
 
+  // AP-253：数据库配置加载完成（或其他标签页修改）后同步草稿，避免页面停在挂载时的旧值。
+  // 仅在内容有差异时替换，防止「保存 → 事件 → 再保存」循环。
+  useEffect(() => {
+    setNavDraft((draft) => (JSON.stringify(draft) === JSON.stringify(currentNav) ? draft : currentNav));
+  }, [currentNav]);
+  useEffect(() => {
+    setStatusDraft((draft) => (JSON.stringify(draft) === JSON.stringify(currentStatus) ? draft : currentStatus));
+  }, [currentStatus]);
+
   // AP-144: 取消「保存设置」按钮，导航显隐、刷新间隔与状态配置修改后立即持久化。
   useEffect(() => {
     saveNavVisibility(navDraft);

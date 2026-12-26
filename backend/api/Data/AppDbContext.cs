@@ -130,6 +130,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
     public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
+    // AP-253：界面展示配置（全局/个人）与系统监控历史采样。
+    public DbSet<UiSetting> UiSettings => Set<UiSetting>();
+    public DbSet<SystemMetricSample> SystemMetricSamples => Set<SystemMetricSample>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(entity =>
@@ -289,6 +293,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.HasKey(x => x.Key);
             entity.Property(x => x.Key).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Value).HasMaxLength(500).IsRequired();
+        });
+
+        // AP-253：界面展示配置表（全局配置 ScopeKey='global'，个人配置 ScopeKey='user:{userId}'）。
+        modelBuilder.Entity<UiSetting>(entity =>
+        {
+            entity.HasKey(x => new { x.ScopeKey, x.Key });
+            entity.Property(x => x.ScopeKey).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Key).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Value).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120);
+        });
+
+        // AP-253：系统监控历史采样表。
+        modelBuilder.Entity<SystemMetricSample>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedOnAdd();
+            entity.HasIndex(x => x.CollectedAtUtc);
         });
 
         modelBuilder.Entity<AutomationRunLog>(entity =>

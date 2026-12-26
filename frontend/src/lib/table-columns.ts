@@ -1,4 +1,5 @@
 import type { SortField } from "./sort-issues";
+import { persistUiSetting } from "./ui-settings";
 
 /** AP-108: 全局 issue 列表可自定义显示字段与顺序。 */
 export type IssueColumnKey = Extract<SortField, "project" | "key" | "title" | "type" | "priority" | "column" | "assignee" | "points" | "created" | "updated">;
@@ -83,4 +84,6 @@ export function saveColumnConfig(config: TableColumnConfig): void {
   } catch {
     // 隐私模式下 localStorage 不可用时仍可在当前会话中生效。
   }
+  // AP-253：列配置按登录用户落库（localStorage 仅作首屏缓存）。
+  persistUiSetting("table-columns", config);
 }

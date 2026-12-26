@@ -4,6 +4,7 @@ import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import { readListFilterPrefs, saveListFilterPrefs } from "../lib/ui-settings";
 import { formatMonthDay } from "../lib/format";
 import { RelativeTime } from "../components/relative-time";
 import { downloadIssuesExcel } from "../lib/export-excel";
@@ -39,31 +40,19 @@ const PREFERENCE_KEYS = [
   "unassigned", "backlog", "from", "to", "dateType", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
 ] as const;
 
-const preferenceKey = (projectKey: string) => `jl:list-filters:${projectKey}`;
-
-function readPreferences(key: string): Record<string, string> {
-  try {
-    const raw = window.localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== "object") return {};
-    const result: Record<string, string> = {};
-    Object.entries(parsed).forEach(([name, value]) => {
-      if (typeof value === "string") result[name] = value;
-    });
-    return result;
-  } catch {
-    return {};
-  }
+/** AP-253：列表筛选偏好按登录用户落库（桶名为项目 key），localStorage 仅作首屏缓存。 */
+function readPreferences(projectKey: string): Record<string, string> {
+  return readListFilterPrefs(projectKey);
 }
 
-function writePreferences(key: string, params: URLSearchParams) {
+function writePreferences(projectKey: string, params: URLSearchParams) {
   const saved: Record<string, string> = {};
   PREFERENCE_KEYS.forEach((name) => {
     const value = params.get(name);
     if (value) saved[name] = value;
   });
   try {
-    window.localStorage.setItem(key, JSON.stringify(saved));
+    saveListFilterPrefs(projectKey, saved);
   } catch {
     // 隐私模式下 localStorage 可能不可用；筛选仍然通过 URL 正常工作。
   }
@@ -119,12 +108,11 @@ export default function ListPage() {
   const prefProjectRef = useRef("");
   useEffect(() => {
     if (!projectKey) return;
-    const key = preferenceKey(projectKey);
     const current = new URLSearchParams(paramString);
     if (prefProjectRef.current !== projectKey) {
       prefProjectRef.current = projectKey;
       if (!PREFERENCE_KEYS.some((name) => current.has(name))) {
-        const saved = readPreferences(key);
+        const saved = readPreferences(projectKey);
         const names = Object.keys(saved);
         if (names.length > 0) {
           const next = new URLSearchParams();
@@ -134,8 +122,25 @@ export default function ListPage() {
         }
       }
     }
-    writePreferences(key, current);
+    writePreferences(projectKey, current);
   }, [paramString, projectKey, setParams]);
+
+  // AP-253：数据库里的筛选偏好在页面挂载后才返回时，URL 无筛选参数则恢复一次。
+  useEffect(() => {
+    if (!projectKey) return undefined;
+    const onLoaded = () => {
+      const current = new URLSearchParams(window.location.search);
+      if (PREFERENCE_KEYS.some((name) => current.has(name))) return;
+      const saved = readPreferences(projectKey);
+      const names = Object.keys(saved);
+      if (names.length === 0) return;
+      const next = new URLSearchParams();
+      names.forEach((name) => next.set(name, saved[name]));
+      setParams(next, { replace: true });
+    };
+    window.addEventListener("jl:ui-settings-loaded", onLoaded);
+    return () => window.removeEventListener("jl:ui-settings-loaded", onLoaded);
+  }, [projectKey, setParams]);
 
   const { data: issues, isLoading, error } = useIssues(projectKey, filters);
   const [searchText, setSearchText] = useState(filters.search ?? "");
