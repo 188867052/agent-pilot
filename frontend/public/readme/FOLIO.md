@@ -1,6 +1,6 @@
 # Folio · 个人文档与知识管理平台
 
-Folio 是一个基于 **FastAPI + Vue 3 + SQLite** 的轻量文档管理平台，围绕「写作 → 整理 → 回看 → 检索」的主线，提供 Markdown 编辑、自动目录、版本历史、全文搜索与附件管理能力。
+Folio 是一个基于 **FastAPI + Vue 3 + SQL Server** 的轻量文档管理平台，围绕「写作 → 整理 → 回看 → 检索」的主线，提供 Markdown 编辑、自动目录、版本历史、全文搜索与附件管理能力。
 
 - 在线地址：<http://agentpilot.ink:8085>
 - 健康检查：<http://agentpilot.ink:8085/api/health> → `{"status":"ok","service":"folio","version":"1.0.0",...}`
@@ -16,7 +16,7 @@ Folio 是一个基于 **FastAPI + Vue 3 + SQLite** 的轻量文档管理平台�
 | 版本历史 | 每次保存生成版本快照（含标题、正文、备注、时间）；可查看任意历史版本并一键恢复，恢复动作本身也会生成新版本，历史不丢失 |
 | 全文搜索 | 同时检索文档标题与正文，标题命中优先；返回命中片段并在侧栏高亮关键词，点击结果直接打开文档 |
 | 附件管理 | 支持点击/拖拽上传（单文件 ≤ 20MB），图片缩略图预览、下载、删除；可将附件以 Markdown 链接或图片语法一键插入正文 |
-| 数据持久化 | SQLite 单文件数据库（`/var/lib/folio/folio.db`）保存文档/版本/附件元数据；附件原文件存放在 `/var/lib/folio/uploads/` |
+| 数据持久化 | SQL Server 数据库保存文档/版本/附件元数据；附件原文件存放在 `/var/lib/folio/uploads/` |
 | 其他 | 未保存修改提示、`Ctrl/Cmd + S` 保存、切换文档自动暂存、删除文档级联清理版本与附件、响应式布局、健康检查与统计接口 |
 
 ### 版本历史
@@ -34,17 +34,17 @@ Folio 是一个基于 **FastAPI + Vue 3 + SQLite** 的轻量文档管理平台�
 │  Vue 3 + Vite + TypeScript   │  REST  │        FastAPI (Python)       │
 │  ─────────────────────────   │ ◄────► │  ──────────────────────────   │
 │  AppSidebar                   │  /api  │  main.py  路由 / 静态资源托管  │
-│  DocumentEditor (MarkdownIt)  │        │  db.py    SQLite 数据访问     │
+│  DocumentEditor (MarkdownIt)  │        │  db.py    SQL 数据访问        │
 │  VersionDrawer                │        │  schemas.py Pydantic 模型     │
 │  AttachmentDrawer             │        └──────────────┬───────────────┘
 └──────────────────────────────┘                       │
                                            ┌───────────┴───────────┐
-                                           │  SQLite (folio.db)     │
+                                           │  SQL Server 数据库      │
                                            │  uploads/ (附件原文件)  │
                                            └───────────────────────┘
 ```
 
-- **后端**：FastAPI + Pydantic + 原生 `sqlite3`（启用外键级联），`uvicorn` 提供服务，同时托管前端构建产物并支持 SPA 回退路由。
+- **后端**：FastAPI + Pydantic + SQL Server 数据访问（启用外键级联），`uvicorn` 提供服务，同时托管前端构建产物并支持 SPA 回退路由。
 - **前端**：Vue 3 `<script setup>` + TypeScript + Vite，Markdown 渲染使用 `markdown-it`（禁用原始 HTML），无重型 UI 框架依赖。
 - **部署**：单机 systemd 服务 `folio.service`，Python 虚拟环境位于 `/opt/folio/venv`，发布目录 `/opt/folio/releases/<UTC 时间戳>` 通过 `current` 软链原子切换。
 
@@ -55,7 +55,7 @@ folio/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py          # FastAPI 入口、路由、上传与静态资源托管
-│   │   ├── db.py            # SQLite 表结构、文档/版本/附件/搜索数据访问
+│   │   ├── db.py            # 表结构、文档/版本/附件/搜索数据访问
 │   │   └── schemas.py       # Pydantic 请求模型
 │   ├── tests/test_api.py    # pytest 接口测试
 │   ├── requirements.txt
@@ -90,7 +90,7 @@ pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-默认数据目录为 `backend/data/`（包含 `folio.db` 与 `uploads/`），也可通过环境变量 `FOLIO_DATA_DIR` 指定。
+默认数据目录为 `backend/data/`（包含 `uploads/`），也可通过环境变量 `FOLIO_DATA_DIR` 指定。
 后端启动后访问 <http://127.0.0.1:8000/api/health> 应返回 `{"status":"ok",...}`。
 
 ### 2. 启动前端开发服务器
@@ -172,7 +172,6 @@ bash deploy/deploy.sh
 | `/opt/folio/current` | 当前生效的发布目录（指向 `/opt/folio/releases/<release_id>`） |
 | `/opt/folio/venv` | Python 虚拟环境（FastAPI / uvicorn / python-multipart） |
 | `/etc/folio/folio.env` | 环境变量：`FOLIO_DATA_DIR=/var/lib/folio`、`FOLIO_STATIC_DIR=/opt/folio/current/static` |
-| `/var/lib/folio/folio.db` | SQLite 数据库 |
 | `/var/lib/folio/uploads/` | 附件原文件（随机存储名，原始文件名保存在数据库） |
 | `/etc/systemd/system/folio.service` | systemd 服务单元（默认端口 8085） |
 
