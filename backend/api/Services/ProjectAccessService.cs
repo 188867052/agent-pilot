@@ -187,6 +187,46 @@ public sealed class ProjectAccessService(AppDbContext db)
         await db.Issues.Where(item => item.Id == issueId).ExecuteDeleteAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// AP-240：只投影 issue 主键与所属项目 key 的轻量定位，供 add_comment / move_issue / list_comments 等
+    /// 只需要 id 与项目上下文的操作做权限校验，避免加载完整 issue、评论与附件元数据。
+    /// </summary>
+    public async Task<(int IssueId, string ProjectKey)> RequireIssueTargetAsync(
+        int? issueId,
+        string? issueKey,
+        int userId,
+        ProjectRole minimum = ProjectRole.Member,
+        CancellationToken cancellationToken = default)
+    {
+        if (issueId is int id)
+        {
+            var target = await db.Issues.AsNoTracking()
+                .Where(item => item.Id == id)
+                .Select(item => new { item.Id, item.ProjectId, ProjectKey = item.Project!.Key })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException("问题不存在。", StatusCodes.Status404NotFound);
+            var targetMembership = await RequireMembershipAsync(target.ProjectId, userId, cancellationToken);
+            EnsureRole(targetMembership, minimum);
+            return (target.Id, target.ProjectKey);
+        }
+
+        var normalized = (issueKey ?? string.Empty).Trim();
+        var separator = normalized.LastIndexOf('-');
+        if (separator <= 0 || separator == normalized.Length - 1
+            || !int.TryParse(normalized[(separator + 1)..], out var number) || number <= 0)
+            throw new DomainException("问题不存在。", StatusCodes.Status404NotFound);
+
+        var projectKey = normalized[..separator].ToUpperInvariant();
+        var byKey = await db.Issues.AsNoTracking()
+            .Where(item => item.Project!.Key == projectKey && item.Number == number)
+            .Select(item => new { item.Id, item.ProjectId })
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new DomainException("问题不存在。", StatusCodes.Status404NotFound);
+        var membership = await RequireMembershipAsync(byKey.ProjectId, userId, cancellationToken);
+        EnsureRole(membership, minimum);
+        return (byKey.Id, projectKey);
+    }
+
     private static void EnsureRole(ProjectMember membership, ProjectRole minimum)
     {
         if (membership.Role < minimum)
