@@ -233,6 +233,8 @@ export interface IssueFilters {
   /** AP-207 打回：按创建时间（UTC 日，yyyy-MM-dd，含当日）范围筛选，来自仪表盘日期柱状图跳转。 */
   from?: string;
   to?: string;
+  /** AP-238：From / To 作用的时间字段，updated 表示按更新时间筛选；缺省按创建时间。 */
+  dateType?: "updated";
   /** 旧链接兼容：只看某一天（yyyy-MM-dd）新建的问题。 */
   createdDate?: string;
   sort?: string;
