@@ -188,6 +188,49 @@ describe("AllIssuesPage", () => {
     expect(screen.getByText("Agent Pilot 问题")).toBeInTheDocument();
   });
 
+  it("AP-238: 时间类型筛选（创建时间 / 更新时间）与 From / To 配合使用，时间列悬停显示具体时间", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/api/projects")) {
+        return { ok: true, status: 200, json: async () => [{ key: "AP", name: "Agent Pilot" }, { key: "QUANT", name: "Quant Hub" }] };
+      }
+      if (url.includes("/projects/AP/issues")) {
+        return { ok: true, status: 200, json: async () => [issue("AP-1", "创建早更新晚", { createdAtUtc: "2026-12-20T02:00:00Z", updatedAtUtc: "2026-12-23T02:30:00Z" })] };
+      }
+      if (url.includes("/projects/QUANT/issues")) {
+        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "创建晚更新更晚", { createdAtUtc: "2026-12-23T02:00:00Z", updatedAtUtc: "2026-12-25T02:00:00Z" })] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    // 时间类型=更新时间时，范围 12-23 只命中更新于 12-23 的 AP-1（QUANT-2 更新于 12-25）。
+    const { unmount } = renderPage(["/issues?from=2026-12-23&to=2026-12-23&dateType=updated"]);
+    expect(await screen.findByText("创建早更新晚")).toBeInTheDocument();
+    expect(screen.queryByText("创建晚更新更晚")).toBeNull();
+    expect(screen.getByLabelText("时间类型")).toHaveValue("updated");
+    expect(screen.getByRole("group", { name: "更新时间范围" })).toBeInTheDocument();
+
+    // 时间列显示相对时间，hover 弹出具体时间 tooltip。
+    const timeCell = document.querySelector(".all-issues-table .relative-time") as HTMLElement;
+    expect(timeCell).toBeTruthy();
+    expect(timeCell.textContent).not.toBe("—");
+    fireEvent.mouseEnter(timeCell);
+    expect(document.querySelector(".time-tooltip")?.textContent).toMatch(/^2026-12-2\d \d{2}:\d{2}$/);
+    fireEvent.mouseLeave(timeCell);
+    expect(document.querySelector(".time-tooltip")).toBeNull();
+
+    // 默认（创建时间）同样范围只命中创建于 12-23 的 QUANT-2。
+    unmount();
+    renderPage(["/issues?from=2026-12-23&to=2026-12-23"]);
+    expect(await screen.findByText("创建晚更新更晚")).toBeInTheDocument();
+    expect(screen.queryByText("创建早更新晚")).toBeNull();
+    expect(screen.getByLabelText("时间类型")).toHaveValue("created");
+
+    // 切换为更新时间后立即按更新时间过滤。
+    fireEvent.change(screen.getByLabelText("时间类型"), { target: { value: "updated" } });
+    await waitFor(() => expect(screen.getByText("创建早更新晚")).toBeInTheDocument());
+    expect(screen.queryByText("创建晚更新更晚")).toBeNull();
+  });
+
   it("AP-108: 自定义显示字段与顺序并持久化", async () => {
     const headers = (container: HTMLElement) =>
       [...container.querySelectorAll(".all-issues-table thead th .th-sort")].map((btn) => btn.childNodes[0]?.textContent?.trim() ?? "");
