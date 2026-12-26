@@ -4,7 +4,8 @@ import { useOpenIssue } from "../hooks/use-open-issue";
 import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { formatMonthDay, formatMonthDayTime, formatRelative } from "../lib/format";
+import { formatMonthDay } from "../lib/format";
+import { RelativeTime } from "../components/relative-time";
 import { downloadIssuesExcel } from "../lib/export-excel";
 import {
   DEFAULT_PAGE_SIZE,
@@ -35,7 +36,7 @@ const SORT_OPTIONS = [
 
 const PREFERENCE_KEYS = [
   "search", "types", "priorities", "columnIds", "sprintIds", "assigneeIds",
-  "unassigned", "backlog", "from", "to", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
+  "unassigned", "backlog", "from", "to", "dateType", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
 ] as const;
 
 const preferenceKey = (projectKey: string) => `jl:list-filters:${projectKey}`;
@@ -103,6 +104,8 @@ export default function ListPage() {
     backlog: params.get("backlog") === "1" ? true : undefined,
     from: params.get("from") || legacyCreatedDate || undefined,
     to: params.get("to") || legacyCreatedDate || undefined,
+    // AP-238：From / To 作用的时间字段，仅选择「更新时间」时传 dateType=updated，默认按创建时间。
+    dateType: params.get("dateType") === "updated" ? "updated" : undefined,
     sort: params.get("sort") ?? undefined
   };
 
@@ -306,7 +309,16 @@ export default function ListPage() {
           />
           仅看 Backlog
         </label>
-        <div className="date-range-filter" role="group" aria-label="创建时间范围">
+        <select
+          aria-label="时间类型"
+          title="From / To 按哪个时间字段筛选"
+          value={filters.dateType === "updated" ? "updated" : "created"}
+          onChange={(event) => setParam("dateType", event.target.value === "updated" ? "updated" : null)}
+        >
+          <option value="created">创建时间</option>
+          <option value="updated">更新时间</option>
+        </select>
+        <div className="date-range-filter" role="group" aria-label={filters.dateType === "updated" ? "更新时间范围" : "创建时间范围"}>
           <label className="date-range-field">
             <span>From</span>
             <input
@@ -421,8 +433,8 @@ export default function ListPage() {
                   </span>
                 </td>
                 <td className="col-points">{issue.storyPoints ?? "—"}</td>
-                <td className="col-created muted tiny">{formatMonthDayTime(issue.createdAtUtc)}</td>
-                <td className="col-updated muted tiny">{formatRelative(issue.updatedAtUtc)}</td>
+                <td className="col-created muted tiny"><RelativeTime value={issue.createdAtUtc} /></td>
+                <td className="col-updated muted tiny"><RelativeTime value={issue.updatedAtUtc} /></td>
               </tr>
             ))}
           </tbody>
