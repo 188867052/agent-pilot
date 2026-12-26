@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SITE_SWITCHER_CLOSE_DELAY_MS, SiteSwitcher } from "./site-switcher";
 import { resetSsoSitesCache } from "../lib/sites";
+import { DEFAULT_NAV_VISIBILITY, saveNavVisibility } from "../lib/nav-visibility";
 
 /** SSO 站点清单接口的假返回：字段形态与 /api/auth/sso/sites 一致。 */
 function stubSites(body: unknown) {
@@ -198,5 +199,23 @@ describe("SiteSwitcher", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("AP-237: 系统设置关闭「其他站点快捷链接」后隐藏切换按钮与下拉，仅保留品牌入口", () => {
+    saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:sites": false });
+    try {
+      render(
+        <MemoryRouter>
+          <SiteSwitcher />
+        </MemoryRouter>
+      );
+      expect(screen.getByRole("link", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
+      expect(screen.queryByRole("button", { name: "切换站点" })).not.toBeInTheDocument();
+      const root = document.querySelector(".site-switcher") as HTMLElement;
+      fireEvent.mouseEnter(root);
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    } finally {
+      saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY });
+    }
   });
 });
