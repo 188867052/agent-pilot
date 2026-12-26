@@ -141,6 +141,27 @@ describe("ListPage 多选筛选与偏好", () => {
     expect(screen.getByLabelText("From")).toHaveValue("2026-12-20");
     expect(screen.getByLabelText("To")).toHaveValue("2026-12-20");
   });
+
+  it("AP-238: dateType=updated 时按更新时间透传 From / To，时间列悬停显示具体时间 tooltip", async () => {
+    renderList("/JIRA/list?from=2026-12-20&to=2026-12-21&dateType=updated");
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-21") && url.includes("dateType=updated"))).toBe(true);
+    expect(screen.getByLabelText("时间类型")).toHaveValue("updated");
+    expect(screen.getByRole("group", { name: "更新时间范围" })).toBeInTheDocument();
+
+    // 创建时间 / 更新时间两列都渲染为相对时间，hover 弹出具体时间 tooltip。
+    const cells = document.querySelectorAll(".relative-time");
+    expect(cells.length).toBeGreaterThanOrEqual(2);
+    fireEvent.mouseEnter(cells[0]);
+    expect(document.querySelector(".time-tooltip")?.textContent).toMatch(/^2026-12-20 \d{2}:\d{2}$/);
+    fireEvent.mouseLeave(cells[0]);
+    expect(document.querySelector(".time-tooltip")).toBeNull();
+
+    // 切回创建时间后不再传 dateType，范围筛选仍保留。
+    fireEvent.change(screen.getByLabelText("时间类型"), { target: { value: "created" } });
+    await waitFor(() => expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && !url.includes("dateType="))).toBe(true));
+    expect(screen.getByRole("group", { name: "创建时间范围" })).toBeInTheDocument();
+  });
 });
 
 describe("ListPage 分页信息位置", () => {
