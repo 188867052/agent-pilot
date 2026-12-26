@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, toQuery } from "../api";
 import { useDebouncedValue } from "../hooks/use-debounced-value";
 import Modal from "./modal";
+import { StatusChip } from "./badges";
 import type { PagedResult, RelatedIssue } from "../lib/types";
 
 const PAGE_SIZE = 5;
@@ -132,6 +133,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 className="related-link"
                 title={`${item.key} ${item.title}`}
               >
+                <StatusChip name={item.columnName} category={item.columnCategory} />
                 <span className="related-key">{item.key}</span>
                 <span className="related-title">{item.title}</span>
               </Link>
@@ -215,6 +217,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 {candidates.items.map((item) => (
                   <li key={item.id} className="related-item">
                     <span className="related-link">
+                      <StatusChip name={item.columnName} category={item.columnCategory} />
                       <span className="related-key">{item.key}</span>
                       <span className="related-title">{item.title}</span>
                     </span>
