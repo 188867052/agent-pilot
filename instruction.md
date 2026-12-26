@@ -225,3 +225,8 @@ Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、c
 - 任何 agent（AI 助手，如 TRAE、Work Buddy、Cursor 等）在 issue 下追加 comment 时，**正文开头必须标注自身身份**，格式为方括号标记，例如 `[TRAE]`、`[Work Buddy]`；可与状态说明写在一起：`[TRAE] 状态：待办 → 进行中…`（状态名一律用中文，见 0.1 状态流转条款）。
 - 同一个 agent 在同一 issue 的后续 comment 保持同一身份标记；人工账号写入的 comment 不需要标记。
 - 目的：多个 AI 助手并行处理时，人能一眼看出每条 comment 由谁产出，便于回溯。
+
+## Agent 处理日志（AP-220）
+
+- 每次处理工单时，必须通过 MCP 工具 `report_agent_activity` 登记一条 Agent 处理日志：`projectName`（项目名称，如 Agent Pilot）、`agentName`（当前 Agent 名称，如 Work Buddy）、`startedAt` / `finishedAt`（ISO 8601 起止时间）、`issueKey`（工单编号）与 `summary`（处理结果摘要）。
+- 日志可在全局设置「Agent 处理日志」菜单（`/settings?tab=agents`）按处理时间、Agent 名称、项目名称、起止时间排序与搜索查看，也可用 MCP 工具 `list_agent_activities` 查询历史日志。
