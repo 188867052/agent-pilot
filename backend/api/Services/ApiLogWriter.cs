@@ -4,7 +4,7 @@ using AgentPilot.Api.Models;
 
 namespace AgentPilot.Api.Services;
 
-/// <summary>后台批量写入请求样本，避免 SQLite 写入增加被测接口的响应耗时。</summary>
+/// <summary>后台批量写入请求样本，避免数据库写入增加被测接口的响应耗时。</summary>
 public sealed class ApiLogWriter(
     IServiceScopeFactory scopeFactory,
     ILogger<ApiLogWriter> logger) : BackgroundService
