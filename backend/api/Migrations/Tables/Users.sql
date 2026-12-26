@@ -1,10 +1,12 @@
-CREATE TABLE IF NOT EXISTS [Users] (
-    [Id] INTEGER NOT NULL CONSTRAINT [PK_Users] PRIMARY KEY AUTOINCREMENT,
-    [Email] TEXT NOT NULL,
-    [DisplayName] TEXT NOT NULL,
-    [PasswordHash] TEXT NOT NULL,
-    [AvatarColor] TEXT NOT NULL DEFAULT '#2563eb',
-    [CreatedAtUtc] TEXT NOT NULL
+IF OBJECT_ID(N'[dbo].[Users]', N'U') IS NULL
+CREATE TABLE [dbo].[Users] (
+    [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Users] PRIMARY KEY,
+    [Email] NVARCHAR(320) NOT NULL,
+    [DisplayName] NVARCHAR(120) NOT NULL,
+    [PasswordHash] NVARCHAR(256) NOT NULL,
+    [AvatarColor] NVARCHAR(16) NOT NULL DEFAULT (N'#2563eb'),
+    [CreatedAtUtc] DATETIME2(7) NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS [IX_Users_Email] ON [Users] ([Email]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[Users]') AND name = N'IX_Users_Email')
+CREATE UNIQUE INDEX [IX_Users_Email] ON [dbo].[Users] ([Email]);

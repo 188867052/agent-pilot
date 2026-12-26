@@ -4,25 +4,25 @@
 -- 用户行本身保留，避免误删历史；引用全部改挂到 Admin。
 
 UPDATE [Comments]
-SET [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@sso.com')
-WHERE [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = '542153354@qq.com')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'admin@sso.com');
+SET [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@sso.com')
+WHERE [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'542153354@qq.com')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'admin@sso.com');
 
 UPDATE [Issues]
-SET [AssigneeId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@sso.com')
-WHERE [AssigneeId] = (SELECT [Id] FROM [Users] WHERE [Email] = '542153354@qq.com')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'admin@sso.com');
+SET [AssigneeId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@sso.com')
+WHERE [AssigneeId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'542153354@qq.com')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'admin@sso.com');
 
 UPDATE [Issues]
-SET [ReporterId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@sso.com')
-WHERE [ReporterId] = (SELECT [Id] FROM [Users] WHERE [Email] = '542153354@qq.com')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'admin@sso.com');
+SET [ReporterId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@sso.com')
+WHERE [ReporterId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'542153354@qq.com')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'admin@sso.com');
 
 UPDATE [Projects]
-SET [LeadUserId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@sso.com')
-WHERE [LeadUserId] = (SELECT [Id] FROM [Users] WHERE [Email] = '542153354@qq.com')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'admin@sso.com');
+SET [LeadUserId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@sso.com')
+WHERE [LeadUserId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'542153354@qq.com')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'admin@sso.com');
 
 DELETE FROM [ProjectMembers]
-WHERE [UserId] = (SELECT [Id] FROM [Users] WHERE [Email] = '542153354@qq.com')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'admin@sso.com');
+WHERE [UserId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'542153354@qq.com')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'admin@sso.com');

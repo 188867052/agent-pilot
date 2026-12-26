@@ -1,6 +1,6 @@
 # 收支账簿（Ledger）
 
-收支管理 Web 应用，基于 .NET 10 + ASP.NET Core + SQLite 后端与 React / Vite 前端，支持 JWT 认证、RBAC 权限、Excel 导入与统计。
+收支管理 Web 应用，基于 .NET 10 + ASP.NET Core + SQL Server 后端与 React / Vite 前端，支持 JWT 认证、RBAC 权限、Excel 导入与统计。
 
 ## 功能
 

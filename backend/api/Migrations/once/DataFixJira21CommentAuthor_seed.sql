@@ -3,11 +3,11 @@
 -- 幂等：重复执行时已改为 Agent 的评论不会再被改动；仅命中该 issue 且作者仍为陈晓的评论。
 
 UPDATE [Comments]
-SET [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'agent@sso.com')
+SET [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'agent@sso.com')
 WHERE [IssueId] = (
     SELECT i.[Id] FROM [Issues] i
     JOIN [Projects] p ON i.[ProjectId] = p.[Id]
-    WHERE p.[Key] = 'JIRA' AND i.[Number] = 21
+    WHERE p.[Key] = N'JIRA' AND i.[Number] = 21
 )
-  AND [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'agent@sso.com');
+  AND [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@jira.local')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'agent@sso.com');

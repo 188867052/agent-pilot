@@ -3,6 +3,6 @@
 -- 依赖 DemoAccounts_seed.sql 先建好两个账号，因此放在种子顺序的末尾。
 
 UPDATE [Comments]
-SET [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'agent@sso.com')
-WHERE [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = 'admin@jira.local')
-  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = 'agent@sso.com');
+SET [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'agent@sso.com')
+WHERE [AuthorId] = (SELECT [Id] FROM [Users] WHERE [Email] = N'admin@jira.local')
+  AND EXISTS (SELECT 1 FROM [Users] WHERE [Email] = N'agent@sso.com');

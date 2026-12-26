@@ -1,7 +1,7 @@
 const NAIVE_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
 
 /**
- * 服务端的 DateTime 有两种输出：新写入的数据带 Z，SQLite 读出的历史数据不带时区。
+ * 服务端的 DateTime 有两种输出：新写入的数据带 Z，数据库读出的历史数据不带时区。
  * 统一按 UTC 解析，避免浏览器把不带时区的时间当成本地时间导致时差。
  */
 export function parseServerDate(value?: string | null): Date | null {

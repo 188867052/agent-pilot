@@ -5,25 +5,25 @@
 DELETE FROM [Attachments]
 WHERE [IssueId] IN (
     SELECT [Id] FROM [Issues]
-    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'DEMO'));
+    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'DEMO'));
 
 DELETE FROM [Comments]
 WHERE [IssueId] IN (
     SELECT [Id] FROM [Issues]
-    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'DEMO'));
+    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'DEMO'));
 
 -- 问题依赖看板列，先于看板列删除。
 DELETE FROM [Issues]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'DEMO');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'DEMO');
 
 DELETE FROM [Sprints]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'DEMO');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'DEMO');
 
 DELETE FROM [BoardColumns]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'DEMO');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'DEMO');
 
 DELETE FROM [ProjectMembers]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'DEMO');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'DEMO');
 
 DELETE FROM [Projects]
-WHERE [Key] = 'DEMO';
+WHERE [Key] = N'DEMO';

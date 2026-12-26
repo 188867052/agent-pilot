@@ -4,7 +4,7 @@
 
 ## 功能
 
-- .NET 10 Web API + EF Core + SQLite，前端 React + TypeScript + TanStack Query。
+- .NET 10 Web API + EF Core + SQL Server，前端 React + TypeScript + TanStack Query。
 - 后台管理：任务启停、Cron 编辑（北京时间）、立即运行、停止、重试、运行记录与结构化日志。
 - RBAC 权限：`jobs.view`（只读）/ `jobs.manage`（管理）。
 - 运行参数（下载目录、同步盘目录、7-Zip 路径）可在 UI 中修改，无需改配置文件。

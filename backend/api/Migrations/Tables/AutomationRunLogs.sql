@@ -1,11 +1,13 @@
 -- AP-164：定时任务运行记录（自动调度 + 手动触发）。
-CREATE TABLE IF NOT EXISTS [AutomationRunLogs] (
-    [Id] INTEGER NOT NULL CONSTRAINT [PK_AutomationRunLogs] PRIMARY KEY AUTOINCREMENT,
-    [TaskKey] TEXT NOT NULL,
-    [Trigger] TEXT NOT NULL,
-    [RanAtUtc] TEXT NOT NULL,
-    [AffectedCount] INTEGER NOT NULL DEFAULT 0,
-    [Message] TEXT NOT NULL
+IF OBJECT_ID(N'[dbo].[AutomationRunLogs]', N'U') IS NULL
+CREATE TABLE [dbo].[AutomationRunLogs] (
+    [Id] BIGINT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_AutomationRunLogs] PRIMARY KEY,
+    [TaskKey] NVARCHAR(64) NOT NULL,
+    [Trigger] NVARCHAR(16) NOT NULL,
+    [RanAtUtc] DATETIME2(7) NOT NULL,
+    [AffectedCount] INT NOT NULL DEFAULT (0),
+    [Message] NVARCHAR(MAX) NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS [IX_AutomationRunLogs_TaskKey_RanAtUtc] ON [AutomationRunLogs] ([TaskKey], [RanAtUtc]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[AutomationRunLogs]') AND name = N'IX_AutomationRunLogs_TaskKey_RanAtUtc')
+CREATE INDEX [IX_AutomationRunLogs_TaskKey_RanAtUtc] ON [dbo].[AutomationRunLogs] ([TaskKey], [RanAtUtc]);
