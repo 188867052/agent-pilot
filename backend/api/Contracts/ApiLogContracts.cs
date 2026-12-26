@@ -9,6 +9,7 @@ public sealed record ApiLogItem(
     string? RouteTemplate,
     int StatusCode,
     long DurationMs,
+    long ResponseBytes,
     bool Succeeded,
     string? McpMethod,
     string? McpTool);

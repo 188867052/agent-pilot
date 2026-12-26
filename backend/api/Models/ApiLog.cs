@@ -12,6 +12,10 @@ public sealed class ApiLog
     public string? RouteTemplate { get; set; }
     public int StatusCode { get; set; }
     public long DurationMs { get; set; }
+
+    /// <summary>AP-247：本次响应写出的响应体字节数，用于在日志里展示 response 大小（KB）。</summary>
+    public long ResponseBytes { get; set; }
+
     public bool Succeeded { get; set; }
 
     /// <summary>AP-192：仅 MCP 端点（/api/mcp）有值，记录本次请求里的 JSON-RPC 方法（如 tools/call）。</summary>

@@ -9,6 +9,8 @@ CREATE TABLE [dbo].[ApiLogs] (
     [RouteTemplate] NVARCHAR(MAX) NULL,
     [StatusCode] INT NOT NULL,
     [DurationMs] BIGINT NOT NULL,
+    -- AP-247：响应体字节数，MCP 调用日志展示 response 大小（KB）；老库由 SchemaSynchronizer 自动补列。
+    [ResponseBytes] BIGINT NOT NULL DEFAULT (0),
     [Succeeded] BIT NOT NULL,
     -- AP-192：MCP 端点专用列，记录 JSON-RPC 方法与被调用的 MCP 工具名。
     [McpMethod] NVARCHAR(50) NULL,

@@ -169,6 +169,30 @@ public sealed class ApiLogServiceTests
         Assert.Equal(4, withoutMcpParam.Total);
     }
 
+    [Fact]
+    public async Task GetAsync_AP247_ProjectsResponseBytesAndSortsBySize()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var small = McpLog(now.AddMinutes(-3), "tools/list", null, 10, 200);
+        small.ResponseBytes = 512;
+        var medium = McpLog(now.AddMinutes(-2), "tools/call", "add_comment", 30, 200);
+        medium.ResponseBytes = 2048;
+        var large = McpLog(now.AddMinutes(-1), "tools/call", "get_board", 40, 200);
+        large.ResponseBytes = 8192;
+        context.ApiLogs.AddRange(small, medium, large);
+        await context.SaveChangesAsync();
+        var service = new ApiLogService(context);
+
+        var bySizeAsc = await service.GetAsync("24h", null, null, null, "responsebytes", "asc", 1, 20, CancellationToken.None, "true");
+        Assert.Equal(new long[] { 512, 2048, 8192 }, bySizeAsc.Items.Select(item => item.ResponseBytes).ToArray());
+
+        var bySizeDesc = await service.GetAsync("24h", null, null, null, "size", "desc", 1, 20, CancellationToken.None, "true");
+        Assert.Equal(new long[] { 8192, 2048, 512 }, bySizeDesc.Items.Select(item => item.ResponseBytes).ToArray());
+        Assert.Equal("get_board", bySizeDesc.Items[0].McpTool);
+    }
+
     private static ApiLog McpLog(
         DateTimeOffset requestedAt,
         string mcpMethod,

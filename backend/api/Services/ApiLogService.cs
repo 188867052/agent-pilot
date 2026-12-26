@@ -96,6 +96,8 @@ public sealed class ApiLogService(AppDbContext db)
             "path" or "route" => OrderBy(query, log => log.RouteTemplate ?? log.Path, descending),
             "status" or "statuscode" => OrderBy(query, log => log.StatusCode, descending),
             "duration" or "durationms" => OrderBy(query, log => log.DurationMs, descending),
+            // AP-247：按响应体大小排序。
+            "size" or "responsebytes" or "responsesize" => OrderBy(query, log => log.ResponseBytes, descending),
             "query" or "querystring" => OrderBy(query, log => log.QueryString, descending),
             // AP-192：MCP 调用日志面板按工具名/方法排序。
             "mcptool" or "tool" => OrderBy(query, log => log.McpTool, descending),
@@ -117,6 +119,7 @@ public sealed class ApiLogService(AppDbContext db)
                 log.RouteTemplate,
                 log.StatusCode,
                 log.DurationMs,
+                log.ResponseBytes,
                 log.Succeeded,
                 log.McpMethod,
                 log.McpTool))

@@ -48,6 +48,14 @@ public sealed class RequestLoggingMiddleware(
         var mcp = isApiRequest && IsMcpRequest(context.Request.Path)
             ? await ProbeMcpBody(context)
             : (Method: (string?)null, Tool: (string?)null);
+        // AP-247：包一层只统计字节数的响应流（不缓存内容），记录本次响应体大小。
+        CountingWriteStream? countingBody = null;
+        var originalBody = context.Response.Body;
+        if (isApiRequest)
+        {
+            countingBody = new CountingWriteStream(originalBody);
+            context.Response.Body = countingBody;
+        }
         try
         {
             await next(context);
@@ -55,6 +63,8 @@ public sealed class RequestLoggingMiddleware(
         finally
         {
             stopwatch.Stop();
+            if (countingBody is not null)
+                context.Response.Body = originalBody;
             var query = RedactQuery(context.Request.QueryString.Value, settings.SensitiveQueryKeys);
             if (isApiRequest)
             {
@@ -73,6 +83,7 @@ public sealed class RequestLoggingMiddleware(
                         : Limit(routeTemplate.StartsWith('/') ? routeTemplate : "/" + routeTemplate, 500),
                     StatusCode = context.Response.StatusCode,
                     DurationMs = stopwatch.ElapsedMilliseconds,
+                    ResponseBytes = countingBody?.BytesWritten ?? 0,
                     Succeeded = context.Response.StatusCode is >= 200 and < 400,
                     McpMethod = string.IsNullOrWhiteSpace(mcp.Method) ? null : Limit(mcp.Method, 50),
                     McpTool = string.IsNullOrWhiteSpace(mcp.Tool) ? null : Limit(mcp.Tool, 80)
@@ -190,4 +201,56 @@ public static class RequestLoggingMiddlewareExtensions
 {
     public static IApplicationBuilder UseRequestLogging(this IApplicationBuilder app)
         => app.UseMiddleware<RequestLoggingMiddleware>();
+}
+
+/// <summary>
+/// AP-247：透传式响应流，只累计实际写出的字节数，不缓冲响应内容，避免大响应占用内存。
+/// </summary>
+public sealed class CountingWriteStream(Stream inner) : Stream
+{
+    public long BytesWritten { get; private set; }
+
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => inner.CanWrite;
+    public override long Length => throw new NotSupportedException();
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override void Flush() => inner.Flush();
+
+    public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        inner.Write(buffer, offset, count);
+        BytesWritten += count;
+    }
+
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        inner.Write(buffer);
+        BytesWritten += buffer.Length;
+    }
+
+    public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        await inner.WriteAsync(buffer.AsMemory(offset, count), cancellationToken);
+        BytesWritten += count;
+    }
+
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await inner.WriteAsync(buffer, cancellationToken);
+        BytesWritten += buffer.Length;
+    }
 }
