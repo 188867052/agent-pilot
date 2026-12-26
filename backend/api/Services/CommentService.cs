@@ -173,7 +173,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
     /// <summary>
     /// 解析附件下载请求。附件内容写入后不再变化（只能整体删除），因此可以用
     /// 「附件 Id + 大小 + 创建时间」作为强 ETag，配合 If-None-Match 直接回 304，
-    /// 让重复打开同一工单的详情页不必再把几百 KB 的图片从 SQLite 里整块读出来。
+    /// 让重复打开同一工单的详情页不必再把几百 KB 的图片从数据库里整块读出来。
     /// </summary>
     public async Task<AttachmentDownload> ResolveDownloadAsync(
         int attachmentId,
