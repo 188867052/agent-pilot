@@ -72,7 +72,8 @@ public partial class Program
         builder.Services.AddScoped<AgentActivityLogService>();
         builder.Services.AddHostedService<StaleIssueAutomationWorker>();
 
-        builder.Services.AddControllers().AddJsonOptions(options =>
+        // AP-167：GET JSON 接口统一 ETag / If-None-Match 条件请求（304 无响应体）。
+        builder.Services.AddControllers(options => options.Filters.Add(new ConditionalGetFilter())).AddJsonOptions(options =>
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
             .ConfigureApiBehaviorOptions(options =>
                 options.InvalidModelStateResponseFactory = _ =>
