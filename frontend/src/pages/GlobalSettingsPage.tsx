@@ -135,7 +135,7 @@ export default function GlobalSettingsPage() {
     ? "全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效。"
     : activeTab === "projects"
       ? "查看各项目角色与自动执行开关，管理员可直接调整并保存。"
-      : "集中配置顶部导航链接的显示/隐藏与状态统计自动刷新间隔，修改后立即生效。";
+      : "集中配置顶部导航链接、其他站点快捷链接的显示/隐藏与状态统计自动刷新间隔，修改后立即生效。";
 
   useEffect(() => {
     if (!projects) return;

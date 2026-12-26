@@ -6,6 +6,13 @@ describe("nav-visibility (AP-117)", () => {
 
   it("默认显示所有可配置导航链接", () => {
     expect(Object.values(DEFAULT_NAV_VISIBILITY).every(Boolean)).toBe(true);
+    expect(DEFAULT_NAV_VISIBILITY["global:sites"]).toBe(true);
+  });
+
+  it("AP-237: 可关闭其他站点快捷链接并持久化", () => {
+    const saved = saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:sites": false });
+    expect(saved["global:sites"]).toBe(false);
+    expect(JSON.parse(window.localStorage.getItem("jl:nav-visibility") ?? "{}")["global:sites"]).toBe(false);
   });
 
   it("保存后写入 localStorage 并派发变更事件，隐藏指定链接", () => {
