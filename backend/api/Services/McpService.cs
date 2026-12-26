@@ -35,7 +35,8 @@ public sealed class McpService(
     DashboardService dashboard,
     SprintService sprints,
     IAppCache? cache = null,
-    AgentActivityLogService? activities = null)
+    AgentActivityLogService? activities = null,
+    AgentManagementService? agents = null)
 {
     /// <summary>AP-240：MCP 只读工具的读缓存 TTL（写操作由 AppDbContext 递增作用域版本号立即失效）。</summary>
     private static readonly TimeSpan ReadCacheTtl = TimeSpan.FromSeconds(8);
@@ -65,6 +66,7 @@ public sealed class McpService(
     private const string Instructions =
         "Agent Pilot MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
         "处理工单时可用 report_agent_activity 登记 Agent 处理日志（项目名称、Agent 名称、起止时间、关联工单与说明），用 list_agent_activities 查询日志。" +
+        "Agent 管理：可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长，用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
         "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
 
     /// <summary>
@@ -297,10 +299,53 @@ public sealed class McpService(
                 return await ReportAgentActivityAsync(args, userId, cancellationToken);
             case "list_agent_activities":
                 return await ListAgentActivitiesAsync(args, cancellationToken);
+            case "register_agent":
+                return await AgentService.RegisterAsync(
+                    new RegisterAgentRequest(RequireString(args, "name"), GetString(args, "agentType")),
+                    userId, cancellationToken);
+            case "heartbeat":
+                return await AgentService.HeartbeatAsync(
+                    new HeartbeatRequest(
+                        RequireString(args, "name"),
+                        GetString(args, "agentType"),
+                        GetString(args, "status"),
+                        GetString(args, "currentIssueKey"),
+                        GetString(args, "currentTask"),
+                        GetDate(args, "startedAt")),
+                    userId, cancellationToken);
+            case "report_agent_status":
+                return await AgentService.HeartbeatAsync(
+                    new HeartbeatRequest(
+                        RequireString(args, "name"),
+                        GetString(args, "agentType"),
+                        GetString(args, "status"),
+                        GetString(args, "currentIssueKey"),
+                        GetString(args, "currentTask"),
+                        GetDate(args, "startedAt")),
+                    userId, cancellationToken);
+            case "list_agents":
+                return await AgentService.ListAsync(GetString(args, "search"), cancellationToken);
+            case "list_agent_commands":
+                return await AgentService.ListCommandsAsync(
+                    GetString(args, "agentName"),
+                    GetString(args, "status"),
+                    GetInt(args, "limit") ?? 50,
+                    cancellationToken);
+            case "ack_agent_command":
+            {
+                var commandId = GetInt(args, "commandId")
+                    ?? throw new McpToolException("缺少必填参数 commandId。");
+                return await AgentService.AckCommandAsync(
+                    commandId,
+                    new AckAgentCommandRequest(GetString(args, "status"), GetString(args, "result")),
+                    userId, cancellationToken);
+            }
             default:
                 throw new McpToolException($"未知工具：{name}。可调用 tools/list 查看可用工具。");
         }
     }
+
+    private AgentManagementService AgentService => agents ?? new AgentManagementService(db);
 
     private async Task<McpWhoAmI> WhoAmIAsync(int userId, CancellationToken cancellationToken)
     {
@@ -825,6 +870,73 @@ public sealed class McpService(
                 ["page"] = Prop("integer", "可选，页码，默认 1。"),
                 ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
             }));
+
+        tools.Add(Tool(
+            "register_agent",
+            "AP-211：登记一个 Agent（已存在则刷新心跳与类型），返回 Agent 状态与处理时长。",
+            new JsonObject
+            {
+                ["name"] = Prop("string", "Agent 名称（必填，如 Work Buddy）。"),
+                ["agentType"] = Prop("string", "可选，Agent 类型 / 运行端（如 WorkBuddy / 千问Go / Cloud）。")
+            },
+            "name"));
+
+        tools.Add(Tool(
+            "heartbeat",
+            "AP-211：Agent 心跳上报（保持在线），可选同时更新当前状态、正在处理的工单与任务。",
+            new JsonObject
+            {
+                ["name"] = Prop("string", "Agent 名称（必填）。"),
+                ["agentType"] = Prop("string", "可选，Agent 类型。"),
+                ["status"] = Prop("string", "可选，状态：idle / working / stopped。", "idle", "working", "stopped"),
+                ["currentIssueKey"] = Prop("string", "可选，当前处理的工单编号（如 AP-211）。"),
+                ["currentTask"] = Prop("string", "可选，当前任务描述。"),
+                ["startedAt"] = Prop("string", "可选，当前任务开始时间（ISO 8601）；不传时首次进入 working 以当前时间计。")
+            },
+            "name"));
+
+        tools.Add(Tool(
+            "report_agent_status",
+            "AP-211：上报 Agent 状态与当前处理任务（idle / working / stopped + 当前工单/任务/开始时间），页面据此展示状态与处理时长。",
+            new JsonObject
+            {
+                ["name"] = Prop("string", "Agent 名称（必填）。"),
+                ["agentType"] = Prop("string", "可选，Agent 类型。"),
+                ["status"] = Prop("string", "状态：idle / working / stopped；不传且带工单或任务时视为 working。", "idle", "working", "stopped"),
+                ["currentIssueKey"] = Prop("string", "当前处理的工单编号（如 AP-211）。"),
+                ["currentTask"] = Prop("string", "当前任务描述。"),
+                ["startedAt"] = Prop("string", "当前任务开始时间（ISO 8601）。")
+            },
+            "name"));
+
+        tools.Add(Tool(
+            "list_agents",
+            "AP-211：查看所有 Agent 的实时状态（在线/工作中/空闲/离线/已停止）、当前工单与任务、已处理时长与待处理指令数。",
+            new JsonObject
+            {
+                ["search"] = Prop("string", "可选，按名称 / 类型 / 当前工单 / 任务搜索。")
+            }));
+
+        tools.Add(Tool(
+            "list_agent_commands",
+            "AP-211：拉取页面下发给 Agent 的指令（开始工作 / 结束工作 / 发送指令），可按 Agent 名称与状态过滤，返回最新在前。",
+            new JsonObject
+            {
+                ["agentName"] = Prop("string", "可选，只看某个 Agent 的指令。"),
+                ["status"] = Prop("string", "可选，按状态过滤：pending / delivered / done / failed。", "pending", "delivered", "done", "failed"),
+                ["limit"] = Prop("integer", "可选，最多返回条数，默认 50，最大 200。")
+            }));
+
+        tools.Add(Tool(
+            "ack_agent_command",
+            "AP-211：确认（领取 / 完成 / 失败）一条指令并写回执行结果；done 时开始指令恢复 Agent 为空闲、结束指令置为已停止。",
+            new JsonObject
+            {
+                ["commandId"] = Prop("integer", "指令 id（必填，来自 list_agent_commands）。"),
+                ["status"] = Prop("string", "确认状态，默认 done：delivered / done / failed。", "delivered", "done", "failed"),
+                ["result"] = Prop("string", "可选，执行结果 / 失败原因（最多 1000 字符）。")
+            },
+            "commandId"));
 
         return tools;
     }

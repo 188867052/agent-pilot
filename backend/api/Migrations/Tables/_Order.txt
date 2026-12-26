@@ -15,3 +15,5 @@ AutomationSettings.sql
 AutomationRunLogs.sql
 ReleaseLogs.sql
 AgentActivityLogs.sql
+Agents.sql
+AgentCommands.sql
