@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api";
+import { parseServerDate } from "../lib/format";
 
 type AgentItem = {
   id: number;
@@ -58,9 +59,8 @@ function formatDuration(totalSeconds: number): string {
 }
 
 function formatClock(iso: string | null): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
+  const date = parseServerDate(iso);
+  if (!date) return "—";
   return date.toLocaleString("zh-CN", { hour12: false });
 }
 
@@ -293,7 +293,7 @@ export default function AgentManagementSettings() {
               </thead>
               <tbody>
                 {agents.map((agent) => {
-                  const startedMs = agent.workStartedAtUtc ? Date.parse(agent.workStartedAtUtc) : Number.NaN;
+                  const startedMs = parseServerDate(agent.workStartedAtUtc)?.getTime() ?? Number.NaN;
                   const liveSeconds = agent.status === "working" && Number.isFinite(startedMs)
                     ? Math.max(0, Math.floor((nowMs - startedMs) / 1000))
                     : agent.durationSeconds;
