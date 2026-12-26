@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Agent Pilot 非交互部署（等价于 deploy.ps1，可在 Git Bash / CI 里跑）。
 # 密码只从 DEPLOY_PASS 读取，绝不写入仓库；与同机 quant 的部署完全独立。
+#
+# AP-249 增量发布：默认改为「内容清单 + 只传变化文件」的文件级增量同步——
+#   1) 本地 publish 后生成 release-manifest.json（sha256/size/mode）与 SHA256SUMS；
+#   2) 拉取线上 current release 的清单做差集，只打包新增/变更文件上传；
+#   3) 远端 stage-release.sh 从未变更的上一 release 硬链接复用文件，按 SHA256SUMS 逐文件校验；
+#   4) 增量前置条件缺失 / 校验失败（退出码 42）时自动回退到原整包上传，行为与旧流程一致。
+# 强制整包：`deploy.sh --full` 或 `DEPLOY_FULL=1`。
+# 变化体积阈值：`DEPLOY_INCREMENTAL_MAX_BYTES`（默认 33554432，即 32 MiB；超过则直接整包上传）。
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,23 +19,47 @@ HTTP_PORT="${DEPLOY_HTTP_PORT:-80}"
 RELEASE_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 # 本地保留的最近发布数量（远端 install-server.sh 默认保留 5 个，可用 KEEP_RELEASES 覆盖）。
 KEEP_RELEASES="${DEPLOY_KEEP_RELEASES:-3}"
+FORCE_FULL="${DEPLOY_FULL:-0}"
+INCREMENTAL_MAX_BYTES="${DEPLOY_INCREMENTAL_MAX_BYTES:-33554432}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --full) FORCE_FULL=1 ;;
+    -h|--help)
+      echo "Usage: deploy.sh [--full]   (env: DEPLOY_SERVER DEPLOY_USER DEPLOY_SSH_PORT DEPLOY_HTTP_PORT DEPLOY_KEEP_RELEASES DEPLOY_FULL DEPLOY_INCREMENTAL_MAX_BYTES)"
+      exit 0
+      ;;
+    *) echo "Unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 ARCHIVE="/tmp/agent-pilot-${RELEASE_ID}.tar.gz"
 # 每次发布到独立目录；旧目录由 prune_old_releases 在成功后受控清理。
 PUBLISH_DIR="${DEPLOY_PUBLISH_DIR:-$ROOT/artifacts/linux-x64-$RELEASE_ID}"
 DEPLOY_DIR="$ROOT/deploy"
+MANIFEST_TOOL="$DEPLOY_DIR/release_manifest.py"
+STAGE_SCRIPT="$DEPLOY_DIR/stage-release.sh"
 TARGET="${REMOTE_USER}@${SERVER}"
 SSH_OPTS=(-o StrictHostKeyChecking=yes -o ConnectTimeout=20)
 ASKPASS=""
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agent-pilot-deploy-${RELEASE_ID}-XXXXXX")"
+BASE_MANIFEST="$WORK_DIR/base-release-manifest.json"
+DIFF_JSON="$WORK_DIR/diff.json"
+CHANGED_LIST="$WORK_DIR/changed-files.txt"
 
 cleanup() {
   if [ -n "$ASKPASS" ] && [ -f "$ASKPASS" ]; then rm -f "$ASKPASS" || true; fi
   if [ -f "$ARCHIVE" ]; then rm -f "$ARCHIVE" || true; fi
+  if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then rm -rf "${WORK_DIR:?}" || true; fi
 }
 trap cleanup EXIT
 
 for tool in npm dotnet ssh scp tar curl python3; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing command: $tool" >&2; exit 1; }
+done
+for file in "$MANIFEST_TOOL" "$STAGE_SCRIPT" "$DEPLOY_DIR/install-server.sh" "$DEPLOY_DIR/agent-pilot.service"; do
+  [ -f "$file" ] || { echo "Missing deployment file: $file" >&2; exit 1; }
 done
 
 # 清理本地旧的 linux-x64-<时间戳> 发布目录，只保留最近 KEEP_RELEASES 个。
@@ -60,6 +92,19 @@ for name in old:
 PY
 }
 
+# 远端执行 install-server.sh，返回其退出码（42 = 增量不可用，需回退整包）。
+run_remote_install() {
+  local mode="$1" base_id="$2" rc=0
+  local args="$mode"
+  if [ -n "$base_id" ]; then args="$mode $base_id"; fi
+  set +e
+  ssh -p "$SSH_PORT" "${SSH_OPTS[@]}" "$TARGET" \
+    "bash /tmp/install-server.sh /tmp/$(basename "$ARCHIVE") $RELEASE_ID $HTTP_PORT $args"
+  rc=$?
+  set -e
+  return "$rc"
+}
+
 if [ -n "${DEPLOY_PASS:-}" ]; then
   export DEPLOY_PASS
   ASKPASS="/tmp/agent-pilot-askpass-$$"
@@ -81,14 +126,74 @@ if [ ! -f "$PUBLISH_DIR/agent-pilot" ] || [ ! -f "$PUBLISH_DIR/wwwroot/index.htm
   exit 1
 fi
 
-echo "==> Archive $RELEASE_ID"
-tar -czf "$ARCHIVE" -C "$PUBLISH_DIR" .
+echo "==> Generate release manifest (sha256 + SHA256SUMS)"
+python3 "$MANIFEST_TOOL" manifest --dir "$PUBLISH_DIR" --out "$PUBLISH_DIR/release-manifest.json" --sums "$PUBLISH_DIR/SHA256SUMS"
+
+MODE="full"
+BASE_ID=""
+if [ "$FORCE_FULL" = "1" ]; then
+  echo "==> Full upload forced (--full / DEPLOY_FULL=1)"
+else
+  echo "==> Resolve live release manifest for incremental diff"
+  set +e
+  BASE_ID="$(ssh -p "$SSH_PORT" "${SSH_OPTS[@]}" "$TARGET" \
+    'rel="$(readlink -f /opt/agent-pilot/current 2>/dev/null || true)"; if [ -n "$rel" ] && [ -f "$rel/release-manifest.json" ]; then basename "$rel"; fi' 2>/dev/null)"
+  ssh_rc=$?
+  set -e
+  if [ "$ssh_rc" -ne 0 ] || [ -z "$BASE_ID" ]; then
+    echo "Live release has no manifest yet (or is unreachable); using full upload."
+    BASE_ID=""
+  elif scp -P "$SSH_PORT" "${SSH_OPTS[@]}" "$TARGET:/opt/agent-pilot/current/release-manifest.json" "$BASE_MANIFEST" >/dev/null 2>&1 \
+    && python3 "$MANIFEST_TOOL" diff --base "$BASE_MANIFEST" --new "$PUBLISH_DIR/release-manifest.json" \
+         --out-list "$CHANGED_LIST" --out-json "$DIFF_JSON" >/dev/null; then
+    CHANGED_BYTES="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["changedBytes"])' "$DIFF_JSON")"
+    UPLOAD_FILES="$(wc -l < "$CHANGED_LIST" | tr -d '[:space:]')"
+    echo "Diff vs live release $BASE_ID: $UPLOAD_FILES changed file(s), $CHANGED_BYTES raw byte(s) to upload."
+    if [ "$CHANGED_BYTES" -le "$INCREMENTAL_MAX_BYTES" ]; then
+      MODE="incremental"
+    else
+      echo "Changed payload exceeds DEPLOY_INCREMENTAL_MAX_BYTES=$INCREMENTAL_MAX_BYTES; using full upload."
+    fi
+  else
+    echo "Manifest diff unavailable; using full upload."
+  fi
+fi
+
+build_archive() {
+  local mode="$1"
+  rm -f "$ARCHIVE"
+  if [ "$mode" = "incremental" ]; then
+    # 只打包 changed-files.txt 中的文件 + 新清单/校验和（清单中不含它们自身）。
+    tar -czf "$ARCHIVE" -C "$PUBLISH_DIR" -T "$CHANGED_LIST" release-manifest.json SHA256SUMS
+  else
+    tar -czf "$ARCHIVE" -C "$PUBLISH_DIR" .
+  fi
+}
+
+echo "==> Archive $RELEASE_ID ($MODE)"
+build_archive "$MODE"
+echo "Archive size: $(wc -c < "$ARCHIVE" | tr -d '[:space:]') bytes"
 
 echo "==> Upload to $TARGET"
-scp -P "$SSH_PORT" "${SSH_OPTS[@]}" "$ARCHIVE" "$DEPLOY_DIR/install-server.sh" "$DEPLOY_DIR/agent-pilot.service" "$TARGET:/tmp/"
+scp -P "$SSH_PORT" "${SSH_OPTS[@]}" "$ARCHIVE" "$DEPLOY_DIR/install-server.sh" "$DEPLOY_DIR/stage-release.sh" "$DEPLOY_DIR/agent-pilot.service" "$TARGET:/tmp/"
 
 echo "==> Install and restart agent-pilot.service"
-ssh -p "$SSH_PORT" "${SSH_OPTS[@]}" "$TARGET" "bash /tmp/install-server.sh /tmp/$(basename "$ARCHIVE") $RELEASE_ID $HTTP_PORT"
+install_rc=0
+run_remote_install "$MODE" "$BASE_ID" || install_rc=$?
+if [ "$install_rc" -eq 42 ] && [ "$MODE" = "incremental" ]; then
+  echo "==> Incremental staging failed (exit 42); falling back to full upload"
+  MODE="full"
+  BASE_ID=""
+  echo "==> Archive $RELEASE_ID (full fallback)"
+  build_archive full
+  scp -P "$SSH_PORT" "${SSH_OPTS[@]}" "$ARCHIVE" "$TARGET:/tmp/"
+  install_rc=0
+  run_remote_install full "" || install_rc=$?
+fi
+if [ "$install_rc" -ne 0 ]; then
+  echo "Remote install failed with exit code $install_rc" >&2
+  exit "$install_rc"
+fi
 
 echo "==> Remote health check"
 curl --fail --silent "http://$SERVER:$HTTP_PORT/api/health" && echo
@@ -96,4 +201,4 @@ curl --fail --silent "http://$SERVER:$HTTP_PORT/api/health" && echo
 echo "==> Prune old local releases (keep latest $KEEP_RELEASES)"
 prune_old_releases
 
-echo "Deployment complete: http://$SERVER:$HTTP_PORT"
+echo "Deployment complete ($MODE): http://$SERVER:$HTTP_PORT"
