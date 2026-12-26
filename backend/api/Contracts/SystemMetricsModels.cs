@@ -46,6 +46,17 @@ public sealed record DatabaseMetrics(
     long DiskTotalBytes,
     long DiskFreeBytes);
 
+/// <summary>Capacity and usage of one mounted disk volume (system disk, data disk, ...).</summary>
+public sealed record DiskVolumeMetrics(
+    string MountPoint,
+    string Device,
+    string FileSystem,
+    string Role,
+    long TotalBytes,
+    long UsedBytes,
+    long FreeBytes,
+    double UsagePercent);
+
 /// <summary>Memory footprint of one OS process, used to spot the top consumers.</summary>
 public sealed record ProcessMemoryStat(
     int Pid,
@@ -74,6 +85,7 @@ public sealed record SystemStatusResponse(
     MemoryMetrics Memory,
     NetworkMetrics Network,
     DatabaseMetrics Database,
+    IReadOnlyList<DiskVolumeMetrics> Disks,
     SelfProcessMetrics SelfProcess,
     IReadOnlyList<ProcessMemoryStat> TopProcesses,
     IReadOnlyList<MetricSample> History);
