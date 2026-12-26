@@ -188,7 +188,7 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 响应统计");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("服务管理");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 处理日志", "系统监控"]);
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 处理日志", "Agent 管理", "系统监控"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
     fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));

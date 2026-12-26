@@ -130,7 +130,9 @@ public sealed class McpServiceTests
                      "whoami", "list_projects", "get_project", "get_board", "list_issues", "get_issue",
                      "create_issue", "update_issue", "move_issue", "add_comment", "list_comments",
                      "list_sprints", "get_dashboard", "list_issue_history",
-                     "report_agent_activity", "list_agent_activities"
+                     "report_agent_activity", "list_agent_activities",
+                     "register_agent", "heartbeat", "report_agent_status",
+                     "list_agents", "list_agent_commands", "ack_agent_command"
                  })
             Assert.Contains(expected, names);
 
@@ -530,6 +532,64 @@ public sealed class McpServiceTests
         }), adminId, CancellationToken.None);
         Assert.False(ToolPayload(moved!).IsError());
         Assert.Equal("InProgress", Structured(moved!)!["columnCategory"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AP211_AgentManagementTools_RegisterReportAndAckCommand()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var registered = Structured((await mcp.HandleAsync(ToolRequest("register_agent", new
+        {
+            name = "Work Buddy", agentType = "WorkBuddy"
+        }), adminId, CancellationToken.None))!)!;
+        Assert.Equal("Work Buddy", registered["name"]!.GetValue<string>());
+        Assert.Equal("idle", registered["status"]!.GetValue<string>());
+
+        var reported = Structured((await mcp.HandleAsync(ToolRequest("report_agent_status", new
+        {
+            name = "Work Buddy", status = "working", currentIssueKey = "AP-211", currentTask = "实现 Agent 管理模块"
+        }), adminId, CancellationToken.None))!)!;
+        Assert.Equal("working", reported["status"]!.GetValue<string>());
+        Assert.Equal("AP-211", reported["currentIssueKey"]!.GetValue<string>());
+        Assert.Equal("实现 Agent 管理模块", reported["currentTask"]!.GetValue<string>());
+        Assert.True(reported["durationSeconds"]!.GetValue<long>() >= 0);
+
+        var heartbeat = Structured((await mcp.HandleAsync(ToolRequest("heartbeat", new
+        {
+            name = "Work Buddy"
+        }), adminId, CancellationToken.None))!)!;
+        Assert.Equal("working", heartbeat["status"]!.GetValue<string>());
+
+        var agents = Structured((await mcp.HandleAsync(ToolRequest("list_agents", new
+        {
+            search = "AP-211"
+        }), adminId, CancellationToken.None))!)!.AsArray();
+        Assert.Single(agents);
+        Assert.Equal("Work Buddy", agents[0]!["name"]!.GetValue<string>());
+
+        var service = new AgentManagementService(context);
+        var command = await service.CreateCommandAsync(
+            new AgentPilot.Api.Contracts.CreateAgentCommandRequest("Work Buddy", "instruction", "请汇报当前进度"),
+            adminId, CancellationToken.None);
+
+        var commands = (await mcp.HandleAsync(ToolRequest("list_agent_commands", new
+        {
+            agentName = "Work Buddy", status = "pending"
+        }), adminId, CancellationToken.None))!;
+        Assert.False(ToolPayload(commands).IsError());
+        var commandArray = Structured(commands)!.AsArray();
+        Assert.Single(commandArray);
+        Assert.Equal(command.Id, commandArray[0]!["id"]!.GetValue<long>());
+
+        var acked = Structured((await mcp.HandleAsync(ToolRequest("ack_agent_command", new
+        {
+            commandId = command.Id, status = "done", result = "已汇报"
+        }), adminId, CancellationToken.None))!)!;
+        Assert.Equal("done", acked["status"]!.GetValue<string>());
+        Assert.Equal("已汇报", acked["result"]!.GetValue<string>());
     }
 }
 

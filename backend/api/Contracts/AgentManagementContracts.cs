@@ -1,0 +1,55 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace AgentPilot.Api.Contracts;
+
+/// <summary>AP-211：Agent 当前状态、当前任务与处理时长。</summary>
+public sealed record AgentDto(
+    long Id,
+    string Name,
+    string AgentType,
+    string Status,
+    string? CurrentIssueKey,
+    string? CurrentTask,
+    DateTime? WorkStartedAtUtc,
+    long DurationSeconds,
+    DateTime LastHeartbeatAtUtc,
+    DateTime UpdatedAtUtc,
+    int PendingCommands);
+
+/// <summary>AP-211：登记（注册）一个 Agent。</summary>
+public sealed record RegisterAgentRequest(
+    [Required, MaxLength(120)] string Name,
+    [MaxLength(40)] string? AgentType);
+
+/// <summary>AP-211：Agent 心跳 / 状态上报（status、当前工单与任务可选）。</summary>
+public sealed record HeartbeatRequest(
+    [Required, MaxLength(120)] string Name,
+    [MaxLength(40)] string? AgentType,
+    [MaxLength(20)] string? Status,
+    [MaxLength(32)] string? CurrentIssueKey,
+    [MaxLength(500)] string? CurrentTask,
+    DateTime? WorkStartedAtUtc);
+
+/// <summary>AP-211：页面向 Agent 下发开始 / 结束 / 指令命令。</summary>
+public sealed record CreateAgentCommandRequest(
+    [Required, MaxLength(120)] string AgentName,
+    [Required, MaxLength(20)] string CommandType,
+    [MaxLength(1000)] string? Message);
+
+/// <summary>AP-211：Agent 确认指令（领取 / 完成 / 失败与回执结果）。</summary>
+public sealed record AckAgentCommandRequest(
+    [MaxLength(20)] string? Status,
+    [MaxLength(1000)] string? Result);
+
+/// <summary>AP-211：一条 Agent 指令记录。</summary>
+public sealed record AgentCommandDto(
+    long Id,
+    string AgentName,
+    string CommandType,
+    string? Message,
+    string Status,
+    int? CreatedByUserId,
+    DateTime CreatedAtUtc,
+    DateTime? ConsumedAtUtc,
+    DateTime? CompletedAtUtc,
+    string? Result);

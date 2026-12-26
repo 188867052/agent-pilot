@@ -4948,3 +4948,29 @@ a.related-link:hover .related-title {
 
 /* AP-220: Agent 处理日志表格中的关联工单 */
 .agent-activity-issue { display: block; margin-top: 2px; font-size: 12px; color: #64748b; }
+
+/* AP-211: Agent 管理（状态、当前任务、处理时长与指令） */
+.agent-mgmt-summary { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.agent-mgmt-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--muted); }
+.agent-mgmt-chip b { color: var(--text); font-size: 15px; }
+.agent-mgmt-chip-working b { color: #16a34a; }
+.agent-mgmt-chip-idle b { color: #2563eb; }
+.agent-mgmt-chip-offline b { color: #dc2626; }
+.agent-mgmt-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.agent-mgmt-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.agent-mgmt-field input, .agent-mgmt-field select { min-width: 150px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; }
+.agent-mgmt-message-field { flex: 1; min-width: 220px; }
+.agent-mgmt-message-field input { width: 100%; }
+.agent-mgmt-mono { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.agent-mgmt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.agent-status, .agent-command-status { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e2e8f0; color: #475569; white-space: nowrap; }
+.agent-status-working { background: #dcfce7; color: #166534; }
+.agent-status-idle { background: #dbeafe; color: #1d4ed8; }
+.agent-status-offline { background: #fee2e2; color: #b91c1c; }
+.agent-status-stopped { background: #f1f5f9; color: #64748b; }
+.agent-command-status-pending { background: #fef3c7; color: #b45309; }
+.agent-command-status-delivered { background: #dbeafe; color: #1d4ed8; }
+.agent-command-status-done { background: #dcfce7; color: #166534; }
+.agent-command-status-failed { background: #fee2e2; color: #b91c1c; }
+.agent-pending-count { display: inline-flex; min-width: 20px; justify-content: center; padding: 1px 6px; border-radius: 999px; background: #fef3c7; color: #b45309; font-size: 12px; font-weight: 700; }
+.agent-mgmt-row td { vertical-align: top; }

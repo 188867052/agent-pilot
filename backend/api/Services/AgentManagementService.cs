@@ -1,0 +1,361 @@
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace AgentPilot.Api.Services;
+
+/// <summary>
+/// AP-211：Agent 管理服务。维护 Agent 实时状态（idle / working / stopped，心跳超时计算为 offline）、
+/// 当前工单/任务与处理时长，并提供「页面下发指令（开始 / 结束 / 指令）→ Agent 拉取确认」的指令队列。
+/// </summary>
+public sealed class AgentManagementService(AppDbContext db)
+{
+    public const string StatusIdle = "idle";
+    public const string StatusWorking = "working";
+    public const string StatusStopped = "stopped";
+    public const string StatusOffline = "offline";
+
+    public const string CommandStart = "start";
+    public const string CommandStop = "stop";
+    public const string CommandInstruction = "instruction";
+
+    public const string CommandPending = "pending";
+    public const string CommandDelivered = "delivered";
+    public const string CommandDone = "done";
+    public const string CommandFailed = "failed";
+
+    /// <summary>超过该时间没有心跳的 Agent 在查询结果中显示为离线。</summary>
+    public static readonly TimeSpan OfflineAfter = TimeSpan.FromMinutes(2);
+
+    private static readonly string[] AgentStatuses = [StatusIdle, StatusWorking, StatusStopped];
+    private static readonly string[] CommandTypes = [CommandStart, CommandStop, CommandInstruction];
+    private static readonly string[] CommandStatuses = [CommandPending, CommandDelivered, CommandDone, CommandFailed];
+
+    public async Task<IReadOnlyList<AgentDto>> ListAsync(string? search, CancellationToken cancellationToken)
+    {
+        var query = db.Agents.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(item =>
+                item.Name.Contains(term) ||
+                item.AgentType.Contains(term) ||
+                (item.CurrentIssueKey != null && item.CurrentIssueKey.Contains(term)) ||
+                (item.CurrentTask != null && item.CurrentTask.Contains(term)));
+        }
+
+        var agents = await query.OrderBy(item => item.Name).ToListAsync(cancellationToken);
+        var names = agents.Select(item => item.Name).ToList();
+        var pending = names.Count == 0
+            ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            : await db.AgentCommands.AsNoTracking()
+                .Where(item => names.Contains(item.AgentName) && item.Status == CommandPending)
+                .GroupBy(item => item.AgentName)
+                .Select(group => new { group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.Key, item => item.Count, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        return agents
+            .Select(agent => ToDto(agent, pending.TryGetValue(agent.Name, out var count) ? count : 0, now))
+            .OrderByDescending(item => item.Status == StatusWorking)
+            .ThenByDescending(item => item.Status == StatusIdle)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public async Task<AgentDto> RegisterAsync(RegisterAgentRequest request, int userId, CancellationToken cancellationToken)
+    {
+        var name = (request.Name ?? string.Empty).Trim();
+        if (name.Length == 0)
+            throw new DomainException("Agent 名称不能为空。");
+        if (name.Length > 120)
+            throw new DomainException("Agent 名称最多 120 个字符。");
+        var agentType = NormalizeAgentType(request.AgentType);
+
+        var now = DateTime.UtcNow;
+        var agent = await db.Agents.SingleOrDefaultAsync(item => item.Name == name, cancellationToken);
+        if (agent is null)
+        {
+            agent = new Agent
+            {
+                Name = name,
+                AgentType = agentType ?? "General",
+                Status = StatusIdle,
+                LastHeartbeatAtUtc = now,
+                RegisteredByUserId = userId,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            };
+            db.Agents.Add(agent);
+        }
+        else
+        {
+            if (agentType is not null) agent.AgentType = agentType;
+            if (agent.Status == StatusStopped) agent.Status = StatusIdle;
+            agent.LastHeartbeatAtUtc = now;
+            agent.UpdatedAtUtc = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var pending = await CountPendingAsync(agent.Name, cancellationToken);
+        return ToDto(agent, pending, now);
+    }
+
+    /// <summary>Agent 心跳 / 状态上报：按需创建 Agent，更新状态、当前工单/任务、处理开始时间与心跳。</summary>
+    public async Task<AgentDto> HeartbeatAsync(HeartbeatRequest request, int userId, CancellationToken cancellationToken)
+    {
+        var name = (request.Name ?? string.Empty).Trim();
+        if (name.Length == 0)
+            throw new DomainException("Agent 名称不能为空。");
+        if (name.Length > 120)
+            throw new DomainException("Agent 名称最多 120 个字符。");
+
+        var now = DateTime.UtcNow;
+        var agent = await db.Agents.SingleOrDefaultAsync(item => item.Name == name, cancellationToken);
+        var created = agent is null;
+        if (agent is null)
+        {
+            agent = new Agent
+            {
+                Name = name,
+                AgentType = NormalizeAgentType(request.AgentType) ?? "General",
+                Status = StatusIdle,
+                LastHeartbeatAtUtc = now,
+                RegisteredByUserId = userId,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            };
+            db.Agents.Add(agent);
+        }
+        else
+        {
+            var agentType = NormalizeAgentType(request.AgentType);
+            if (agentType is not null) agent.AgentType = agentType;
+        }
+
+        var requestedStatus = NormalizeStatus(request.Status);
+        var issueKey = request.CurrentIssueKey is null ? null : NormalizeOptional(request.CurrentIssueKey, 32);
+        var task = request.CurrentTask is null ? null : NormalizeOptional(request.CurrentTask, 500);
+        if (requestedStatus is null && (issueKey is not null || task is not null))
+            requestedStatus = StatusWorking;
+        var targetStatus = requestedStatus ?? (created ? StatusIdle : agent.Status);
+
+        switch (targetStatus)
+        {
+            case StatusWorking:
+            {
+                var previousIssue = agent.CurrentIssueKey;
+                var previousStatus = agent.Status;
+                agent.Status = StatusWorking;
+                if (request.CurrentIssueKey is not null) agent.CurrentIssueKey = issueKey;
+                if (request.CurrentTask is not null) agent.CurrentTask = task;
+                if (request.WorkStartedAtUtc is not null)
+                    agent.WorkStartedAtUtc = request.WorkStartedAtUtc.Value.ToUniversalTime();
+                else if (previousStatus != StatusWorking || agent.WorkStartedAtUtc is null
+                         || (issueKey is not null && !string.Equals(previousIssue, issueKey, StringComparison.OrdinalIgnoreCase)))
+                    agent.WorkStartedAtUtc = now;
+                break;
+            }
+            case StatusIdle:
+            case StatusStopped:
+                agent.Status = targetStatus;
+                agent.CurrentIssueKey = null;
+                agent.CurrentTask = null;
+                agent.WorkStartedAtUtc = null;
+                break;
+        }
+
+        agent.LastHeartbeatAtUtc = now;
+        agent.UpdatedAtUtc = now;
+        await db.SaveChangesAsync(cancellationToken);
+        var pending = await CountPendingAsync(agent.Name, cancellationToken);
+        return ToDto(agent, pending, now);
+    }
+
+    public async Task<IReadOnlyList<AgentCommandDto>> ListCommandsAsync(
+        string? agentName,
+        string? status,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var query = db.AgentCommands.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(agentName))
+        {
+            var name = agentName.Trim();
+            query = query.Where(item => item.AgentName == name);
+        }
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = NormalizeCommandStatus(status);
+            query = query.Where(item => item.Status == normalized);
+        }
+
+        var take = Math.Clamp(limit <= 0 ? 50 : limit, 1, 200);
+        var commands = await query
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return commands.Select(ToCommandDto).ToList();
+    }
+
+    public async Task<AgentCommandDto> CreateCommandAsync(
+        CreateAgentCommandRequest request,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        var agentName = (request.AgentName ?? string.Empty).Trim();
+        if (agentName.Length == 0)
+            throw new DomainException("Agent 名称不能为空。");
+        var commandType = (request.CommandType ?? string.Empty).Trim().ToLowerInvariant();
+        if (!CommandTypes.Contains(commandType))
+            throw new DomainException($"指令类型无效：{request.CommandType}。可选值：start / stop / instruction。");
+
+        var message = (request.Message ?? string.Empty).Trim();
+        if (message.Length > 1000)
+            throw new DomainException("指令内容最多 1000 个字符。");
+        if (commandType == CommandInstruction && message.Length == 0)
+            throw new DomainException("发送指令时必须填写指令内容。");
+        if (message.Length == 0)
+            message = commandType == CommandStart ? "开始工作" : "结束工作";
+
+        var agent = await db.Agents.AsNoTracking().SingleOrDefaultAsync(item => item.Name == agentName, cancellationToken);
+        if (agent is null)
+            throw new DomainException($"Agent「{agentName}」不存在，请先登记 Agent。", StatusCodes.Status404NotFound);
+
+        var entity = new AgentCommand
+        {
+            AgentName = agent.Name,
+            CommandType = commandType,
+            Message = message,
+            Status = CommandPending,
+            CreatedByUserId = userId,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        db.AgentCommands.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        return ToCommandDto(entity);
+    }
+
+    public async Task<AgentCommandDto> AckCommandAsync(
+        long commandId,
+        AckAgentCommandRequest request,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var command = await db.AgentCommands.SingleOrDefaultAsync(item => item.Id == commandId, cancellationToken)
+            ?? throw new DomainException("指令不存在。", StatusCodes.Status404NotFound);
+        var status = string.IsNullOrWhiteSpace(request.Status) ? CommandDone : NormalizeCommandStatus(request.Status);
+        if (status == CommandPending)
+            throw new DomainException("确认指令时状态只能是 delivered / done / failed。");
+
+        var result = request.Result is null ? null : NormalizeOptional(request.Result, 1000);
+        command.Status = status;
+        command.ConsumedAtUtc ??= now;
+        if (status is CommandDone or CommandFailed)
+        {
+            command.CompletedAtUtc ??= now;
+            if (result is not null || status == CommandFailed) command.Result = result;
+        }
+
+        if (status == CommandDone && command.CommandType is CommandStart or CommandStop)
+        {
+            var agent = await db.Agents.SingleOrDefaultAsync(item => item.Name == command.AgentName, cancellationToken);
+            if (agent is not null)
+            {
+                if (command.CommandType == CommandStart)
+                {
+                    if (agent.Status == StatusStopped) agent.Status = StatusIdle;
+                }
+                else
+                {
+                    agent.Status = StatusStopped;
+                    agent.CurrentIssueKey = null;
+                    agent.CurrentTask = null;
+                    agent.WorkStartedAtUtc = null;
+                }
+                agent.LastHeartbeatAtUtc = now;
+                agent.UpdatedAtUtc = now;
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return ToCommandDto(command);
+    }
+
+    private async Task<int> CountPendingAsync(string agentName, CancellationToken cancellationToken)
+        => await db.AgentCommands.AsNoTracking()
+            .CountAsync(item => item.AgentName == agentName && item.Status == CommandPending, cancellationToken);
+
+    private static AgentDto ToDto(Agent agent, int pendingCommands, DateTime now)
+    {
+        var computedStatus = agent.Status == StatusStopped
+            ? StatusStopped
+            : (now - agent.LastHeartbeatAtUtc > OfflineAfter ? StatusOffline : agent.Status);
+        long durationSeconds = 0;
+        if (computedStatus == StatusWorking && agent.WorkStartedAtUtc is not null)
+            durationSeconds = Math.Max(0, (long)(now - agent.WorkStartedAtUtc.Value).TotalSeconds);
+        return new AgentDto(
+            agent.Id,
+            agent.Name,
+            agent.AgentType,
+            computedStatus,
+            agent.CurrentIssueKey,
+            agent.CurrentTask,
+            agent.WorkStartedAtUtc,
+            durationSeconds,
+            agent.LastHeartbeatAtUtc,
+            agent.UpdatedAtUtc,
+            pendingCommands);
+    }
+
+    private static AgentCommandDto ToCommandDto(AgentCommand command)
+        => new(
+            command.Id,
+            command.AgentName,
+            command.CommandType,
+            command.Message,
+            command.Status,
+            command.CreatedByUserId,
+            command.CreatedAtUtc,
+            command.ConsumedAtUtc,
+            command.CompletedAtUtc,
+            command.Result);
+
+    private static string? NormalizeAgentType(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        if (trimmed.Length > 40) throw new DomainException("Agent 类型最多 40 个字符。");
+        return trimmed;
+    }
+
+    private static string? NormalizeStatus(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var normalized = value.Trim().ToLowerInvariant();
+        if (!AgentStatuses.Contains(normalized))
+            throw new DomainException($"Agent 状态无效：{value}。可选值：idle / working / stopped。");
+        return normalized;
+    }
+
+    private static string NormalizeCommandStatus(string? value)
+    {
+        var normalized = (value ?? string.Empty).Trim().ToLowerInvariant();
+        if (!CommandStatuses.Contains(normalized))
+            throw new DomainException($"指令状态无效：{value}。可选值：pending / delivered / done / failed。");
+        return normalized;
+    }
+
+    private static string? NormalizeOptional(string value, int maxLength)
+    {
+        var trimmed = value.Trim();
+        if (trimmed.Length == 0) return null;
+        if (trimmed.Length > maxLength)
+            throw new DomainException($"字段长度不能超过 {maxLength} 个字符。");
+        return trimmed;
+    }
+}

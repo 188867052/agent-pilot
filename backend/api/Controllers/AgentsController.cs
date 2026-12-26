@@ -1,0 +1,53 @@
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AgentPilot.Api.Controllers;
+
+/// <summary>AP-211：Agent 管理（状态查看、登记/心跳上报、指令下发与确认）。</summary>
+[ApiController]
+[Authorize]
+[Route("api/agents")]
+public sealed class AgentsController(AgentManagementService agents) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<AgentDto>>> Get(
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+        => Ok(await agents.ListAsync(search, cancellationToken));
+
+    [HttpPost]
+    public async Task<ActionResult<AgentDto>> Register(
+        RegisterAgentRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.RegisterAsync(request, User.RequireUserId(), cancellationToken));
+
+    [HttpPost("heartbeat")]
+    public async Task<ActionResult<AgentDto>> Heartbeat(
+        HeartbeatRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.HeartbeatAsync(request, User.RequireUserId(), cancellationToken));
+
+    [HttpGet("commands")]
+    public async Task<ActionResult<IReadOnlyList<AgentCommandDto>>> Commands(
+        [FromQuery] string? agentName,
+        [FromQuery] string? status,
+        [FromQuery] int limit = 50,
+        CancellationToken cancellationToken = default)
+        => Ok(await agents.ListCommandsAsync(agentName, status, limit, cancellationToken));
+
+    [HttpPost("commands")]
+    public async Task<ActionResult<AgentCommandDto>> CreateCommand(
+        CreateAgentCommandRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.CreateCommandAsync(request, User.RequireUserId(), cancellationToken));
+
+    [HttpPost("commands/{id:long}/ack")]
+    public async Task<ActionResult<AgentCommandDto>> AckCommand(
+        long id,
+        AckAgentCommandRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.AckCommandAsync(id, request, User.RequireUserId(), cancellationToken));
+}

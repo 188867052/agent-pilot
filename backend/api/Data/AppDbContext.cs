@@ -126,6 +126,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
     public DbSet<ReleaseLog> ReleaseLogs => Set<ReleaseLog>();
     public DbSet<AgentActivityLog> AgentActivityLogs => Set<AgentActivityLog>();
+    public DbSet<Agent> Agents => Set<Agent>();
+    public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
     public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -316,6 +318,32 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.IssueKey).HasMaxLength(32);
             entity.Property(x => x.Summary).HasMaxLength(1000);
             entity.HasIndex(x => x.ProcessedAtUtc);
+        });
+
+        // AP-211：Agent 管理（实时状态、当前任务与处理开始时间、最后心跳）。
+        modelBuilder.Entity<Agent>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.AgentType).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.CurrentIssueKey).HasMaxLength(32);
+            entity.Property(x => x.CurrentTask).HasMaxLength(500);
+            entity.HasIndex(x => x.Name).IsUnique();
+            entity.HasIndex(x => x.Status);
+        });
+
+        // AP-211：Agent 指令队列（页面下发开始 / 结束 / 指令，Agent 拉取确认）。
+        modelBuilder.Entity<AgentCommand>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AgentName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.CommandType).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(1000);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Result).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.AgentName, x.Status });
+            entity.HasIndex(x => x.CreatedAtUtc);
         });
     }
 }

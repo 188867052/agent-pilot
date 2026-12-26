@@ -32,8 +32,9 @@ import McpSettings from "../components/mcp-settings";
 import SystemMonitorSettings from "../components/system-monitor-settings";
 import ReleaseLogSettings from "../components/release-log-settings";
 import AgentActivityLogSettings from "../components/agent-activity-log-settings";
+import AgentManagementSettings from "../components/agent-management-settings";
 
-type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "releases" | "agents" | "system";
+type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "releases" | "agents" | "agentManage" | "system";
 type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
 
 /** AP-214 返工：原「全部设置」拆分为「显示设置」「状态设置」「项目设置」三个独立菜单。 */
@@ -52,6 +53,8 @@ const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: Sid
   { key: "releases", label: "Release 日志", anchor: "settings-release-logs", icon: "release" },
   // AP-220: 新增「Agent 处理日志」菜单，展示各 Agent 处理时间、Agent 名称、项目名称与起止时间（可搜索、可排序）。
   { key: "agents", label: "Agent 处理日志", anchor: "settings-agent-activity-logs", icon: "agent" },
+  // AP-211: 新增「Agent 管理」菜单，查看 Agent 状态/当前任务/处理时长，并在页面登记、开始/结束与发送指令。
+  { key: "agentManage", label: "Agent 管理", anchor: "settings-agent-management", icon: "agent" },
   // AP-214: 系统监控模块，实时查看 CPU / 内存 / 磁盘 / 运行时长 / 数据库状态。
   { key: "system", label: "系统监控", anchor: "settings-system-monitor", icon: "system" }
 ];
@@ -275,7 +278,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input

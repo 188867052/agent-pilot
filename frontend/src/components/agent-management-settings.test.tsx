@@ -1,0 +1,145 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AgentManagementSettings from "./agent-management-settings";
+
+const agentsPayload = [
+  {
+    id: 1,
+    name: "Work Buddy",
+    agentType: "WorkBuddy",
+    status: "working",
+    currentIssueKey: "AP-211",
+    currentTask: "实现 Agent 管理模块",
+    workStartedAtUtc: new Date(Date.now() - 192000).toISOString(),
+    durationSeconds: 192,
+    lastHeartbeatAtUtc: new Date().toISOString(),
+    updatedAtUtc: new Date().toISOString(),
+    pendingCommands: 2
+  },
+  {
+    id: 2,
+    name: "千问Go-3号",
+    agentType: "千问Go",
+    status: "idle",
+    currentIssueKey: null,
+    currentTask: null,
+    workStartedAtUtc: null,
+    durationSeconds: 0,
+    lastHeartbeatAtUtc: new Date().toISOString(),
+    updatedAtUtc: new Date().toISOString(),
+    pendingCommands: 0
+  },
+  {
+    id: 3,
+    name: "Cloud Agent",
+    agentType: "Cloud",
+    status: "offline",
+    currentIssueKey: null,
+    currentTask: null,
+    workStartedAtUtc: null,
+    durationSeconds: 0,
+    lastHeartbeatAtUtc: new Date(Date.now() - 600000).toISOString(),
+    updatedAtUtc: new Date().toISOString(),
+    pendingCommands: 0
+  }
+];
+
+const commandsPayload = [
+  {
+    id: 11,
+    agentName: "Work Buddy",
+    commandType: "instruction",
+    message: "请汇报当前进度",
+    status: "pending",
+    createdByUserId: 8,
+    createdAtUtc: new Date().toISOString(),
+    consumedAtUtc: null,
+    completedAtUtc: null,
+    result: null
+  },
+  {
+    id: 10,
+    agentName: "Work Buddy",
+    commandType: "start",
+    message: "开始工作",
+    status: "done",
+    createdByUserId: 8,
+    createdAtUtc: new Date(Date.now() - 60000).toISOString(),
+    consumedAtUtc: new Date().toISOString(),
+    completedAtUtc: new Date().toISOString(),
+    result: "已开始"
+  }
+];
+
+describe("AgentManagementSettings", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "POST") {
+        return { ok: true, status: 200, json: async () => ({ id: 99 }) };
+      }
+      if (url.includes("/api/agents/commands")) {
+        return { ok: true, status: 200, json: async () => commandsPayload };
+      }
+      return { ok: true, status: 200, json: async () => agentsPayload };
+    }));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("AP-211: 展示 Agent 状态、当前工单/任务、处理时长与指令记录", async () => {
+    render(<AgentManagementSettings />);
+    const section = await screen.findByRole("region", { name: "Agent 管理" });
+    const workingRow = await screen.findByTestId("agent-row-Work Buddy");
+    expect(within(workingRow).getByText("Work Buddy")).toBeTruthy();
+    expect(within(workingRow).getByText("WorkBuddy")).toBeTruthy();
+    expect(within(workingRow).getByText("工作中")).toBeTruthy();
+    expect(within(workingRow).getByText("AP-211")).toBeTruthy();
+    expect(within(workingRow).getByText("实现 Agent 管理模块")).toBeTruthy();
+    expect(workingRow.textContent).toMatch(/00:03:\d{2}/);
+    expect(within(workingRow).getByText("2")).toBeTruthy();
+
+    const idleRow = screen.getByTestId("agent-row-千问Go-3号");
+    expect(within(idleRow).getByText("空闲")).toBeTruthy();
+    expect(within(screen.getByTestId("agent-row-Cloud Agent")).getByText("离线")).toBeTruthy();
+    expect(section.querySelector(".agent-mgmt-summary")?.textContent).toContain("待处理指令 2");
+
+    const commandsTable = screen.getByRole("table", { name: "Agent 指令列表" });
+    expect(commandsTable.textContent).toContain("请汇报当前进度");
+    expect(commandsTable.textContent).toContain("待领取");
+    expect(commandsTable.textContent).toContain("已完成");
+    expect(commandsTable.textContent).toContain("已开始");
+
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/agents"), expect.anything());
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/agents/commands?limit=20"), expect.anything());
+  });
+
+  it("AP-211: 可登记 Agent、开始/结束工作并发送指令", async () => {
+    render(<AgentManagementSettings />);
+    await screen.findByTestId("agent-row-Work Buddy");
+
+    fireEvent.change(screen.getByLabelText("新 Agent 名称"), { target: { value: "Cloud Bot" } });
+    fireEvent.change(screen.getByLabelText("新 Agent 类型"), { target: { value: "Cloud" } });
+    fireEvent.click(screen.getByRole("button", { name: "登记 Agent" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("已登记 Agent：Cloud Bot"));
+    const registerCall = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST"
+      && String(init.body).includes("Cloud Bot"));
+    expect(String(registerCall?.[1]?.body)).toContain('"agentType":"Cloud"');
+
+    fireEvent.click(screen.getByRole("button", { name: "开始工作：Work Buddy" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([, init]) =>
+      init?.method === "POST" && String(init.body).includes('"commandType":"start"'))).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: "结束工作：Work Buddy" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([, init]) =>
+      init?.method === "POST" && String(init.body).includes('"commandType":"stop"'))).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: "发指令：Work Buddy" }));
+    fireEvent.change(screen.getByLabelText("指令内容"), { target: { value: "整理今日处理工单并汇报" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送指令" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([, init]) =>
+      init?.method === "POST" && String(init.body).includes('"commandType":"instruction"')
+      && String(init.body).includes("整理今日处理工单并汇报"))).toBe(true));
+  });
+});
