@@ -317,8 +317,26 @@ public sealed class McpService(
         if (columnId is null)
             throw new McpToolException("必须提供 columnId 或 columnName。");
 
+        // AP-213 方案 A：条件移动（CAS）。支持 expectedFromColumnId 或 expectedFrom / expectedFromColumnName 列名。
+        var expectedFromColumnId = GetInt(args, "expectedFromColumnId");
+        var expectedFromName = (GetString(args, "expectedFrom") ?? GetString(args, "expectedFromColumnName"))?.Trim();
+        if (expectedFromColumnId is null && !string.IsNullOrWhiteSpace(expectedFromName))
+        {
+            var project = await projects.GetAsync(current.ProjectKey, userId, cancellationToken);
+            var expectedMatch = project.Columns.FirstOrDefault(item =>
+                string.Equals(item.Name, expectedFromName, StringComparison.OrdinalIgnoreCase));
+            if (expectedMatch is null)
+            {
+                var available = string.Join(" / ", project.Columns.OrderBy(item => item.SortOrder).Select(item => $"{item.Name}(id={item.Id})"));
+                throw new McpToolException($"项目 {current.ProjectKey} 不存在期望列「{expectedFromName}」。可用列：{available}。");
+            }
+            expectedFromColumnId = expectedMatch.Id;
+        }
+
         return await issues.MoveAsync(
-            current.Id, userId, new MoveIssueRequest(columnId.Value, GetInt(args, "beforeIssueId")), cancellationToken);
+            current.Id, userId,
+            new MoveIssueRequest(columnId.Value, GetInt(args, "beforeIssueId"), expectedFromColumnId),
+            cancellationToken);
     }
 
     private async Task<object?> AddCommentAsync(JsonElement args, int userId, CancellationToken cancellationToken)
@@ -598,12 +616,14 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "move_issue",
-            "把 issue 移动到指定状态列（看板拖拽），可用 columnId 或 columnName 指定目标列，可选 beforeIssueId 调整列内顺序。",
+            "把 issue 移动到指定状态列（看板拖拽），可用 columnId 或 columnName 指定目标列，可选 beforeIssueId 调整列内顺序。AP-213：Agent 领取工单时建议传 expectedFromColumnId（或 expectedFrom 列名）做条件移动（CAS），仅当工单当前仍在期望列时才移动，否则返回冲突错误，防止多 Agent 抢同一工单。",
             IssueRefProperties(new JsonObject
             {
                 ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
                 ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Pending Review（与 columnId 二选一）。"),
-                ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。")
+                ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。"),
+                ["expectedFromColumnId"] = Prop("integer", "可选，期望的当前状态列 id（条件移动 CAS）：仅当工单当前仍在该列时才执行移动，否则返回冲突错误。"),
+                ["expectedFrom"] = Prop("string", "可选，期望的当前状态列名称（如 Todo）；与 expectedFromColumnId 二选一。")
             })));
 
         tools.Add(Tool(
