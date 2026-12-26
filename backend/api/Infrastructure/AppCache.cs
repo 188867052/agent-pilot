@@ -36,6 +36,9 @@ public static class CacheScopes
     /// <summary>系统变量表。</summary>
     public const string SystemVariables = "sysvars";
 
+    /// <summary>AP-224 返工：跨项目日志表（Release 发布日志、Agent 处理日志）。</summary>
+    public const string Logs = "logs";
+
     /// <summary>单项目作用域：看板 / 列表 / 迭代 / 仪表盘 / 项目详情等。</summary>
     public static string Project(string projectKey) => "proj:" + (projectKey ?? string.Empty).Trim().ToUpperInvariant();
 }
