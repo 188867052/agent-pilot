@@ -23,7 +23,7 @@ Agent B: move_issue(AP-X → In Progress) + add_comment("[B] 领取")   ← 双�
 | `Issue` 实体 | 无 `RowVersion`/并发令牌列；`SaveChangesAsync` 全库仅 4 处调用点，均未包事务 | EF 生成的 UPDATE 只带 `WHERE Id=...`，不带任何版本/状态前置条件 |
 | `add_comment` 领取声明 | 纯追加，无任何"声明即锁定"语义 | 评论只是给人看的约定，服务端不据此拒绝第二个移动者 |
 
-补充：数据库为 SQLite + EF Core，单写者文件锁保证不会写出撕裂行，但**逻辑层的"先查后改"丢失更新无法靠它避免**——两个 UPDATE 都成功，后一个覆盖前一个。
+补充：原调研时数据库为 SQLite + EF Core（AP-236 已迁移至 SQL Server / MSSQL，EF Core 读写模型一致）；单写者事务只能保证不写出撕裂行，**逻辑层的"先查后改"丢失更新仍无法靠它避免**——两个 UPDATE 都成功时后一个覆盖前一个。
 
 当前流程层的缓解手段是巡检分片：每个 Agent 只处理 `hash(issueKey) % 5 == 自己编号` 的工单。它能避免**计划内**重叠，但防不住：人工新建未分片的单、两个 Agent 分片配置写错、以及非领取类字段被并发 `update_issue` 覆盖。
 
@@ -44,13 +44,13 @@ if (rows == 0)
     throw new McpToolException("工单已被他人领取/移动（当前列不再是期望列），本次移动未执行。请先 get_issue 查看最新状态。");
 ```
 
-- SQLite 写事务天然串行，`WHERE Id AND ColumnId=期望值` 一条语句即可完成"检查+移动"，无需额外锁表。
+- 关系型数据库（MSSQL/SQLite）中 `WHERE Id AND ColumnId=期望值` 的单条 UPDATE 即可原子完成"检查+移动"，无需额外锁表（MSSQL 下由行锁保证并发更新串行）。
 - 参数可选：不传时保持现行为（人工拖卡不受影响），只有 Agent 领取时传，向后兼容。
 - 领取动作变成原子判定：**成功=拿到，rows=0=别人先到了**，Agent 直接跳下一单。
 
 ### 方案 B：乐观并发令牌（通用防丢失更新）
 
-`Issue` 表加自维护版本列（SQLite 无 `xmin`，用 `Version INTEGER NOT NULL DEFAULT 0`，实体标 `[IsConcurrencyToken]`），所有写路径 `SaveChanges` 自动带 `WHERE Version=@old` 并 +1；冲突时 EF 抛 `DbUpdateConcurrencyException`，MCP 层翻译为明确报错提示重读。
+`Issue` 表加并发令牌列（MSSQL 可用内置 `rowversion`/`timestamp`，或跨库统一用自维护 `Version INTEGER NOT NULL DEFAULT 0` 并标 `[IsConcurrencyToken]`），所有写路径 `SaveChanges` 自动带 `WHERE Version=@old` 并 +1；冲突时 EF 抛 `DbUpdateConcurrencyException`，MCP 层翻译为明确报错提示重读。
 
 - 优点：覆盖 `update_issue` 全字段，根治 read-modify-write 覆盖。
 - 成本：一次迁移 + 全部写路径回归；所有 Agent 需处理"冲突→重读→重试"。
