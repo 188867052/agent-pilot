@@ -21,9 +21,9 @@ public sealed class RequestLoggingMiddleware(
     ApiLogWriter apiLogWriter)
 {
     public const string CorrelationIdHeader = "X-Correlation-Id";
-    public const string CorrelationIdItemKey = "jl:correlation-id";
-    private const int MaxLoggedQueryLength = 512;
-    private const string Redacted = "***";
+
+    /// <summary>AP-251：链路追踪 ID 的上下文键与值校验/敏感 query 打码统一采用共享组件库的实现。</summary>
+    public const string CorrelationIdItemKey = SharedKit.AspNetCore.Observability.RequestTelemetryMiddleware.CorrelationIdItemKey;
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -146,55 +146,13 @@ public sealed class RequestLoggingMiddleware(
         }
     }
 
-    /// <summary>只接受安全字符，避免日志注入与超长请求头。</summary>
+    /// <summary>只接受安全字符，避免日志注入与超长请求头（共享组件库实现）。</summary>
     public static string ResolveCorrelationId(string? supplied)
-    {
-        if (!string.IsNullOrWhiteSpace(supplied) && supplied.Length <= 64
-            && supplied.All(static c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'))
-        {
-            return supplied;
-        }
+        => SharedKit.AspNetCore.Observability.RequestTelemetryMiddleware.ResolveCorrelationId(supplied);
 
-        return Guid.NewGuid().ToString("N");
-    }
-
-    /// <summary>对敏感 query 键的值打码，并保持其余查询参数可排查。</summary>
+    /// <summary>对敏感 query 键的值打码，并保持其余查询参数可排查（共享组件库实现）。</summary>
     public static string RedactQuery(string? rawQuery, IEnumerable<string> sensitiveKeys)
-    {
-        if (string.IsNullOrEmpty(rawQuery) || rawQuery.Length <= 1)
-            return string.Empty;
-
-        var sensitive = new HashSet<string>(
-            sensitiveKeys.Select(key => key.Trim()), StringComparer.OrdinalIgnoreCase);
-        var pairs = rawQuery[1..].Split('&', StringSplitOptions.RemoveEmptyEntries);
-        var builder = new StringBuilder();
-
-        foreach (var pair in pairs)
-        {
-            var separator = pair.IndexOf('=');
-            var key = separator >= 0 ? pair[..separator] : pair;
-            var value = separator >= 0 ? pair[(separator + 1)..] : string.Empty;
-            string decodedKey;
-            try
-            {
-                decodedKey = Uri.UnescapeDataString(key.Replace('+', ' '));
-            }
-            catch (UriFormatException)
-            {
-                decodedKey = key;
-            }
-
-            if (builder.Length > 0) builder.Append('&');
-            builder.Append(key);
-            if (separator >= 0)
-                builder.Append('=').Append(sensitive.Contains(decodedKey) ? Redacted : value);
-        }
-
-        var result = builder.ToString();
-        return result.Length > MaxLoggedQueryLength
-            ? result[..MaxLoggedQueryLength] + "…(truncated)"
-            : result;
-    }
+        => SharedKit.AspNetCore.Observability.RequestTelemetryMiddleware.RedactQuery(rawQuery, sensitiveKeys);
 }
 
 public static class RequestLoggingMiddlewareExtensions

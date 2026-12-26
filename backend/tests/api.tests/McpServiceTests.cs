@@ -426,11 +426,11 @@ public sealed class McpServiceTests
         Assert.Contains("结束时间不能早于开始时间", ToolText(bad!));
     }
 
-    private static async Task<(McpService Mcp, AppDbContext Context, AgentPilot.Api.Infrastructure.IAppCache Cache, int AdminId)> CreateWithCacheAsync(TestDatabase database)
+    private static async Task<(McpService Mcp, AppDbContext Context, SharedKit.AspNetCore.Caching.IAppCache Cache, int AdminId)> CreateWithCacheAsync(TestDatabase database)
     {
-        var cache = new AgentPilot.Api.Infrastructure.RedisAppCache(
-            new AgentPilot.Api.Infrastructure.CacheOptions { Enabled = true, ConnectionString = string.Empty },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<AgentPilot.Api.Infrastructure.RedisAppCache>.Instance);
+        var cache = new SharedKit.AspNetCore.Caching.RedisAppCache(
+            new SharedKit.AspNetCore.Caching.CacheOptions { Enabled = true, ConnectionString = string.Empty },
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SharedKit.AspNetCore.Caching.RedisAppCache>.Instance);
         var context = database.CreateContext(cache);
         var access = new ProjectAccessService(context);
         var mapper = TestDatabase.CreateMapper();
