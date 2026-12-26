@@ -74,8 +74,8 @@ public sealed record UpdateIssueRequest(
     // AP-212：编辑弹窗改项目时传目标项目 Key；为空/与当前项目一致则不迁移。
     string? TargetProjectKey = null);
 
-/// <summary>拖拽：移动到目标列，落到 BeforeIssueId 之前（为空则落在列尾）。</summary>
-public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId);
+/// <summary>拖拽：移动到目标列，落到 BeforeIssueId 之前（为空则落在列尾）。AP-213：ExpectedFromColumnId 非空时做条件移动（CAS），仅当工单当前仍在该列才执行。</summary>
+public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId, int? ExpectedFromColumnId = null);
 
 public sealed record AssignSprintRequest(int? SprintId);
 

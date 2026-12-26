@@ -82,6 +82,53 @@ public sealed class IssueWorkflowTests
     }
 
     [Fact]
+    public async Task Move_WithExpectedFromColumn_CasSucceedsOnlyWhileStillInExpectedColumn()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var issues = new IssueService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var issueId = await TestSeed.IssueIdAsync(context, "DEMO", 5);
+        var sourceColumnId = await context.Issues.Where(item => item.Id == issueId)
+            .Select(item => item.ColumnId).SingleAsync();
+        var columns = await context.BoardColumns.Where(item => item.Project!.Key == "DEMO")
+            .OrderBy(item => item.SortOrder).ToListAsync();
+        var target = columns.First(item => item.Id != sourceColumnId);
+        var third = columns.First(item => item.Id != sourceColumnId && item.Id != target.Id);
+
+        // 条件匹配：仍在上一次读到的列，原子移动成功。
+        var moved = await issues.MoveAsync(issueId, adminId,
+            new MoveIssueRequest(target.Id, null, ExpectedFromColumnId: sourceColumnId), CancellationToken.None);
+        Assert.Equal(target.Id, moved.ColumnId);
+
+        // 再次携带旧的期望列（模拟两个 Agent 同时抢同一工单，后者到达时已被前者移走）：409 冲突且不覆盖。
+        var conflict = await Assert.ThrowsAsync<DomainException>(() => issues.MoveAsync(issueId, adminId,
+            new MoveIssueRequest(third.Id, null, ExpectedFromColumnId: sourceColumnId), CancellationToken.None));
+        Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
+        Assert.Contains("已被他人领取或移动", conflict.Message);
+        var detail = await issues.GetAsync(issueId, adminId, CancellationToken.None);
+        Assert.Equal(target.Id, detail.Column.Id);
+        Assert.Equal(1, columns.Count(item => item.Id == sourceColumnId)); // 源列仍在（未被移动）
+    }
+
+    [Fact]
+    public async Task Move_WithUnknownExpectedFromColumn_ReturnsNotFound()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var issues = new IssueService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var issueId = await TestSeed.IssueIdAsync(context, "DEMO", 5);
+        var targetId = await TestSeed.ColumnIdAsync(context, "DEMO", "In Progress");
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => issues.MoveAsync(issueId, adminId,
+            new MoveIssueRequest(targetId, null, ExpectedFromColumnId: 999999), CancellationToken.None));
+        Assert.Equal(StatusCodes.Status404NotFound, error.StatusCode);
+    }
+
+    [Fact]
     public async Task Query_AppliesTypeSearchAndBacklogFilters()
     {
         await using var database = await TestDatabase.CreateAsync();
