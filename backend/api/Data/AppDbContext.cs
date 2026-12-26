@@ -22,8 +22,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     private sealed class CacheImpacts
     {
         public HashSet<int> ProjectIds { get; } = [];
+        public HashSet<int> IssueIds { get; } = [];
         public bool Projects { get; set; }
         public bool SystemVariables { get; set; }
+        public bool Logs { get; set; }
     }
 
     private CacheImpacts CollectCacheImpacts()
@@ -57,6 +59,25 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
                     impacts.Projects = true;
                     impacts.ProjectIds.Add(issue.ProjectId);
                     break;
+                // AP-224 返工：评论、附件、相关工单、变更历史都会改变 issue 详情/评论/相关/历史读缓存。
+                case Comment comment:
+                    impacts.IssueIds.Add(comment.IssueId);
+                    break;
+                case Attachment attachment:
+                    impacts.IssueIds.Add(attachment.IssueId);
+                    break;
+                case IssueHistory history:
+                    impacts.IssueIds.Add(history.IssueId);
+                    break;
+                case IssueLink link:
+                    impacts.IssueIds.Add(link.IssueId);
+                    impacts.IssueIds.Add(link.RelatedIssueId);
+                    break;
+                // AP-224 返工：Release 日志与 Agent 处理日志列表读缓存。
+                case ReleaseLog:
+                case AgentActivityLog:
+                    impacts.Logs = true;
+                    break;
             }
         }
         return impacts;
@@ -67,6 +88,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
         var scopes = new List<string>();
         if (impacts.SystemVariables) scopes.Add(CacheScopes.SystemVariables);
         if (impacts.Projects) scopes.Add(CacheScopes.Projects);
+        if (impacts.Logs) scopes.Add(CacheScopes.Logs);
+        if (impacts.IssueIds.Count > 0)
+        {
+            var issueIds = impacts.IssueIds.ToList();
+            var issueProjectIds = await Issues.AsNoTracking()
+                .Where(issue => issueIds.Contains(issue.Id))
+                .Select(issue => issue.ProjectId)
+                .Distinct()
+                .ToListAsync(CancellationToken.None);
+            foreach (var projectId in issueProjectIds) impacts.ProjectIds.Add(projectId);
+        }
         if (impacts.ProjectIds.Count > 0)
         {
             var ids = impacts.ProjectIds.ToList();
