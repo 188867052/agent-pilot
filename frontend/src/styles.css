@@ -4865,3 +4865,6 @@ a.related-link:hover .related-title {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* AP-219: Release 日志表格中的发布编号 */
+.release-log-id { display: block; margin-top: 2px; font-size: 12px; color: #64748b; }
