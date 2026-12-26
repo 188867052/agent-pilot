@@ -1,8 +1,8 @@
 namespace AgentPilot.Api.Models;
 
 /// <summary>
-/// 附件内容直接存在 SQLite 的 BLOB 列里：本地单机部署不需要额外文件目录，
-/// 备份 / 迁移只需拷贝一个 .db 文件。
+/// 附件内容直接存在 SQL Server 的 VARBINARY(MAX) 列里：无需额外文件目录，
+/// 备份 / 迁移随数据库一起完成。
 /// </summary>
 public sealed class Attachment
 {
