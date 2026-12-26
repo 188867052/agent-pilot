@@ -30,6 +30,10 @@ const payload = {
     diskTotalBytes: 100 * 1024 * mb,
     diskFreeBytes: 60 * 1024 * mb
   },
+  disks: [
+    { mountPoint: "/", device: "/dev/vda1", fileSystem: "xfs", role: "system", totalBytes: 100 * 1024 * mb, usedBytes: 20 * 1024 * mb, freeBytes: 80 * 1024 * mb, usagePercent: 20 },
+    { mountPoint: "/data", device: "/dev/vdb", fileSystem: "ext4", role: "data", totalBytes: 196 * 1024 * mb, usedBytes: 10 * 1024 * mb, freeBytes: 186 * 1024 * mb, usagePercent: 5.1 }
+  ],
   selfProcess: { pid: 144199, name: "agent-pilot", workingSetBytes: 180 * mb, privateBytes: 220 * mb, threads: 27, managedHeapBytes: 64 * mb },
   topProcesses: [
     { pid: 144199, name: "agent-pilot", workingSetBytes: 180 * mb, privateBytes: 220 * mb, threads: 27 },
@@ -85,5 +89,45 @@ describe("SystemMonitorSettings", () => {
     expect(screen.getByText("数据库与磁盘")).toBeTruthy();
     expect(screen.getByText("网卡累计流量")).toBeTruthy();
     expect(screen.getByText("Ubuntu 26.04 LTS (X64)")).toBeTruthy();
+  });
+
+  it("AP-250: 展示系统盘与数据盘容量、设备与使用率", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SystemMonitorSettings />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByRole("table", { name: "磁盘容量" })).toBeTruthy());
+    expect(screen.getByText("磁盘容量（系统盘 / 数据盘）")).toBeTruthy();
+    expect(screen.getByText("2 个磁盘卷 · 数据盘 1 个")).toBeTruthy();
+    const dataRow = screen.getByTestId("disk-row-/data");
+    expect(dataRow.textContent).toContain("数据盘");
+    expect(dataRow.textContent).toContain("/dev/vdb");
+    expect(dataRow.textContent).toContain("ext4");
+    expect(dataRow.textContent).toContain("196.0 GB");
+    expect(dataRow.textContent).toContain("10.0 GB");
+    expect(dataRow.textContent).toContain("186.0 GB");
+    expect(dataRow.textContent).toContain("5.1%");
+    const systemRow = screen.getByTestId("disk-row-/");
+    expect(systemRow.textContent).toContain("系统盘");
+    expect(systemRow.textContent).toContain("/dev/vda1");
+    expect(systemRow.textContent).toContain("20.0%");
+  });
+
+  it("AP-250: 后端未返回磁盘列表时给出空态提示", async () => {
+    const payloadWithoutDisks = { ...payload } as Record<string, unknown>;
+    delete payloadWithoutDisks.disks;
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payloadWithoutDisks })));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SystemMonitorSettings />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText("未采集到磁盘卷信息。")).toBeTruthy());
+    expect(screen.getByText("0 个磁盘卷")).toBeTruthy();
   });
 });

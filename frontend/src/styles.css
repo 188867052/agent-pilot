@@ -4910,6 +4910,10 @@ a.related-link:hover .related-title {
 .monitor-detail-list li em { font-style: normal; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
 .monitor-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .monitor-detail-grid .monitor-detail-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.monitor-disk-usage { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.monitor-disk-usage .monitor-progress { flex: 1; min-width: 60px; }
+.monitor-disk-usage b { font-size: 12px; white-space: nowrap; }
+.monitor-data-disk-row td:first-child { font-weight: 600; }
 .monitor-self-row { font-weight: 600; }
 .monitor-self-tag { color: var(--muted); font-size: 12px; }
 .monitor-runtime-bar { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }

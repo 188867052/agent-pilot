@@ -163,6 +163,162 @@ public sealed class SystemMetricsService : BackgroundService
             diskFree);
     }
 
+
+    /// <summary>
+    /// 采集所有真实磁盘卷（系统盘 / 数据盘）的容量与使用率。
+    /// Linux 读取 /proc/self/mounts 获取挂载点与设备，再通过 DriveInfo 取容量；
+    /// Windows 枚举固定磁盘驱动器。单个卷读取失败不影响其它卷。
+    /// </summary>
+    public IReadOnlyList<DiskVolumeMetrics> BuildDiskMetrics()
+    {
+        var results = new List<DiskVolumeMetrics>();
+        try
+        {
+            if (OperatingSystem.IsLinux())
+                CollectLinuxDiskMetrics(results);
+            else
+                CollectDriveInfoDiskMetrics(results);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "Unable to read disk capacities.");
+        }
+
+        return results
+            .OrderByDescending(item => item.Role == "system")
+            .ThenBy(item => item.MountPoint, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private void CollectLinuxDiskMetrics(List<DiskVolumeMetrics> results)
+    {
+        var mountsPath = File.Exists("/proc/self/mounts") ? "/proc/self/mounts" : "/proc/mounts";
+        if (!File.Exists(mountsPath))
+            return;
+
+        // 伪文件系统与容器/镜像挂载不是真实磁盘，不计入磁盘容量。
+        var ignoredFileSystems = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "ramfs", "cgroup", "cgroup2",
+            "pstore", "securityfs", "debugfs", "tracefs", "configfs", "fusectl", "mqueue",
+            "hugetlbfs", "binfmt_misc", "autofs", "rpc_pipefs", "nsfs", "overlay", "aufs",
+            "squashfs", "efivarfs", "fuse.portal", "fuse.gvfsd-fuse", "fuse.lxcfs"
+        };
+
+        var drives = new Dictionary<string, DriveInfo>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var drive in DriveInfo.GetDrives())
+            {
+                var mount = NormalizeMountPoint(drive.RootDirectory.FullName);
+                if (mount.Length > 0)
+                    drives[mount] = drive;
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "Unable to enumerate drives.");
+        }
+
+        var seenDevices = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in File.ReadLines(mountsPath))
+        {
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 3)
+                continue;
+            var device = UnescapeMountField(parts[0]);
+            var mountPoint = NormalizeMountPoint(UnescapeMountField(parts[1]));
+            var fileSystem = parts[2];
+
+            if (!device.StartsWith("/dev/", StringComparison.Ordinal)
+                || device.StartsWith("/dev/loop", StringComparison.Ordinal)
+                || ignoredFileSystems.Contains(fileSystem)
+                || mountPoint.Length == 0
+                || mountPoint.StartsWith("/snap/", StringComparison.Ordinal))
+                continue;
+            // 同一设备多次挂载（bind mount 等）只统计一次，取最先出现的挂载点。
+            if (!seenDevices.Add(device))
+                continue;
+
+            try
+            {
+                if (!drives.TryGetValue(mountPoint, out var drive) || !drive.IsReady)
+                    drive = new DriveInfo(mountPoint);
+                if (!drive.IsReady || drive.TotalSize <= 0)
+                    continue;
+
+                var total = drive.TotalSize;
+                var free = Math.Clamp(drive.AvailableFreeSpace, 0, total);
+                var used = total - free;
+                var role = mountPoint == "/" ? "system" : "data";
+                results.Add(new DiskVolumeMetrics(
+                    mountPoint,
+                    device,
+                    fileSystem,
+                    role,
+                    total,
+                    used,
+                    free,
+                    Round(Percentage(Ratio(used, total)))));
+            }
+            catch (Exception exception)
+            {
+                _logger.LogDebug(exception, "Unable to read disk capacity for {MountPoint}.", mountPoint);
+            }
+        }
+    }
+
+    private static void CollectDriveInfoDiskMetrics(List<DiskVolumeMetrics> results)
+    {
+        var systemRoot = NormalizeMountPoint(Path.GetPathRoot(Environment.SystemDirectory) ?? string.Empty);
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (!drive.IsReady || drive.DriveType != DriveType.Fixed || drive.TotalSize <= 0)
+                    continue;
+                var mountPoint = NormalizeMountPoint(drive.RootDirectory.FullName);
+                var total = drive.TotalSize;
+                var free = Math.Clamp(drive.AvailableFreeSpace, 0, total);
+                var used = total - free;
+                var role = string.Equals(mountPoint, systemRoot, StringComparison.OrdinalIgnoreCase) ? "system" : "data";
+                var fileSystem = string.Empty;
+                try { fileSystem = drive.DriveFormat; } catch (Exception) { /* 部分卷不提供文件系统名。 */ }
+                results.Add(new DiskVolumeMetrics(
+                    mountPoint,
+                    drive.Name.TrimEnd(Path.DirectorySeparatorChar),
+                    fileSystem,
+                    role,
+                    total,
+                    used,
+                    free,
+                    Round(Percentage(Ratio(used, total)))));
+            }
+            catch (Exception)
+            {
+                // 单个卷不可读时跳过。
+            }
+        }
+    }
+
+    private static string NormalizeMountPoint(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return string.Empty;
+        var normalized = path.Replace('\\', '/');
+        if (normalized.Length > 1)
+            normalized = normalized.TrimEnd('/');
+        if (normalized.Length == 0)
+            normalized = "/";
+        return normalized;
+    }
+
+    private static string UnescapeMountField(string value) =>
+        value.Replace("\\040", " ", StringComparison.Ordinal)
+            .Replace("\\011", "\t", StringComparison.Ordinal)
+            .Replace("\\012", "\n", StringComparison.Ordinal)
+            .Replace("\\134", "\\", StringComparison.Ordinal);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         Sample();

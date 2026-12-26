@@ -51,10 +51,40 @@ public sealed class SystemMetricsTests
         Assert.NotNull(metrics.TopProcesses);
         Assert.NotNull(metrics.History);
         Assert.NotNull(metrics.Network.Interfaces);
+        Assert.NotNull(metrics.Disks);
+        Assert.All(metrics.Disks, disk =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(disk.MountPoint));
+            Assert.Contains(disk.Role, new[] { "system", "data" });
+            Assert.True(disk.TotalBytes > 0);
+            Assert.InRange(disk.UsagePercent, 0, 100);
+            Assert.True(disk.FreeBytes >= 0);
+            Assert.Equal(disk.TotalBytes, disk.UsedBytes + disk.FreeBytes);
+        });
+        Assert.Contains(metrics.Disks, disk => disk.Role == "system");
         }
         finally
         {
             await service.StopAsync(CancellationToken.None);
         }
+    }
+
+    [Fact]
+    public void BuildDiskMetrics_ReturnsSystemDiskWithCapacityAndUsage()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var service = new SystemMetricsService(configuration, NullLogger<SystemMetricsService>.Instance);
+
+        var disks = service.BuildDiskMetrics();
+
+        Assert.NotEmpty(disks);
+        var system = disks.First(disk => disk.Role == "system");
+        Assert.True(system.TotalBytes > 0);
+        Assert.True(system.UsedBytes >= 0);
+        Assert.True(system.FreeBytes >= 0);
+        Assert.Equal(system.TotalBytes, system.UsedBytes + system.FreeBytes);
+        Assert.InRange(system.UsagePercent, 0, 100);
+        Assert.False(string.IsNullOrWhiteSpace(system.MountPoint));
+        Assert.Contains(disks, disk => disk.Role == "data" || disk.Role == "system");
     }
 }
