@@ -5,30 +5,30 @@
 DELETE FROM [Attachments]
 WHERE [IssueId] IN (
     SELECT [Id] FROM [Issues]
-    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS'));
+    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS'));
 
 DELETE FROM [Comments]
 WHERE [IssueId] IN (
     SELECT [Id] FROM [Issues]
-    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS'));
+    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS'));
 
 DELETE FROM [IssueHistories]
 WHERE [IssueId] IN (
     SELECT [Id] FROM [Issues]
-    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS'));
+    WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS'));
 
 -- 问题依赖看板列，先于看板列删除。
 DELETE FROM [Issues]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS');
 
 DELETE FROM [Sprints]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS');
 
 DELETE FROM [BoardColumns]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS');
 
 DELETE FROM [ProjectMembers]
-WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = 'OPS');
+WHERE [ProjectId] = (SELECT [Id] FROM [Projects] WHERE [Key] = N'OPS');
 
 DELETE FROM [Projects]
-WHERE [Key] = 'OPS';
+WHERE [Key] = N'OPS';
