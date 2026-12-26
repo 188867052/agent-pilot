@@ -215,8 +215,8 @@ public static class MigrationRunner
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @Name;";
-        AddParameter(command, "@Name", tableName);
+        command.CommandText = "SELECT COUNT(*) FROM sys.tables WHERE [object_id] = OBJECT_ID(@Name) AND [type] = 'U';";
+        AddParameter(command, "@Name", $"[dbo].[{tableName}]");
 
         return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
     }
@@ -227,12 +227,12 @@ public static class MigrationRunner
         RegexOptions.Compiled);
 
     private static readonly Regex AddColumnStatement = new(
-        @"(?im)^[ \t]*ALTER\s+TABLE\s+\[([^\]]+)\]\s+ADD\s+COLUMN\s+\[([^\]]+)\][^;]*;",
+        @"(?im)^[ \t]*ALTER\s+TABLE\s+(?:\[dbo\]\.)?\[([^\]]+)\]\s+ADD\s+(?:COLUMN\s+)?\[([^\]]+)\][^;]*;",
         RegexOptions.Compiled);
 
     /// <summary>
     /// 一次性补列脚本的兼容处理：基表脚本已经是当前结构的完整快照，
-    /// 全新库执行 once 脚本时这些列已存在，SQLite 的 ADD COLUMN 会报错。
+    /// 全新库执行 once 脚本时这些列已存在，SQL Server 的 ADD 会报错。
     /// 这里只跳过已存在的列，脚本中的回填 UPDATE 与 CREATE INDEX 仍然执行。
     /// </summary>
     private static async Task<string> SkipExistingAddColumnAsync(
@@ -267,8 +267,8 @@ public static class MigrationRunner
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info(@Table) WHERE [name] = @Column;";
-        AddParameter(command, "@Table", table);
+        command.CommandText = "SELECT COUNT(*) FROM sys.columns WHERE [object_id] = OBJECT_ID(@Table) AND [name] = @Column;";
+        AddParameter(command, "@Table", $"[dbo].[{table}]");
         AddParameter(command, "@Column", column);
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
     }
