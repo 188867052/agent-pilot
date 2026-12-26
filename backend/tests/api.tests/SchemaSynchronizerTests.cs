@@ -1,18 +1,22 @@
 using AgentPilot.Api.Data;
-using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Tests;
 
 /// <summary>
-/// 声明式 schema 对齐的覆盖：补列、建索引、删索引、sqlite_autoindex 不动、幂等、真实脚本零漂移。
+/// 声明式 schema 对齐的覆盖：补列、建索引、删索引、约束索引不动、幂等、真实脚本零漂移。
 /// </summary>
 public sealed class SchemaSynchronizerTests
 {
+    private const string MasterConnectionString =
+        "Server=localhost;Database=master;Trusted_Connection=True;TrustServerCertificate=True";
+
     private const string BaseTable = """
-        CREATE TABLE IF NOT EXISTS [Probe] (
-            [Id] INTEGER NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY AUTOINCREMENT,
-            [Name] TEXT NOT NULL
+        IF OBJECT_ID(N'[dbo].[Probe]', N'U') IS NULL
+        CREATE TABLE [dbo].[Probe] (
+            [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+            [Name] NVARCHAR(100) NOT NULL
         );
         """;
 
@@ -21,12 +25,13 @@ public sealed class SchemaSynchronizerTests
     {
         await using var probe = await SchemaProbe.CreateAsync(BaseTable);
         await probe.WriteScriptAsync("""
-            CREATE TABLE IF NOT EXISTS [Probe] (
-                [Id] INTEGER NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY AUTOINCREMENT,
-                [Name] TEXT NOT NULL,
-                [Note] TEXT NULL
+            IF OBJECT_ID(N'[dbo].[Probe]', N'U') IS NULL
+            CREATE TABLE [dbo].[Probe] (
+                [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+                [Name] NVARCHAR(100) NOT NULL,
+                [Note] NVARCHAR(100) NULL
             );
-            CREATE INDEX IF NOT EXISTS [IX_Probe_Name] ON [Probe] ([Name]);
+            CREATE INDEX [IX_Probe_Name] ON [dbo].[Probe] ([Name]);
             """);
 
         var applied = await probe.SynchronizeAsync();
@@ -43,20 +48,22 @@ public sealed class SchemaSynchronizerTests
     public async Task SynchronizeAsync_DropsIndexRemovedFromScript()
     {
         await using var probe = await SchemaProbe.CreateAsync("""
-            CREATE TABLE IF NOT EXISTS [Probe] (
-                [Id] INTEGER NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY AUTOINCREMENT,
-                [Name] TEXT NOT NULL
+            IF OBJECT_ID(N'[dbo].[Probe]', N'U') IS NULL
+            CREATE TABLE [dbo].[Probe] (
+                [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+                [Name] NVARCHAR(100) NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS [IX_Probe_Name] ON [Probe] ([Name]);
-            CREATE INDEX IF NOT EXISTS [IX_Probe_Id_Name] ON [Probe] ([Id], [Name]);
+            CREATE INDEX [IX_Probe_Name] ON [dbo].[Probe] ([Name]);
+            CREATE INDEX [IX_Probe_Id_Name] ON [dbo].[Probe] ([Id], [Name]);
             """);
 
         await probe.WriteScriptAsync("""
-            CREATE TABLE IF NOT EXISTS [Probe] (
-                [Id] INTEGER NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY AUTOINCREMENT,
-                [Name] TEXT NOT NULL
+            IF OBJECT_ID(N'[dbo].[Probe]', N'U') IS NULL
+            CREATE TABLE [dbo].[Probe] (
+                [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+                [Name] NVARCHAR(100) NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS [IX_Probe_Name] ON [Probe] ([Name]);
+            CREATE INDEX [IX_Probe_Name] ON [dbo].[Probe] ([Name]);
             """);
 
         Assert.Equal(1, await probe.SynchronizeAsync());
@@ -65,17 +72,18 @@ public sealed class SchemaSynchronizerTests
     }
 
     [Fact]
-    public async Task SynchronizeAsync_LeavesSqliteAutoIndexesUntouched()
+    public async Task SynchronizeAsync_LeavesConstraintIndexesUntouched()
     {
         await using var probe = await SchemaProbe.CreateAsync("""
-            CREATE TABLE IF NOT EXISTS [Probe] (
-                [Id] INTEGER NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY AUTOINCREMENT,
-                [Email] TEXT NOT NULL UNIQUE
+            IF OBJECT_ID(N'[dbo].[Probe]', N'U') IS NULL
+            CREATE TABLE [dbo].[Probe] (
+                [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+                [Email] NVARCHAR(100) NOT NULL CONSTRAINT [UQ_Probe_Email] UNIQUE
             );
             """);
 
         Assert.Equal(0, await probe.SynchronizeAsync());
-        Assert.True(await probe.HasAutoIndexAsync("Probe"));
+        Assert.True(await probe.HasConstraintIndexAsync("Probe", "UQ_Probe_Email"));
     }
 
     [Fact]
@@ -98,30 +106,48 @@ public sealed class SchemaSynchronizerTests
     {
         private readonly string _directory;
         private readonly string _tablesDirectory;
+        private readonly string _databaseName;
 
-        private SchemaProbe(string directory, string databasePath, string tablesDirectory)
+        private SchemaProbe(string directory, string databaseName, string tablesDirectory)
         {
             _directory = directory;
-            DatabasePath = databasePath;
+            _databaseName = databaseName;
             _tablesDirectory = tablesDirectory;
         }
 
-        public string DatabasePath { get; }
+        private string ConnectionString =>
+            $"Server=localhost;Database={_databaseName};Trusted_Connection=True;TrustServerCertificate=True";
 
         public static async Task<SchemaProbe> CreateAsync(string script)
         {
             var directory = Path.Combine(Path.GetTempPath(), "jira-schema-tests", Guid.NewGuid().ToString("N"));
             var tablesDirectory = Path.Combine(directory, "Tables");
             Directory.CreateDirectory(tablesDirectory);
-            var databasePath = Path.Combine(directory, "schema.db");
+            var databaseName = "jira_schema_" + Guid.NewGuid().ToString("N");
 
-            var probe = new SchemaProbe(directory, databasePath, tablesDirectory);
-            await using var connection = new SqliteConnection($"Data Source={databasePath}");
-            await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = script;
-            await command.ExecuteNonQueryAsync();
-            return probe;
+            await using (var master = new SqlConnection(MasterConnectionString))
+            {
+                await master.OpenAsync();
+                await using var command = master.CreateCommand();
+                command.CommandText = $"CREATE DATABASE [{databaseName}];";
+                await command.ExecuteNonQueryAsync();
+            }
+
+            var probe = new SchemaProbe(directory, databaseName, tablesDirectory);
+            try
+            {
+                await using var connection = new SqlConnection(probe.ConnectionString);
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = script;
+                await command.ExecuteNonQueryAsync();
+                return probe;
+            }
+            catch
+            {
+                await probe.DisposeAsync();
+                throw;
+            }
         }
 
         public Task WriteScriptAsync(string script) =>
@@ -129,7 +155,7 @@ public sealed class SchemaSynchronizerTests
 
         public async Task<int> SynchronizeAsync()
         {
-            await using var connection = new SqliteConnection($"Data Source={DatabasePath}");
+            await using var connection = new SqlConnection(ConnectionString);
             await connection.OpenAsync();
             return await SchemaSynchronizer.SynchronizeAsync(
                 connection,
@@ -140,17 +166,17 @@ public sealed class SchemaSynchronizerTests
         }
 
         public Task<bool> HasColumnAsync(string column) =>
-            CountAsync($"SELECT COUNT(*) FROM pragma_table_info('Probe') WHERE [name] = '{column}'");
+            CountAsync($"SELECT COUNT(*) FROM sys.columns WHERE [object_id] = OBJECT_ID(N'[dbo].[Probe]') AND [name] = N'{column}'");
 
         public Task<bool> HasIndexAsync(string index) =>
-            CountAsync($"SELECT COUNT(*) FROM sqlite_master WHERE [type] = 'index' AND [name] = '{index}'");
+            CountAsync($"SELECT COUNT(*) FROM sys.indexes WHERE [object_id] = OBJECT_ID(N'[dbo].[Probe]') AND [name] = N'{index}'");
 
-        public Task<bool> HasAutoIndexAsync(string table) =>
-            CountAsync($"SELECT COUNT(*) FROM sqlite_master WHERE [type] = 'index' AND [tbl_name] = '{table}' AND [name] LIKE 'sqlite_autoindex%'");
+        public Task<bool> HasConstraintIndexAsync(string table, string constraint) =>
+            CountAsync($"SELECT COUNT(*) FROM sys.indexes WHERE [object_id] = OBJECT_ID(N'[dbo].[{table}]') AND [name] = N'{constraint}' AND [is_unique_constraint] = 1");
 
         private async Task<bool> CountAsync(string sql)
         {
-            await using var connection = new SqliteConnection($"Data Source={DatabasePath}");
+            await using var connection = new SqlConnection(ConnectionString);
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
@@ -158,8 +184,22 @@ public sealed class SchemaSynchronizerTests
             return Convert.ToInt64(value) > 0;
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
+            await using (var master = new SqlConnection(MasterConnectionString))
+            {
+                await master.OpenAsync();
+                await using var command = master.CreateCommand();
+                command.CommandText = $"""
+                    IF DB_ID(N'{_databaseName}') IS NOT NULL
+                    BEGIN
+                        ALTER DATABASE [{_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                        DROP DATABASE [{_databaseName}];
+                    END
+                    """;
+                command.CommandTimeout = 30;
+                await command.ExecuteNonQueryAsync();
+            }
             try
             {
                 if (Directory.Exists(_directory))
@@ -169,8 +209,6 @@ public sealed class SchemaSynchronizerTests
             {
                 // 忽略临时目录清理失败。
             }
-
-            return ValueTask.CompletedTask;
         }
     }
 }
