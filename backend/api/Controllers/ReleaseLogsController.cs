@@ -10,8 +10,10 @@ namespace AgentPilot.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/release-logs")]
-public sealed class ReleaseLogsController(ReleaseLogService logs) : ControllerBase
+public sealed class ReleaseLogsController(ReleaseLogService logs, IAppCache cache) : ControllerBase
 {
+    private static readonly TimeSpan ListTtl = TimeSpan.FromSeconds(5);
+
     [HttpGet]
     public async Task<ActionResult<ReleaseLogPageDto>> Get(
         [FromQuery] string? search,
@@ -20,7 +22,17 @@ public sealed class ReleaseLogsController(ReleaseLogService logs) : ControllerBa
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
-        => Ok(await logs.QueryAsync(search, sortBy, sortDir, page, pageSize, cancellationToken));
+    {
+        // AP-224 返工：日志列表读缓存，写日志时由 AppDbContext 递增 logs 作用域版本号失效。
+        var query = Request.QueryString.Value ?? string.Empty;
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Logs,
+            $"release-logs:{query}",
+            ListTtl,
+            token => logs.QueryAsync(search, sortBy, sortDir, page, pageSize, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost]
     public async Task<ActionResult<ReleaseLogDto>> Create(

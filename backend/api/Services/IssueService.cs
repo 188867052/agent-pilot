@@ -20,7 +20,8 @@ public sealed class IssueService(
     ProjectAccessService access,
     IMapper mapper,
     IOptions<AgentPilotOptions>? options = null,
-    ILogger<IssueService>? logger = null)
+    ILogger<IssueService>? logger = null,
+    IAppCache? cache = null)
 {
     private readonly AgentPilotOptions _runtime = options?.Value ?? new AgentPilotOptions();
     private readonly ILogger<IssueService>? _logger = logger;
@@ -522,6 +523,8 @@ public sealed class IssueService(
                     StatusCodes.Status409Conflict);
             }
 
+            // AP-224 返工：条件移动走 ExecuteUpdate 不经过 SaveChanges，需手动失效该项目读缓存。
+            if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Project(issue.Project!.Key)]);
             return await SummaryAsync(issue.Id, cancellationToken);
         }
 
@@ -558,6 +561,8 @@ public sealed class IssueService(
         var issueKey = $"{issue.Project!.Key}-{issue.Number}";
 
         await access.DeleteIssueCascadeAsync(issueId, cancellationToken);
+        // AP-224 返工：级联删除走 ExecuteDelete 不经过 SaveChanges，需手动失效该项目读缓存。
+        if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Project(issue.Project!.Key), CacheScopes.Projects]);
 
         _logger?.LogInformation(
             "Business event: IssueDeleted {IssueKey} actor={UserId}",

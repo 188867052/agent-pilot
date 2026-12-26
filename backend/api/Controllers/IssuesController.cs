@@ -1,5 +1,6 @@
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +13,11 @@ public sealed class IssuesController(
     IssueService issues,
     CommentService comments,
     RelatedIssueService relatedIssues,
+    ProjectAccessService access,
     IAppCache cache) : ControllerBase
 {
     private static readonly TimeSpan IssuesListTtl = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan IssueReadTtl = TimeSpan.FromSeconds(8);
 
     [HttpGet("api/projects/{projectKey}/issues")]
     public async Task<ActionResult<IReadOnlyList<IssueSummaryDto>>> List(
@@ -45,12 +48,32 @@ public sealed class IssuesController(
 
     [HttpGet("api/issues/{issueId:int}")]
     public async Task<ActionResult<IssueDetailDto>> Get(int issueId, CancellationToken cancellationToken)
-        => Ok(await issues.GetAsync(issueId, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var (_, projectKey) = await access.RequireIssueTargetAsync(issueId, null, userId, ProjectRole.Viewer, cancellationToken);
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"issue:{issueId}",
+            IssueReadTtl,
+            token => issues.GetAsync(issueId, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     /// <summary>按问题 key（如 WORKSPACE-38）查询，供扁平化详情页 URL 使用。</summary>
     [HttpGet("api/issues/key/{issueKey}")]
     public async Task<ActionResult<IssueDetailDto>> GetByKey(string issueKey, CancellationToken cancellationToken)
-        => Ok(await issues.GetByKeyAsync(issueKey, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var (issueId, projectKey) = await access.RequireIssueTargetAsync(null, issueKey, userId, ProjectRole.Viewer, cancellationToken);
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"issue:{issueId}",
+            IssueReadTtl,
+            token => issues.GetByKeyAsync(issueKey, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPut("api/issues/{issueId:int}")]
     public async Task<ActionResult<IssueDetailDto>> Update(
@@ -86,7 +109,17 @@ public sealed class IssuesController(
     public async Task<ActionResult<IReadOnlyList<CommentDto>>> ListComments(
         int issueId,
         CancellationToken cancellationToken)
-        => Ok(await comments.ListAsync(issueId, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var (_, projectKey) = await access.RequireIssueTargetAsync(issueId, null, userId, ProjectRole.Viewer, cancellationToken);
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"comments:{issueId}",
+            IssueReadTtl,
+            token => comments.ListAsync(issueId, userId, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPost("api/issues/{issueId:int}/comments")]
     public async Task<ActionResult<CommentDto>> AddComment(
@@ -103,7 +136,17 @@ public sealed class IssuesController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = RelatedIssueService.DefaultPageSize,
         CancellationToken cancellationToken = default)
-        => Ok(await relatedIssues.ListAsync(issueId, User.RequireUserId(), page, pageSize, cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var (_, projectKey) = await access.RequireIssueTargetAsync(issueId, null, userId, ProjectRole.Viewer, cancellationToken);
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"related:{issueId}:{page}:{pageSize}",
+            IssueReadTtl,
+            token => relatedIssues.ListAsync(issueId, userId, page, pageSize, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     /// <summary>添加弹窗的候选搜索：按标题 / 工单 key 搜索当前用户可见的问题，排除自身与已关联项。</summary>
     [HttpGet("api/issues/{issueId:int}/related/candidates")]
@@ -142,7 +185,17 @@ public sealed class IssuesController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
-        => Ok(await issues.ListHistoryAsync(issueId, User.RequireUserId(), page, pageSize, cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        var (_, projectKey) = await access.RequireIssueTargetAsync(issueId, null, userId, ProjectRole.Viewer, cancellationToken);
+        var result = await cache.GetOrCreateAsync(
+            CacheScopes.Project(projectKey),
+            $"history:{issueId}:{page}:{pageSize}",
+            IssueReadTtl,
+            token => issues.ListHistoryAsync(issueId, userId, page, pageSize, token),
+            cancellationToken);
+        return Ok(result);
+    }
 
     [HttpPut("api/comments/{commentId:int}")]
     public async Task<ActionResult<CommentDto>> UpdateComment(
