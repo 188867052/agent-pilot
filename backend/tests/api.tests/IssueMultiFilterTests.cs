@@ -98,4 +98,40 @@ public sealed class IssueMultiFilterTests
         Assert.Contains(1, Numbers(toOnly));
         Assert.DoesNotContain(2, Numbers(toOnly));
     }
+
+    [Fact]
+    public async Task Query_FiltersByUpdatedRangeOnlyWhenDateTypeIsUpdated()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var issues = new IssueService(context, access, TestDatabase.CreateMapper());
+        var memberId = await TestSeed.UserIdAsync(context, TestSeed.MayaEmail);
+
+        // AP-238：OPS-1 创建于 3-01、更新于 3-10；OPS-2 创建于 3-10、更新于 3-12。
+        var firstId = await TestSeed.IssueIdAsync(context, "OPS", 1);
+        var secondId = await TestSeed.IssueIdAsync(context, "OPS", 2);
+        var first = await context.Issues.SingleAsync(item => item.Id == firstId);
+        first.CreatedAtUtc = new DateTime(2021, 3, 1, 8, 0, 0, DateTimeKind.Utc);
+        first.UpdatedAtUtc = new DateTime(2021, 3, 10, 9, 30, 0, DateTimeKind.Utc);
+        var second = await context.Issues.SingleAsync(item => item.Id == secondId);
+        second.CreatedAtUtc = new DateTime(2021, 3, 10, 12, 0, 0, DateTimeKind.Utc);
+        second.UpdatedAtUtc = new DateTime(2021, 3, 12, 10, 0, 0, DateTimeKind.Utc);
+        await context.SaveChangesAsync();
+
+        // 缺省仍按创建时间：只命中 OPS-2。
+        var byCreated = await issues.QueryAsync("OPS", memberId, new IssueQuery { From = "2021-03-10", To = "2021-03-10" }, CancellationToken.None);
+        Assert.Contains(2, Numbers(byCreated));
+        Assert.DoesNotContain(1, Numbers(byCreated));
+
+        // dateType=updated 时按更新时间：只命中 OPS-1。
+        var byUpdated = await issues.QueryAsync("OPS", memberId, new IssueQuery { From = "2021-03-10", To = "2021-03-10", DateType = "updated" }, CancellationToken.None);
+        Assert.Contains(1, Numbers(byUpdated));
+        Assert.DoesNotContain(2, Numbers(byUpdated));
+
+        // 更新时间范围跨两天时两条都命中。
+        var updatedRange = await issues.QueryAsync("OPS", memberId, new IssueQuery { From = "2021-03-10", To = "2021-03-12", DateType = "updated" }, CancellationToken.None);
+        Assert.Contains(1, Numbers(updatedRange));
+        Assert.Contains(2, Numbers(updatedRange));
+    }
 }

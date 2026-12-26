@@ -22,11 +22,14 @@ public sealed class IssueQuery
     /// <summary>只看某一天（yyyy-MM-dd，按创建时间 UTC 日）新建的问题，供旧链接兼容。</summary>
     public string? CreatedDate { get; set; }
 
-    /// <summary>AP-207：创建时间范围起点（yyyy-MM-dd，含当日，UTC 日）。</summary>
+    /// <summary>AP-207：创建时间范围起点（yyyy-MM-dd，含当日，UTC 日）。AP-238：受 DateType 控制作用字段。</summary>
     public string? From { get; set; }
 
-    /// <summary>AP-207：创建时间范围终点（yyyy-MM-dd，含当日，UTC 日）。</summary>
+    /// <summary>AP-207：创建时间范围终点（yyyy-MM-dd，含当日，UTC 日）。AP-238：受 DateType 控制作用字段。</summary>
     public string? To { get; set; }
+
+    /// <summary>AP-238：From / To 作用的时间字段，created（默认，创建时间）或 updated（更新时间）。</summary>
+    public string? DateType { get; set; }
 
     /// <summary>只看未分配的问题。</summary>
     public bool? Unassigned { get; set; }

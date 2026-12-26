@@ -2432,6 +2432,38 @@ a.issue-card .issue-card-foot .muted {
   outline: none;
 }
 
+/* AP-238: 列表时间列相对时间与悬停具体时间 tooltip（portal 到 body，fixed 定位避免被表格裁剪）。 */
+.relative-time {
+  display: inline-block;
+  cursor: default;
+}
+
+.time-tooltip {
+  position: fixed;
+  z-index: 2000;
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+}
+
+.time-tooltip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #0f172a;
+}
+
 /* 多选下拉：摘要像普通筛选框，展开后是勾选列表。 */
 .filter-pagination-info {
   font-size: 11px;

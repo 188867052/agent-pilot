@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   daysUntil,
   formatDateInput,
   formatFileSize,
+  formatListTime,
   formatMonthDayTime,
   formatRelative,
   initials,
@@ -47,6 +48,34 @@ describe("formatRelative", () => {
   it("几天前显示天数", () => {
     const threeDaysAgo = new Date(Date.now() - 3 * 86400000).toISOString();
     expect(formatRelative(threeDaysAgo)).toBe("3 天前");
+  });
+});
+
+describe("formatListTime (AP-238)", () => {
+  it("短时间内显示 xx 分钟 / 小时 / 天前", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T02:00:00Z"));
+    try {
+      const now = Date.now();
+      expect(formatListTime(new Date(now - 20 * 1000).toISOString())).toBe("刚刚");
+      expect(formatListTime(new Date(now - 12 * 60000).toISOString())).toBe("12 分钟前");
+      expect(formatListTime(new Date(now - 3 * 3600000).toISOString())).toBe("3 小时前");
+      expect(formatListTime(new Date(now - 2 * 86400000).toISOString())).toBe("2 天前");
+      expect(formatListTime(null)).toBe("—");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("超过 7 天回退为具体月日与时间", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 26, 10, 0));
+    try {
+      const old = new Date(2026, 11, 18, 9, 36);
+      expect(formatListTime(old.toISOString())).toBe("12 月 18 日 09:36");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

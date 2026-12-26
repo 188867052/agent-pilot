@@ -23,7 +23,7 @@ import GlobalTabs from "../components/global-tabs";
 import ColumnCustomizer from "../components/column-customizer";
 import ExcelIcon from "../components/excel-icon";
 import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
-import { formatMonthDayTime } from "../lib/format";
+import { RelativeTime } from "../components/relative-time";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import MultiSelect from "../components/multi-select";
@@ -35,7 +35,7 @@ type GlobalIssue = IssueSummary & { projectKey: string };
 
 const PREFERENCE_KEYS = [
   "search", "projects", "types", "priorities", "statuses", "assignees",
-  "unassigned", "from", "to", "createdDate", "sortBy", "sortDir", "pageSize"
+  "unassigned", "from", "to", "dateType", "createdDate", "sortBy", "sortDir", "pageSize"
 ] as const;
 /** AP-103: 兼容旧版单值筛选参数，URL 带这些参数时不应被本地偏好覆盖。 */
 const LEGACY_FILTER_KEYS = ["project", "type", "priority", "status", "assignee"] as const;
@@ -111,10 +111,10 @@ export default function AllIssuesPage() {
       case "points":
         return issue.storyPoints ?? "—";
       case "created":
-        return formatMonthDayTime(issue.createdAtUtc);
+        // AP-238：时间较短显示相对时间，悬停显示具体时间 tooltip
+        return <RelativeTime value={issue.createdAtUtc} />;
       case "updated":
-        // AP-113：更新时间精确到分钟
-        return formatMonthDayTime(issue.updatedAtUtc);
+        return <RelativeTime value={issue.updatedAtUtc} />;
       default:
         return null;
     }
@@ -151,6 +151,8 @@ export default function AllIssuesPage() {
   const legacyCreatedDate = params.get("createdDate") || "";
   const createdFrom = params.get("from") || legacyCreatedDate;
   const createdTo = params.get("to") || legacyCreatedDate;
+  // AP-238：From / To 作用的时间字段，默认创建时间；选择「更新时间」时按 updatedAtUtc 过滤。
+  const dateType: "created" | "updated" = params.get("dateType") === "updated" ? "updated" : "created";
   const searchParam = params.get("search") ?? "";
   const [searchText, setSearchText] = useState(searchParam);
 
@@ -225,16 +227,16 @@ export default function AllIssuesPage() {
       if (selectedStatuses.length > 0 && !selectedStatuses.includes(issue.columnName)) return false;
       if (selectedAssignees.length > 0 && !(issue.assignee?.displayName && selectedAssignees.includes(issue.assignee.displayName))) return false;
       if (unassignedOnly && issue.assignee) return false;
-      const createdDay = issue.createdAtUtc.slice(0, 10);
-      if (createdFrom && createdDay < createdFrom) return false;
-      if (createdTo && createdDay > createdTo) return false;
+      const timeDay = String(dateType === "updated" ? issue.updatedAtUtc : issue.createdAtUtc).slice(0, 10);
+      if (createdFrom && timeDay < createdFrom) return false;
+      if (createdTo && timeDay > createdTo) return false;
       if (term) {
         const basic = `${issue.key} ${issue.title} ${issue.projectKey}`.toLowerCase().includes(term);
         if (!basic && !searchMatchIds.has(issue.id)) return false;
       }
       return true;
     });
-  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdFrom, createdTo, searchText, searchMatchIds]);
+  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdFrom, createdTo, dateType, searchText, searchMatchIds]);
 
   const sortedIssues = useMemo(
     () => (sortBy ? sortIssues(filteredIssues, sortBy, sortDir) : filteredIssues),
@@ -283,7 +285,7 @@ export default function AllIssuesPage() {
   const activeFilterCount = [
     selectedProjects.length, selectedTypes.length, selectedPriorities.length,
     selectedStatuses.length, selectedAssignees.length,
-    unassignedOnly ? 1 : 0, createdFrom ? 1 : 0, createdTo ? 1 : 0, searchParam ? 1 : 0
+    unassignedOnly ? 1 : 0, createdFrom ? 1 : 0, createdTo ? 1 : 0, dateType === "updated" ? 1 : 0, searchParam ? 1 : 0
   ].reduce((sum, count) => sum + count, 0);
 
   return (
@@ -367,7 +369,16 @@ export default function AllIssuesPage() {
             />
             仅看未分配
           </label>
-          <div className="date-range-filter" role="group" aria-label="创建时间范围">
+          <select
+            aria-label="时间类型"
+            title="From / To 按哪个时间字段筛选"
+            value={dateType}
+            onChange={(event) => setParam("dateType", event.target.value === "updated" ? "updated" : null)}
+          >
+            <option value="created">创建时间</option>
+            <option value="updated">更新时间</option>
+          </select>
+          <div className="date-range-filter" role="group" aria-label={dateType === "updated" ? "更新时间范围" : "创建时间范围"}>
             <label className="date-range-field">
               <span>From</span>
               <input

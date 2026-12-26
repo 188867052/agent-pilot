@@ -63,6 +63,28 @@ export function formatRelative(value?: string | null): string {
   return formatMonthDay(value);
 }
 
+/**
+ * AP-238：列表时间列——时间较短显示相对时间（xx 分钟前 / xx 小时前 / xx 天前），
+ * 超过 7 天显示具体月日与时间（如 12 月 20 日 09:36）。
+ */
+export function formatListTime(value?: string | null): string {
+  const date = parseServerDate(value);
+  if (!date) return "—";
+
+  const diffMs = Date.now() - date.getTime();
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return `${minutes} 分钟前`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小时前`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} 天前`;
+
+  return formatMonthDayTime(value);
+}
+
 /** 头像文字：中文取首字，英文取首字母（最多两位）。 */
 export function initials(name?: string | null): string {
   const trimmed = (name ?? "").trim();
