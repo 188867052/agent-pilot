@@ -30,57 +30,6 @@ function draftColumnId(columns: ColumnDto[]): number | "" {
   return draft?.id ?? columns[0]?.id ?? "";
 }
 
-/** AP-246：新建问题草稿的本地存储键，按项目隔离；复制模式不读写草稿。 */
-const DRAFT_KEY_PREFIX = "jl_issue_create_draft:";
-
-interface IssueDraft {
-  title: string;
-  description: string;
-  type: IssueType;
-  priority: IssuePriority;
-  columnId: number | "";
-  sprintId: number | "";
-  assigneeId: number | "";
-  storyPoints: string;
-  autoExecute: boolean;
-  savedAt: string;
-}
-
-export function issueDraftKey(projectKey: string): string {
-  return DRAFT_KEY_PREFIX + projectKey;
-}
-
-/** 读取草稿并校验字段，损坏或旧版本数据直接忽略。 */
-export function readIssueDraft(projectKey: string): IssueDraft | null {
-  try {
-    const raw = window.localStorage.getItem(issueDraftKey(projectKey));
-    if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<IssueDraft> | null;
-    if (!value || typeof value !== "object" || typeof value.title !== "string" || typeof value.description !== "string") return null;
-    return {
-      title: value.title,
-      description: value.description,
-      type: ISSUE_TYPES.includes(value.type as IssueType) ? (value.type as IssueType) : "Task",
-      priority: PRIORITIES.includes(value.priority as IssuePriority) ? (value.priority as IssuePriority) : "Medium",
-      columnId: typeof value.columnId === "number" ? value.columnId : "",
-      sprintId: typeof value.sprintId === "number" ? value.sprintId : "",
-      assigneeId: typeof value.assigneeId === "number" ? value.assigneeId : "",
-      storyPoints: typeof value.storyPoints === "string" ? value.storyPoints : "",
-      autoExecute: typeof value.autoExecute === "boolean" ? value.autoExecute : true,
-      savedAt: typeof value.savedAt === "string" ? value.savedAt : ""
-    };
-  } catch {
-    return null;
-  }
-}
-
-function formatDraftClock(iso: string): string {
-  const date = iso ? new Date(iso) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
 export default function IssueCreateDialog({
   projectKey,
   columns,
@@ -105,92 +54,23 @@ export default function IssueCreateDialog({
   const effectiveColumns = canSelectProject ? (selectedProject?.columns ?? []) : columns;
   const effectiveSprints = canSelectProject ? (selectedSprints ?? []) : sprints;
   const effectiveMembers = canSelectProject ? (selectedProject?.members ?? []) : members;
-  const draftKey = issueDraftKey(projectKey);
-  /** AP-246：新建模式进入时读取上次自动保存的草稿；复制模式不恢复草稿。 */
-  const [restoredDraft, setRestoredDraft] = useState<IssueDraft | null>(() =>
-    isCopyMode ? null : readIssueDraft(projectKey)
-  );
   // AP-145: 复制模式下标题默认追加「 - Copy」后缀，新建模式保持为空。
-  const [title, setTitle] = useState(() => (isCopyMode ? copyTitle(initialTitle ?? "") : (restoredDraft?.title ?? "")));
-  const [description, setDescription] = useState(() =>
-    isCopyMode ? (initialDescription ?? "") : (restoredDraft?.description ?? "")
-  );
-  const [type, setType] = useState<IssueType>(() => restoredDraft?.type ?? "Task");
-  const [priority, setPriority] = useState<IssuePriority>(() => restoredDraft?.priority ?? "Medium");
-  const [columnId, setColumnId] = useState<number | "">(() => restoredDraft?.columnId ?? defaultColumnId ?? "");
+  const [title, setTitle] = useState(() => (isCopyMode ? copyTitle(initialTitle ?? "") : ""));
+  const [description, setDescription] = useState(initialDescription ?? "");
+  const [type, setType] = useState<IssueType>("Task");
+  const [priority, setPriority] = useState<IssuePriority>("Medium");
+  const [columnId, setColumnId] = useState<number | "">(defaultColumnId ?? "");
   const resolvedColumnId = columnId === "" ? (isCopyMode || canSelectProject ? draftColumnId(effectiveColumns) : (effectiveColumns[0]?.id ?? "")) : columnId;
-  const [sprintId, setSprintId] = useState<number | "">(() => restoredDraft?.sprintId ?? defaultSprintId ?? "");
-  const [assigneeId, setAssigneeId] = useState<number | "">(() => restoredDraft?.assigneeId ?? "");
-  const [storyPoints, setStoryPoints] = useState(() => restoredDraft?.storyPoints ?? "");
+  const [sprintId, setSprintId] = useState<number | "">(defaultSprintId ?? "");
+  const [assigneeId, setAssigneeId] = useState<number | "">("");
+  const [storyPoints, setStoryPoints] = useState("");
   // AP-177: 「自动执行」默认值取项目配置（项目设置里的「自动 merge 代码并部署」），不再固定勾选。
   const projectAutoExecute = selectedProject?.autoMergeAndDeploy ?? true;
-  const [autoExecute, setAutoExecute] = useState(() => restoredDraft?.autoExecute ?? projectAutoExecute);
-  const autoExecuteTouched = useRef(Boolean(restoredDraft));
+  const [autoExecute, setAutoExecute] = useState(projectAutoExecute);
   useEffect(() => {
-    // AP-246：用户手动改过或从草稿恢复时，项目配置返回后不再覆盖已保存的选择。
-    if (!autoExecuteTouched.current) setAutoExecute(projectAutoExecute);
+    setAutoExecute(projectAutoExecute);
   }, [projectAutoExecute, effectiveKey]);
   const editorApiRef = useRef<RichTextEditorApi | null>(null);
-  const [savedAt, setSavedAt] = useState(() => restoredDraft?.savedAt ?? "");
-  const skipFirstDraftSave = useRef(true);
-
-  // AP-246：有内容就自动写入本地草稿（标题/描述清空后移除草稿），创建成功后清除。
-  useEffect(() => {
-    if (isCopyMode) return;
-    if (skipFirstDraftSave.current) {
-      skipFirstDraftSave.current = false;
-      return;
-    }
-    const hasContent = title.trim().length > 0 || description.trim().length > 0;
-    if (!hasContent) {
-      try {
-        window.localStorage.removeItem(draftKey);
-      } catch {
-        /* 存储不可用时不影响创建流程 */
-      }
-      setSavedAt("");
-      return;
-    }
-    const draft: IssueDraft = {
-      title,
-      description,
-      type,
-      priority,
-      columnId,
-      sprintId,
-      assigneeId,
-      storyPoints,
-      autoExecute,
-      savedAt: new Date().toISOString()
-    };
-    try {
-      window.localStorage.setItem(draftKey, JSON.stringify(draft));
-      setSavedAt(draft.savedAt);
-    } catch {
-      /* 存储不可用时忽略自动保存 */
-    }
-  }, [isCopyMode, draftKey, title, description, type, priority, columnId, sprintId, assigneeId, storyPoints, autoExecute]);
-
-  const discardDraft = () => {
-    try {
-      window.localStorage.removeItem(draftKey);
-    } catch {
-      /* 忽略存储不可用 */
-    }
-    skipFirstDraftSave.current = true;
-    setRestoredDraft(null);
-    setSavedAt("");
-    setTitle("");
-    setDescription("");
-    setType("Task");
-    setPriority("Medium");
-    setColumnId(defaultColumnId ?? "");
-    setSprintId(defaultSprintId ?? "");
-    setAssigneeId("");
-    setStoryPoints("");
-    autoExecuteTouched.current = false;
-    setAutoExecute(projectAutoExecute);
-  };
 
   const createIssue = useMutation({
     mutationFn: async () => {
@@ -223,14 +103,6 @@ export default function IssueCreateDialog({
       return created;
     },
     onSuccess: (issue) => {
-      // AP-246：创建成功后清除自动保存的草稿，避免下次新建时恢复旧内容。
-      try {
-        window.localStorage.removeItem(draftKey);
-      } catch {
-        /* 忽略存储不可用 */
-      }
-      setSavedAt("");
-      setRestoredDraft(null);
       refreshProject();
       onCreated?.(issue);
       onClose();
@@ -381,31 +253,12 @@ export default function IssueCreateDialog({
               <input
                 type="checkbox"
                 checked={autoExecute}
-                onChange={(event) => {
-                  autoExecuteTouched.current = true;
-                  setAutoExecute(event.target.checked);
-                }}
+                onChange={(event) => setAutoExecute(event.target.checked)}
               />
               <span>自动 merge 代码并部署</span>
             </span>
           </label>
         </div>
-
-        {!isCopyMode && (restoredDraft || savedAt) ? (
-          <div className="issue-draft-bar" role="status" aria-label="草稿状态">
-            {restoredDraft ? (
-              <>
-                <span className="issue-draft-restored">
-                  已恢复上次自动保存的草稿{restoredDraft.savedAt ? `（${formatDraftClock(restoredDraft.savedAt)}）` : ""}
-                </span>
-                <button type="button" className="button ghost small" onClick={discardDraft}>
-                  丢弃草稿
-                </button>
-              </>
-            ) : null}
-            {savedAt ? <span className="muted">草稿已自动保存 {formatDraftClock(savedAt)}</span> : null}
-          </div>
-        ) : null}
 
         {createIssue.isError ? <p className="form-error">{(createIssue.error as Error).message}</p> : null}
       </form>
