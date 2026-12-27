@@ -112,6 +112,59 @@ function sameForm(a: FormState, b: FormState): boolean {
   return (Object.keys(a) as (keyof FormState)[]).every((key) => a[key] === b[key]);
 }
 
+/** AP-255: 描述框折叠高度阈值（px）。查看态内容超过该高度即折叠，只露出前几行。 */
+export const DESCRIPTION_COLLAPSE_HEIGHT = 220;
+
+/**
+ * AP-255: 可折叠的描述展示框。
+ * - 内容高度超过阈值时默认折叠（受 max-height 限制 + 底部渐隐），点「展开全部 / 收起」切换；
+ * - 查看态不再保留固定最小高度：描述较短时框体随内容收缩，下方不再显示空白区域。
+ */
+function CollapsibleDescription({ html }: { html: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const measure = () => {
+      setOverflow(el.scrollHeight > DESCRIPTION_COLLAPSE_HEIGHT + 1);
+    };
+    measure();
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      observer.observe(el);
+    }
+    return () => observer?.disconnect();
+  }, [html]);
+
+  const collapsed = overflow && !expanded;
+  return (
+    <div className="issue-description-collapse">
+      <div
+        className={`issue-description-view${collapsed ? " is-collapsed" : ""}${overflow ? " is-collapsible" : ""}`}
+        data-collapsed={collapsed ? "true" : "false"}
+      >
+        <div className="issue-description-body" ref={bodyRef}>
+          <RichText value={html} />
+        </div>
+      </div>
+      {overflow ? (
+        <button
+          type="button"
+          className="link-button description-collapse-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "收起" : "展开全部"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 interface IssueLocationState {
   from?: string;
 }
@@ -614,9 +667,7 @@ export default function IssuePage() {
                     />
                   </div>
                 ) : (
-                  <div className="issue-description-view">
-                    <RichText value={form.description} />
-                  </div>
+                  <CollapsibleDescription html={form.description} />
                 )}
               </section>
 
