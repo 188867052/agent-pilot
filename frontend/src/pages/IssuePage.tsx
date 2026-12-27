@@ -141,8 +141,20 @@ function CollapsibleDescription({ html }: { html: string }) {
   }, [html]);
 
   const collapsed = overflow && !expanded;
+  // 返工（评论 2484）：折叠开关上下各一个、位置对称，点任一个都能展开 / 收起。
+  const toggleButton = (
+    <button
+      type="button"
+      className="link-button description-collapse-toggle"
+      aria-expanded={expanded}
+      onClick={() => setExpanded((value) => !value)}
+    >
+      {expanded ? "收起" : "展开全部"}
+    </button>
+  );
   return (
     <div className="issue-description-collapse">
+      {overflow ? toggleButton : null}
       <div
         className={`issue-description-view${collapsed ? " is-collapsed" : ""}${overflow ? " is-collapsible" : ""}`}
         data-collapsed={collapsed ? "true" : "false"}
@@ -151,16 +163,7 @@ function CollapsibleDescription({ html }: { html: string }) {
           <RichText value={html} />
         </div>
       </div>
-      {overflow ? (
-        <button
-          type="button"
-          className="link-button description-collapse-toggle"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? "收起" : "展开全部"}
-        </button>
-      ) : null}
+      {overflow ? toggleButton : null}
     </div>
   );
 }
