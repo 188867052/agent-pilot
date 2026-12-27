@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
@@ -25,26 +25,36 @@ export default function ProjectsPage() {
   const queryClient = useQueryClient();
 
   /** AP-64: 首页项目卡片拖拽排序并持久化到后端。 */
-  const [orderedProjects, setOrderedProjects] = useState<ProjectSummary[] | null>(null);
+  // AP-256: 只记住「拖拽后的顺序」，卡片数据始终取自 useProjects() 的最新轮询结果，
+  // 与页面上方「待办 / 进行中 / 待检测」统计胶囊共用同一刷新间隔一起刷新，不再冻结首屏快照。
+  const [orderedIds, setOrderedIds] = useState<number[] | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
   const dragJustEndedRef = useRef(false);
-  useEffect(() => {
-    if (projects && !orderedProjects) setOrderedProjects(projects);
-  }, [projects, orderedProjects]);
-  const displayProjects = orderedProjects ?? projects ?? [];
+  const displayProjects = useMemo(() => {
+    const list = projects ?? [];
+    if (!orderedIds) return list;
+    const byId = new Map(list.map((item) => [item.id, item]));
+    const ordered = orderedIds
+      .map((id) => byId.get(id))
+      .filter((item): item is ProjectSummary => Boolean(item));
+    for (const item of list) {
+      if (!orderedIds.includes(item.id)) ordered.push(item);
+    }
+    return ordered;
+  }, [projects, orderedIds]);
 
   const reorderProjects = useMutation({
-    mutationFn: (orderedIds: number[]) =>
+    mutationFn: (orderedIdsPayload: number[]) =>
       apiRequest<ProjectSummary[]>("/projects/reorder", {
         method: "POST",
-        body: JSON.stringify({ orderedIds })
+        body: JSON.stringify({ orderedIds: orderedIdsPayload })
       }),
     onSuccess: (updated) => {
-      setOrderedProjects(updated);
+      setOrderedIds(updated.map((item) => item.id));
       queryClient.setQueryData(["projects"], updated);
     },
-    onError: () => setOrderedProjects(projects ?? null)
+    onError: () => setOrderedIds(null)
   });
 
   const dropOnCard = (targetId: number) => {
@@ -59,8 +69,9 @@ export default function ProjectsPage() {
     if (from >= 0 && to >= 0) {
       const [moved] = list.splice(from, 1);
       list.splice(to, 0, moved);
-      setOrderedProjects(list);
-      reorderProjects.mutate(list.map((item) => item.id));
+      const ids = list.map((item) => item.id);
+      setOrderedIds(ids);
+      reorderProjects.mutate(ids);
     }
     setDraggingId(null);
     setDragOverId(null);

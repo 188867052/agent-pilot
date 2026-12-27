@@ -14,20 +14,16 @@ public sealed class ProjectsController(
     WorkflowService workflow,
     IAppCache cache) : ControllerBase
 {
-    private static readonly TimeSpan ListTtl = TimeSpan.FromSeconds(10);
+    // AP-256: 项目列表已改为直查（不走读缓存），仅保留项目详情 / 成员 / 列的短 TTL 缓存。
     private static readonly TimeSpan DetailTtl = TimeSpan.FromSeconds(15);
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> List(CancellationToken cancellationToken)
     {
         var userId = User.RequireUserId();
-        var result = await cache.GetOrCreateAsync(
-            CacheScopes.Projects,
-            $"list:{userId}",
-            ListTtl,
-            token => projects.ListAsync(userId, token),
-            cancellationToken);
-        return Ok(result);
+        // AP-256: 首页项目卡片（待办 / 进行中 / 待检测 / 已关闭统计）不走 Redis 读缓存，直查数据库，
+        // 避免状态变更后卡片统计在缓存 TTL 内出现脏读；卡片与顶部状态统计胶囊共用前端同一刷新间隔。
+        return Ok(await projects.ListAsync(userId, cancellationToken));
     }
 
     [HttpPost]
