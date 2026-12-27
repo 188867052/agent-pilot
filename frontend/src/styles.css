@@ -4086,14 +4086,16 @@ a.trend-column:hover .trend-label {
   background: linear-gradient(to bottom, transparent, var(--surface-sunken));
 }
 
+/* 返工（评论 2484）：容器纵向拉伸，描述框保持整行全宽（短描述时不再被压成窄框居中），只有折叠按钮自身居中。 */
 .issue-description-collapse {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 6px;
 }
 
 .description-collapse-toggle {
+  align-self: center;
   font-size: 12px;
 }
 

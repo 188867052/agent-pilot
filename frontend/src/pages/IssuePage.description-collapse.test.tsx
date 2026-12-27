@@ -100,7 +100,7 @@ describe("IssuePage AP-255 描述框折叠", () => {
     expect(screen.queryByRole("button", { name: "收起" })).toBeNull();
   });
 
-  it("长描述：默认折叠，点击展开全部后可收起", async () => {
+  it("长描述：默认折叠，上下对称各有一个开关，点任一个展开后再收起", async () => {
     mockBodyHeight(900);
     stubDescription("<p>很长的描述</p><p>第二段</p>");
     renderIssue();
@@ -110,15 +110,35 @@ describe("IssuePage AP-255 描述框折叠", () => {
     expect(view.classList.contains("is-collapsed")).toBe(true);
     expect(view.classList.contains("is-collapsible")).toBe(true);
 
-    const toggle = screen.getByRole("button", { name: "展开全部" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(toggle);
+    // 描述框上、下各一个开关，位于框体前后两侧（对称）
+    const toggles = screen.getAllByRole("button", { name: "展开全部" });
+    expect(toggles).toHaveLength(2);
+    const parent = view.parentElement!;
+    expect(parent.firstElementChild).toBe(toggles[0]);
+    expect(parent.lastElementChild).toBe(toggles[1]);
+    expect(toggles.every((btn) => btn.getAttribute("aria-expanded") === "false")).toBe(true);
+
+    fireEvent.click(toggles[0]);
     expect(view.getAttribute("data-collapsed")).toBe("false");
     expect(view.classList.contains("is-collapsed")).toBe(false);
-    const collapse = screen.getByRole("button", { name: "收起" });
-    expect(collapse).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(collapse);
+    const collapseButtons = screen.getAllByRole("button", { name: "收起" });
+    expect(collapseButtons).toHaveLength(2);
+    expect(collapseButtons.every((btn) => btn.getAttribute("aria-expanded") === "true")).toBe(true);
+    // 点下方开关同样能收起
+    fireEvent.click(collapseButtons[1]);
     expect(view.classList.contains("is-collapsed")).toBe(true);
-    expect(screen.getByRole("button", { name: "展开全部" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "展开全部" })).toHaveLength(2);
+  });
+
+  it("折叠容器纵向拉伸，描述框保持整行全宽（不再被压缩成窄框居中）", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const css = fs.readFileSync(path.resolve(__dirname, "../styles.css"), "utf-8");
+    const start = css.indexOf(".issue-description-collapse {");
+    const block = css.slice(start, css.indexOf("}", start));
+    expect(block).toContain("align-items: stretch");
+    expect(block).not.toContain("align-items: center");
+    const toggleStart = css.indexOf(".description-collapse-toggle {");
+    expect(css.slice(toggleStart, css.indexOf("}", toggleStart))).toContain("align-self: center");
   });
 });
