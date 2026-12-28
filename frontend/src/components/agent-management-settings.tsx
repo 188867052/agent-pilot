@@ -651,7 +651,7 @@ export default function AgentManagementSettings() {
             <span>第 {commandPage?.page ?? commandPageNo} / {commandPage?.totalPages ?? 1} 页</span>
             <label>每页
               <select aria-label="每页 Agent 指令记录数" value={commandPageSize} onChange={(event) => changeCommandPageSize(Number(event.target.value))}>
-                <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
+                <option value={10}>10</option><option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
               </select>
             </label>
             <button type="button" className="button ghost small" disabled={commandsLoading || (commandPage?.page ?? commandPageNo) <= 1} onClick={() => setCommandPage((current) => Math.max(1, current - 1))}>上一页</button>
