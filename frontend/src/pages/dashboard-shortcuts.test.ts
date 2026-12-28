@@ -21,8 +21,8 @@ describe("JIRA-36 Dashboard 数字与图表快捷链接", () => {
     expect(source).toContain("listHref(projectKey, { sprintIds: dashboard.activeSprint.id })");
   });
 
-  it("未完成与已完成列按类别拆分（Draft/Todo/InProgress/PendingRelease vs PendingReview/Closed）", () => {
-    expect(source).toContain('item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "PendingRelease"');
+  it("未完成与已完成列按类别拆分（Draft/Todo/InProgress/WaitingReply/PendingRelease vs PendingReview/Closed）", () => {
+    expect(source).toContain('item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "WaitingReply" || item.category === "PendingRelease"');
     expect(source).toContain('item.category === "PendingReview" || item.category === "Closed"');
   });
 

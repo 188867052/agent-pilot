@@ -17,7 +17,8 @@ describe("status-config", () => {
   });
 
   it("AP-204: STATUS_CATEGORIES 与默认标签保持与后端列定义一致", () => {
-    expect(STATUS_CATEGORIES).toEqual(["Draft", "Todo", "InProgress", "PendingRelease", "PendingReview", "Closed"]);
+    expect(STATUS_CATEGORIES).toEqual(["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "PendingReview", "Closed"]);
+    expect(getStatusConfig().labels.WaitingReply).toBe("待回复");
     expect(getStatusConfig().labels.Todo).toBe("待办");
     expect(STATUS_CATEGORIES.every((category) => isStatusEnabled(category))).toBe(true);
   });

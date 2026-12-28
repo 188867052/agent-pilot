@@ -58,13 +58,14 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.queryByText("10")).not.toBeInTheDocument();
     expect(stats).toContain("1 待办");
     expect(stats).toContain("1 进行中");
+    expect(stats).toContain("0 待回复");
     expect(stats).toContain("0 待发布");
     expect(stats).toContain("3 待验收");
     expect(stats).toContain("5 已关闭");
     expect(top).toContain("2 成员");
     expect(top).toContain("管理员");
-    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(5);
-    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(5);
+    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(6);
+    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(6);
     expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
@@ -77,10 +78,11 @@ describe("ProjectsPage 项目卡片", () => {
     expect(stats.previousElementSibling?.textContent?.trim()).toBe("仪表盘");
     expect(stats.textContent).toContain("1 待办");
     expect(stats.textContent).toContain("1 进行中");
+    expect(stats.textContent).toContain("0 待回复");
     expect(stats.textContent).toContain("0 待发布");
     expect(stats.textContent).toContain("3 待验收");
-    expect(stats.querySelectorAll(".stat-icon")).toHaveLength(4);
-    expect(stats.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(4);
+    expect(stats.querySelectorAll(".stat-icon")).toHaveLength(5);
+    expect(stats.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(5);
   });
 
   it("AP-64: 首页项目卡片拖动后提交 /api/projects/reorder 持久化顺序", async () => {

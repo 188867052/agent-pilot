@@ -12,7 +12,7 @@ describe("GlobalStatusStats", () => {
       status: 200,
       json: async () => [{
         id: 1, key: "AP", name: "Agent Pilot", description: "",
-        issueCount: 5, openIssueCount: 3, todoCount: 2, inProgressCount: 1, pendingReleaseCount: 0, doneCount: 2,
+        issueCount: 5, openIssueCount: 3, todoCount: 2, inProgressCount: 1, waitingReplyCount: 1, pendingReleaseCount: 0, doneCount: 2,
         closeCount: 0, memberCount: 1, myRole: "Admin", lead: null, sortOrder: 10
       }]
     })));
@@ -29,6 +29,7 @@ describe("GlobalStatusStats", () => {
     );
     expect(await screen.findByRole("link", { name: /2 待办/ })).toHaveAttribute("href", "/issues?status=Todo");
     expect(screen.getByRole("link", { name: /1 进行中/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
+    expect(screen.getByRole("link", { name: /1 待回复/ })).toHaveAttribute("href", "/issues?status=Waiting%20Reply");
     expect(screen.getByRole("link", { name: /0 待发布/ })).toHaveAttribute("href", "/issues?status=Pending%20Release");
     expect(screen.getByRole("link", { name: /2 待验收/ })).toHaveAttribute("href", "/issues?status=Pending%20Verification");
   });

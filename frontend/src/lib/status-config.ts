@@ -4,13 +4,14 @@ import type { ColumnCategory } from "./types";
 import { persistUiSetting } from "./ui-settings";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
-export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "PendingRelease", "PendingReview", "Closed"];
+export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "PendingReview", "Closed"];
 
 /** 后端列名（英文），用于兼容反查变更历史等旧数据中的状态文字。 */
 export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
   Draft: "Draft",
   Todo: "Todo",
   InProgress: "In Progress",
+  WaitingReply: "Waiting Reply",
   PendingRelease: "Pending Release",
   PendingReview: "Pending Verification",
   Closed: "Closed"
@@ -21,6 +22,7 @@ export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
   Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
+  WaitingReply: "待回复",
   PendingRelease: "待发布",
   PendingReview: "待验收",
   Closed: "已关闭"
@@ -33,7 +35,7 @@ export interface StatusConfig {
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
-  enabled: { Draft: true, Todo: true, InProgress: true, PendingRelease: true, PendingReview: true, Closed: true }
+  enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true, Closed: true }
 };
 
 const STORAGE_KEY = "jl:status-config";

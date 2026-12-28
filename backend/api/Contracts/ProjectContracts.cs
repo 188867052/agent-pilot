@@ -13,6 +13,7 @@ public sealed record ProjectSummaryDto(
     int OpenIssueCount,
     int TodoCount,
     int InProgressCount,
+    int WaitingReplyCount,
     int PendingReleaseCount,
     int DoneCount,
     int CloseCount,

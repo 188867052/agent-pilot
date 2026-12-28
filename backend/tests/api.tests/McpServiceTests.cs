@@ -276,6 +276,45 @@ public sealed class McpServiceTests
     }
 
     [Fact]
+    public async Task AP283_MoveIssue_WaitingReply_AliasResolvesToWaitingReplyColumn()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, adminId) = await CreateAsync(database);
+        await using var _ = context;
+
+        var created = await mcp.HandleAsync(ToolRequest("create_issue", new
+        {
+            projectKey = "DEMO",
+            title = "AP-283 待回复状态移动测试"
+        }), adminId, CancellationToken.None);
+        var issueKey = Structured(created!)!["key"]!.GetValue<string>();
+
+        // 中文别名「待回复」解析到 WaitingReply 类别列
+        var moved = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey,
+            columnName = "待回复"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(moved!).IsError());
+        Assert.Equal("WaitingReply", Structured(moved!)!["columnCategory"]!.GetValue<string>());
+
+        // 英文列名 Waiting Reply 精确匹配同一条列
+        var movedBack = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey,
+            columnName = "In Progress"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(movedBack!).IsError());
+        var movedAgain = await mcp.HandleAsync(ToolRequest("move_issue", new
+        {
+            issueKey,
+            columnName = "Waiting Reply"
+        }), adminId, CancellationToken.None);
+        Assert.False(ToolPayload(movedAgain!).IsError());
+        Assert.Equal("WaitingReply", Structured(movedAgain!)!["columnCategory"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task MoveIssue_ExpectedFromColumn_CasSucceedsOnceThenReturnsConflict()
     {
         await using var database = await TestDatabase.CreateAsync();

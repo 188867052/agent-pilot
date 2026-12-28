@@ -20,7 +20,7 @@ public sealed class MigrationRunnerTests
 
         var demo = await context.Projects.Include(project => project.Columns).SingleAsync(project => project.Key == "DEMO");
         Assert.Equal(
-            ["Draft", "Todo", "In Progress", "In Review", "Pending Release", "Pending Verification", "Closed"],
+            ["Draft", "Todo", "In Progress", "In Review", "Waiting Reply", "Pending Release", "Pending Verification", "Closed"],
             demo.Columns.OrderBy(column => column.SortOrder).Select(column => column.Name));
 
         Assert.Single(await context.Sprints.Where(sprint => sprint.Project!.Key == "DEMO" && sprint.State == SprintState.Active).ToListAsync());

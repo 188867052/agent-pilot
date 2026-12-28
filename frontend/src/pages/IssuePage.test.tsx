@@ -151,8 +151,8 @@ describe("IssuePage 扁平 key 路由", () => {
     const stats = nav.nextElementSibling!;
     expect(stats.classList.contains("global-stats")).toBe(true);
     expect(stats.parentElement).toBe(header);
-    // AP-268: 待发布列上线后顶部胶囊为 待办 / 进行中 / 待发布 / 待验收 四项
-    expect(stats.querySelectorAll("a")).toHaveLength(4);
+    // AP-268 / AP-283: 待回复、待发布列上线后顶部胶囊为 待办 / 进行中 / 待回复 / 待发布 / 待验收 五项
+    expect(stats.querySelectorAll("a")).toHaveLength(5);
   });
 
   it("非法 key 显示问题不存在且不请求详情", async () => {
