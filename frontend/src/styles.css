@@ -5078,3 +5078,6 @@ a.related-link:hover .related-title {
 .agent-command-status-failed { background: #fee2e2; color: #b91c1c; }
 .agent-pending-count { display: inline-flex; min-width: 20px; justify-content: center; padding: 1px 6px; border-radius: 999px; background: #fef3c7; color: #b45309; font-size: 12px; font-weight: 700; }
 .agent-mgmt-row td { vertical-align: top; }
+
+.workbuddy-local-task { margin-top: 18px; }
+.workbuddy-local-task-hint { margin: 4px 0 8px; line-height: 1.6; }
