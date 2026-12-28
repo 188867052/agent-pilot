@@ -325,6 +325,87 @@ public sealed class WorkBuddyOpenPlatformService(
     }
 
     /// <summary>
+    /// AP-280：把页面「发送指令」创建给 WorkBuddy Agent 的 instruction 指令转交本机 CLI 执行。
+    /// 仅处理尚未领取、Agent 类型为 WorkBuddy 且已配置本机桥接的指令；否则保持待领取由 Agent 自行轮询。
+    /// </summary>
+    public async Task<bool> DispatchInstructionCommandAsync(long commandId, CancellationToken cancellationToken)
+    {
+        var command = await db.AgentCommands.SingleOrDefaultAsync(item => item.Id == commandId, cancellationToken);
+        if (command is null
+            || command.CommandType != AgentManagementService.CommandInstruction
+            || command.Status != AgentManagementService.CommandPending)
+            return false;
+
+        var agent = await db.Agents.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Name == command.AgentName, cancellationToken);
+        if (agent is null || !string.Equals(agent.AgentType, "WorkBuddy", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var row = await db.WorkBuddyIntegrations.SingleOrDefaultAsync(item => item.Id == SingletonId, cancellationToken);
+        if (row is null || !HasLocalConfig(row))
+            return false;
+
+        var content = command.Message ?? string.Empty;
+        command.Status = AgentManagementService.CommandDelivered;
+        command.ConsumedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+
+        var (ok, statusCode, body, failure) = await PostLocalTaskAsync(row, content, cancellationToken);
+        var now = DateTime.UtcNow;
+        if (ok)
+        {
+            var resultText = ParseLocalTaskResult(body) ?? "本机任务已执行完成。";
+            command.Status = AgentManagementService.CommandDone;
+            command.Result = Truncate($"frp 直连执行成功：{resultText}", 1000);
+            command.CompletedAtUtc = now;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        if (statusCode is 401 or 403)
+        {
+            command.Status = AgentManagementService.CommandFailed;
+            command.Result = $"本机任务 API 拒绝了令牌（HTTP {statusCode}），请检查「本机任务 API 令牌」配置。";
+            command.CompletedAtUtc = now;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        if (statusCode != 0)
+        {
+            command.Status = AgentManagementService.CommandFailed;
+            command.Result = Truncate(failure ?? $"本机任务 API 返回 HTTP {statusCode}。", 1000);
+            command.CompletedAtUtc = now;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        if (failure == LocalTaskTimeoutFailure)
+        {
+            command.Status = AgentManagementService.CommandFailed;
+            command.Result = Truncate($"本机任务执行超过 {LocalTaskTimeoutSeconds} 秒仍未返回（可能仍在后台运行），为避免重复执行未转入队列，请稍后在本机任务日志查看结果。", 1000);
+            command.CompletedAtUtc = now;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        // statusCode == 0 且非超时：frp 不可达，回落数据库队列，由本机 worker 轮询领取并回写结果。
+        command.Status = AgentManagementService.CommandPending;
+        command.ConsumedAtUtc = null;
+        command.Result = Truncate($"frp 通道不可用（{failure ?? "连接失败"}），已进入数据库队列，等待本机 worker 领取执行。", 1000);
+        db.LocalTasks.Add(new LocalTask
+        {
+            Instruction = content,
+            Status = LocalTask.StatusPending,
+            CreatedByUserId = command.CreatedByUserId,
+            AgentCommandId = command.Id,
+            CreatedAtUtc = now,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
     /// 本机任务桥接：优先经 frp 直连本机任务 API（HTTP）执行并返回结果；
     /// 只有连不上/超时（frp 不通）才降级为写入 LocalTasks 队列，由本机 worker 轮询领取执行。
     /// </summary>
