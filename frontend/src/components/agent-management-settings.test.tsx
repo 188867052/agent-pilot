@@ -71,19 +71,60 @@ const commandsPayload = [
   }
 ];
 
+const workBuddyConfigPayload = {
+  clientId: "",
+  hasClientSecret: false,
+  redirectUri: "https://agentpilot.ink/api/workbuddy/callback",
+  authorized: false,
+  openId: null,
+  tokenExpiresAtUtc: null,
+  lastError: null,
+  online: null,
+  apiBaseUrl: "https://www.workbuddy.cn",
+  requiredScope: "user.localassistant.invokable user.localassistant.readable",
+  callbackPath: "/api/workbuddy/callback"
+};
+
+function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; sendError?: string }) {
+  let currentConfig = { ...(options?.workBuddyConfig ?? workBuddyConfigPayload) };
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (url.includes("/api/workbuddy/config")) {
+      if (method === "PUT") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        currentConfig = {
+          ...currentConfig,
+          clientId: body.clientId,
+          hasClientSecret: Boolean(body.clientSecret) || currentConfig.hasClientSecret,
+          redirectUri: body.redirectUri || currentConfig.redirectUri
+        };
+        return { ok: true, status: 200, json: async () => currentConfig };
+      }
+      return { ok: true, status: 200, json: async () => currentConfig };
+    }
+    if (url.includes("/api/workbuddy/authorize-url")) {
+      return { ok: true, status: 200, json: async () => ({ authorizeUrl: "https://www.workbuddy.cn/openapi/v2/authorize?client_id=app_1&state=s1", state: "s1" }) };
+    }
+    if (url.includes("/api/workbuddy/send")) {
+      if (options?.sendError) {
+        return { ok: false, status: 400, json: async () => ({ message: options.sendError }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ success: true, messageId: "msg-001", error: null, commandId: 99, requestId: "req-1" }) };
+    }
+    if (method === "POST") {
+      return { ok: true, status: 200, json: async () => ({ id: 99 }) };
+    }
+    if (url.includes("/api/agents/commands")) {
+      return { ok: true, status: 200, json: async () => commandsPayload };
+    }
+    return { ok: true, status: 200, json: async () => agentsPayload };
+  });
+}
+
 describe("AgentManagementSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? "GET";
-      if (method === "POST") {
-        return { ok: true, status: 200, json: async () => ({ id: 99 }) };
-      }
-      if (url.includes("/api/agents/commands")) {
-        return { ok: true, status: 200, json: async () => commandsPayload };
-      }
-      return { ok: true, status: 200, json: async () => agentsPayload };
-    }));
+    vi.stubGlobal("fetch", mockFetch());
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -141,5 +182,71 @@ describe("AgentManagementSettings", () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([, init]) =>
       init?.method === "POST" && String(init.body).includes('"commandType":"instruction"')
       && String(init.body).includes("整理今日处理工单并汇报"))).toBe(true));
+  });
+
+  it("AP-261: 展示 WorkBuddy 本机任务区块，可保存配置并发起 OAuth 授权", async () => {
+    const openSpy = vi.fn();
+    vi.stubGlobal("open", openSpy);
+    render(<AgentManagementSettings />);
+    const region = await screen.findByRole("region", { name: "WorkBuddy 本机任务" });
+    expect(within(region).getByText("未配置")).toBeTruthy();
+    expect(within(region).getByText("未授权")).toBeTruthy();
+    expect(within(region).getByLabelText("本机任务指令")).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "前往授权" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(within(region).getByLabelText("WorkBuddy Client ID"), { target: { value: "app_123" } });
+    fireEvent.change(within(region).getByLabelText("WorkBuddy Client Secret"), { target: { value: "sk_secret" } });
+    fireEvent.click(within(region).getByRole("button", { name: "保存配置" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("已保存 WorkBuddy 开放平台配置"));
+    const putCall = vi.mocked(fetch).mock.calls.find(([, init]) =>
+      init?.method === "PUT" && String(init.body).includes("app_123"));
+    expect(putCall).toBeTruthy();
+    expect(String(putCall?.[1]?.body)).toContain('"clientSecret":"sk_secret"');
+
+    await waitFor(() => expect(within(region).getByRole("button", { name: "前往授权" }).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(within(region).getByRole("button", { name: "前往授权" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) =>
+      String(url).includes("/api/workbuddy/authorize-url") && init?.method === "POST")).toBe(true));
+    await waitFor(() => expect(openSpy).toHaveBeenCalledWith(
+      expect.stringContaining("openapi/v2/authorize"), "_blank", "noopener,noreferrer"));
+  });
+
+  it("AP-261: 已授权时向本机 WorkBuddy 发送任务指令并提示 message_id", async () => {
+    vi.stubGlobal("fetch", mockFetch({
+      workBuddyConfig: {
+        ...workBuddyConfigPayload,
+        clientId: "app_123",
+        hasClientSecret: true,
+        authorized: true,
+        openId: "op_1",
+        online: true
+      }
+    }));
+    render(<AgentManagementSettings />);
+    const region = await screen.findByRole("region", { name: "WorkBuddy 本机任务" });
+    await waitFor(() => expect(within(region).getByText("已授权")).toBeTruthy());
+    expect(within(region).getByText("在线")).toBeTruthy();
+    expect(within(region).getByText("op_1")).toBeTruthy();
+
+    fireEvent.change(within(region).getByLabelText("本机任务指令"), { target: { value: "整理今日处理工单并汇报" } });
+    fireEvent.click(within(region).getByRole("button", { name: "发送到本机 WorkBuddy" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("msg-001"));
+    const sendCall = vi.mocked(fetch).mock.calls.find(([url, init]) =>
+      String(url).includes("/api/workbuddy/send") && init?.method === "POST");
+    expect(sendCall).toBeTruthy();
+    expect(String(sendCall?.[1]?.body)).toContain("整理今日处理工单并汇报");
+  });
+
+  it("AP-261: 下发失败时展示错误提示且保留输入内容", async () => {
+    vi.stubGlobal("fetch", mockFetch({
+      workBuddyConfig: { ...workBuddyConfigPayload, clientId: "app_123", hasClientSecret: true, authorized: true },
+      sendError: "尚未完成 WorkBuddy 授权，请先点击「前往授权」完成 OAuth 授权后再下发任务。"
+    }));
+    render(<AgentManagementSettings />);
+    const region = await screen.findByRole("region", { name: "WorkBuddy 本机任务" });
+    fireEvent.change(within(region).getByLabelText("本机任务指令"), { target: { value: "汇报进度" } });
+    fireEvent.click(within(region).getByRole("button", { name: "发送到本机 WorkBuddy" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("尚未完成 WorkBuddy 授权"));
+    expect((within(region).getByLabelText("本机任务指令") as HTMLInputElement).value).toBe("汇报进度");
   });
 });
