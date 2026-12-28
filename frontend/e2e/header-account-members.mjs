@@ -106,7 +106,7 @@ async function main() {
     }
 
     await cdp.navigate(`${BASE}/AP/settings#members`);
-    await cdp.waitFor("!!document.querySelector('#members') && document.querySelectorAll('#members .member-role-group').length === 3", "设置内三个成员角色分组");
+    await cdp.waitFor("!!document.querySelector('#members') && document.querySelectorAll('#members .member-role-group').length === 3 && document.querySelectorAll('#members .member-card').length >= 2", "设置内三个成员角色分组且成员数据加载完成");
     const groups = await cdp.eval("Array.from(document.querySelectorAll('#members .member-role-group h3')).map((item) => item.textContent.replace(/\\s+/g, ' ').trim())");
     assert(groups.some((text) => text.includes("管理员")) && groups.some((text) => text.includes("成员")) && groups.some((text) => text.includes("只读成员")), `成员分组不完整：${groups.join(",")}`);
     await cdp.eval("document.querySelector('#members').scrollIntoView({ block: 'start' })"); await sleep(400);
