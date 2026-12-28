@@ -26,8 +26,11 @@ public sealed class AgentManagementService(AppDbContext db)
     public const string CommandDone = "done";
     public const string CommandFailed = "failed";
 
-    /// <summary>超过该时间没有心跳的 Agent 在查询结果中显示为离线。</summary>
-    public static readonly TimeSpan OfflineAfter = TimeSpan.FromMinutes(2);
+    /// <summary>AP-281：Agent 心跳上报周期，要求 Agent 每 5 分钟上报一次工作状态。</summary>
+    public static readonly TimeSpan HeartbeatInterval = TimeSpan.FromMinutes(5);
+
+    /// <summary>超过该时间没有心跳的 Agent 在查询结果中显示为离线（AP-281：与上报周期一致，超过 5 分钟未上报即视为心跳超时）。</summary>
+    public static readonly TimeSpan OfflineAfter = HeartbeatInterval;
 
     private static readonly string[] AgentStatuses = [StatusIdle, StatusWorking, StatusStopped];
     private static readonly string[] CommandTypes = [CommandStart, CommandStop, CommandInstruction];
@@ -170,8 +173,72 @@ public sealed class AgentManagementService(AppDbContext db)
         agent.LastHeartbeatAtUtc = now;
         agent.UpdatedAtUtc = now;
         await db.SaveChangesAsync(cancellationToken);
+
+        // AP-281：每次心跳 / 状态上报都在 AgentHeartbeats 表落一条状态记录，保留上报历史。
+        db.AgentHeartbeats.Add(new AgentHeartbeat
+        {
+            AgentId = agent.Id,
+            AgentName = agent.Name,
+            Status = agent.Status,
+            CurrentIssueKey = agent.CurrentIssueKey,
+            CurrentTask = agent.CurrentTask,
+            WorkStartedAtUtc = agent.WorkStartedAtUtc,
+            ReportedAtUtc = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
         var pending = await CountPendingAsync(agent.Name, cancellationToken);
         return ToDto(agent, pending, now);
+    }
+
+    /// <summary>
+    /// AP-281：心跳检测接口。检查 Agent 是否按 <see cref="HeartbeatInterval"/>（每 5 分钟一次）上报工作状态：
+    /// 返回最后心跳时间、距上次心跳秒数、下次应上报时间、是否心跳超时与已超时秒数；name 为空时检测全部 Agent。
+    /// </summary>
+    public async Task<AgentHeartbeatCheckDto> CheckHeartbeatsAsync(string? name, CancellationToken cancellationToken)
+    {
+        var query = db.Agents.AsNoTracking().AsQueryable();
+        string? trimmed = null;
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            trimmed = name.Trim();
+            query = query.Where(item => item.Name == trimmed);
+        }
+
+        var agents = await query.OrderBy(item => item.Name).ToListAsync(cancellationToken);
+        if (trimmed is not null && agents.Count == 0)
+            throw new DomainException($"Agent「{trimmed}」不存在，请先登记 Agent。", StatusCodes.Status404NotFound);
+
+        var now = DateTime.UtcNow;
+        var items = agents.Select(agent =>
+        {
+            var status = ComputeStatus(agent, now);
+            var since = Math.Max(0, (long)(now - agent.LastHeartbeatAtUtc).TotalSeconds);
+            var dueAt = agent.LastHeartbeatAtUtc + HeartbeatInterval;
+            var overdue = status != StatusStopped && now > dueAt;
+            var overdueSeconds = overdue ? Math.Max(0, (long)(now - dueAt).TotalSeconds) : 0;
+            return new AgentHeartbeatCheckItemDto(
+                agent.Id,
+                agent.Name,
+                agent.AgentType,
+                status,
+                agent.CurrentIssueKey,
+                agent.CurrentTask,
+                agent.LastHeartbeatAtUtc,
+                since,
+                dueAt,
+                overdue,
+                overdueSeconds);
+        }).ToList();
+
+        return new AgentHeartbeatCheckDto(
+            now,
+            (int)HeartbeatInterval.TotalSeconds,
+            items.Count,
+            items.Count(item => item.Status is not (StatusOffline or StatusStopped)),
+            items.Count(item => item.HeartbeatOverdue),
+            items.Count(item => item.Status == StatusStopped),
+            items);
     }
 
     public async Task<IReadOnlyList<AgentCommandDto>> ListCommandsAsync(
@@ -351,11 +418,15 @@ public sealed class AgentManagementService(AppDbContext db)
         => await db.AgentCommands.AsNoTracking()
             .CountAsync(item => item.AgentName == agentName && item.Status == CommandPending, cancellationToken);
 
-    private static AgentDto ToDto(Agent agent, int pendingCommands, DateTime now)
-    {
-        var computedStatus = agent.Status == StatusStopped
+    /// <summary>AP-281：按最后心跳时间计算实时状态（已停止保持 stopped；超过心跳周期未上报即 offline）。</summary>
+    private static string ComputeStatus(Agent agent, DateTime now)
+        => agent.Status == StatusStopped
             ? StatusStopped
             : (now - agent.LastHeartbeatAtUtc > OfflineAfter ? StatusOffline : agent.Status);
+
+    private static AgentDto ToDto(Agent agent, int pendingCommands, DateTime now)
+    {
+        var computedStatus = ComputeStatus(agent, now);
         long durationSeconds = 0;
         if (computedStatus == StatusWorking && agent.WorkStartedAtUtc is not null)
             durationSeconds = Math.Max(0, (long)(now - agent.WorkStartedAtUtc.Value).TotalSeconds);

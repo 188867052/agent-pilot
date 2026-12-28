@@ -187,4 +187,68 @@ public sealed class AgentManagementServiceTests
         Assert.Equal(1, clamped.Page);
         Assert.Equal(100, clamped.PageSize);
     }
+
+    [Fact]
+    public async Task CheckHeartbeats_FlagsOverdueAgents_WithFiveMinuteInterval()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = new AgentManagementService(context);
+        await service.HeartbeatAsync(
+            new HeartbeatRequest("Work Buddy", "WorkBuddy", "working", "AP-281", "实现心跳检测", null),
+            adminId, CancellationToken.None);
+        await service.HeartbeatAsync(
+            new HeartbeatRequest("千问Go-3号", "千问Go", "idle", null, null, null),
+            adminId, CancellationToken.None);
+
+        var now = DateTime.UtcNow;
+        var overdueAgent = await context.Agents.SingleAsync(item => item.Name == "Work Buddy");
+        overdueAgent.LastHeartbeatAtUtc = now.AddMinutes(-7);
+        var healthyAgent = await context.Agents.SingleAsync(item => item.Name == "千问Go-3号");
+        healthyAgent.LastHeartbeatAtUtc = now.AddMinutes(-4);
+        await context.SaveChangesAsync();
+
+        Assert.Equal(TimeSpan.FromMinutes(5), AgentManagementService.HeartbeatInterval);
+        Assert.Equal(AgentManagementService.HeartbeatInterval, AgentManagementService.OfflineAfter);
+
+        // AP-281：每次心跳上报都会在 AgentHeartbeats 表落一条状态记录。
+        var buddy = await context.Agents.SingleAsync(item => item.Name == "Work Buddy");
+        var records = await context.AgentHeartbeats.Where(item => item.AgentId == buddy.Id).ToListAsync();
+        var record = Assert.Single(records);
+        Assert.Equal("Work Buddy", record.AgentName);
+        Assert.Equal("working", record.Status);
+        Assert.Equal("AP-281", record.CurrentIssueKey);
+        Assert.Equal("实现心跳检测", record.CurrentTask);
+        Assert.NotNull(record.WorkStartedAtUtc);
+        var other = await context.Agents.SingleAsync(item => item.Name == "千问Go-3号");
+        Assert.Single(await context.AgentHeartbeats.Where(item => item.AgentId == other.Id).ToListAsync());
+
+        var check = await service.CheckHeartbeatsAsync(null, CancellationToken.None);
+        Assert.Equal(300, check.HeartbeatIntervalSeconds);
+        Assert.Equal(2, check.Total);
+        Assert.Equal(1, check.OverdueCount);
+        Assert.Equal(1, check.OnlineCount);
+        Assert.Equal(0, check.StoppedCount);
+
+        var overdue = check.Agents.Single(item => item.Name == "Work Buddy");
+        Assert.True(overdue.HeartbeatOverdue);
+        Assert.Equal("offline", overdue.Status);
+        Assert.InRange(overdue.SecondsSinceHeartbeat, 419, 425);
+        Assert.InRange(overdue.OverdueSeconds, 119, 125);
+        Assert.Equal(overdue.LastHeartbeatAtUtc + AgentManagementService.HeartbeatInterval, overdue.NextHeartbeatDueAtUtc);
+
+        // 4 分钟前上报仍在 5 分钟周期内，不算超时。
+        var healthy = check.Agents.Single(item => item.Name == "千问Go-3号");
+        Assert.False(healthy.HeartbeatOverdue);
+        Assert.Equal("idle", healthy.Status);
+        Assert.Equal(0, healthy.OverdueSeconds);
+        Assert.InRange(healthy.SecondsSinceHeartbeat, 239, 245);
+
+        var single = await service.CheckHeartbeatsAsync("千问Go-3号", CancellationToken.None);
+        Assert.Equal("千问Go-3号", Assert.Single(single.Agents).Name);
+        Assert.Equal(1, single.Total);
+
+        await Assert.ThrowsAsync<DomainException>(() => service.CheckHeartbeatsAsync("不存在的 Agent", CancellationToken.None));
+    }
 }

@@ -61,3 +61,27 @@ public sealed record AgentCommandPageDto(
     int Page,
     int PageSize,
     int TotalPages);
+
+/// <summary>AP-281：单个 Agent 的心跳检测结果（是否按每 5 分钟一次上报工作状态）。</summary>
+public sealed record AgentHeartbeatCheckItemDto(
+    long Id,
+    string Name,
+    string AgentType,
+    string Status,
+    string? CurrentIssueKey,
+    string? CurrentTask,
+    DateTime LastHeartbeatAtUtc,
+    long SecondsSinceHeartbeat,
+    DateTime NextHeartbeatDueAtUtc,
+    bool HeartbeatOverdue,
+    long OverdueSeconds);
+
+/// <summary>AP-281：心跳检测接口返回（检测时间、心跳周期、在线/超时/停止数量与各 Agent 明细）。</summary>
+public sealed record AgentHeartbeatCheckDto(
+    DateTime CheckedAtUtc,
+    int HeartbeatIntervalSeconds,
+    int Total,
+    int OnlineCount,
+    int OverdueCount,
+    int StoppedCount,
+    IReadOnlyList<AgentHeartbeatCheckItemDto> Agents);

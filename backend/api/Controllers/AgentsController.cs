@@ -31,6 +31,13 @@ public sealed class AgentsController(AgentManagementService agents, IServiceScop
         CancellationToken cancellationToken)
         => Ok(await agents.HeartbeatAsync(request, User.RequireUserId(), cancellationToken));
 
+    /// <summary>AP-281：心跳检测接口（检查 Agent 是否按每 5 分钟一次上报工作状态）。</summary>
+    [HttpGet("heartbeat-check")]
+    public async Task<ActionResult<AgentHeartbeatCheckDto>> HeartbeatCheck(
+        [FromQuery] string? name,
+        CancellationToken cancellationToken)
+        => Ok(await agents.CheckHeartbeatsAsync(name, cancellationToken));
+
     [HttpGet("commands")]
     public async Task<ActionResult<IReadOnlyList<AgentCommandDto>>> Commands(
         [FromQuery] string? agentName,

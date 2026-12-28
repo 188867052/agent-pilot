@@ -66,7 +66,7 @@ public sealed class McpService(
     private const string Instructions =
         "Agent Pilot MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
         "处理工单时可用 report_agent_activity 登记 Agent 处理日志（项目名称、Agent 名称、起止时间、关联工单与说明），用 list_agent_activities 查询日志。" +
-        "Agent 管理：可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长，用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
+        "Agent 管理：可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长（AP-281：要求每 5 分钟上报一次工作状态），用 check_agent_heartbeat 检测各 Agent 是否按时上报心跳（最后心跳时间、距上次心跳秒数、是否超时与下次应上报时间），用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
         "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
 
     /// <summary>
@@ -323,6 +323,8 @@ public sealed class McpService(
                         GetString(args, "currentTask"),
                         GetDate(args, "startedAt")),
                     userId, cancellationToken);
+            case "check_agent_heartbeat":
+                return await AgentService.CheckHeartbeatsAsync(GetString(args, "name"), cancellationToken);
             case "list_agents":
                 return await AgentService.ListAsync(GetString(args, "search"), cancellationToken);
             case "list_agent_commands":
@@ -910,7 +912,7 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "heartbeat",
-            "AP-211：Agent 心跳上报（保持在线），可选同时更新当前状态、正在处理的工单与任务。",
+            "AP-211 / AP-281：Agent 心跳上报（保持在线），要求每 5 分钟上报一次工作状态；可选同时更新当前状态、正在处理的工单与任务。",
             new JsonObject
             {
                 ["name"] = Prop("string", "Agent 名称（必填）。"),
@@ -924,7 +926,7 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "report_agent_status",
-            "AP-211：上报 Agent 状态与当前处理任务（idle / working / stopped + 当前工单/任务/开始时间），页面据此展示状态与处理时长。",
+            "AP-211 / AP-281：上报 Agent 状态与当前处理任务（idle / working / stopped + 当前工单/任务/开始时间），页面据此展示状态与处理时长；要求每 5 分钟上报一次工作状态。",
             new JsonObject
             {
                 ["name"] = Prop("string", "Agent 名称（必填）。"),
@@ -935,6 +937,14 @@ public sealed class McpService(
                 ["startedAt"] = Prop("string", "当前任务开始时间（ISO 8601）。")
             },
             "name"));
+
+        tools.Add(Tool(
+            "check_agent_heartbeat",
+            "AP-281：心跳检测接口：检查 Agent 是否按每 5 分钟一次上报工作状态，返回最后心跳时间、距上次心跳秒数、下次应上报时间、是否心跳超时（>5 分钟未上报）与已超时秒数；不传 name 时检测全部 Agent。",
+            new JsonObject
+            {
+                ["name"] = Prop("string", "可选，Agent 名称（如 Work Buddy）；不传检测全部 Agent。")
+            }));
 
         tools.Add(Tool(
             "list_agents",

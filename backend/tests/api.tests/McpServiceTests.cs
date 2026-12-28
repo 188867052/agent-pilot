@@ -132,6 +132,7 @@ public sealed class McpServiceTests
                      "list_sprints", "get_dashboard", "list_issue_history",
                      "report_agent_activity", "list_agent_activities",
                      "register_agent", "heartbeat", "report_agent_status",
+                     "check_agent_heartbeat",
                      "list_agents", "list_agent_commands", "ack_agent_command"
                  })
             Assert.Contains(expected, names);
@@ -562,6 +563,17 @@ public sealed class McpServiceTests
             name = "Work Buddy"
         }), adminId, CancellationToken.None))!)!;
         Assert.Equal("working", heartbeat["status"]!.GetValue<string>());
+
+        var heartbeatCheck = Structured((await mcp.HandleAsync(ToolRequest("check_agent_heartbeat", new
+        {
+            name = "Work Buddy"
+        }), adminId, CancellationToken.None))!)!;
+        Assert.Equal(300, heartbeatCheck["heartbeatIntervalSeconds"]!.GetValue<int>());
+        Assert.Equal(1, heartbeatCheck["total"]!.GetValue<int>());
+        Assert.Equal(0, heartbeatCheck["overdueCount"]!.GetValue<int>());
+        var checkedAgent = heartbeatCheck["agents"]![0]!;
+        Assert.Equal("Work Buddy", checkedAgent["name"]!.GetValue<string>());
+        Assert.False(checkedAgent["heartbeatOverdue"]!.GetValue<bool>());
 
         var agents = Structured((await mcp.HandleAsync(ToolRequest("list_agents", new
         {

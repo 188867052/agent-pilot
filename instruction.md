@@ -208,6 +208,7 @@ git branch -d AP-<编号> && git fetch --prune
   | 追加评论 | `add_comment` | `issueId`、`issueKey`、`body` |
   | 读评论 | `list_comments` | `issueId`、`issueKey` |
   | 建单/改字段 | `create_issue` / `update_issue` | 只更新显式传入字段；description 规则见 0.2 |
+  | Agent 心跳 / 检测 | `heartbeat`、`check_agent_heartbeat` | `name`、`status`、`currentIssueKey`、`currentTask`、`startedAt` |
 - **典型调用**（纯 ASCII payload，中文用 `\uXXXX` 转义，见 0.2 编码规范）：
 
 ```bash
@@ -236,3 +237,10 @@ Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、c
 
 - 每次处理工单时，必须通过 MCP 工具 `report_agent_activity` 登记一条 Agent 处理日志：`projectName`（项目名称，如 Agent Pilot）、`agentName`（当前 Agent 名称，如 Work Buddy）、`startedAt` / `finishedAt`（ISO 8601 起止时间）、`issueKey`（工单编号）与 `summary`（处理结果摘要）。
 - 日志可在全局设置「Agent 处理日志」菜单（`/settings?tab=agents`）按处理时间、Agent 名称、项目名称、起止时间排序与搜索查看，也可用 MCP 工具 `list_agent_activities` 查询历史日志。
+
+## Agent 心跳上报（AP-281）
+
+- **Agent 在运行期间必须每 5 分钟通过 MCP 工具 `heartbeat` 上报一次工作状态**（`name` 必填，填当前 Agent 名称；`status` 取 `working` / `idle` / `stopped`；处理工单时同时带 `currentIssueKey` 与 `currentTask`，首次进入 `working` 可带 `startedAt`）。`report_agent_status` 语义相同。每次上报都会刷新 `Agents` 表的当前状态，并在 `AgentHeartbeats` 表追加一条状态上报记录。
+- 开始处理工单时立即上报一次 `working` + 工单编号；长任务期间每完成一个步骤、或距上次上报接近 5 分钟时补报一次，**不得连续超过 5 分钟没有心跳**；处理完成且空闲时上报 `idle`；被叫停或下线时上报 `stopped`。
+- 超过 5 分钟未上报视为心跳超时（离线）。需要检测时调用 MCP 工具 `check_agent_heartbeat`（`name` 可选，不传检测全部 Agent），返回每个 Agent 的最后心跳时间、距上次心跳秒数、下次应上报时间、是否心跳超时与已超时秒数。
+- 相同的上报与检测也可走 REST：上报 `POST /api/agents/heartbeat`，检测 `GET /api/agents/heartbeat-check?name=<Agent 名称>`。
