@@ -1,0 +1,72 @@
+using System.Net;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AgentPilot.Api.Controllers;
+
+/// <summary>AP-261：WorkBuddy 开放平台对接（应用凭据配置、OAuth 授权、在线状态查询、本机任务下发）。</summary>
+[ApiController]
+[Authorize]
+[Route("api/workbuddy")]
+public sealed class WorkBuddyController(WorkBuddyOpenPlatformService workBuddy) : ControllerBase
+{
+    [HttpGet("config")]
+    public async Task<ActionResult<WorkBuddyConfigDto>> GetConfig(CancellationToken cancellationToken)
+        => Ok(await workBuddy.GetConfigAsync(DefaultRedirectUri(), cancellationToken));
+
+    [HttpPut("config")]
+    public async Task<ActionResult<WorkBuddyConfigDto>> SaveConfig(
+        SaveWorkBuddyConfigRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await workBuddy.SaveConfigAsync(request, DefaultRedirectUri(), cancellationToken));
+
+    [HttpPost("authorize-url")]
+    public async Task<ActionResult<WorkBuddyAuthorizeUrlDto>> CreateAuthorizeUrl(CancellationToken cancellationToken)
+        => Ok(await workBuddy.CreateAuthorizeUrlAsync(DefaultRedirectUri(), cancellationToken));
+
+    /// <summary>WorkBuddy OAuth 2.1 授权回调：用户在 WorkBuddy 授权页确认后由浏览器 302 到这里（匿名可访问，靠一次性 state 防 CSRF）。</summary>
+    [AllowAnonymous]
+    [HttpGet("callback")]
+    public async Task<ContentResult> Callback(
+        [FromQuery] string? code,
+        [FromQuery] string? state,
+        [FromQuery] string? error,
+        [FromQuery] string? errorDescription,
+        CancellationToken cancellationToken)
+    {
+        var (success, message) = await workBuddy.HandleCallbackAsync(code, state, error, errorDescription, cancellationToken);
+        var title = success ? "WorkBuddy 授权成功" : "WorkBuddy 授权失败";
+        var color = success ? "#1a7f37" : "#b42318";
+        var html = $"""
+            <!DOCTYPE html>
+            <html lang="zh-CN">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title></head>
+            <body style="font-family:system-ui,-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;margin:0;padding:48px 16px;background:#f6f8fa;color:#1f2328;">
+              <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #d0d7de;border-radius:12px;padding:28px 32px;box-shadow:0 6px 24px rgba(31,35,40,.08);">
+                <h1 style="margin:0 0 12px;font-size:20px;color:{color};">{WebUtility.HtmlEncode(title)}</h1>
+                <p style="margin:0 0 20px;line-height:1.7;">{WebUtility.HtmlEncode(message)}</p>
+                <p style="margin:0 0 8px;color:#57606a;font-size:14px;">可以关闭此页面并返回 Agent Pilot 的「设置 → Agent 管理 → WorkBuddy 本机任务」继续操作。</p>
+                <button type="button" onclick="window.close()" style="margin-top:8px;padding:8px 16px;border-radius:8px;border:1px solid #d0d7de;background:#f6f8fa;cursor:pointer;">关闭本页</button>
+              </div>
+            </body>
+            </html>
+            """;
+        return Content(html, "text/html; charset=utf-8");
+    }
+
+    [HttpGet("status")]
+    public async Task<ActionResult<WorkBuddyStatusDto>> GetStatus(CancellationToken cancellationToken)
+        => Ok(await workBuddy.GetStatusAsync(cancellationToken));
+
+    [HttpPost("send")]
+    public async Task<ActionResult<WorkBuddySendResultDto>> Send(
+        WorkBuddySendRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await workBuddy.SendMessageAsync(request, User.RequireUserId(), DefaultRedirectUri(), cancellationToken));
+
+    private string DefaultRedirectUri()
+        => $"{Request.Scheme}://{Request.Host}{WorkBuddyOpenPlatformService.CallbackPath}";
+}
