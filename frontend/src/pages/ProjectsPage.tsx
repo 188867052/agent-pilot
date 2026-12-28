@@ -17,6 +17,9 @@ import GlobalTabs from "../components/global-tabs";
 import Modal from "../components/modal";
 import { StatIcon } from "../components/global-status-stats";
 
+/** AP-267: 首页项目卡片每页最多显示 12 个项目。 */
+const PROJECT_PAGE_SIZE = 12;
+
 export default function ProjectsPage() {
   const { user, accountEmail, signOut } = useAuth();
   const navigate = useNavigate();
@@ -43,6 +46,13 @@ export default function ProjectsPage() {
     }
     return ordered;
   }, [projects, orderedIds]);
+
+  const [page, setPage] = useState(1);
+  const totalProjects = displayProjects.length;
+  const totalPages = Math.max(1, Math.ceil(totalProjects / PROJECT_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * PROJECT_PAGE_SIZE;
+  const pagedProjects = displayProjects.slice(startIndex, startIndex + PROJECT_PAGE_SIZE);
 
   const reorderProjects = useMutation({
     mutationFn: (orderedIdsPayload: number[]) =>
@@ -172,7 +182,7 @@ export default function ProjectsPage() {
         {error ? <p className="form-error">{(error as Error).message}</p> : null}
 
         <div className="project-grid">
-          {displayProjects.map((project) => (
+          {pagedProjects.map((project) => (
             <div
               key={project.id}
               className={`project-card${draggingId === project.id ? " is-dragging" : ""}${dragOverId === project.id ? " is-drag-over" : ""}`}
@@ -265,6 +275,33 @@ export default function ProjectsPage() {
             <h2>还没有项目</h2>
             <p className="muted">点击右上角「新建项目」开始；或换用演示账号查看预置的示例项目。</p>
           </div>
+        ) : null}
+
+        {totalPages > 1 ? (
+          <nav className="projects-pagination" aria-label="项目分页">
+            <span className="muted tiny">
+              第 {startIndex + 1}–{Math.min(startIndex + PROJECT_PAGE_SIZE, totalProjects)} 个 / 共 {totalProjects} 个项目
+            </span>
+            <div className="projects-pagination-actions">
+              <button type="button" className="button ghost small" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+                上一页
+              </button>
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
+                <button
+                  key={number}
+                  type="button"
+                  className={`button small ${number === currentPage ? "primary" : "ghost"}`}
+                  aria-current={number === currentPage ? "page" : undefined}
+                  onClick={() => setPage(number)}
+                >
+                  {number}
+                </button>
+              ))}
+              <button type="button" className="button ghost small" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
+                下一页
+              </button>
+            </div>
+          </nav>
         ) : null}
       </main>
       <ScrollControls />
