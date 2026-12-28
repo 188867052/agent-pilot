@@ -128,6 +128,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<AgentActivityLog> AgentActivityLogs => Set<AgentActivityLog>();
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
+    // AP-261：WorkBuddy 开放平台对接配置与 OAuth 令牌。
+    public DbSet<WorkBuddyIntegration> WorkBuddyIntegrations => Set<WorkBuddyIntegration>();
     public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
     // AP-253：界面展示配置（全局/个人）与系统监控历史采样。
@@ -397,6 +399,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.Result).HasMaxLength(1000);
             entity.HasIndex(x => new { x.AgentName, x.Status });
             entity.HasIndex(x => x.CreatedAtUtc);
+        });
+
+        // AP-261：WorkBuddy 开放平台对接配置（单行表，Id 固定为 1）。
+        modelBuilder.Entity<WorkBuddyIntegration>(entity =>
+        {
+            entity.ToTable("WorkBuddyIntegrations", "automation");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.ClientId).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.ClientSecret).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.RedirectUri).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.OpenId).HasMaxLength(100);
+            entity.Property(x => x.OAuthState).HasMaxLength(100);
+            entity.Property(x => x.LastError).HasMaxLength(1000);
         });
     }
 }
