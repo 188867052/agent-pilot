@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 
 export type SortDirection = "asc" | "desc";
@@ -133,7 +133,8 @@ export function usePagedLogQuery<TPage extends PagedMeta>(
     setPage(1);
   };
 
-  const reload = () => setReloadTick((tick) => tick + 1);
+  // AP-279：保持 reload 引用稳定，便于调用方把它放进轮询 / 事件订阅的依赖数组。
+  const reload = useCallback(() => setReloadTick((tick) => tick + 1), []);
 
   return {
     data,

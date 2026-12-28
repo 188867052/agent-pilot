@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api";
 import { parseServerDate } from "../lib/format";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 
 type AgentItem = {
   id: number;
@@ -27,6 +28,15 @@ type AgentCommandItem = {
   consumedAtUtc: string | null;
   completedAtUtc: string | null;
   result: string | null;
+};
+
+/** AP-279：Agent 指令记录分页响应。 */
+type AgentCommandPage = {
+  items: AgentCommandItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 };
 
 /** AP-261：WorkBuddy 开放平台对接配置状态（服务端不回传 client_secret / access_token）。 */
@@ -78,6 +88,20 @@ const COMMAND_STATUS_LABEL: Record<string, string> = {
   failed: "失败"
 };
 
+/** AP-279：Agent 指令记录列（key 非空即支持点击表头排序；内容 / 结果列不参与排序）。 */
+const COMMAND_COLUMNS: { key: string | null; label: string }[] = [
+  { key: "createdAt", label: "时间" },
+  { key: "agent", label: "Agent" },
+  { key: "commandType", label: "指令类型" },
+  { key: null, label: "内容" },
+  { key: "status", label: "状态" },
+  { key: null, label: "结果" }
+];
+
+function commandDefaultSortDir(key: string): "asc" | "desc" {
+  return key === "createdAt" ? "desc" : "asc";
+}
+
 function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(seconds / 3600);
@@ -96,7 +120,6 @@ function formatClock(iso: string | null): string {
 /** AP-211 / AP-261：全局设置「Agent 管理」：查看 Agent 状态、当前任务与实时处理时长，登记 Agent、开始/结束工作并发送指令；对接 WorkBuddy 开放平台，向本机 WorkBuddy 下发任务指令。 */
 export default function AgentManagementSettings() {
   const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [commands, setCommands] = useState<AgentCommandItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -116,6 +139,30 @@ export default function AgentManagementSettings() {
   const [wbLocalApiToken, setWbLocalApiToken] = useState("");
   const [wbTask, setWbTask] = useState("");
   const messageInputRef = useRef<HTMLInputElement>(null);
+
+  // AP-279：Agent 指令记录改为服务端分页查询（关键词搜索 + 表头排序 + 分页 + 刷新），复用 AP-277 的 usePagedLogQuery。
+  const {
+    data: commandPage,
+    loading: commandsLoading,
+    error: commandsError,
+    search: commandSearch,
+    setSearch: setCommandSearch,
+    page: commandPageNo,
+    setPage: setCommandPage,
+    pageSize: commandPageSize,
+    changePageSize: changeCommandPageSize,
+    sortBy: commandSortBy,
+    sortDir: commandSortDir,
+    toggleSort: toggleCommandSort,
+    sortIndicator: commandSortIndicator,
+    submitSearch: submitCommandSearch,
+    reload: reloadCommands
+  } = usePagedLogQuery<AgentCommandPage>("/agents/commands/paged", {
+    defaultSortDir: commandDefaultSortDir,
+    initialSortBy: "createdAt",
+    initialPageSize: 20
+  });
+  const commands = commandPage?.items ?? [];
 
   const applyWorkBuddyConfig = (config: WorkBuddyConfig) => {
     setWbConfig(config);
@@ -148,13 +195,9 @@ export default function AgentManagementSettings() {
     let active = true;
     const load = async () => {
       try {
-        const [agentList, commandList] = await Promise.all([
-          apiRequest<AgentItem[]>("/agents", { signal: controller.signal }),
-          apiRequest<AgentCommandItem[]>("/agents/commands?limit=20", { signal: controller.signal })
-        ]);
+        const agentList = await apiRequest<AgentItem[]>("/agents", { signal: controller.signal });
         if (!active) return;
         setAgents(agentList ?? []);
-        setCommands(commandList ?? []);
         setError("");
       } catch (requestError) {
         if (!active || (requestError as Error).name === "AbortError") return;
@@ -174,6 +217,12 @@ export default function AgentManagementSettings() {
     };
   }, [reloadTick]);
 
+  // AP-279：指令记录与 Agent 状态同频（5 秒）刷新当前页，保留搜索关键词、排序与页码。
+  useEffect(() => {
+    const timer = window.setInterval(() => reloadCommands(), 5000);
+    return () => window.clearInterval(timer);
+  }, [reloadCommands]);
+
   useEffect(() => {
     if (agents.length === 0) {
       if (commandAgent) setCommandAgent("");
@@ -192,6 +241,7 @@ export default function AgentManagementSettings() {
       await action();
       if (successText) setNotice(successText);
       setReloadTick((tick) => tick + 1);
+      reloadCommands();
     } catch (actionError) {
       setError((actionError as Error).message);
     } finally {
@@ -538,28 +588,53 @@ export default function AgentManagementSettings() {
         )}
       </div>
 
-      <div className="api-performance-table-section">
+      <div className="api-performance-table-section" id="settings-agent-command-logs">
         <div className="api-performance-table-heading">
           <h3>Agent 指令记录</h3>
-          <span className="muted tiny">最近 {commands.length} 条 · Agent 通过 MCP 工具 list_agent_commands / ack_agent_command 拉取并确认</span>
+          <span className="muted tiny">共 {commandPage?.total ?? 0} 条 · Agent 通过 MCP 工具 list_agent_commands / ack_agent_command 拉取并确认</span>
         </div>
-        {commands.length === 0 ? <p className="empty-state">暂无指令记录。</p> : (
+        <div className="api-performance-toolbar">
+          <form className="api-performance-search" onSubmit={submitCommandSearch}>
+            <input
+              type="search"
+              value={commandSearch}
+              aria-label="搜索 Agent 指令记录"
+              placeholder="搜索 Agent 名称、指令内容或执行结果"
+              onChange={(event) => setCommandSearch(event.target.value)}
+            />
+            <button type="submit" className="button ghost small" disabled={commandsLoading}>搜索</button>
+          </form>
+          <button type="button" className="button ghost small" disabled={commandsLoading} onClick={reloadCommands}>刷新指令记录</button>
+        </div>
+        {commandsError ? <p className="form-error" role="alert">{commandsError}</p> : null}
+        {commandsLoading && commands.length === 0 ? <p className="muted api-performance-loading">正在加载 Agent 指令记录…</p> : null}
+        {!commandsLoading && !commandsError && commands.length === 0 ? <p className="empty-state">当前条件下暂无指令记录。</p> : null}
+        {commands.length > 0 ? (
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="Agent 指令列表">
               <thead>
                 <tr>
-                  <th>时间</th>
-                  <th>Agent</th>
-                  <th>指令类型</th>
-                  <th>内容</th>
-                  <th>状态</th>
-                  <th>结果</th>
+                  {COMMAND_COLUMNS.map((column) => (column.key ? (
+                    <th key={column.key} aria-sort={commandSortBy === column.key ? (commandSortDir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button
+                        type="button"
+                        className={`th-sort${commandSortBy === column.key ? " active" : ""}`}
+                        aria-label={`按${column.label}排序`}
+                        onClick={() => toggleCommandSort(column.key as string)}
+                      >
+                        {column.label}
+                        <span aria-hidden="true">{commandSortIndicator(column.key)}</span>
+                      </button>
+                    </th>
+                  ) : (
+                    <th key={column.label}>{column.label}</th>
+                  )))}
                 </tr>
               </thead>
               <tbody>
                 {commands.map((item) => (
                   <tr key={item.id} data-testid={`command-row-${item.id}`}>
-                    <td>{formatClock(item.createdAtUtc)}</td>
+                    <td title={item.createdAtUtc}>{formatClock(item.createdAtUtc)}</td>
                     <td>{item.agentName}</td>
                     <td>{COMMAND_TYPE_LABEL[item.commandType] ?? item.commandType}</td>
                     <td>{item.message || "—"}</td>
@@ -570,7 +645,19 @@ export default function AgentManagementSettings() {
               </tbody>
             </table>
           </div>
-        )}
+        ) : null}
+        {commands.length > 0 ? (
+          <div className="api-performance-pagination">
+            <span>第 {commandPage?.page ?? commandPageNo} / {commandPage?.totalPages ?? 1} 页</span>
+            <label>每页
+              <select aria-label="每页 Agent 指令记录数" value={commandPageSize} onChange={(event) => changeCommandPageSize(Number(event.target.value))}>
+                <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
+              </select>
+            </label>
+            <button type="button" className="button ghost small" disabled={commandsLoading || (commandPage?.page ?? commandPageNo) <= 1} onClick={() => setCommandPage((current) => Math.max(1, current - 1))}>上一页</button>
+            <button type="button" className="button ghost small" disabled={commandsLoading || (commandPage?.page ?? commandPageNo) >= (commandPage?.totalPages ?? 1)} onClick={() => setCommandPage((current) => current + 1)}>下一页</button>
+          </div>
+        ) : null}
       </div>
     </section>
   );

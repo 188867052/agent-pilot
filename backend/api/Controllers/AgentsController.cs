@@ -38,6 +38,19 @@ public sealed class AgentsController(AgentManagementService agents) : Controller
         CancellationToken cancellationToken = default)
         => Ok(await agents.ListCommandsAsync(agentName, status, limit, cancellationToken));
 
+    /// <summary>AP-279：Agent 指令记录分页查询（关键词搜索 + 表头排序 + 分页）。</summary>
+    [HttpGet("commands/paged")]
+    public async Task<ActionResult<AgentCommandPageDto>> CommandPage(
+        [FromQuery] string? search,
+        [FromQuery] string? agentName,
+        [FromQuery] string? status,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+        => Ok(await agents.QueryCommandsAsync(search, agentName, status, sortBy, sortDir, page, pageSize, cancellationToken));
+
     [HttpPost("commands")]
     public async Task<ActionResult<AgentCommandDto>> CreateCommand(
         CreateAgentCommandRequest request,
