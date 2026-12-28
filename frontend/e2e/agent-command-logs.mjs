@@ -66,25 +66,45 @@ const readCommands = `(() => {
   if (!table) return null;
   const rows = Array.from(table.querySelectorAll('tbody tr'));
   const pagination = section.querySelector('.api-performance-pagination');
+  const totalText = section.querySelector('.api-performance-table-heading .muted')?.textContent.trim() || '';
+  const pageText = pagination?.querySelector('span')?.textContent.trim() || '';
+  const total = Number((totalText.match(/共\\s*(\\d+)\\s*条/) || [])[1] || 0);
+  const pageMatch = pageText.match(/第\\s*(\\d+)\\s*\\/\\s*(\\d+)\\s*页/);
   const headers = Array.from(table.querySelectorAll('thead th')).map((th) => ({
     label: (th.querySelector('button')?.textContent || th.textContent || '').replace(/[↕↑↓]/g, '').trim(),
     sort: th.getAttribute('aria-sort'),
     sortable: !!th.querySelector('button.th-sort')
   }));
   return {
-    totalText: section.querySelector('.api-performance-table-heading .muted')?.textContent.trim() || '',
-    pageText: pagination?.querySelector('span')?.textContent.trim() || '',
+    totalText,
+    pageText,
+    total,
+    pageNo: Number(pageMatch ? pageMatch[1] : 0),
+    pageCount: Number(pageMatch ? pageMatch[2] : 0),
     rows: rows.length,
     firstRow: rows[0]?.textContent.replace(/\\s+/g, ' ').trim() || '',
-    lastRow: rows[rows.length - 1]?.textContent.replace(/\\s+/g, ' ').trim() || '',
     allText: rows.map((tr) => tr.textContent.replace(/\\s+/g, ' ').trim()),
     headers,
     hasSearch: !!section.querySelector('input[aria-label="搜索 Agent 指令记录"]'),
     hasRefresh: !!section.querySelector('.api-performance-toolbar button:not([type=submit])'),
     pageSize: section.querySelector('select[aria-label="每页 Agent 指令记录数"]')?.value || '',
-    prevDisabled: section.querySelector('.api-performance-pagination button') ? Array.from(section.querySelectorAll('.api-performance-pagination button')).map((b) => b.disabled) : []
+    pageSizeOptions: Array.from(section.querySelectorAll('select[aria-label="每页 Agent 指令记录数"] option')).map((o) => o.value)
   };
 })()`;
+
+/** 轮询直到 readCommands() 满足条件（指令记录会随本机 worker 轮询持续增长，断言一律按实时状态计算）。 */
+async function waitCommands(cdp, predicate, label, timeout = 20000) {
+  const deadline = Date.now() + timeout;
+  let last = null;
+  while (Date.now() < deadline) {
+    try {
+      last = await cdp.eval(readCommands);
+      if (last && predicate(last)) return last;
+    } catch {}
+    await sleep(250);
+  }
+  throw new Error(`等待超时：${label}；最后一帧 ${JSON.stringify(last)}`);
+}
 
 async function main() {
   mkdirSync(EVIDENCE, { recursive: true });
@@ -103,71 +123,57 @@ async function main() {
 
     await cdp.navigate(`${BASE}/settings?tab=agentManage`);
     await cdp.waitFor("!!document.querySelector('#settings-agent-command-logs table[aria-label=\"Agent 指令列表\"] tbody tr')", "Agent 指令记录表格");
-    await sleep(400);
-    const initial = await cdp.eval(readCommands);
-    assert(initial.hasSearch && initial.hasRefresh, "缺少搜索框或刷新按钮");
-    const total = Number((initial.totalText.match(/共\s*(\d+)\s*条/) || [])[1] || 0);
-    assert(total > 0, `指令记录总条数异常：${initial.totalText}`);
-    assert(initial.rows === Math.min(20, total) && initial.pageSize === "20", `默认分页异常：rows=${initial.rows} total=${total} pageSize=${initial.pageSize}`);
-    assert(initial.pageText === `第 1 / ${Math.max(1, Math.ceil(total / 20))} 页`, `默认分页文案异常：${initial.pageText}`);
-    const sortableLabels = initial.headers.filter((item) => item.sortable).map((item) => item.label);
+    let state = await waitCommands(cdp, (s) => s.total > 0 && s.rows === Math.min(20, s.total) && s.pageSize === "20", "默认分页加载");
+    assert(state.hasSearch && state.hasRefresh, "缺少搜索框或刷新按钮");
+    assert(state.pageText === `第 1 / ${Math.max(1, Math.ceil(state.total / 20))} 页`, `默认分页文案异常：${state.pageText}`);
+    const sortableLabels = state.headers.filter((item) => item.sortable).map((item) => item.label);
     assert(sortableLabels.join(",") === "时间,Agent,指令类型,状态", `可排序列不符合预期：${sortableLabels.join(",")}`);
-    assert(initial.headers[0].sort === "descending", `默认应按时间倒序：${JSON.stringify(initial.headers[0])}`);
-    record("默认列表", `共 ${total} 条，默认每页 20 条、第 1 页显示 ${initial.rows} 行，分页文案「${initial.pageText}」，可排序列为 ${sortableLabels.join(" / ")}，默认按时间倒序`);
+    assert(state.headers[0].sort === "descending", `默认应按时间倒序：${JSON.stringify(state.headers[0])}`);
+    assert(state.pageSizeOptions.join(",") === "10,20,50,100", `每页条数选项异常：${state.pageSizeOptions.join(",")}`);
+    record("默认列表", `共 ${state.total} 条，默认每页 20 条、第 1 页显示 ${state.rows} 行，分页文案「${state.pageText}」，可排序列 ${sortableLabels.join(" / ")}，默认按时间倒序，每页可选 ${state.pageSizeOptions.join("/")}`);
     await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
     await sleep(300);
     await cdp.screenshot("01-command-logs-default.png");
 
-    // 每页条数切换为 10 → 出现第 2 页；翻到第 2 页后行数 = total - 10（若 total>10）
+    // 每页条数切换到 10 → 重新分页；翻到第 2 页行数应与实时总数一致
     await cdp.eval(`(() => { const select = document.querySelector('#settings-agent-command-logs select[aria-label="每页 Agent 指令记录数"]'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(select, '10'); select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await cdp.waitFor("document.querySelector('#settings-agent-command-logs .api-performance-pagination span')?.textContent.includes('/ ' + Math.ceil(" + total + " / 10) + ' 页')", "每页 10 条分页");
-    const paged = await cdp.eval(readCommands);
-    const totalPages10 = Math.ceil(total / 10);
-    assert(paged.pageSize === "10" && paged.pageText === `第 1 / ${totalPages10} 页`, `切换每页 10 条异常：${JSON.stringify(paged)}`);
-    assert(paged.rows === Math.min(10, total), `每页 10 条行数异常：${paged.rows}`);
-    if (totalPages10 > 1) {
-      await cdp.eval(`Array.from(document.querySelectorAll('#settings-agent-command-logs .api-performance-pagination button')).find((b) => b.textContent.trim() === '下一页').click()`);
-      await cdp.waitFor("document.querySelector('#settings-agent-command-logs .api-performance-pagination span')?.textContent.trim() === '第 2 / " + totalPages10 + " 页'", "翻到第 2 页");
-      const page2 = await cdp.eval(readCommands);
-      assert(page2.rows === total - 10, `第 2 页行数异常：${page2.rows}（total=${total}）`);
-      record("分页", `每页切到 10 条 → 「${paged.pageText}」${paged.rows} 行；点「下一页」→ 「${page2.pageText}」${page2.rows} 行，与总数 ${total} 一致`);
-      await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
-      await sleep(300);
-      await cdp.screenshot("02-command-logs-page2.png");
-      await cdp.eval(`Array.from(document.querySelectorAll('#settings-agent-command-logs .api-performance-pagination button')).find((b) => b.textContent.trim() === '上一页').click()`);
-      await cdp.waitFor("document.querySelector('#settings-agent-command-logs .api-performance-pagination span')?.textContent.trim().startsWith('第 1 /')", "回到第 1 页");
-    }
+    state = await waitCommands(cdp, (s) => s.pageSize === "10" && s.pageNo === 1 && s.pageCount === Math.max(1, Math.ceil(s.total / 10)) && s.rows === Math.min(10, s.total), "每页 10 条分页");
+    assert(state.total > 10, `当前只有 ${state.total} 条指令，无法验证多页`);
+    record("每页条数切换", `每页切到 10 条 → 「${state.pageText}」${state.rows} 行（总 ${state.total} 条，共 ${state.pageCount} 页）`);
+    await cdp.eval(`Array.from(document.querySelectorAll('#settings-agent-command-logs .api-performance-pagination button')).find((b) => b.textContent.trim() === '下一页').click()`);
+    state = await waitCommands(cdp, (s) => s.pageNo === 2 && s.pageCount === Math.max(1, Math.ceil(s.total / 10)) && s.rows === Math.min(10, s.total - 10), "翻到第 2 页");
+    assert(state.headers[0].sort === "descending", "翻页应保留按时间倒序");
+    record("分页", `点「下一页」→ 「${state.pageText}」${state.rows} 行（实时总 ${state.total} 条，第 2 页应为 ${Math.min(10, state.total - 10)} 行），翻页保留当前排序`);
+    // 截图对准分页栏：同时能看到第 2 页末尾行数、「第 2 / N 页」与上一页 / 下一页按钮。
+    await cdp.eval("document.querySelector('#settings-agent-command-logs .api-performance-pagination').scrollIntoView({ block: 'end' }); true");
+    await sleep(300);
+    await cdp.screenshot("02-command-logs-page2.png");
+    await cdp.eval(`Array.from(document.querySelectorAll('#settings-agent-command-logs .api-performance-pagination button')).find((b) => b.textContent.trim() === '上一页').click()`);
+    await waitCommands(cdp, (s) => s.pageNo === 1, "回到第 1 页");
 
-    // 表头排序：点「时间」从倒序切为升序 → 记录顺序翻转；再点回倒序
-    const before = await cdp.eval(readCommands);
+    // 表头排序：点「时间」从倒序切为升序 → 首行变为最早记录；再改按状态排序
+    const beforeSort = await cdp.eval(readCommands);
     await cdp.eval(`document.querySelector('#settings-agent-command-logs button[aria-label="按时间排序"]').click()`);
-    await cdp.waitFor("document.querySelector('#settings-agent-command-logs thead th[aria-sort]')?.getAttribute('aria-sort') === 'ascending'", "时间升序");
-    await sleep(500);
-    const asc = await cdp.eval(readCommands);
-    assert(asc.headers[0].sort === "ascending" && asc.firstRow !== before.firstRow, `时间升序未生效：${JSON.stringify({ before: before.firstRow, after: asc.firstRow })}`);
+    const asc = await waitCommands(cdp, (s) => s.headers[0].sort === "ascending" && s.firstRow !== beforeSort.firstRow && s.rows === Math.min(10, s.total), "时间升序");
+    assert(asc.firstRow < beforeSort.firstRow, `时间升序首行应早于倒序首行：${asc.firstRow} vs ${beforeSort.firstRow}`);
     await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
     await sleep(300);
     await cdp.screenshot("03-command-logs-time-asc.png");
     await cdp.eval(`document.querySelector('#settings-agent-command-logs button[aria-label="按状态排序"]').click()`);
-    await cdp.waitFor("document.querySelector('#settings-agent-command-logs thead th:nth-child(5)')?.getAttribute('aria-sort') === 'ascending'", "状态升序");
-    await sleep(500);
-    const byStatus = await cdp.eval(readCommands);
-    assert(byStatus.headers[4].sort === "ascending" && byStatus.headers[0].sort === "none", `切换排序列未生效：${JSON.stringify(byStatus.headers)}`);
-    record("表头排序", `按时间排序：倒序首行「${before.firstRow.slice(0, 40)}…」→ 升序首行「${asc.firstRow.slice(0, 40)}…」，aria-sort=ascending；改按状态排序后状态列 aria-sort=ascending、时间列回到 none`);
+    const byStatus = await waitCommands(cdp, (s) => s.headers[4].sort === "ascending" && s.headers[0].sort === "none", "状态升序");
+    record("表头排序", `按时间：倒序首行「${beforeSort.firstRow.slice(0, 32)}…」→ 升序首行「${asc.firstRow.slice(0, 32)}…」（aria-sort=ascending）；改按状态排序后状态列 aria-sort=ascending、时间列回到 none，列头为 ${byStatus.headers.map((h) => `${h.label}:${h.sort}`).join(" ")}`);
 
-    // 关键词搜索：AP-279 → 只剩包含该关键词的指令记录
+    // 关键词搜索：AP-279 → 只剩命中关键词的记录
     await cdp.eval(`(() => { const input = document.querySelector('#settings-agent-command-logs input[aria-label="搜索 Agent 指令记录"]'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'AP-279'); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(300);
     await cdp.eval(`document.querySelector('#settings-agent-command-logs .api-performance-search button[type=submit]').click()`);
-    await cdp.waitFor("(() => { const s = document.querySelector('#settings-agent-command-logs .api-performance-table-heading .muted')?.textContent || ''; const m = s.match(/共\\s*(\\d+)\\s*条/); const t = document.querySelectorAll('#settings-agent-command-logs tbody tr').length; return m && Number(m[1]) >= 1 && Number(m[1]) <= " + total + " && Number(m[1]) !== " + total + " && t === Number(m[1]); })()", "搜索 AP-279 过滤结果");
-    const searched = await cdp.eval(readCommands);
-    assert(searched.allText.length > 0 && searched.allText.every((row) => row.includes("AP-279")), `搜索结果未全部命中 AP-279：${JSON.stringify(searched.allText)}`);
-    record("关键词搜索", `搜索「AP-279」→ 「${searched.totalText}」，${searched.rows} 行全部命中关键词`);
+    const searched = await waitCommands(cdp, (s) => s.total >= 1 && s.total < 50 && s.rows === Math.min(10, s.total) && s.allText.length > 0 && s.allText.every((row) => row.includes("AP-279")), "搜索 AP-279 过滤结果");
+    record("关键词搜索", `搜索「AP-279」→ 「${searched.totalText}」，当前页 ${searched.rows} 行全部命中关键词`);
     await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
     await sleep(300);
     await cdp.screenshot("04-command-logs-search.png");
 
-    // 接口层校验：分页参数钳制与排序白名单（直接用登录令牌调后端）
+    // 接口层校验：分页参数钳制与翻页不重复（直接用登录令牌调后端）
     const token = await cdp.eval("localStorage.getItem('jl_token')");
     const api = async (path) => {
       const response = await fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -175,13 +181,13 @@ async function main() {
       return response.json();
     };
     const clamped = await api("/api/agents/commands/paged?page=-5&pageSize=999&sortBy=agent&sortDir=asc");
-    assert(clamped.page === 1 && clamped.pageSize === 100 && clamped.total === total, `接口钳制异常：${JSON.stringify({ page: clamped.page, pageSize: clamped.pageSize, total: clamped.total })}`);
+    assert(clamped.page === 1 && clamped.pageSize === 100, `接口钳制异常：${JSON.stringify({ page: clamped.page, pageSize: clamped.pageSize })}`);
     const firstPage = await api("/api/agents/commands/paged?page=1&pageSize=5");
     const secondPage = await api("/api/agents/commands/paged?page=2&pageSize=5");
     assert(firstPage.items.length === 5 && secondPage.items.length === 5, "接口分页条数异常");
     const overlap = firstPage.items.filter((item) => secondPage.items.some((other) => other.id === item.id));
     assert(overlap.length === 0, `接口分页存在重复记录：${overlap.length}`);
-    record("接口校验", `page=-5&pageSize=999 归一化为 page=1 / pageSize=100（total=${clamped.total}）；pageSize=5 时第 1、2 页各 5 条且无重复`);
+    record("接口校验", `page=-5&pageSize=999 归一化为 page=1 / pageSize=100；pageSize=5 时第 1、2 页各 5 条且无重复，total=${firstPage.total}`);
 
     writeFileSync(join(EVIDENCE, "results.json"), JSON.stringify(results, null, 2));
     console.log(`AP-279 E2E 全部通过：${results.length} 项；证据目录 ${EVIDENCE}`);
