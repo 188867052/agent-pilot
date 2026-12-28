@@ -1,6 +1,7 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import { apiRequest, authStorage } from "../api";
 import { useConfirm } from "./confirm-provider";
+import Modal from "./modal";
 import { formatDateTime } from "../lib/format";
 import { formatDuration } from "./api-performance-settings";
 
@@ -80,6 +81,27 @@ function logSortDir(key: string): "asc" | "desc" {
 function formatResponseKb(bytes: number | null | undefined): string {
   const value = typeof bytes === "number" && Number.isFinite(bytes) ? bytes : 0;
   return `${(value / 1024).toFixed(1)} KB`;
+}
+
+/** AP-272：轻量 JSON 代码高亮，避免为日志弹窗引入额外运行时依赖。 */
+function highlightJson(text: string): ReactNode {
+  const parts = text.split(/("(?:\\.|[^"\\])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g);
+  return parts.map((part, index) => {
+    let className = "";
+    if (/^"/.test(part)) className = /:\s*$/.test(part) ? "json-key" : "json-string";
+    else if (/^(?:true|false|null)$/.test(part)) className = "json-literal";
+    else if (/^-?\d/.test(part)) className = "json-number";
+    return className ? <span key={index} className={className}>{part}</span> : part;
+  });
+}
+
+function formatPayload(text: string | null | undefined): string {
+  if (!text) return "（无正文）";
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
 }
 
 /** AP-185：一键测试的期望工具清单（服务端应全部提供）。 */
@@ -357,8 +379,6 @@ export default function McpSettings() {
         <span className="muted">拿到 accessToken 后可直接调用</span>
       </div>
       <pre className="mcp-settings-code" aria-label="MCP 快速验证命令"><code>{verifyCommand}</code></pre>
-
-      <McpCallLogs />
     </section>
   );
 }
@@ -368,7 +388,7 @@ export default function McpSettings() {
  * 后端把所有 /api/mcp 请求记录下来并解析出 JSON-RPC 方法与被调用的工具名，
  * 这里用 /api/logs?mcp=true 只看 MCP 调用，便于排查「哪个 Agent 在什么时候调了哪个工具」。
  */
-function McpCallLogs() {
+export function McpCallLogs() {
   const [range, setRange] = useState("24h");
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -382,7 +402,25 @@ function McpCallLogs() {
   const [data, setData] = useState<McpLogPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState<McpLogItem | null>(null);
+  const [payload, setPayload] = useState<{ requestBody: string | null; responseBody: string | null } | null>(null);
+  const [payloadLoading, setPayloadLoading] = useState(false);
+  const [payloadError, setPayloadError] = useState("");
   const confirm = useConfirm();
+
+  const openPayload = async (item: McpLogItem) => {
+    setSelected(item);
+    setPayload(null);
+    setPayloadError("");
+    setPayloadLoading(true);
+    try {
+      setPayload(await apiRequest<{ requestBody: string | null; responseBody: string | null }>(`/logs/${item.id}/payload`));
+    } catch (requestError) {
+      setPayloadError((requestError as Error).message || "详情加载失败");
+    } finally {
+      setPayloadLoading(false);
+    }
+  };
 
   // AP-198：按所选范围清理 MCP 调用日志（mcp=true 只删 MCP 记录），删除前二次确认，完成后提示条数并刷新列表。
   const cleanupLogs = async () => {
@@ -526,6 +564,7 @@ function McpCallLogs() {
                       </button>
                     </th>
                   ))}
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -537,6 +576,7 @@ function McpCallLogs() {
                     <td><span className={`api-log-status ${item.succeeded ? "ok" : "failed"}`}>{item.statusCode}</span></td>
                     <td>{formatDuration(item.durationMs)}</td>
                     <td title={`${item.responseBytes ?? 0} 字节`}>{formatResponseKb(item.responseBytes)}</td>
+                    <td><button type="button" className="button ghost small" onClick={() => void openPayload(item)}>查看请求 / 响应</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -562,6 +602,29 @@ function McpCallLogs() {
             </button>
           </div>
         </>
+      ) : null}
+      {selected ? (
+        <Modal
+          title="MCP 调用详情"
+          subtitle={`${selected.mcpMethod || "—"} · ${selected.mcpTool || "无工具"} · ${formatDateTime(selected.requestedAtUtc)}`}
+          onClose={() => setSelected(null)}
+          extraWide
+        >
+          {payloadLoading ? <p className="muted">正在加载请求与响应…</p> : null}
+          {payloadError ? <p className="form-error" role="alert">{payloadError}</p> : null}
+          {payload ? (
+            <div className="mcp-payload-detail">
+              <section>
+                <h3>Request</h3>
+                <pre className="mcp-settings-code" aria-label="MCP 请求正文"><code>{highlightJson(formatPayload(payload.requestBody))}</code></pre>
+              </section>
+              <section>
+                <h3>Response</h3>
+                <pre className="mcp-settings-code" aria-label="MCP 响应正文"><code>{highlightJson(formatPayload(payload.responseBody))}</code></pre>
+              </section>
+            </div>
+          ) : null}
+        </Modal>
       ) : null}
     </div>
   );

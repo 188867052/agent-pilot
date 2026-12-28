@@ -1131,6 +1131,27 @@ textarea {
   font-size: 14px;
 }
 
+.mcp-payload-detail {
+  display: grid;
+  gap: 18px;
+}
+
+.mcp-payload-detail section h3 {
+  margin-bottom: 8px;
+}
+
+.mcp-payload-detail .mcp-settings-code {
+  max-height: 340px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.json-key { color: #1d4ed8; font-weight: 600; }
+.json-string { color: #047857; }
+.json-number { color: #b45309; }
+.json-literal { color: #9333ea; }
+
 .mcp-settings-code {
   margin: 10px 0 0;
   padding: 12px 14px;

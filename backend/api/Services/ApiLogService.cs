@@ -138,6 +138,16 @@ public sealed class ApiLogService(AppDbContext db)
                 callsToday));
     }
 
+    /// <summary>AP-272：按需读取单条 MCP 日志正文，避免列表接口传输大字段。</summary>
+    public async Task<ApiLogPayloadResponse?> GetPayloadAsync(long id, CancellationToken cancellationToken)
+    {
+        var payload = await db.ApiLogs.AsNoTracking()
+            .Where(log => log.Id == id && log.McpMethod != null)
+            .Select(log => new { log.RequestBody, log.ResponseBody })
+            .FirstOrDefaultAsync(cancellationToken);
+        return payload is null ? null : new ApiLogPayloadResponse(id, payload.RequestBody, payload.ResponseBody);
+    }
+
     private static IOrderedQueryable<ApiLog> OrderBy<TKey>(
         IQueryable<ApiLog> query,
         System.Linq.Expressions.Expression<Func<ApiLog, TKey>> keySelector,

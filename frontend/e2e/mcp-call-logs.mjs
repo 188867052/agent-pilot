@@ -1,5 +1,5 @@
 /**
- * AP-192 自动 UI 端到端测试：设置页「MCP 调用日志」面板。
+ * AP-272 自动 UI 端到端测试：独立「MCP 调用日志」菜单、搜索与请求/响应高亮弹窗。
  *
  * 运行：node e2e/mcp-call-logs.mjs
  * 可通过环境变量覆盖：E2E_BASE / E2E_SSO / E2E_EMAIL / E2E_PASSWORD / E2E_EVIDENCE_DIR / E2E_CHROME
@@ -16,11 +16,11 @@ import { fileURLToPath } from "node:url";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(HERE, "../..");
-const BASE = (process.env.E2E_BASE ?? "http://agentpilot.ink").replace(/\/$/, "");
-const SSO = (process.env.E2E_SSO ?? "http://agentpilot.ink:8083").replace(/\/$/, "");
+const BASE = (process.env.E2E_BASE ?? "https://117.62.207.234:8482").replace(/\/$/, "");
+const SSO = (process.env.E2E_SSO ?? "https://117.62.207.234:8483").replace(/\/$/, "");
 const EMAIL = process.env.E2E_EMAIL ?? "agent@sso.com";
 const PASSWORD = process.env.E2E_PASSWORD ?? "123";
-const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? join(REPO_ROOT, "artifacts/ui-evidence/AP-192");
+const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? join(REPO_ROOT, "artifacts/ui-evidence/AP-272");
 
 const CHROME_CANDIDATES = [
   process.env.E2E_CHROME,
@@ -160,7 +160,7 @@ async function readMcpLogs(cdp, extra = "") {
     });
     if (!res.ok) return null;
     const payload = await res.json();
-    return (payload.items ?? []).map((item) => ({ mcpMethod: item.mcpMethod, mcpTool: item.mcpTool }));
+    return (payload.items ?? []).map((item) => ({ id: item.id, mcpMethod: item.mcpMethod, mcpTool: item.mcpTool }));
   })()`);
 }
 
@@ -193,7 +193,7 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
+        email: EMAIL, password: PASSWORD, clientId: "agentpilot",
         redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-192", next: "/"
       })
     }).then((response) => response.json());
@@ -226,8 +226,9 @@ async function main() {
     assert(listRow, "日志中未找到 tools/list 记录");
     record("协议方法也单独成行", "tools/list 记录的工具名为空，符合「未调用工具」的语义");
 
-    await cdp.navigate(`${BASE}/settings?tab=mcp`);
-    await cdp.waitFor("!!document.querySelector('#settings-mcp-logs table')", "MCP 调用日志表格");
+    await cdp.navigate(`${BASE}/settings?tab=mcpLogs`);
+    await cdp.waitFor("!!document.querySelector('#settings-mcp-logs table')", "独立 MCP 调用日志菜单表格");
+    await cdp.waitFor("document.querySelector('.nav-settings-side-item.active')?.textContent === 'MCP 调用日志'", "MCP 调用日志菜单激活");
     await sleep(600);
     const panel = await cdp.eval(`(() => {
       const panel = document.querySelector('#settings-mcp-logs');
@@ -236,7 +237,35 @@ async function main() {
     })()`);
     assert(panel.rowCount > 0, "MCP 调用日志表格没有数据行");
     assert(panel.rows.some((row) => row.includes("whoami")), `表格未展示工具名 whoami，当前行：${panel.rows.slice(0, 3).join(" | ")}`);
-    record("设置页展示调用日志", `表格 ${panel.rowCount} 行，含 tools/call + whoami`);
+    record("独立菜单展示调用日志", `表格 ${panel.rowCount} 行，含 tools/call + whoami`);
+
+    // AP-272：点击 whoami 行，按需读取请求/响应并验证 JSON 高亮与弹窗内容。
+    const clicked = await cdp.eval(`(() => {
+      const row = Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).find((item) => item.innerText.includes('whoami'));
+      if (!row) return false;
+      row.querySelector('button').click();
+      return true;
+    })()`);
+    assert(clicked, "未找到 whoami 日志行");
+    await cdp.waitFor("!!document.querySelector('[role=dialog][aria-label=\"MCP 调用详情\"]')", "MCP 调用详情弹窗");
+    await cdp.waitFor("!!document.querySelector('[aria-label=\"MCP 请求正文\"]')?.textContent.includes('whoami')", "请求正文包含 whoami");
+    const detail = await cdp.eval(`(() => {
+      const request = document.querySelector('[aria-label="MCP 请求正文"]');
+      const response = document.querySelector('[aria-label="MCP 响应正文"]');
+      return {
+        request: request?.textContent ?? '',
+        response: response?.textContent ?? '',
+        highlighted: (request?.querySelectorAll('.json-key').length ?? 0) > 0
+      };
+    })()`);
+    assert(detail.request.includes("tools/call") && detail.request.includes("whoami"), "请求正文缺少工具调用信息");
+    assert(detail.response.includes("result") && detail.response.includes("agent@sso.com"), "响应正文缺少 MCP 结果");
+    assert(detail.highlighted, "请求 JSON 未显示代码高亮");
+    record("请求/响应详情弹窗", "Request 含 tools/call whoami，Response 含身份结果，JSON 高亮生效");
+    const detailShot = await cdp.screenshot("mcp-call-detail.png");
+    record("AP-272 详情截图", `请求/响应弹窗截图 ${detailShot}`);
+    await cdp.eval(`document.querySelector('[role=dialog] button[aria-label="关闭"]').click()`);
+    await cdp.waitFor("!document.querySelector('[role=dialog]')", "关闭详情弹窗");
 
     await scrollPanelIntoView(cdp);
     const shot = await cdp.screenshot("mcp-call-logs.png");

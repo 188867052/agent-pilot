@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import McpSettings from "./mcp-settings";
+import McpSettings, { McpCallLogs } from "./mcp-settings";
 import { ConfirmProvider } from "./confirm-provider";
 
 const TOKEN_KEY = "jl_token";
@@ -92,6 +92,15 @@ function renderSettings() {
   );
 }
 
+/** AP-272：调用日志已拆为独立设置菜单，日志用例直接渲染该面板。 */
+function renderLogs() {
+  return render(
+    <ConfirmProvider>
+      <McpCallLogs />
+    </ConfirmProvider>
+  );
+}
+
 describe("McpSettings 一键测试", () => {
   beforeEach(() => {
     localStorage.setItem(TOKEN_KEY, "test-token");
@@ -167,7 +176,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    renderSettings();
+    renderLogs();
 
     expect(screen.getByRole("heading", { name: "MCP 调用日志" })).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "MCP 调用日志" });
@@ -178,13 +187,53 @@ describe("McpSettings MCP 调用日志", () => {
     expect(screen.getByText(/共 2 条/)).toBeInTheDocument();
   });
 
+  it("AP-272: 点击日志行按需加载请求/响应并在弹窗中高亮展示", async () => {
+    const fetchMock = vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.includes("/payload")) return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 11,
+          requestBody: JSON.stringify({ jsonrpc: "2.0", method: "tools/call", params: { name: "add_comment" } }),
+          responseBody: JSON.stringify({ jsonrpc: "2.0", id: 1, result: { isError: false } })
+        })
+      };
+      if (url.startsWith("/api/logs")) return logsResponse();
+      return { status: 405, text: async () => "" };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderLogs();
+
+    const table = await screen.findByRole("table", { name: "MCP 调用日志" });
+    fireEvent.click(within(table).getAllByRole("button", { name: "查看请求 / 响应" })[0]);
+
+    const dialog = await screen.findByRole("dialog", { name: "MCP 调用详情" });
+    expect(await within(dialog).findByLabelText("MCP 请求正文")).toHaveTextContent("tools/call");
+    expect(within(dialog).getByLabelText("MCP 响应正文")).toHaveTextContent("isError");
+    expect(dialog.querySelectorAll(".json-key").length).toBeGreaterThan(0);
+    expect(fetchMock.mock.calls.some((call: any[]) => String(call[0]).includes("/logs/11/payload"))).toBe(true);
+  });
+
+  it("AP-272: 日志详情加载失败时在弹窗内显示错误", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
+      if (String(input).includes("/payload")) throw new Error("详情加载失败");
+      if (String(input).startsWith("/api/logs")) return logsResponse();
+      return { status: 405, text: async () => "" };
+    }));
+    renderLogs();
+    const table = await screen.findByRole("table", { name: "MCP 调用日志" });
+    fireEvent.click(within(table).getAllByRole("button", { name: "查看请求 / 响应" })[0]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("详情加载失败");
+  });
+
   it("AP-192: 请求固定带 mcp=true，默认按时间倒序取最近 24 小时", async () => {
     const fetchMock = vi.fn(async (input: any) => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     });
     vi.stubGlobal("fetch", vi.fn(fetchMock));
-    renderSettings();
+    renderLogs();
 
     await screen.findByRole("table", { name: "MCP 调用日志" });
     const call = fetchMock.mock.calls.find((item: any[]) => String(item[0]).startsWith("/api/logs"));
@@ -200,7 +249,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    renderSettings();
+    renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索 MCP 调用日志" }), { target: { value: "add_comment" } });
@@ -219,7 +268,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    renderSettings();
+    renderLogs();
 
     const table = await screen.findByRole("table", { name: "MCP 调用日志" });
     expect(within(table).getByText("Response 大小（KB）")).toBeInTheDocument();
@@ -242,7 +291,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (String(input).startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    renderSettings();
+    renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
     fireEvent.click(screen.getByRole("button", { name: "按MCP 工具排序" }));
@@ -265,7 +314,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (url.startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    renderSettings();
+    renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
     fireEvent.change(screen.getByRole("combobox", { name: "MCP 日志清理范围" }), { target: { value: "7d" } });
@@ -291,7 +340,7 @@ describe("McpSettings MCP 调用日志", () => {
       if (url.startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     }));
-    renderSettings();
+    renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
     fireEvent.click(screen.getByRole("button", { name: "清理日志" }));

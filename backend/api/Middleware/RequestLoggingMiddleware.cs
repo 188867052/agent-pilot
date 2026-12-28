@@ -45,15 +45,16 @@ public sealed class RequestLoggingMiddleware(
         var stopwatch = Stopwatch.StartNew();
         // AP-192：MCP 端点全部是 POST /api/mcp，只有请求体里才有 JSON-RPC 方法与工具名，
         // 因此在下游读取前先开启缓冲并只读探测一次。
-        var mcp = isApiRequest && IsMcpRequest(context.Request.Path)
+        var isMcp = isApiRequest && IsMcpRequest(context.Request.Path);
+        var mcp = isMcp
             ? await ProbeMcpBody(context)
-            : (Method: (string?)null, Tool: (string?)null);
-        // AP-247：包一层只统计字节数的响应流（不缓存内容），记录本次响应体大小。
+            : (Method: (string?)null, Tool: (string?)null, Body: (string?)null);
+        // AP-247：统计响应体大小；AP-272：仅 MCP 请求额外缓存最多 64K 响应正文供详情查看。
         CountingWriteStream? countingBody = null;
         var originalBody = context.Response.Body;
         if (isApiRequest)
         {
-            countingBody = new CountingWriteStream(originalBody);
+            countingBody = new CountingWriteStream(originalBody, captureBody: isMcp);
             context.Response.Body = countingBody;
         }
         try
@@ -86,7 +87,9 @@ public sealed class RequestLoggingMiddleware(
                     ResponseBytes = countingBody?.BytesWritten ?? 0,
                     Succeeded = context.Response.StatusCode is >= 200 and < 400,
                     McpMethod = string.IsNullOrWhiteSpace(mcp.Method) ? null : Limit(mcp.Method, 50),
-                    McpTool = string.IsNullOrWhiteSpace(mcp.Tool) ? null : Limit(mcp.Tool, 80)
+                    McpTool = string.IsNullOrWhiteSpace(mcp.Tool) ? null : Limit(mcp.Tool, 80),
+                    RequestBody = LimitBody(mcp.Body),
+                    ResponseBody = isMcp ? LimitBody(countingBody?.CapturedText) : null
                 });
             }
             logger.LogInformation(
@@ -103,6 +106,14 @@ public sealed class RequestLoggingMiddleware(
     private static string Limit(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..maxLength];
 
+    /// <summary>AP-272：请求/响应正文最多保存 64K 字符，避免日志表被单次大响应撑爆。</summary>
+    private static string? LimitBody(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return null;
+        const int maxLength = 64 * 1024;
+        return value.Length <= maxLength ? value : value[..maxLength] + "\n…[正文已截断]";
+    }
+
     /// <summary>AP-192：MCP 端点固定为 /api/mcp（允许尾部斜杠）。</summary>
     private static bool IsMcpRequest(PathString path)
         => path.StartsWithSegments("/api/mcp", StringComparison.OrdinalIgnoreCase);
@@ -111,11 +122,11 @@ public sealed class RequestLoggingMiddleware(
     /// AP-192：开启请求体缓冲后只读解析一次 JSON-RPC  body，取回方法名与工具名，
     /// 随后把流位置回卷，保证控制器仍能正常读取完整请求体。
     /// </summary>
-    private static async Task<(string? Method, string? Tool)> ProbeMcpBody(HttpContext context)
+    private static async Task<(string? Method, string? Tool, string? Body)> ProbeMcpBody(HttpContext context)
     {
         var request = context.Request;
         if (!HttpMethods.IsPost(request.Method) || request.ContentLength is 0)
-            return (null, null);
+            return (null, null, null);
 
         try
         {
@@ -128,7 +139,8 @@ public sealed class RequestLoggingMiddleware(
                 leaveOpen: true);
             var body = await reader.ReadToEndAsync();
             request.Body.Position = 0;
-            return McpRequestProbe.Probe(body);
+            var probe = McpRequestProbe.Probe(body);
+            return (probe.Method, probe.Tool, body);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
         {
@@ -142,7 +154,7 @@ public sealed class RequestLoggingMiddleware(
                 // 忽略：流已不可用，交给下游按原逻辑处理。
             }
 
-            return (null, null);
+            return (null, null, null);
         }
     }
 
@@ -164,9 +176,29 @@ public static class RequestLoggingMiddlewareExtensions
 /// <summary>
 /// AP-247：透传式响应流，只累计实际写出的字节数，不缓冲响应内容，避免大响应占用内存。
 /// </summary>
-public sealed class CountingWriteStream(Stream inner) : Stream
+public sealed class CountingWriteStream(Stream inner, bool captureBody = false) : Stream
 {
+    private const int MaxCapturedChars = 64 * 1024;
+    private readonly MemoryStream? _captured = captureBody ? new MemoryStream() : null;
     public long BytesWritten { get; private set; }
+
+    /// <summary>AP-272：最多保留 64K 字符供日志详情展示，超出部分继续透传但不缓存。</summary>
+    public string? CapturedText
+    {
+        get
+        {
+            if (_captured is null) return null;
+            var text = Encoding.UTF8.GetString(_captured.GetBuffer(), 0, (int)_captured.Length);
+            return text.Length <= MaxCapturedChars ? text : text[..MaxCapturedChars] + "\n…[正文已截断]";
+        }
+    }
+
+    private void Capture(ReadOnlySpan<byte> buffer)
+    {
+        if (_captured is null || _captured.Length >= MaxCapturedChars * 4) return;
+        var remaining = MaxCapturedChars * 4 - (int)_captured.Length;
+        _captured.Write(buffer[..Math.Min(buffer.Length, remaining)]);
+    }
 
     public override bool CanRead => false;
     public override bool CanSeek => false;
@@ -191,24 +223,28 @@ public sealed class CountingWriteStream(Stream inner) : Stream
     public override void Write(byte[] buffer, int offset, int count)
     {
         inner.Write(buffer, offset, count);
+        Capture(buffer.AsSpan(offset, count));
         BytesWritten += count;
     }
 
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         inner.Write(buffer);
+        Capture(buffer);
         BytesWritten += buffer.Length;
     }
 
     public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
         await inner.WriteAsync(buffer.AsMemory(offset, count), cancellationToken);
+        Capture(buffer.AsSpan(offset, count));
         BytesWritten += count;
     }
 
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         await inner.WriteAsync(buffer, cancellationToken);
+        Capture(buffer.Span);
         BytesWritten += buffer.Length;
     }
 }

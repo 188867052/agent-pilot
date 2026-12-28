@@ -23,4 +23,10 @@ public sealed class ApiLog
 
     /// <summary>AP-192：仅 MCP tools/call 有值，记录被调用的 MCP 工具名（如 add_comment）。</summary>
     public string? McpTool { get; set; }
+
+    /// <summary>AP-272：MCP 请求体，最多保存 64K 字符，超出时附加截断提示。</summary>
+    public string? RequestBody { get; set; }
+
+    /// <summary>AP-272：MCP 响应体，最多保存 64K 字符，超出时附加截断提示。</summary>
+    public string? ResponseBody { get; set; }
 }

@@ -170,6 +170,28 @@ public sealed class ApiLogServiceTests
     }
 
     [Fact]
+    public async Task GetPayloadAsync_AP272_ReturnsOnlyMcpPayloadOnDemand()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var mcp = McpLog(now.AddMinutes(-2), "tools/call", "add_comment", 30, 200);
+        mcp.RequestBody = "{\"method\":\"tools/call\"}";
+        mcp.ResponseBody = "{\"result\":true}";
+        var api = Log(now.AddMinutes(-1), "POST", "/api/issues", null, 10, 200);
+        context.ApiLogs.AddRange(mcp, api);
+        await context.SaveChangesAsync();
+        var service = new ApiLogService(context);
+
+        var payload = await service.GetPayloadAsync(mcp.Id, CancellationToken.None);
+        Assert.NotNull(payload);
+        Assert.Equal(mcp.RequestBody, payload!.RequestBody);
+        Assert.Equal(mcp.ResponseBody, payload.ResponseBody);
+        Assert.Null(await service.GetPayloadAsync(api.Id, CancellationToken.None));
+        Assert.Null(await service.GetPayloadAsync(long.MaxValue, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task GetAsync_AP247_ProjectsResponseBytesAndSortsBySize()
     {
         await using var database = await TestDatabase.CreateAsync();
