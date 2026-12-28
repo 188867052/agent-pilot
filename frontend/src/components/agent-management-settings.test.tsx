@@ -82,10 +82,13 @@ const workBuddyConfigPayload = {
   online: null,
   apiBaseUrl: "https://www.workbuddy.cn",
   requiredScope: "user.localassistant.invokable user.localassistant.readable",
-  callbackPath: "/api/workbuddy/callback"
+  callbackPath: "/api/workbuddy/callback",
+  localApiBaseUrl: "",
+  hasLocalApiToken: false,
+  localApiOnline: null
 };
 
-function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; sendError?: string }) {
+function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; sendError?: string; sendResponse?: Record<string, unknown> }) {
   let currentConfig = { ...(options?.workBuddyConfig ?? workBuddyConfigPayload) };
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -97,7 +100,9 @@ function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; 
           ...currentConfig,
           clientId: body.clientId,
           hasClientSecret: Boolean(body.clientSecret) || currentConfig.hasClientSecret,
-          redirectUri: body.redirectUri || currentConfig.redirectUri
+          redirectUri: body.redirectUri || currentConfig.redirectUri,
+          localApiBaseUrl: body.localApiBaseUrl ?? currentConfig.localApiBaseUrl,
+          hasLocalApiToken: Boolean(body.localApiToken) || currentConfig.hasLocalApiToken
         };
         return { ok: true, status: 200, json: async () => currentConfig };
       }
@@ -110,7 +115,7 @@ function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; 
       if (options?.sendError) {
         return { ok: false, status: 400, json: async () => ({ message: options.sendError }) };
       }
-      return { ok: true, status: 200, json: async () => ({ success: true, messageId: "msg-001", error: null, commandId: 99, requestId: "req-1" }) };
+      return { ok: true, status: 200, json: async () => (options?.sendResponse ?? { success: true, messageId: "msg-001", error: null, commandId: 99, requestId: "req-1", mode: null, queued: false, result: null }) };
     }
     if (method === "POST") {
       return { ok: true, status: 200, json: async () => ({ id: 99 }) };
@@ -189,7 +194,7 @@ describe("AgentManagementSettings", () => {
     vi.stubGlobal("open", openSpy);
     render(<AgentManagementSettings />);
     const region = await screen.findByRole("region", { name: "WorkBuddy 本机任务" });
-    expect(within(region).getByText("未配置")).toBeTruthy();
+    expect(within(region).getAllByText("未配置").length).toBeGreaterThan(0);
     expect(within(region).getByText("未授权")).toBeTruthy();
     expect(within(region).getByLabelText("本机任务指令")).toBeTruthy();
     expect(within(region).getByRole("button", { name: "前往授权" }).hasAttribute("disabled")).toBe(true);
@@ -197,7 +202,7 @@ describe("AgentManagementSettings", () => {
     fireEvent.change(within(region).getByLabelText("WorkBuddy Client ID"), { target: { value: "app_123" } });
     fireEvent.change(within(region).getByLabelText("WorkBuddy Client Secret"), { target: { value: "sk_secret" } });
     fireEvent.click(within(region).getByRole("button", { name: "保存配置" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("已保存 WorkBuddy 开放平台配置"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("已保存 WorkBuddy 本机任务配置"));
     const putCall = vi.mocked(fetch).mock.calls.find(([, init]) =>
       init?.method === "PUT" && String(init.body).includes("app_123"));
     expect(putCall).toBeTruthy();
@@ -235,6 +240,27 @@ describe("AgentManagementSettings", () => {
       String(url).includes("/api/workbuddy/send") && init?.method === "POST");
     expect(sendCall).toBeTruthy();
     expect(String(sendCall?.[1]?.body)).toContain("整理今日处理工单并汇报");
+  });
+
+  it("AP-261: 配置 frp 本机任务 API 后可保存，frp 直连与降级排队有不同提示", async () => {
+    vi.stubGlobal("fetch", mockFetch({
+      workBuddyConfig: { ...workBuddyConfigPayload, localApiBaseUrl: "http://122.51.32.81:18990", hasLocalApiToken: true, localApiOnline: true },
+      sendResponse: { success: true, messageId: null, error: null, commandId: 101, requestId: null, mode: "queue", queued: true, result: "frp 通道不可用，已进入数据库队列" }
+    }));
+    render(<AgentManagementSettings />);
+    const region = await screen.findByRole("region", { name: "WorkBuddy 本机任务" });
+    await waitFor(() => expect(within(region).getByText("在线")).toBeTruthy());
+    expect((within(region).getByLabelText("本机任务 API 地址") as HTMLInputElement).value).toBe("http://122.51.32.81:18990");
+
+    fireEvent.change(within(region).getByLabelText("本机任务指令"), { target: { value: "汇报本机状态" } });
+    fireEvent.click(within(region).getByRole("button", { name: "发送到本机 WorkBuddy" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("等待本机 worker 领取执行"));
+    expect(screen.getByRole("status").textContent).toContain("指令 #101");
+
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true, messageId: null, error: null, commandId: 102, requestId: null, mode: "frp", queued: false, result: "本机已执行" }) } as Response);
+    fireEvent.change(within(region).getByLabelText("本机任务指令"), { target: { value: "再执行一次" } });
+    fireEvent.click(within(region).getByRole("button", { name: "发送到本机 WorkBuddy" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("已通过 frp 在本机执行"));
   });
 
   it("AP-261: 下发失败时展示错误提示且保留输入内容", async () => {
