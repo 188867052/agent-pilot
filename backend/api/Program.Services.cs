@@ -74,6 +74,8 @@ public partial class Program
         builder.Services.AddScoped<AgentActivityLogService>();
         // AP-211：Agent 管理（状态/任务/处理时长、指令队列）。
         builder.Services.AddScoped<AgentManagementService>();
+        // AP-261：WorkBuddy 开放平台对接（OAuth 授权 + 本机本地助理下发任务指令）。
+        builder.Services.AddScoped<WorkBuddyOpenPlatformService>();
         builder.Services.AddHostedService<StaleIssueAutomationWorker>();
 
         // AP-167：GET JSON 接口统一 ETag / If-None-Match 条件请求（304 无响应体）。
