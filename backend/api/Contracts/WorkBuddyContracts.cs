@@ -54,5 +54,36 @@ public sealed record WorkBuddyStatusDto(bool Online, string? LastError);
 /// <summary>本机任务桥接：本机 worker 回写队列任务结果。</summary>
 public sealed record LocalTaskResultRequest(bool Success, string? Result, string? Error);
 
+/// <summary>本机任务动作：供本机 CLI 凭 X-Task-Token 读取/更新工单（get_issue / move / comment）。</summary>
+public sealed record LocalTaskActionRequest(
+    string? Action,
+    string? IssueKey,
+    int? UserId = null,
+    string? Status = null,
+    int? ColumnId = null,
+    string? Body = null);
+
+/// <summary>本机任务动作返回：Message 为人类可读说明，Issue 为动作完成后的工单快照。</summary>
+public sealed record LocalTaskActionResponseDto(bool Ok, string Message, object? Issue = null);
+
+/// <summary>工单快照（本机任务动作用）：描述为纯文本，评论按时间正序。</summary>
+public sealed record LocalTaskIssueSnapshotDto(
+    string Key,
+    string Title,
+    string Status,
+    string StatusCategory,
+    int ColumnId,
+    string ProjectKey,
+    string ProjectName,
+    string Type,
+    string Priority,
+    string? Assignee,
+    bool AutoExecute,
+    string Description,
+    IReadOnlyList<LocalTaskIssueCommentDto> Comments,
+    IReadOnlyList<string> Attachments);
+
+public sealed record LocalTaskIssueCommentDto(string Author, DateTime CreatedAtUtc, string Body);
+
 /// <summary>本机任务桥接：worker 领取到的队列任务。</summary>
 public sealed record LocalTaskDto(long Id, string Instruction, int Attempts);

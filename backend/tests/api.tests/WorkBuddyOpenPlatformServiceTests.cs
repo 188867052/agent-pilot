@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Services;
@@ -268,12 +269,127 @@ public sealed class WorkBuddyOpenPlatformServiceTests
         Assert.NotNull(command.CompletedAtUtc);
     }
 
+    [Fact]
+    public async Task SendMessageAsync_MentionsIssue_EnrichesLocalPromptWithIssueContextAndActions()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var issue = await context.Issues.AsNoTracking()
+            .Include(item => item.Project)
+            .Include(item => item.Column)
+            .FirstAsync(item => item.Project!.Key == "OPS" && item.Number == 3);
+        var handler = new StubHandler((request, body) => request.RequestUri!.AbsolutePath switch
+        {
+            "/health" => Json("""{"ok":true}"""),
+            "/api/tasks" => Json("""{"ok":true,"result":"已把 OPS-3 改为进行中"}"""),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var service = CreateService(context, handler);
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest(null, null, RedirectUri, "http://frp.test:18990", "local-token"),
+            RedirectUri,
+            CancellationToken.None);
+
+        var content = "开始处理这个 https://agentpilot.test/issues/OPS-3，开始后把状态改为处理中";
+        var result = await service.SendMessageAsync(new WorkBuddySendRequest(content, null), userId, RedirectUri, CancellationToken.None);
+        Assert.True(result.Success);
+        Assert.Equal("frp", result.Mode);
+
+        var posted = handler.Requests.Last(item => item.PathAndQuery == "/api/tasks");
+        using var document = JsonDocument.Parse(posted.Body!);
+        var prompt = document.RootElement.GetProperty("instruction").GetString()!;
+        Assert.StartsWith(content, prompt);
+        Assert.Contains("工单 OPS-3：" + issue.Title, prompt);
+        Assert.Contains("当前状态：" + issue.Column!.Name, prompt);
+        Assert.Contains("【工单操作接口】", prompt);
+        Assert.Contains("https://agentpilot.ink/api/workbuddy/local-actions", prompt);
+        Assert.Contains("$AGENT_PILOT_TASK_TOKEN", prompt);
+        Assert.Contains("\"userId\":" + userId, prompt);
+        // 指令记录仍保存用户原始输入，不把自动附加的上下文写进 Agent 指令记录。
+        var command = await context.AgentCommands.AsNoTracking().OrderByDescending(item => item.Id).FirstAsync();
+        Assert.Equal(content, command.Message);
+    }
+
+    [Fact]
+    public async Task LocalTaskActions_RequireIssueKeyAndWorkerToken()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = CreateService(context, new StubHandler());
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest(null, null, RedirectUri, "http://frp.test:18990", "local-token"),
+            RedirectUri,
+            CancellationToken.None);
+
+        var invalid = await Assert.ThrowsAsync<DomainException>(() => service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("get_issue", "OPS-3", userId), "wrong-token", CancellationToken.None));
+        Assert.Contains("凭据无效", invalid.Message);
+
+        var missing = await Assert.ThrowsAsync<DomainException>(() => service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("move", "OPS-99999", userId, Status: "进行中"), "local-token", CancellationToken.None));
+        Assert.Contains("不存在", missing.Message);
+    }
+
+    [Fact]
+    public async Task LocalTaskActions_GetMoveAndCommentIssue()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = CreateService(context, new StubHandler());
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest(null, null, RedirectUri, "http://frp.test:18990", "local-token"),
+            RedirectUri,
+            CancellationToken.None);
+
+        var fetched = await service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("get_issue", "OPS-3", userId), "local-token", CancellationToken.None);
+        var snapshot = Assert.IsType<LocalTaskIssueSnapshotDto>(fetched.Issue);
+        Assert.Equal("OPS-3", snapshot.Key);
+        Assert.Equal("Todo", snapshot.StatusCategory);
+        Assert.False(string.IsNullOrWhiteSpace(snapshot.Title));
+
+        // 中文别名「进行中」映射到 InProgress 类别的看板列。
+        var moved = await service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("move", "OPS-3", userId, Status: "进行中"), "local-token", CancellationToken.None);
+        var movedSnapshot = Assert.IsType<LocalTaskIssueSnapshotDto>(moved.Issue);
+        Assert.Equal("InProgress", movedSnapshot.StatusCategory);
+        Assert.Contains("已移动到", moved.Message);
+
+        var again = await service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("move", "OPS-3", userId, Status: "In Progress"), "local-token", CancellationToken.None);
+        Assert.Contains("无需移动", again.Message);
+
+        var commented = await service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("comment", "OPS-3", userId, Body: "本机 CLI 已开始处理"), "local-token", CancellationToken.None);
+        var commentSnapshot = Assert.IsType<LocalTaskIssueSnapshotDto>(commented.Issue);
+        Assert.Contains(commentSnapshot.Comments, item => item.Body == "本机 CLI 已开始处理");
+        Assert.Contains("添加评论", commented.Message);
+
+        var bad = await Assert.ThrowsAsync<DomainException>(() => service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("comment", "OPS-3", userId, Body: "  "), "local-token", CancellationToken.None));
+        Assert.Contains("body", bad.Message);
+
+        var unknown = await Assert.ThrowsAsync<DomainException>(() => service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("archive", "OPS-3", userId), "local-token", CancellationToken.None));
+        Assert.Contains("不支持的 action", unknown.Message);
+    }
+
     private static WorkBuddyOpenPlatformService CreateService(AppDbContext context, StubHandler handler)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["WorkBuddy:BaseUrl"] = ApiBase })
             .Build();
-        return new WorkBuddyOpenPlatformService(context, new StubHttpClientFactory(handler), configuration);
+        var access = new ProjectAccessService(context);
+        var mapper = TestDatabase.CreateMapper();
+        return new WorkBuddyOpenPlatformService(
+            context,
+            new StubHttpClientFactory(handler),
+            configuration,
+            new IssueService(context, access, mapper),
+            new CommentService(context, access, mapper));
     }
 
     private static async Task AuthorizeAsync(WorkBuddyOpenPlatformService service)

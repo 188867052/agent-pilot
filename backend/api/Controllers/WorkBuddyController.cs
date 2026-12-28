@@ -91,6 +91,17 @@ public sealed class WorkBuddyController(WorkBuddyOpenPlatformService workBuddy) 
         return Ok(new { ok = true });
     }
 
+    /// <summary>本机 CLI 凭 X-Task-Token 调用：查询工单 / 按状态名修改状态 / 追加评论（指令自动附带上下文时使用）。</summary>
+    [AllowAnonymous]
+    [HttpPost("local-actions")]
+    public async Task<ActionResult<LocalTaskActionResponseDto>> LocalAction(
+        LocalTaskActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var token = Request.Headers["X-Task-Token"].FirstOrDefault();
+        return Ok(await workBuddy.ExecuteLocalTaskActionAsync(request, token, cancellationToken));
+    }
+
     private string DefaultRedirectUri()
         => $"{Request.Scheme}://{Request.Host}{WorkBuddyOpenPlatformService.CallbackPath}";
 }

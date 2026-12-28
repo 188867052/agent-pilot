@@ -240,6 +240,9 @@ describe("AgentManagementSettings", () => {
     expect(within(region).getAllByText("未配置").length).toBeGreaterThan(0);
     expect(within(region).getByText("未授权")).toBeTruthy();
     expect(within(region).getByLabelText("本机任务指令")).toBeTruthy();
+    // 提及工单编号/链接时服务端会自动附加工单上下文并注入本机动作接口，页面需说明该行为。
+    expect(region.textContent).toContain("自动附带该工单的标题、状态");
+    expect(region.textContent).toContain("AGENT_PILOT_TASK_TOKEN");
     expect(within(region).getByRole("button", { name: "前往授权" }).hasAttribute("disabled")).toBe(true);
 
     fireEvent.change(within(region).getByLabelText("WorkBuddy Client ID"), { target: { value: "app_123" } });

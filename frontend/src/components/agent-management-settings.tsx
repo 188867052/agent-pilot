@@ -516,7 +516,7 @@ export default function AgentManagementSettings() {
           >前往授权</button>
         </form>
         <p className="muted tiny workbuddy-local-task-hint">
-          已配置本机任务 API（frp 入口）时优先直连本机执行；frp 不通时自动把指令写入数据库队列，由本机 worker 轮询领取并回写结果。未配置本机任务 API 时走 WorkBuddy 开放平台本地助理（需在 <a href="https://open.workbuddy.cn/" target="_blank" rel="noreferrer">open.workbuddy.cn</a> 注册应用并开通 {wbConfig?.requiredScope ?? "user.localassistant.invokable user.localassistant.readable"}，完成 OAuth 授权）。
+          已配置本机任务 API（frp 入口）时优先直连本机执行；frp 不通时自动把指令写入数据库队列，由本机 worker 轮询领取并回写结果。未配置本机任务 API 时走 WorkBuddy 开放平台本地助理（需在 <a href="https://open.workbuddy.cn/" target="_blank" rel="noreferrer">open.workbuddy.cn</a> 注册应用并开通 {wbConfig?.requiredScope ?? "user.localassistant.invokable user.localassistant.readable"}，完成 OAuth 授权）。指令中提及工单编号（如 AP-279）或工单链接时，下发给本机 CLI 的内容会自动附带该工单的标题、状态、描述纯文本、最近评论与附件清单，并注入本机动作接口（环境变量 AGENT_PILOT_BASE_URL / AGENT_PILOT_TASK_TOKEN），本机 CLI 可直接查询工单、修改状态或追加评论，无需打开需要登录的网页链接。
         </p>
         <form className="agent-mgmt-toolbar" aria-label="发送本机 WorkBuddy 任务" onSubmit={sendWorkBuddyTask}>
           <label className="agent-mgmt-field agent-mgmt-message-field">
@@ -525,7 +525,7 @@ export default function AgentManagementSettings() {
               aria-label="本机任务指令"
               value={wbTask}
               maxLength={1000}
-              placeholder="输入要本机 WorkBuddy 执行的任务，如：整理今日处理工单并汇报"
+              placeholder="输入要本机 WorkBuddy 执行的任务，如：开始处理 https://117.62.207.234:8482/issues/AP-279，开始后把状态改为进行中"
               onChange={(event) => setWbTask(event.target.value)}
             />
           </label>
