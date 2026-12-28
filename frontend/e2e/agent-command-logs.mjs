@@ -114,6 +114,8 @@ async function main() {
     assert(sortableLabels.join(",") === "时间,Agent,指令类型,状态", `可排序列不符合预期：${sortableLabels.join(",")}`);
     assert(initial.headers[0].sort === "descending", `默认应按时间倒序：${JSON.stringify(initial.headers[0])}`);
     record("默认列表", `共 ${total} 条，默认每页 20 条、第 1 页显示 ${initial.rows} 行，分页文案「${initial.pageText}」，可排序列为 ${sortableLabels.join(" / ")}，默认按时间倒序`);
+    await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
+    await sleep(300);
     await cdp.screenshot("01-command-logs-default.png");
 
     // 每页条数切换为 10 → 出现第 2 页；翻到第 2 页后行数 = total - 10（若 total>10）
@@ -129,6 +131,8 @@ async function main() {
       const page2 = await cdp.eval(readCommands);
       assert(page2.rows === total - 10, `第 2 页行数异常：${page2.rows}（total=${total}）`);
       record("分页", `每页切到 10 条 → 「${paged.pageText}」${paged.rows} 行；点「下一页」→ 「${page2.pageText}」${page2.rows} 行，与总数 ${total} 一致`);
+      await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
+      await sleep(300);
       await cdp.screenshot("02-command-logs-page2.png");
       await cdp.eval(`Array.from(document.querySelectorAll('#settings-agent-command-logs .api-performance-pagination button')).find((b) => b.textContent.trim() === '上一页').click()`);
       await cdp.waitFor("document.querySelector('#settings-agent-command-logs .api-performance-pagination span')?.textContent.trim().startsWith('第 1 /')", "回到第 1 页");
@@ -141,6 +145,8 @@ async function main() {
     await sleep(500);
     const asc = await cdp.eval(readCommands);
     assert(asc.headers[0].sort === "ascending" && asc.firstRow !== before.firstRow, `时间升序未生效：${JSON.stringify({ before: before.firstRow, after: asc.firstRow })}`);
+    await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
+    await sleep(300);
     await cdp.screenshot("03-command-logs-time-asc.png");
     await cdp.eval(`document.querySelector('#settings-agent-command-logs button[aria-label="按状态排序"]').click()`);
     await cdp.waitFor("document.querySelector('#settings-agent-command-logs thead th:nth-child(5)')?.getAttribute('aria-sort') === 'ascending'", "状态升序");
@@ -157,6 +163,8 @@ async function main() {
     const searched = await cdp.eval(readCommands);
     assert(searched.allText.length > 0 && searched.allText.every((row) => row.includes("AP-279")), `搜索结果未全部命中 AP-279：${JSON.stringify(searched.allText)}`);
     record("关键词搜索", `搜索「AP-279」→ 「${searched.totalText}」，${searched.rows} 行全部命中关键词`);
+    await cdp.eval("document.querySelector('#settings-agent-command-logs').scrollIntoView({ block: 'start' }); true");
+    await sleep(300);
     await cdp.screenshot("04-command-logs-search.png");
 
     // 接口层校验：分页参数钳制与排序白名单（直接用登录令牌调后端）

@@ -1380,6 +1380,13 @@ textarea {
   gap: 6px;
 }
 
+/* AP-279：分页栏的页码文案与「每页」下拉不换行，避免宽表格（如 Agent 指令记录）下被挤成两行。 */
+.api-performance-pagination > span,
+.api-performance-pagination > label {
+  flex: none;
+  white-space: nowrap;
+}
+
 @media (max-width: 1100px) {
   .api-performance-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
