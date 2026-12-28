@@ -72,7 +72,7 @@
 1. 领取唯一入口：`move_issue` + `expectedFrom`（或 `expectedFromColumnId`），且期望列固定为 `Todo`；禁止用 `update_issue` 传 `columnId` 领取，禁止不带 `expectedFrom` 的 `move_issue`。
 2. 收到冲突（`isError=true` 文本含「工单已被他人领取或移动」）立即 `get_issue` 确认并跳过，不重试同一单；重新拉取 `list_issues(columnId=14)` 选下一张。
 3. 领取成功后立刻 `add_comment` 说明状态与策略；长任务每 ≤1 小时补一条进度评论（评论会刷新 `UpdatedAtUtc`），避免 3h 自动回退；`report_agent_activity` 不能代替心跳。
-4. 收尾 `move_issue` 也带 `expectedFrom`（如 `expectedFrom=In Progress` 置 `Pending Review`），至少避免覆盖已经发生的状态变化。
+4. 收尾 `move_issue` 也带 `expectedFrom`（如 `expectedFrom=In Progress` 置 `Pending Release`，部署并线上校验通过后再置 `Pending Verification`），至少避免覆盖已经发生的状态变化。
 
 ### P1 服务端最小加固（建议下一张开发单）
 

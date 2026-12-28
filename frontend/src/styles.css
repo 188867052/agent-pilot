@@ -1648,6 +1648,16 @@ textarea {
   color: #15803d;
 }
 
+.status-pendingreview {
+  background: var(--success-soft);
+  color: #15803d;
+}
+
+.status-pendingrelease {
+  background: #fef3c7;
+  color: #b45309;
+}
+
 .status-closed {
   background: #e2e8f0;
   color: #475569;
@@ -1782,6 +1792,14 @@ textarea {
 
 .column-dot.category-inprogress {
   background: var(--primary);
+}
+
+.column-dot.category-pendingreview {
+  background: var(--success);
+}
+
+.column-dot.category-pendingrelease {
+  background: #d97706;
 }
 
 .column-dot.category-done {
@@ -2137,6 +2155,10 @@ textarea {
   color: var(--primary);
 }
 
+.project-stats .stat-pending-release .stat-icon {
+  color: #d97706;
+}
+
 .project-stats .stat-done .stat-icon {
   color: var(--success);
 }
@@ -2182,6 +2204,10 @@ textarea {
 
 .global-stats .stat-in-progress .stat-icon {
   color: var(--primary);
+}
+
+.global-stats .stat-pending-release .stat-icon {
+  color: #d97706;
 }
 
 .global-stats .stat-done .stat-icon {
@@ -3176,6 +3202,14 @@ a.kpi-card:hover {
 
 .bar-fill.category-inprogress {
   background: #3b82f6;
+}
+
+.bar-fill.category-pendingreview {
+  background: #22c55e;
+}
+
+.bar-fill.category-pendingrelease {
+  background: #d97706;
 }
 
 .bar-fill.category-done {

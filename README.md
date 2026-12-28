@@ -5,7 +5,7 @@ Agent Pilot 是一套轻量级项目与问题 tracking 系统，包含看板、�
 ## 功能一览
 
 - **多项目管理**：项目卡片、默认看板列、成员与角色权限（Admin / Member / Viewer）。
-- **问题追踪**：看板拖拽排序、全局列表筛选排序分页、评论、附件、迭代与状态流转（Draft → To Do → In Progress → Done → Close）。
+- **问题追踪**：看板拖拽排序、全局列表筛选排序分页、评论、附件、迭代与状态流转（草稿 → 待办 → 进行中 → 待发布 → 待验收 → 已关闭）。
 - **Agent 自动执行**：按 `autoExecute` 开关自动建分支、提 PR、合并、部署并回填 issue 记录与 test evidence。
 - **README 文档**：项目导航栏「设置」旁的 **README** 按钮读取本项目 GitHub 仓库的 `README.md`，并以 Markdown 格式渲染。
 - **MCP 服务**：提供 MCP 端点（`POST /api/mcp`，JSON-RPC 2.0 / Streamable HTTP），Agent 可通过 MCP 工具读取与操作项目、看板、issue 与评论；设置页「MCP」菜单可查看接入说明与工具清单。

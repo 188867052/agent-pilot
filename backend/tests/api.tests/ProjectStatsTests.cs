@@ -32,6 +32,7 @@ public sealed class ProjectStatsTests
         Assert.Equal(expected.Count, summary.IssueCount);
         Assert.Equal(expected.Count(item => item.Category == ColumnCategory.Todo), summary.TodoCount);
         Assert.Equal(expected.Count(item => item.Category == ColumnCategory.InProgress), summary.InProgressCount);
+        Assert.Equal(expected.Count(item => item.Category == ColumnCategory.PendingRelease), summary.PendingReleaseCount);
         Assert.Equal(expected.Count(item => item.Category == ColumnCategory.PendingReview), summary.DoneCount);
         Assert.Equal(expected.Count(item => item.Category == ColumnCategory.Closed), summary.CloseCount);
 

@@ -16,10 +16,13 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,20}$")]
     private static partial Regex ProjectKeyFilePattern();
 
+    // AP-268：新建项目默认六列，进行中与待验收之间插入「待发布」。
     private static readonly ColumnCategory[] DefaultColumnCategories =
-        [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.PendingReview, ColumnCategory.Closed];
+        [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress,
+         ColumnCategory.PendingRelease, ColumnCategory.PendingReview, ColumnCategory.Closed];
 
-    private static readonly string[] DefaultColumnNames = ["Draft", "Todo", "In Progress", "Pending Review", "Closed"];
+    private static readonly string[] DefaultColumnNames =
+        ["Draft", "Todo", "In Progress", "Pending Release", "Pending Verification", "Closed"];
 
     [GeneratedRegex("^[A-Z][A-Z0-9]{0,9}$")]
     private static partial Regex ProjectKeyPattern();
@@ -52,6 +55,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                     issue.Column != null && issue.Column.Category == ColumnCategory.Todo),
                 InProgressCount = member.Project.Issues.Count(issue =>
                     issue.Column != null && issue.Column.Category == ColumnCategory.InProgress),
+                PendingReleaseCount = member.Project.Issues.Count(issue =>
+                    issue.Column != null && issue.Column.Category == ColumnCategory.PendingRelease),
                 DoneCount = member.Project.Issues.Count(issue =>
                     issue.Column != null && issue.Column.Category == ColumnCategory.PendingReview),
                 CloseCount = member.Project.Issues.Count(issue =>
@@ -74,6 +79,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 row.OpenIssueCount,
                 row.TodoCount,
                 row.InProgressCount,
+                row.PendingReleaseCount,
                 row.DoneCount,
                 row.CloseCount,
                 row.MemberCount,

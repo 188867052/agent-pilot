@@ -53,7 +53,7 @@ describe("AllIssuesPage", () => {
         return { ok: true, status: 200, json: async () => [issue("AP-1", "Agent Pilot 问题")] };
       }
       if (url.includes("/projects/QUANT/issues")) {
-        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题", { columnName: "Pending Review", columnCategory: "PendingReview", priority: "High", type: "Bug" })] };
+        return { ok: true, status: 200, json: async () => [issue("QUANT-2", "量化问题", { columnName: "Pending Verification", columnCategory: "PendingReview", priority: "High", type: "Bug" })] };
       }
       return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
     }));
@@ -102,20 +102,20 @@ describe("AllIssuesPage", () => {
     fireEvent.click(statusFilter.querySelector("summary")!);
     const menuText = statusFilter.querySelector(".multi-select-menu")?.textContent ?? "";
     expect(menuText).toContain("待办");
-    expect(menuText).toContain("已完成");
+    expect(menuText).toContain("待验收");
     expect(menuText).not.toContain("To Do");
     expect(menuText).not.toContain("Done");
 
     const chips = [...container.querySelectorAll(".status-chip")].map((node) => node.textContent);
     expect(chips).toContain("待办");
-    expect(chips).toContain("已完成");
+    expect(chips).toContain("待验收");
   });
 
   it("AP-141: 状态筛选与徽章使用设置里配置的显示文字", async () => {
     window.localStorage.setItem(
       "jl:status-config",
       JSON.stringify({
-        labels: { Draft: "Draft", Todo: "待处理", InProgress: "进行中", PendingReview: "已完成", Closed: "已关闭" },
+        labels: { Draft: "Draft", Todo: "待处理", InProgress: "进行中", PendingReview: "已归档", Closed: "已关闭" },
         enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
       })
     );
@@ -130,7 +130,7 @@ describe("AllIssuesPage", () => {
 
     const chips = [...container.querySelectorAll(".status-chip")].map((node) => node.textContent);
     expect(chips).toContain("待处理");
-    expect(chips).toContain("已完成");
+    expect(chips).toContain("已归档");
   });
 
   it("AP-89: 顶部展示全局 Tab，并支持按类型/状态/优先级多选筛选与每页条数", async () => {

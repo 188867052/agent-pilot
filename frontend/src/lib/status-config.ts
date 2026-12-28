@@ -4,14 +4,15 @@ import type { ColumnCategory } from "./types";
 import { persistUiSetting } from "./ui-settings";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
-export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "PendingReview", "Closed"];
+export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "PendingRelease", "PendingReview", "Closed"];
 
 /** 后端列名（英文），用于兼容反查变更历史等旧数据中的状态文字。 */
 export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
   Draft: "Draft",
   Todo: "Todo",
   InProgress: "In Progress",
-  PendingReview: "Pending Review",
+  PendingRelease: "Pending Release",
+  PendingReview: "Pending Verification",
   Closed: "Closed"
 };
 
@@ -20,7 +21,8 @@ export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
   Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
-  PendingReview: "已完成",
+  PendingRelease: "待发布",
+  PendingReview: "待验收",
   Closed: "已关闭"
 };
 
@@ -31,16 +33,16 @@ export interface StatusConfig {
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
-  enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
+  enabled: { Draft: true, Todo: true, InProgress: true, PendingRelease: true, PendingReview: true, Closed: true }
 };
 
 const STORAGE_KEY = "jl:status-config";
 const CHANGE_EVENT = "jl:status-config";
 
-/** AP-222: 兼容旧版状态名（To Do / Done），反查类别时一并识别。 */
+/** AP-222/AP-268: 兼容旧版状态名（To Do / Done / Pending Review 及旧中文默认名），反查类别时一并识别。 */
 const LEGACY_STATUS_COLUMN_NAMES: Partial<Record<ColumnCategory, string[]>> = {
   Todo: ["To Do"],
-  PendingReview: ["Done"]
+  PendingReview: ["Done", "Pending Review", "已完成"]
 };
 
 /** AP-222: 兼容历史配置中保存的英文列名，自动迁移为中文默认名；用户自定义中文保持原样。 */

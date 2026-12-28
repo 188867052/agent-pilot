@@ -24,3 +24,4 @@ ChangeProjectKeyToQH_once.sql
 SetProjectQHNameToQuantHubSpace_once.sql
 RenameStatusCategoryEnums_once.sql
 DataFixRenameJiraEmails_seed.sql
+AddPendingReleaseColumn_once.sql

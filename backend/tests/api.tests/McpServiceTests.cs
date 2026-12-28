@@ -255,7 +255,7 @@ public sealed class McpServiceTests
         Assert.False(updatedNode["autoExecute"]!.GetValue<bool>());
         Assert.NotNull(updatedNode["description"]);
 
-        // 5) move_issue by columnName
+        // 5) move_issue by columnName（AP-268：改名后旧列名 Pending Review 仍按别名解析到待验收列）
         var moved = await mcp.HandleAsync(ToolRequest("move_issue", new
         {
             issueKey,
@@ -307,7 +307,7 @@ public sealed class McpServiceTests
         var conflict = await mcp.HandleAsync(ToolRequest("move_issue", new
         {
             issueKey,
-            columnName = "Pending Review",
+            columnName = "Pending Verification",
             expectedFromColumnId = sourceColumnId
         }), adminId, CancellationToken.None);
         Assert.True(ToolPayload(conflict!).IsError());

@@ -55,6 +55,7 @@ export default function GlobalStatusStats() {
     return {
       todo: rows.reduce((sum, item) => sum + (item.todoCount ?? 0), 0),
       inProgress: rows.reduce((sum, item) => sum + (item.inProgressCount ?? 0), 0),
+      pendingRelease: rows.reduce((sum, item) => sum + (item.pendingReleaseCount ?? 0), 0),
       done: rows.reduce((sum, item) => sum + (item.doneCount ?? 0), 0)
     };
   }, [projects]);
@@ -62,6 +63,7 @@ export default function GlobalStatusStats() {
   // AP-141 / AP-143 / AP-204: 全站状态显示统一走 resolveDisplayStatusLabel 单一入口。
   const todoLabel = resolveDisplayStatusLabel(statusConfig, "Todo");
   const progressLabel = resolveDisplayStatusLabel(statusConfig, "InProgress");
+  const releaseLabel = resolveDisplayStatusLabel(statusConfig, "PendingRelease");
   const doneLabel = resolveDisplayStatusLabel(statusConfig, "PendingReview");
 
   return (
@@ -73,7 +75,10 @@ export default function GlobalStatusStats() {
       <Link className="stat-in-progress" to={`/issues?status=${encodeURIComponent("In Progress")}`} title={`查看所有 ${progressLabel} 问题`}>
         <StatIcon kind="progress" /> {totals.inProgress} {progressLabel}
       </Link>
-      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Pending Review")}`} title={`查看所有 ${doneLabel} 问题`}>
+      <Link className="stat-pending-release" to={`/issues?status=${encodeURIComponent("Pending Release")}`} title={`查看所有 ${releaseLabel} 问题`}>
+        <StatIcon kind="progress" /> {totals.pendingRelease} {releaseLabel}
+      </Link>
+      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Pending Verification")}`} title={`查看所有 ${doneLabel} 问题`}>
         <StatIcon kind="done" /> {totals.done} {doneLabel}
       </Link>
     </div>
