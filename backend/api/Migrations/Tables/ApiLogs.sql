@@ -1,5 +1,5 @@
-IF OBJECT_ID(N'[dbo].[ApiLogs]', N'U') IS NULL
-CREATE TABLE [dbo].[ApiLogs] (
+IF OBJECT_ID(N'[system].[ApiLogs]', N'U') IS NULL
+CREATE TABLE [system].[ApiLogs] (
     [Id] BIGINT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_ApiLogs] PRIMARY KEY,
     [RequestedAtUtc] DATETIMEOFFSET(7) NOT NULL,
     [RequestedAtUnixMs] BIGINT NOT NULL,
@@ -17,9 +17,15 @@ CREATE TABLE [dbo].[ApiLogs] (
     [McpTool] NVARCHAR(80) NULL
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[ApiLogs]') AND name = N'IX_ApiLogs_RequestedAtUnixMs')
-CREATE INDEX [IX_ApiLogs_RequestedAtUnixMs] ON [dbo].[ApiLogs] ([RequestedAtUnixMs]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[ApiLogs]') AND name = N'IX_ApiLogs_DurationMs')
-CREATE INDEX [IX_ApiLogs_DurationMs] ON [dbo].[ApiLogs] ([DurationMs]);
--- AP-192：不在新增列 [McpTool] 上建索引。表脚本会被逐字执行，且执行时机早于
--- SchemaSynchronizer 补列，老库上列还不存在，建索引会让服务启动即失败。
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[system].[ApiLogs]') AND name = N'IX_ApiLogs_RequestedAtUnixMs')
+CREATE INDEX [IX_ApiLogs_RequestedAtUnixMs] ON [system].[ApiLogs] ([RequestedAtUnixMs]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[system].[ApiLogs]') AND name = N'IX_ApiLogs_DurationMs')
+CREATE INDEX [IX_ApiLogs_DurationMs] ON [system].[ApiLogs] ([DurationMs]);
+-- AP-192：不在新增列 [McpTool] 上建索引，避免老库升级时因列尚不存在而启动失败。
+-- AP-270：表已按功能模块拆分 schema，SchemaSynchronizer 不再自动对齐，改由幂等 DDL 补齐老库缺失列。
+IF COL_LENGTH(N'[system].[ApiLogs]', N'ResponseBytes') IS NULL
+    ALTER TABLE [system].[ApiLogs] ADD [ResponseBytes] BIGINT NOT NULL DEFAULT (0);
+IF COL_LENGTH(N'[system].[ApiLogs]', N'McpMethod') IS NULL
+    ALTER TABLE [system].[ApiLogs] ADD [McpMethod] NVARCHAR(50) NULL;
+IF COL_LENGTH(N'[system].[ApiLogs]', N'McpTool') IS NULL
+    ALTER TABLE [system].[ApiLogs] ADD [McpTool] NVARCHAR(80) NULL;
