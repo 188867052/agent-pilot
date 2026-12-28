@@ -34,32 +34,70 @@ import ReleaseLogSettings from "../components/release-log-settings";
 import AgentActivityLogSettings from "../components/agent-activity-log-settings";
 import AgentManagementSettings from "../components/agent-management-settings";
 
-type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system";
+type SettingsTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system";
 type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
 
-/** AP-214 返工：原「全部设置」拆分为「显示设置」「状态设置」「项目设置」三个独立菜单。 */
-const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: SidebarIconKind }[] = [
-  { key: "display", label: "显示设置", anchor: "settings-display", icon: "display" },
-  { key: "status", label: "状态设置", anchor: "settings-status", icon: "status" },
-  { key: "projects", label: "项目设置", anchor: "settings-projects", icon: "projects" },
-  { key: "logs", label: "API 日志", anchor: "settings-api-logs", icon: "logs" },
-  // AP-159: API 日志下面新增「API 响应统计」菜单，独立展示 API 响应速度统计。
-  { key: "performance", label: "API 响应统计", anchor: "settings-api-performance", icon: "performance" },
-  // AP-161: 新增独立的「服务管理」菜单，支持服务开关、启动参数、日志与测试服务。
-  { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" },
-  // AP-158: 新增「MCP」菜单，说明 Agent 通过 MCP 接入 Agent Pilot 的端点、认证与工具。
-  { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" },
-  // AP-272：MCP 调用日志独立成菜单，支持搜索与请求/响应详情弹窗。
-  { key: "mcpLogs", label: "MCP 调用日志", anchor: "settings-mcp-logs", icon: "logs" },
-  // AP-219: 新增「Release 日志」菜单，展示各项目发布包大小与发布起止时间（可搜索、可排序）。
-  { key: "releases", label: "Release 日志", anchor: "settings-release-logs", icon: "release" },
-  // AP-220: 新增「Agent 处理日志」菜单，展示各 Agent 处理时间、Agent 名称、项目名称与起止时间（可搜索、可排序）。
-  { key: "agents", label: "Agent 处理日志", anchor: "settings-agent-activity-logs", icon: "agent" },
-  // AP-211: 新增「Agent 管理」菜单，查看 Agent 状态/当前任务/处理时长，并在页面登记、开始/结束与发送指令。
-  { key: "agentManage", label: "Agent 管理", anchor: "settings-agent-management", icon: "agent" },
+interface SettingsTabItem {
+  key: SettingsTab;
+  label: string;
+  icon: SidebarIconKind;
+}
+
+interface SettingsTabGroup {
+  key: string;
+  label: string;
+  icon: SidebarIconKind;
+  tabs: SettingsTabItem[];
+}
+
+/**
+ * AP-276：左侧「设置」目录保留，但同一需求的页面不再各占一个目录项，改为合并目录项 + 内容区顶部 Tab 切换：
+ * 「显示设置」= 显示设置 / 状态设置，「MCP」= MCP 服务 / MCP 调用日志，「Agent 管理」= Agent 管理 / Agent 处理日志；
+ * 其余目录项各自单页。URL 仍为 /settings?tab=xxx（原有 tab 参数全部兼容）。
+ */
+const SETTINGS_MENU: SettingsTabGroup[] = [
+  {
+    key: "display",
+    label: "显示设置",
+    icon: "display",
+    tabs: [
+      { key: "display", label: "显示设置", icon: "display" },
+      { key: "status", label: "状态设置", icon: "status" }
+    ]
+  },
+  { key: "projects", label: "项目设置", icon: "projects", tabs: [{ key: "projects", label: "项目设置", icon: "projects" }] },
+  // AP-159: 「API 日志」与「API 响应统计」分别独立展示接口日志与响应速度统计。
+  { key: "logs", label: "API 日志", icon: "logs", tabs: [{ key: "logs", label: "API 日志", icon: "logs" }] },
+  { key: "performance", label: "API 响应统计", icon: "performance", tabs: [{ key: "performance", label: "API 响应统计", icon: "performance" }] },
+  // AP-161: 独立的「服务管理」入口，支持定时任务开关、小时数与手动触发。
+  { key: "services", label: "服务管理", icon: "services", tabs: [{ key: "services", label: "服务管理", icon: "services" }] },
+  // AP-158 / AP-272: 「MCP」目录项内分 Tab：MCP 服务说明与 MCP 调用日志。
+  {
+    key: "mcp",
+    label: "MCP",
+    icon: "mcp",
+    tabs: [
+      { key: "mcp", label: "MCP 服务", icon: "mcp" },
+      { key: "mcpLogs", label: "MCP 调用日志", icon: "logs" }
+    ]
+  },
+  // AP-219: 「Release 日志」展示各项目发布包大小与发布起止时间（可搜索、可排序）。
+  { key: "releases", label: "Release 日志", icon: "release", tabs: [{ key: "releases", label: "Release 日志", icon: "release" }] },
+  // AP-211 / AP-220: 「Agent 管理」目录项内分 Tab：Agent 管理与 Agent 处理日志。
+  {
+    key: "agents",
+    label: "Agent 管理",
+    icon: "agent",
+    tabs: [
+      { key: "agentManage", label: "Agent 管理", icon: "agent" },
+      { key: "agents", label: "Agent 处理日志", icon: "agent" }
+    ]
+  },
   // AP-214: 系统监控模块，实时查看 CPU / 内存 / 磁盘 / 运行时长 / 数据库状态。
-  { key: "system", label: "系统监控", anchor: "settings-system-monitor", icon: "system" }
+  { key: "system", label: "系统监控", icon: "system", tabs: [{ key: "system", label: "系统监控", icon: "system" }] }
 ];
+
+const SETTINGS_TAB_KEYS = SETTINGS_MENU.flatMap((group) => group.tabs.map((tab) => tab.key));
 
 function SidebarIcon({ kind }: { kind: SidebarIconKind }) {
   if (kind === "system") {
@@ -154,9 +192,17 @@ export default function GlobalSettingsPage() {
   // AP-168: 每个设置菜单都有独立 URL（/settings?tab=logs 等），便于分享与直达。
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
-  const activeTab: SidebarTab = SIDEBAR_ITEMS.some((item) => item.key === rawTab)
-    ? (rawTab as SidebarTab)
+  const activeTab: SettingsTab = SETTINGS_TAB_KEYS.includes(rawTab as SettingsTab)
+    ? (rawTab as SettingsTab)
     : "display";
+  const activeGroup = SETTINGS_MENU.find((group) => group.tabs.some((tab) => tab.key === activeTab)) ?? SETTINGS_MENU[0];
+  const selectTab = (key: SettingsTab) => {
+    const next = new URLSearchParams(params);
+    if (key === "display") next.delete("tab");
+    else next.set("tab", key);
+    setParams(next);
+    document.querySelector(".nav-settings-main")?.scrollTo({ top: 0 });
+  };
   const settingsTabTitle = activeTab === "status" ? "状态设置" : activeTab === "projects" ? "项目设置" : "显示设置";
   const settingsTabDescription = activeTab === "status"
     ? "全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效。"
@@ -264,32 +310,45 @@ export default function GlobalSettingsPage() {
       </header>
       <main className="page-shell nav-settings-shell" id="settings-top">
         <div className="nav-settings-layout">
+          {/* AP-276：左侧目录保留；「状态设置」「MCP 调用日志」「Agent 处理日志」不再单列目录项，改为对应目录项内容区顶部 Tab */}
           <aside className="nav-settings-sidebar" aria-label="设置目录">
             <div className="nav-settings-sidebar-heading">设置</div>
             <nav className="nav-settings-side-nav" aria-label="设置分类">
-              {SIDEBAR_ITEMS.map((item) => (
+              {SETTINGS_MENU.map((group) => (
                 <button
                   type="button"
-                  key={item.key}
-                  className={`nav-settings-side-item${activeTab === item.key ? " active" : ""}`}
-                  aria-current={activeTab === item.key ? "page" : undefined}
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    if (item.key === "display") next.delete("tab");
-                    else next.set("tab", item.key);
-                    setParams(next);
-                    document.querySelector(".nav-settings-main")?.scrollTo({ top: 0 });
-                  }}
+                  key={group.key}
+                  className={`nav-settings-side-item${activeGroup.key === group.key ? " active" : ""}`}
+                  aria-current={activeGroup.key === group.key ? "page" : undefined}
+                  onClick={() => selectTab(group.tabs[0].key)}
                 >
-                  <SidebarIcon kind={item.icon} />
-                  <span>{item.label}</span>
+                  <SidebarIcon kind={group.icon} />
+                  <span>{group.label}</span>
                 </button>
               ))}
             </nav>
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
+            {activeGroup.tabs.length > 1 ? (
+              <div className="nav-settings-subtabs" role="tablist" aria-label={`${activeGroup.label}子分类`}>
+                {activeGroup.tabs.map((tab) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    key={tab.key}
+                    aria-selected={activeTab === tab.key}
+                    className={`nav-settings-subtab${activeTab === tab.key ? " active" : ""}`}
+                    onClick={() => selectTab(tab.key)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="nav-settings-body">
+              {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input
@@ -501,6 +560,7 @@ export default function GlobalSettingsPage() {
             ) : null}
               </>
             )}
+            </div>
           </div>
         </div>
       </main>

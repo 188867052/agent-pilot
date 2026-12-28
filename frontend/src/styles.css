@@ -1015,6 +1015,39 @@ textarea {
   padding: 18px 28px 32px;
 }
 
+/* AP-276: 从左侧目录合并进来的页面（状态设置 / MCP 调用日志 / Agent 处理日志）在内容区顶部以 Tab 切换 */
+.nav-settings-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-settings-subtab {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nav-settings-subtab:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.nav-settings-subtab.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
 .nav-settings-interval-field {
   max-width: 260px;
   margin-top: 12px;
