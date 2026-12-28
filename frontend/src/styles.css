@@ -3634,19 +3634,6 @@ a.trend-column:hover .trend-label {
   gap: 16px;
 }
 
-.issue-topbar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.issue-topbar-key {
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .issue-loading {
   display: flex;
   align-items: center;
@@ -3674,13 +3661,17 @@ a.trend-column:hover .trend-label {
   border-bottom: 1px solid var(--border);
 }
 
-.issue-keyline {
+/* AP-278: 卡片顶部一行——左上角返回按钮 + 右侧操作按钮（编辑 / 复制问题），主标题在其下方。 */
+.issue-head-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.issue-head-top .issue-action-toolbar {
+  margin-left: auto;
 }
 
 /* AP-63: 标题上方状态操作下拉，选择目标状态后弹出必填评论确认框。 */
@@ -4205,9 +4196,27 @@ a.trend-column:hover .trend-label {
   gap: 6px;
 }
 
+/* AP-278: 唯一的折叠开关改为圆形图标按钮（只显示箭头图标，名称由 aria-label / title 提供）。 */
 .description-collapse-toggle {
   align-self: center;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.description-collapse-toggle:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-sunken);
+  color: var(--text);
 }
 
 .rich-editor {

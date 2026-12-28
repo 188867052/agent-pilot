@@ -1376,14 +1376,14 @@ async function main() {
     // 4b15b3d) AP-120: issue 详情页 ticket 状态统计移到屏幕最上方顶部栏
     const ap120Top = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
-      const topbar = document.querySelector('.issue-topbar');
+      const topbar = document.querySelector('.issue-shell');
       const nav = header?.querySelector('.issue-project-tabs');
       const stats = nav?.querySelector('.global-stats');
       if (!header || !topbar || !nav || !stats) return null;
       const hr = header.getBoundingClientRect(), tr = topbar.getBoundingClientRect(), sr = stats.getBoundingClientRect();
       return {
         inHeader: true,
-        inTopbar: !!document.querySelector('.issue-topbar .global-stats'),
+        inTopbar: !!document.querySelector('.issue-shell .global-stats'),
         inNavPill: nav.lastElementChild === stats && sr.left >= hr.left && sr.right <= hr.right,
         position: getComputedStyle(stats).position,
         statsTop: Math.round(sr.top), statsBottom: Math.round(sr.bottom),
@@ -1760,7 +1760,7 @@ async function main() {
     // 4b15b3e4) AP-153 追评: 顶部导航栏「设置」右侧展示最近访问下拉，鼠标悬停展开列表，可跳转、清空与收起
     await cdp.eval("localStorage.removeItem('jl:recent-issues')");
     await cdp.navigate(`${BASE}/p/issues/AP-151`);
-    await cdp.waitFor("!!document.querySelector('.issue-topbar-key')", "AP-153 打开 issue 详情");
+    await cdp.waitFor("!!document.querySelector('.issue-back-button')", "AP-153 打开 issue 详情");
     await cdp.navigate(`${BASE}/`);
     await cdp.waitFor("!!document.querySelector('.global-tabs .recent-issues-menu .recent-issues-trigger')", "AP-153 首页导航栏最近访问入口");
     const ap153Before = await cdp.eval(`(() => {

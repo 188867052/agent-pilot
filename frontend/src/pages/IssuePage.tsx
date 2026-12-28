@@ -123,6 +123,8 @@ export const DESCRIPTION_COLLAPSE_HEIGHT = 220;
 function CollapsibleDescription({ html }: { html: string }) {
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
+  // AP-278: 折叠开关整页只保留一个，按描述框与视口中线的相对位置决定放在框上方还是下方。
+  const [toggleBelow, setToggleBelow] = useState(true);
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -140,21 +142,55 @@ function CollapsibleDescription({ html }: { html: string }) {
     return () => observer?.disconnect();
   }, [html]);
 
+  // AP-278: 滚动 / 缩放时重新判断唯一开关的位置——描述框在上半屏时放下方离中线更近，
+  // 在（或越过）下半屏时放上方离中线更近，页面不再同时出现两个开关。
+  useEffect(() => {
+    if (!overflow) return;
+    const update = () => {
+      const el = bodyRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const center = rect.top + rect.height / 2;
+      setToggleBelow(center <= window.innerHeight / 2);
+    };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [overflow, html, expanded]);
+
   const collapsed = overflow && !expanded;
-  // 返工（评论 2484）：折叠开关上下各一个、位置对称，点任一个都能展开 / 收起。
+  // AP-278: 折叠开关改为图标按钮（展开=向下箭头，收起=向上箭头），名称仍由 aria-label / title 提供。
   const toggleButton = (
     <button
       type="button"
-      className="link-button description-collapse-toggle"
+      className="description-collapse-toggle"
+      aria-label={expanded ? "收起" : "展开全部"}
+      title={expanded ? "收起" : "展开全部"}
       aria-expanded={expanded}
       onClick={() => setExpanded((value) => !value)}
     >
-      {expanded ? "收起" : "展开全部"}
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {expanded ? <path d="M6 15l6-6 6 6" /> : <path d="M6 9l6 6 6-6" />}
+      </svg>
     </button>
   );
   return (
     <div className="issue-description-collapse">
-      {overflow ? toggleButton : null}
+      {overflow && !toggleBelow ? toggleButton : null}
       <div
         className={`issue-description-view${collapsed ? " is-collapsed" : ""}${overflow ? " is-collapsible" : ""}`}
         data-collapsed={collapsed ? "true" : "false"}
@@ -163,7 +199,7 @@ function CollapsibleDescription({ html }: { html: string }) {
           <RichText value={html} />
         </div>
       </div>
-      {overflow ? toggleButton : null}
+      {overflow && toggleBelow ? toggleButton : null}
     </div>
   );
 }
@@ -482,19 +518,7 @@ export default function IssuePage() {
       </header>
       <main className="page-shell">
       <div className="issue-page">
-      <div className="issue-topbar">
-        <button type="button" className="button ghost small" onClick={goBack}>
-          ← 返回
-        </button>
-        <span className="issue-topbar-key">{issue?.key ?? "问题详情"}</span>
-        {issue ? (
-          <>
-            <span className="muted">·</span>
-            <span className="muted">{issue.projectName}</span>
-          </>
-        ) : null}
-      </div>
-
+      {/* AP-278: 去掉卡片上方的「返回 + key · 项目名」顶栏，返回按钮移入卡片左上角（标题上方）。 */}
       {/* AP-111: 加载中先显示 loading，避免首帧误闪「问题不存在」；仅加载完成且确无数据时才提示不存在。 */}
       {isLoading ? (
         <div className="issue-loading">正在加载问题…</div>
@@ -513,11 +537,11 @@ export default function IssuePage() {
       ) : (
         <div className="issue-shell">
           <header className="issue-head">
-            <div className="issue-keyline">
-              <TypeBadge type={issue.type} compact />
-              <span className="muted">{issue.projectName}</span>
-            </div>
-
+            {/* AP-278: 去掉卡片内的项目徽标（keyline），返回按钮放在卡片左上角、标题上方。 */}
+            <div className="issue-head-top">
+              <button type="button" className="button ghost small issue-back-button" onClick={goBack}>
+                ← 返回
+              </button>
             {canWrite ? (
               <div className="issue-action-toolbar">
                 {/* AP-212：编辑按钮放在复制问题旁边，点击弹出整单编辑框（含迁移项目）。 */}
@@ -540,6 +564,7 @@ export default function IssuePage() {
                 </button>
               </div>
             ) : null}
+            </div>
 
             <div className="issue-title-row">
               {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
