@@ -67,6 +67,30 @@ public sealed class WorkBuddyController(WorkBuddyOpenPlatformService workBuddy) 
         CancellationToken cancellationToken)
         => Ok(await workBuddy.SendMessageAsync(request, User.RequireUserId(), DefaultRedirectUri(), cancellationToken));
 
+    /// <summary>本机 worker 轮询领取待执行队列任务（frp 不通时的兜底通道，靠 X-Task-Token 鉴权）。</summary>
+    [AllowAnonymous]
+    [HttpPost("local-tasks/claim")]
+    public async Task<ActionResult<LocalTaskDto>> ClaimLocalTask(CancellationToken cancellationToken)
+    {
+        var token = Request.Headers["X-Task-Token"].FirstOrDefault();
+        var task = await workBuddy.ClaimLocalTaskAsync(token, cancellationToken);
+        if (task is null) return NoContent();
+        return Ok(task);
+    }
+
+    /// <summary>本机 worker 回写队列任务执行结果。</summary>
+    [AllowAnonymous]
+    [HttpPost("local-tasks/{id:long}/result")]
+    public async Task<IActionResult> CompleteLocalTask(
+        long id,
+        LocalTaskResultRequest request,
+        CancellationToken cancellationToken)
+    {
+        var token = Request.Headers["X-Task-Token"].FirstOrDefault();
+        await workBuddy.CompleteLocalTaskAsync(id, request, token, cancellationToken);
+        return Ok(new { ok = true });
+    }
+
     private string DefaultRedirectUri()
         => $"{Request.Scheme}://{Request.Host}{WorkBuddyOpenPlatformService.CallbackPath}";
 }
