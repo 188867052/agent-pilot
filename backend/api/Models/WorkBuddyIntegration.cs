@@ -24,6 +24,12 @@ public sealed class WorkBuddyIntegration
 
     public DateTime? OAuthStateExpiresAtUtc { get; set; }
 
+    /// <summary>本机任务 API 地址（frp 映射的公网入口，如 http://122.51.32.81:18990）。</summary>
+    public string? LocalApiBaseUrl { get; set; }
+
+    /// <summary>本机任务 API 访问令牌，同时作为本机 worker 领取队列任务的凭据。</summary>
+    public string? LocalApiToken { get; set; }
+
     public string? LastError { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }

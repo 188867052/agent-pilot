@@ -188,6 +188,86 @@ public sealed class WorkBuddyOpenPlatformServiceTests
         Assert.Equal("Bearer token-2", messageCall.Authorization);
     }
 
+    [Fact]
+    public async Task SendMessageAsync_LocalApiViaFrp_DirectlyExecutesAndRecordsResult()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var handler = new StubHandler((request, body) => request.RequestUri!.AbsolutePath switch
+        {
+            "/health" => Json("""{"ok":true,"service":"local-task-api"}"""),
+            "/api/tasks" => Json("""{"ok":true,"mode":"ai","result":"本机执行完成"}"""),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var service = CreateService(context, handler);
+
+        var saved = await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest("", "", null, "http://frp.test:18990/", "local-token"), RedirectUri, CancellationToken.None);
+        Assert.Equal("http://frp.test:18990", saved.LocalApiBaseUrl);
+        Assert.True(saved.HasLocalApiToken);
+        Assert.True(saved.LocalApiOnline);
+
+        var result = await service.SendMessageAsync(
+            new WorkBuddySendRequest("汇报本机状态", null), userId, RedirectUri, CancellationToken.None);
+        Assert.True(result.Success);
+        Assert.Equal("frp", result.Mode);
+        Assert.False(result.Queued);
+        Assert.Contains("本机执行完成", result.Result);
+
+        var taskRequest = handler.Requests.Last(item => item.PathAndQuery == "/api/tasks");
+        Assert.Equal("Bearer local-token", taskRequest.Authorization);
+        Assert.Contains("汇报本机状态", taskRequest.Body);
+        var command = await context.AgentCommands.AsNoTracking().SingleAsync(item => item.Id == result.CommandId);
+        Assert.Equal("done", command.Status);
+        Assert.Contains("本机执行完成", command.Result);
+        Assert.Empty(await context.LocalTasks.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_FrpUnreachable_QueuesAndWorkerClaimsAndCompletes()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var handler = new StubHandler((request, body) => request.RequestUri!.AbsolutePath switch
+        {
+            "/api/tasks" => throw new HttpRequestException("connection refused"),
+            _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+        });
+        var service = CreateService(context, handler);
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest("", "", null, "http://frp.test:18990", "local-token"), RedirectUri, CancellationToken.None);
+
+        var result = await service.SendMessageAsync(
+            new WorkBuddySendRequest("断网时排队的任务", null), userId, RedirectUri, CancellationToken.None);
+        Assert.True(result.Success);
+        Assert.Equal("queue", result.Mode);
+        Assert.True(result.Queued);
+
+        var queued = await context.LocalTasks.AsNoTracking().SingleAsync();
+        Assert.Equal("Pending", queued.Status);
+        Assert.Equal("断网时排队的任务", queued.Instruction);
+        var pendingCommand = await context.AgentCommands.AsNoTracking().SingleAsync(item => item.Id == result.CommandId);
+        Assert.Equal("pending", pendingCommand.Status);
+
+        await Assert.ThrowsAsync<DomainException>(() => service.ClaimLocalTaskAsync("wrong-token", CancellationToken.None));
+        var claimed = await service.ClaimLocalTaskAsync("local-token", CancellationToken.None);
+        Assert.NotNull(claimed);
+        Assert.Equal(queued.Id, claimed!.Id);
+        Assert.Null(await service.ClaimLocalTaskAsync("local-token", CancellationToken.None));
+
+        await service.CompleteLocalTaskAsync(
+            queued.Id, new LocalTaskResultRequest(true, "worker 执行成功", null), "local-token", CancellationToken.None);
+        var done = await context.LocalTasks.AsNoTracking().SingleAsync(item => item.Id == queued.Id);
+        Assert.Equal("Done", done.Status);
+        Assert.Equal("worker 执行成功", done.Result);
+        var command = await context.AgentCommands.AsNoTracking().SingleAsync(item => item.Id == result.CommandId);
+        Assert.Equal("done", command.Status);
+        Assert.Contains("worker 执行成功", command.Result);
+        Assert.NotNull(command.CompletedAtUtc);
+    }
+
     private static WorkBuddyOpenPlatformService CreateService(AppDbContext context, StubHandler handler)
     {
         var configuration = new ConfigurationBuilder()

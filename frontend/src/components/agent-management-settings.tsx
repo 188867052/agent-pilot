@@ -42,6 +42,9 @@ type WorkBuddyConfig = {
   apiBaseUrl: string;
   requiredScope: string;
   callbackPath: string;
+  localApiBaseUrl: string;
+  hasLocalApiToken: boolean;
+  localApiOnline: boolean | null;
 };
 
 type WorkBuddySendResult = {
@@ -50,6 +53,9 @@ type WorkBuddySendResult = {
   error: string | null;
   commandId: number | null;
   requestId: string | null;
+  mode: string | null;
+  queued: boolean;
+  result: string | null;
 };
 
 const AGENT_STATUS_LABEL: Record<string, string> = {
@@ -106,6 +112,8 @@ export default function AgentManagementSettings() {
   const [wbClientId, setWbClientId] = useState("");
   const [wbClientSecret, setWbClientSecret] = useState("");
   const [wbRedirectUri, setWbRedirectUri] = useState("");
+  const [wbLocalApiBaseUrl, setWbLocalApiBaseUrl] = useState("");
+  const [wbLocalApiToken, setWbLocalApiToken] = useState("");
   const [wbTask, setWbTask] = useState("");
   const messageInputRef = useRef<HTMLInputElement>(null);
 
@@ -113,6 +121,7 @@ export default function AgentManagementSettings() {
     setWbConfig(config);
     setWbClientId(config.clientId ?? "");
     setWbRedirectUri(config.redirectUri ?? "");
+    setWbLocalApiBaseUrl(config.localApiBaseUrl ?? "");
   };
 
   // AP-261：仅首次进入与手动刷新时读取 WorkBuddy 对接配置（服务端会实时查询本机在线状态），不随 5 秒轮询重复请求。
@@ -239,22 +248,35 @@ export default function AgentManagementSettings() {
     event.preventDefault();
     const clientId = wbClientId.trim();
     const clientSecret = wbClientSecret.trim();
-    if (!clientId) {
-      setError("请填写 WorkBuddy 开放平台的 Client ID。");
+    const localApiBaseUrl = wbLocalApiBaseUrl.trim();
+    const localApiToken = wbLocalApiToken.trim();
+    if (!clientId && !localApiBaseUrl) {
+      setError("请填写本机任务 API 地址（frp 入口），或填写 WorkBuddy 开放平台的 Client ID。");
       return;
     }
-    if (!wbConfig?.hasClientSecret && !clientSecret) {
+    if (clientId && !wbConfig?.hasClientSecret && !clientSecret) {
       setError("请填写 WorkBuddy 开放平台的 Client Secret。");
+      return;
+    }
+    if (localApiBaseUrl && !wbConfig?.hasLocalApiToken && !localApiToken) {
+      setError("请填写本机任务 API 的访问令牌。");
       return;
     }
     void runAction("wb:config", async () => {
       const saved = await apiRequest<WorkBuddyConfig>("/workbuddy/config", {
         method: "PUT",
-        body: JSON.stringify({ clientId, clientSecret, redirectUri: wbRedirectUri.trim() })
+        body: JSON.stringify({
+          clientId,
+          clientSecret,
+          redirectUri: wbRedirectUri.trim(),
+          localApiBaseUrl,
+          localApiToken
+        })
       });
       applyWorkBuddyConfig(saved);
       setWbClientSecret("");
-    }, "已保存 WorkBuddy 开放平台配置");
+      setWbLocalApiToken("");
+    }, "已保存 WorkBuddy 本机任务配置");
   };
 
   const startWorkBuddyAuthorize = () => {
@@ -277,7 +299,13 @@ export default function AgentManagementSettings() {
         body: JSON.stringify({ content })
       });
       setWbTask("");
-      setNotice(`已发送到本机 WorkBuddy（message_id: ${result.messageId ?? "—"}）`);
+      if (result.queued) {
+        setNotice(`frp 通道不可用，已进入数据库队列等待本机 worker 领取执行（指令 #${result.commandId ?? "—"}）`);
+      } else if (result.mode === "frp") {
+        setNotice(`已通过 frp 在本机执行（指令 #${result.commandId ?? "—"}）：${(result.result ?? "").slice(0, 120)}`);
+      } else {
+        setNotice(`已发送到本机 WorkBuddy（message_id: ${result.messageId ?? "—"}）`);
+      }
     }, "");
   };
 
@@ -366,12 +394,13 @@ export default function AgentManagementSettings() {
       <div className="api-performance-table-section workbuddy-local-task" id="settings-workbuddy-local-task" role="region" aria-label="WorkBuddy 本机任务">
         <div className="api-performance-table-heading">
           <h3>WorkBuddy 本机任务</h3>
-          <span className="muted tiny">对接 WorkBuddy 开放平台本地助理，向本机 WorkBuddy 下发任务指令并执行</span>
+          <span className="muted tiny">先走 frp 直连本机任务 API，不通时自动降级为数据库队列由本机 worker 轮询领取</span>
         </div>
         <div className="agent-mgmt-summary" aria-label="WorkBuddy 对接状态">
           <span className="agent-mgmt-chip">应用配置 <b>{wbConfig?.clientId ? "已保存" : "未配置"}</b></span>
           <span className="agent-mgmt-chip">OAuth 授权 <b>{wbConfig?.authorized ? "已授权" : "未授权"}</b></span>
           <span className="agent-mgmt-chip">本机 WorkBuddy <b>{wbConfig?.online === true ? "在线" : wbConfig?.online === false ? "离线" : "未知"}</b></span>
+          <span className="agent-mgmt-chip">frp 本机通道 <b>{wbConfig?.localApiBaseUrl ? (wbConfig.localApiOnline === true ? "在线" : wbConfig.localApiOnline === false ? "离线（走队列）" : "未知") : "未配置"}</b></span>
           {wbConfig?.openId ? <span className="agent-mgmt-chip">open_id <b>{wbConfig.openId}</b></span> : null}
         </div>
         {wbConfig?.lastError ? <p className="form-error" role="alert">{wbConfig.lastError}</p> : null}
@@ -407,6 +436,27 @@ export default function AgentManagementSettings() {
               onChange={(event) => setWbRedirectUri(event.target.value)}
             />
           </label>
+          <label className="agent-mgmt-field">
+            本机任务 API 地址（frp）
+            <input
+              aria-label="本机任务 API 地址"
+              value={wbLocalApiBaseUrl}
+              maxLength={500}
+              placeholder="http://122.51.32.81:18990"
+              onChange={(event) => setWbLocalApiBaseUrl(event.target.value)}
+            />
+          </label>
+          <label className="agent-mgmt-field">
+            本机任务 API 令牌
+            <input
+              aria-label="本机任务 API 令牌"
+              type="password"
+              value={wbLocalApiToken}
+              maxLength={500}
+              placeholder={wbConfig?.hasLocalApiToken ? "已保存，留空表示不变" : "本机任务 API 的 Bearer 令牌"}
+              onChange={(event) => setWbLocalApiToken(event.target.value)}
+            />
+          </label>
           <button type="submit" className="button ghost small" disabled={busy === "wb:config"}>保存配置</button>
           <button
             type="button"
@@ -416,7 +466,7 @@ export default function AgentManagementSettings() {
           >前往授权</button>
         </form>
         <p className="muted tiny workbuddy-local-task-hint">
-          需先在 WorkBuddy 开放平台（<a href="https://open.workbuddy.cn/" target="_blank" rel="noreferrer">open.workbuddy.cn</a>）注册应用并开通本地助理权限（{wbConfig?.requiredScope ?? "user.localassistant.invokable user.localassistant.readable"}），把上面的授权回调地址登记到应用「OAuth 回调地址」，保存后点击「前往授权」完成 OAuth 授权，即可向本机 WorkBuddy 下发任务。
+          已配置本机任务 API（frp 入口）时优先直连本机执行；frp 不通时自动把指令写入数据库队列，由本机 worker 轮询领取并回写结果。未配置本机任务 API 时走 WorkBuddy 开放平台本地助理（需在 <a href="https://open.workbuddy.cn/" target="_blank" rel="noreferrer">open.workbuddy.cn</a> 注册应用并开通 {wbConfig?.requiredScope ?? "user.localassistant.invokable user.localassistant.readable"}，完成 OAuth 授权）。
         </p>
         <form className="agent-mgmt-toolbar" aria-label="发送本机 WorkBuddy 任务" onSubmit={sendWorkBuddyTask}>
           <label className="agent-mgmt-field agent-mgmt-message-field">

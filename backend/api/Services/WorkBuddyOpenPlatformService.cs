@@ -62,7 +62,8 @@ public sealed class WorkBuddyOpenPlatformService(
                 lastError = "查询本机 WorkBuddy 在线状态失败，请稍后重试。";
             }
         }
-        return ToConfigDto(row, defaultRedirectUri, online, lastError);
+        var localOnline = await ProbeLocalAsync(row, cancellationToken);
+        return ToConfigDto(row, defaultRedirectUri, online, lastError, localOnline);
     }
 
     public async Task<WorkBuddyConfigDto> SaveConfigAsync(
@@ -82,13 +83,25 @@ public sealed class WorkBuddyOpenPlatformService(
         var clientSecret = (request.ClientSecret ?? string.Empty).Trim();
         if (clientId.Length > 200) throw new DomainException("Client ID 最多 200 个字符。");
         if (clientSecret.Length > 500) throw new DomainException("Client Secret 最多 500 个字符。");
-        if (clientId.Length == 0)
-            throw new DomainException("请填写 WorkBuddy 开放平台的 Client ID。");
-        if (clientSecret.Length == 0 && string.IsNullOrWhiteSpace(row.ClientSecret))
+
+        var localApiBaseUrl = (request.LocalApiBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        var localApiToken = (request.LocalApiToken ?? string.Empty).Trim();
+        if (localApiBaseUrl.Length > 500) throw new DomainException("本机任务 API 地址最多 500 个字符。");
+        if (localApiToken.Length > 500) throw new DomainException("本机任务 API 令牌最多 500 个字符。");
+        if (localApiBaseUrl.Length > 0
+            && (!Uri.TryCreate(localApiBaseUrl, UriKind.Absolute, out var parsedLocal)
+                || (parsedLocal.Scheme != Uri.UriSchemeHttp && parsedLocal.Scheme != Uri.UriSchemeHttps)))
+            throw new DomainException("本机任务 API 地址必须是 http/https 开头的完整 URL，例如 http://122.51.32.81:18990。");
+
+        var localConfigured = localApiBaseUrl.Length > 0
+            || !string.IsNullOrWhiteSpace(row.LocalApiBaseUrl);
+        if (clientId.Length == 0 && !localConfigured)
+            throw new DomainException("请填写 WorkBuddy 开放平台的 Client ID，或填写本机任务 API 地址（frp 入口）。");
+        if (clientId.Length > 0 && clientSecret.Length == 0 && string.IsNullOrWhiteSpace(row.ClientSecret))
             throw new DomainException("请填写 WorkBuddy 开放平台的 Client Secret。");
 
         var redirectUri = (request.RedirectUri ?? string.Empty).Trim();
-        if (redirectUri.Length == 0) redirectUri = defaultRedirectUri;
+        if (redirectUri.Length == 0) redirectUri = row.RedirectUri.Length > 0 ? row.RedirectUri : defaultRedirectUri;
         if (redirectUri.Length > 500) throw new DomainException("回调地址最多 500 个字符。");
         if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out var parsed)
             || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
@@ -100,6 +113,8 @@ public sealed class WorkBuddyOpenPlatformService(
         row.ClientId = clientId;
         if (clientSecret.Length > 0) row.ClientSecret = clientSecret;
         row.RedirectUri = redirectUri;
+        if (localApiBaseUrl.Length > 0) row.LocalApiBaseUrl = localApiBaseUrl;
+        if (localApiToken.Length > 0) row.LocalApiToken = localApiToken;
         if (credentialsChanged)
         {
             // 应用凭据变化后旧令牌失效，需要重新授权。
@@ -113,7 +128,7 @@ public sealed class WorkBuddyOpenPlatformService(
         row.LastError = null;
         row.UpdatedAtUtc = now;
         await db.SaveChangesAsync(cancellationToken);
-        return ToConfigDto(row, defaultRedirectUri, online: null, lastError: null);
+        return ToConfigDto(row, defaultRedirectUri, online: null, lastError: null, localOnline: await ProbeLocalAsync(row, cancellationToken));
     }
 
     public async Task<WorkBuddyAuthorizeUrlDto> CreateAuthorizeUrlAsync(
@@ -201,7 +216,11 @@ public sealed class WorkBuddyOpenPlatformService(
         var row = await db.WorkBuddyIntegrations.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == SingletonId, cancellationToken);
         if (row is null || !IsAuthorized(row))
+        {
+            if (row is not null && HasLocalConfig(row))
+                return new WorkBuddyStatusDto(await ProbeLocalAsync(row, cancellationToken) == true, null);
             throw new DomainException("尚未完成 WorkBuddy 授权，请先保存应用凭据并点击「前往授权」。");
+        }
         try
         {
             var online = await QueryOnlineAsync(row, cancellationToken);
@@ -229,6 +248,8 @@ public sealed class WorkBuddyOpenPlatformService(
         if (agentName.Length > 120) throw new DomainException("Agent 名称最多 120 个字符。");
 
         var row = await db.WorkBuddyIntegrations.SingleOrDefaultAsync(item => item.Id == SingletonId, cancellationToken);
+        if (row is not null && HasLocalConfig(row))
+            return await SendViaLocalBridgeAsync(row, agentName, content, userId, cancellationToken);
         if (row is null || string.IsNullOrWhiteSpace(row.ClientId) || string.IsNullOrWhiteSpace(row.ClientSecret))
             throw new DomainException("尚未配置 WorkBuddy 开放平台应用凭据，请先在「WorkBuddy 本机任务」填写 Client ID 与 Client Secret 并完成授权。");
         if (!IsAuthorized(row))
@@ -283,6 +304,251 @@ public sealed class WorkBuddyOpenPlatformService(
             await db.SaveChangesAsync(cancellationToken);
         }
         return new WorkBuddySendResultDto(true, messageId, null, command.Id, requestId);
+    }
+
+    /// <summary>
+    /// 本机任务桥接：优先经 frp 直连本机任务 API（HTTP）执行并返回结果；
+    /// 只有连不上/超时（frp 不通）才降级为写入 LocalTasks 队列，由本机 worker 轮询领取执行。
+    /// </summary>
+    private async Task<WorkBuddySendResultDto> SendViaLocalBridgeAsync(
+        WorkBuddyIntegration row,
+        string agentName,
+        string content,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var (ok, statusCode, body, failure) = await PostLocalTaskAsync(row, content, cancellationToken);
+        if (ok)
+        {
+            var resultText = ParseLocalTaskResult(body) ?? "本机任务已执行完成。";
+            var command = await RecordCommandAsync(agentName, content, true, $"frp 直连执行成功：{resultText}", null, userId, cancellationToken);
+            if (row.LastError is not null)
+            {
+                row.LastError = null;
+                row.UpdatedAtUtc = now;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            return new WorkBuddySendResultDto(true, null, null, command.Id, null, "frp", false, Truncate(resultText, 1000));
+        }
+
+        if (statusCode is 401 or 403)
+        {
+            var message = "本机任务 API 拒绝了令牌（HTTP " + statusCode + "），请检查「本机任务 API 令牌」配置。";
+            await RecordCommandAsync(agentName, content, false, message, null, userId, cancellationToken);
+            throw new DomainException(message);
+        }
+
+        if (statusCode != 0)
+        {
+            // 本机任务 API 已响应但执行失败（如 CLI 报错）：直接反馈失败原因，不再入队。
+            var message = failure ?? $"本机任务 API 返回 HTTP {statusCode}。";
+            await RecordCommandAsync(agentName, content, false, message, null, userId, cancellationToken);
+            throw new DomainException(message);
+        }
+
+        // statusCode == 0：网络不可达/超时（frp 不通）→ 入队，等本机 worker 轮询领取。
+        var note = $"frp 通道不可用（{failure ?? "连接失败"}），已进入数据库队列，等待本机 worker 领取执行。";
+        var queueCommand = new AgentCommand
+        {
+            AgentName = agentName,
+            CommandType = AgentManagementService.CommandInstruction,
+            Message = content,
+            Status = AgentManagementService.CommandPending,
+            CreatedByUserId = userId,
+            CreatedAtUtc = now,
+            Result = Truncate(note, 1000),
+        };
+        db.AgentCommands.Add(queueCommand);
+        await db.SaveChangesAsync(cancellationToken);
+        db.LocalTasks.Add(new LocalTask
+        {
+            Instruction = content,
+            Status = LocalTask.StatusPending,
+            CreatedByUserId = userId,
+            AgentCommandId = queueCommand.Id,
+            CreatedAtUtc = now,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return new WorkBuddySendResultDto(true, null, null, queueCommand.Id, null, "queue", true, note);
+    }
+
+    private async Task<(bool Ok, int StatusCode, string Body, string? Failure)> PostLocalTaskAsync(
+        WorkBuddyIntegration row,
+        string content,
+        CancellationToken cancellationToken)
+    {
+        var url = row.LocalApiBaseUrl!.TrimEnd('/') + "/api/tasks";
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
+        httpRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", row.LocalApiToken);
+        httpRequest.Headers.Accept.ParseAdd("application/json");
+        httpRequest.Content = new StringContent(
+            JsonSerializer.Serialize(new { instruction = content }, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+        var client = httpClientFactory.CreateClient("workbuddy");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(180));
+        try
+        {
+            using var response = await client.SendAsync(httpRequest, timeout.Token);
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var status = (int)response.StatusCode;
+            if (status is >= 200 and < 300)
+            {
+                var okFlag = TryReadLocalBool(body, "ok");
+                if (okFlag is false)
+                    return (false, status, body, ExtractLocalError(body) ?? "本机任务执行失败。");
+                return (true, status, body, null);
+            }
+            return (false, status, body, ExtractLocalError(body));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (false, 0, string.Empty, "调用本机任务 API 超时");
+        }
+        catch (HttpRequestException exception)
+        {
+            return (false, 0, string.Empty, exception.Message);
+        }
+    }
+
+    private async Task<bool?> ProbeLocalAsync(WorkBuddyIntegration? row, CancellationToken cancellationToken)
+    {
+        if (row is null || string.IsNullOrWhiteSpace(row.LocalApiBaseUrl) || string.IsNullOrWhiteSpace(row.LocalApiToken))
+            return null;
+        try
+        {
+            var client = httpClientFactory.CreateClient("workbuddy");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(4));
+            using var response = await client.GetAsync(row.LocalApiBaseUrl.TrimEnd('/') + "/health", timeout.Token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>本机 worker 轮询领取一条待执行的队列任务；token 必须匹配 LocalApiToken。</summary>
+    public async Task<LocalTaskDto?> ClaimLocalTaskAsync(string? token, CancellationToken cancellationToken)
+    {
+        await RequireWorkerTokenAsync(token, cancellationToken);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        var task = await db.LocalTasks
+            .Where(item => item.Status == LocalTask.StatusPending)
+            .OrderBy(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (task is null)
+        {
+            await tx.CommitAsync(cancellationToken);
+            return null;
+        }
+        task.Status = LocalTask.StatusClaimed;
+        task.ClaimedAtUtc = DateTime.UtcNow;
+        task.Attempts += 1;
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return new LocalTaskDto(task.Id, task.Instruction, task.Attempts);
+    }
+
+    /// <summary>本机 worker 回写队列任务执行结果，并同步更新对应的 Agent 指令记录。</summary>
+    public async Task CompleteLocalTaskAsync(long id, LocalTaskResultRequest request, string? token, CancellationToken cancellationToken)
+    {
+        await RequireWorkerTokenAsync(token, cancellationToken);
+        var task = await db.LocalTasks.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (task is null) throw new DomainException("队列任务不存在。");
+        if (task.Status is LocalTask.StatusDone or LocalTask.StatusFailed) return;
+
+        var now = DateTime.UtcNow;
+        var success = request.Success;
+        var resultText = (request.Result ?? string.Empty).Trim();
+        var errorText = (request.Error ?? string.Empty).Trim();
+        task.Status = success ? LocalTask.StatusDone : LocalTask.StatusFailed;
+        task.Result = Truncate(resultText, 50000);
+        task.Error = Truncate(errorText, 1000);
+        task.FinishedAtUtc = now;
+        if (task.AgentCommandId is long commandId)
+        {
+            var command = await db.AgentCommands.SingleOrDefaultAsync(item => item.Id == commandId, cancellationToken);
+            if (command is not null)
+            {
+                command.Status = success ? AgentManagementService.CommandDone : AgentManagementService.CommandFailed;
+                command.Result = Truncate(success ? $"本机 worker 执行成功：{resultText}" : $"本机 worker 执行失败：{errorText}", 1000);
+                command.ConsumedAtUtc ??= task.ClaimedAtUtc ?? now;
+                command.CompletedAtUtc = now;
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task RequireWorkerTokenAsync(string? token, CancellationToken cancellationToken)
+    {
+        var row = await db.WorkBuddyIntegrations.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == SingletonId, cancellationToken);
+        if (row is null || string.IsNullOrWhiteSpace(row.LocalApiToken) || string.IsNullOrWhiteSpace(token)
+            || !TokenEquals(row.LocalApiToken, token))
+            throw new DomainException("本机 worker 凭据无效。");
+    }
+
+    private static bool HasLocalConfig(WorkBuddyIntegration row)
+        => !string.IsNullOrWhiteSpace(row.LocalApiBaseUrl) && !string.IsNullOrWhiteSpace(row.LocalApiToken);
+
+    private static bool TokenEquals(string expected, string provided)
+    {
+        var a = Encoding.UTF8.GetBytes(expected);
+        var b = Encoding.UTF8.GetBytes(provided);
+        return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
+    }
+
+    private static bool? TryReadLocalBool(string body, string name)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.TryGetProperty(name, out var value)
+                && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False))
+                return value.GetBoolean();
+        }
+        catch (JsonException)
+        {
+            // 非 JSON 响应忽略。
+        }
+        return null;
+    }
+
+    private static string? ParseLocalTaskResult(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            var result = ReadString(root, "result");
+            if (!string.IsNullOrWhiteSpace(result)) return result;
+            var error = ReadString(root, "error");
+            if (!string.IsNullOrWhiteSpace(error)) return error;
+        }
+        catch (JsonException)
+        {
+            // 非 JSON 响应按原文返回。
+        }
+        return string.IsNullOrWhiteSpace(body) ? null : Truncate(body.Trim(), 1000);
+    }
+
+    private static string? ExtractLocalError(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var error = ReadString(document.RootElement, "error");
+            if (!string.IsNullOrWhiteSpace(error)) return Truncate(error, 500);
+        }
+        catch (JsonException)
+        {
+            // 非 JSON 错误体按文本截断。
+        }
+        return string.IsNullOrWhiteSpace(body) ? null : Truncate(body.Trim(), 300);
     }
 
     private async Task<WorkBuddyIntegration> EnsureConfigAsync(string defaultRedirectUri, CancellationToken cancellationToken)
@@ -521,7 +787,8 @@ public sealed class WorkBuddyOpenPlatformService(
         WorkBuddyIntegration? row,
         string defaultRedirectUri,
         bool? online,
-        string? lastError)
+        string? lastError,
+        bool? localOnline = null)
         => new(
             row?.ClientId ?? string.Empty,
             !string.IsNullOrWhiteSpace(row?.ClientSecret),
@@ -533,7 +800,10 @@ public sealed class WorkBuddyOpenPlatformService(
             online,
             BaseUrl,
             RequiredScope,
-            CallbackPath);
+            CallbackPath,
+            row?.LocalApiBaseUrl ?? string.Empty,
+            !string.IsNullOrWhiteSpace(row?.LocalApiToken),
+            localOnline);
 
     private static bool IsAuthorized(WorkBuddyIntegration row)
         => !string.IsNullOrWhiteSpace(row.AccessToken)

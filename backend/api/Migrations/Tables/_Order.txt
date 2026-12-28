@@ -21,3 +21,4 @@ AgentCommands.sql
 UiSettings.sql
 SystemMetricSamples.sql
 WorkBuddyIntegrations.sql
+LocalTasks.sql
