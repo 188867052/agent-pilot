@@ -1,5 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useState } from "react";
 import { apiRequest } from "../api";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { useConfirm } from "./confirm-provider";
 import { formatDateTime } from "../lib/format";
 import { formatDuration } from "./api-performance-settings";
@@ -76,21 +77,22 @@ export default function ApiLogSettings() {
   const [range, setRange] = useState("24h");
   const [method, setMethod] = useState("ALL");
   const [result, setResult] = useState("all");
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [sortBy, setSortBy] = useState("time");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [reloadTick, setReloadTick] = useState(0);
   const [cleanupRange, setCleanupRange] = useState("all");
   const [cleaning, setCleaning] = useState(false);
   const [cleanupMsg, setCleanupMsg] = useState("");
-  const [data, setData] = useState<ApiLogPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const confirm = useConfirm();
+
+  // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery；range/method/result 作为固定筛选参数。
+  const {
+    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
+    sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload
+  } = usePagedLogQuery<ApiLogPage>("/logs", {
+    defaultSortDir,
+    initialSortBy: "time",
+    initialPageSize: 20,
+    filters: { range, method: method === "ALL" ? "" : method, result }
+  });
 
   // AP-182：按所选范围清理日志，删除前二次确认，完成后提示删除条数并刷新列表。
   const cleanupLogs = async () => {
@@ -104,59 +106,15 @@ export default function ApiLogSettings() {
     setCleaning(true);
     setCleanupMsg("");
     try {
-      const result = await apiRequest<{ deleted: number }>("/logs?range=" + encodeURIComponent(cleanupRange), { method: "DELETE" });
-      setCleanupMsg(`已清理 ${result.deleted} 条日志`);
+      const deleted = await apiRequest<{ deleted: number }>("/logs?range=" + encodeURIComponent(cleanupRange), { method: "DELETE" });
+      setCleanupMsg(`已清理 ${deleted.deleted} 条日志`);
       setPage(1);
-      setReloadTick((tick) => tick + 1);
+      reload();
     } catch (cleanupError) {
       setCleanupMsg((cleanupError as Error).message || "清理失败，请稍后重试");
     } finally {
       setCleaning(false);
     }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({
-      range,
-      method: method === "ALL" ? "" : method,
-      result,
-      search: appliedSearch,
-      sortBy,
-      sortDir,
-      page: String(page),
-      pageSize: String(pageSize)
-    });
-    setLoading(true);
-    setError("");
-    apiRequest<ApiLogPage>(`/logs?${query}`, { signal: controller.signal })
-      .then((resultData) => setData(resultData))
-      .catch((requestError: Error) => {
-        if (requestError.name !== "AbortError") setError(requestError.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [range, method, result, appliedSearch, page, pageSize, sortBy, sortDir, reloadTick]);
-
-  const toggleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(key);
-      setSortDir(defaultSortDir(key));
-    }
-    setPage(1);
-  };
-
-  const sortIndicator = (key: string): string =>
-    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    setAppliedSearch(search.trim());
-    setPage(1);
   };
 
   const stats = data?.stats;
@@ -185,7 +143,7 @@ export default function ApiLogSettings() {
           <button type="button" className="button ghost small" disabled={loading || cleaning} onClick={cleanupLogs}>
             {cleaning ? "正在清理…" : "清理日志"}
           </button>
-          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新日志</button>
+          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新日志</button>
         </div>
       </div>
 
@@ -295,7 +253,7 @@ export default function ApiLogSettings() {
           <div className="api-performance-pagination">
             <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
             <label>每页
-              <select aria-label="每页日志数" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+              <select aria-label="每页日志数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
                 <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
               </select>
             </label>

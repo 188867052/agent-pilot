@@ -1,5 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
-import { apiRequest } from "../api";
+import { useState } from "react";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { formatDateTime } from "../lib/format";
 
 const RANGES = [
@@ -98,64 +98,16 @@ function Duration({ value }: { value: number }) {
 /** AP-149：全局设置中的 API 响应速度统计。 */
 export default function ApiPerformanceSettings() {
   const [range, setRange] = useState("24h");
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [sortBy, setSortBy] = useState("p95");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [reloadTick, setReloadTick] = useState(0);
-  const [data, setData] = useState<PerformanceResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({
-      range,
-      search: appliedSearch,
-      sortBy,
-      sortDir,
-      page: String(page),
-      pageSize: String(pageSize)
-    });
-    setLoading(true);
-    setError("");
-    apiRequest<PerformanceResponse>(`/performance?${query}`, { signal: controller.signal })
-      .then((result) => setData(result))
-      .catch((requestError: Error) => {
-        if (requestError.name !== "AbortError") setError(requestError.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [range, appliedSearch, sortBy, sortDir, page, pageSize, reloadTick]);
-
-  const toggleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(key);
-      setSortDir(defaultSortDir(key));
-    }
-    setPage(1);
-  };
-
-  const changeSortBy = (key: string) => {
-    setSortBy(key);
-    setSortDir(defaultSortDir(key));
-    setPage(1);
-  };
-
-  const sortIndicator = (key: string): string =>
-    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    setAppliedSearch(search.trim());
-    setPage(1);
-  };
+  // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery；range 作为固定筛选参数。
+  const {
+    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
+    sortBy, sortDir, toggleSort, changeSortBy, sortIndicator, submitSearch, reload
+  } = usePagedLogQuery<PerformanceResponse>("/performance", {
+    defaultSortDir,
+    initialSortBy: "p95",
+    initialPageSize: 10,
+    filters: { range }
+  });
 
   const summary = data?.summary;
   const endpoints = data?.endpoints ?? [];
@@ -175,7 +127,7 @@ export default function ApiPerformanceSettings() {
           <h2>API 响应速度统计</h2>
           <p className="muted">按接口统计调用次数和耗时分布（P50 / P95 / P99 / 最大值），仅统计 API 请求。</p>
         </div>
-        <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新统计</button>
+        <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新统计</button>
       </div>
 
       <div className="api-performance-summary" aria-label="API 性能摘要">
@@ -263,7 +215,7 @@ export default function ApiPerformanceSettings() {
           <div className="api-performance-pagination">
             <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
             <label>每页
-              <select aria-label="每页接口数" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+              <select aria-label="每页接口数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
                 <option value={10}>10</option><option value={20}>20</option><option value={50}>50</option>
               </select>
             </label>

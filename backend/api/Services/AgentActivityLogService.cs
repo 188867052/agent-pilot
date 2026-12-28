@@ -38,11 +38,11 @@ public sealed class AgentActivityLogService(AppDbContext db)
             _ => ascending ? query.OrderBy(item => item.ProcessedAtUtc) : query.OrderByDescending(item => item.ProcessedAtUtc)
         };
 
-        var current = Math.Max(1, page);
-        var size = Math.Clamp(pageSize, 1, 100);
+        // AP-277：分页归一化走公共 Paging。
+        var (current, size) = Paging.Normalize(page, pageSize);
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .Skip((current - 1) * size)
+            .Skip(Paging.Skip(current, size))
             .Take(size)
             .Select(item => new AgentActivityLogDto(
                 item.Id,
@@ -55,7 +55,7 @@ public sealed class AgentActivityLogService(AppDbContext db)
                 item.Summary,
                 item.CreatedAtUtc))
             .ToListAsync(cancellationToken);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var totalPages = Paging.TotalPages(total, size);
         return new AgentActivityLogPageDto(items, total, current, size, totalPages);
     }
 

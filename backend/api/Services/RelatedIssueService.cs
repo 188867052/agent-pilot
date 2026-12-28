@@ -65,9 +65,9 @@ public sealed class RelatedIssueService(
         combined.AddRange(await ResolveReferencesAsync(issueId, key, userId, excludeIds, cancellationToken));
 
         var total = combined.Count;
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
-        var current = Math.Min(page < 1 ? 1 : page, totalPages);
-        var items = combined.Skip((current - 1) * size).Take(size).ToList();
+        var totalPages = Paging.TotalPages(total, size);
+        var current = Math.Min(Math.Max(1, page), totalPages);
+        var items = combined.Skip(Paging.Skip(current, size)).Take(size).ToList();
 
         return new PagedResult<RelatedIssueDto>(items, current, size, total, totalPages);
     }
@@ -265,11 +265,11 @@ public sealed class RelatedIssueService(
             .OrderByDescending(issue => issue.UpdatedAtUtc)
             .ThenByDescending(issue => issue.Id);
         var total = await ordered.CountAsync(cancellationToken);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
-        var current = Math.Min(page < 1 ? 1 : page, totalPages);
+        var totalPages = Paging.TotalPages(total, size);
+        var current = Math.Min(Math.Max(1, page), totalPages);
 
         var items = await ordered
-            .Skip((current - 1) * size)
+            .Skip(Paging.Skip(current, size))
             .Take(size)
             .Select(issue => new RelatedIssueDto(
                 issue.Id,

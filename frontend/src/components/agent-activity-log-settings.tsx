@@ -1,6 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
-import { apiRequest } from "../api";
 import { formatDateTime } from "../lib/format";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 
 type AgentActivityLogItem = {
   id: number;
@@ -37,57 +36,15 @@ function defaultSortDir(key: string): "asc" | "desc" {
 
 /** AP-220：全局设置页「Agent 处理日志」：展示处理时间、Agent 名称、项目名称、起止时间与处理说明，支持搜索、排序与分页。 */
 export default function AgentActivityLogSettings() {
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [sortBy, setSortBy] = useState("processedAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [reloadTick, setReloadTick] = useState(0);
-  const [data, setData] = useState<AgentActivityLogPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({
-      search: appliedSearch,
-      sortBy,
-      sortDir,
-      page: String(page),
-      pageSize: String(pageSize)
-    });
-    setLoading(true);
-    setError("");
-    apiRequest<AgentActivityLogPage>(`/agent-activity-logs?${query}`, { signal: controller.signal })
-      .then((result) => setData(result))
-      .catch((requestError: Error) => {
-        if (requestError.name !== "AbortError") setError(requestError.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [appliedSearch, page, pageSize, sortBy, sortDir, reloadTick]);
-
-  const toggleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(key);
-      setSortDir(defaultSortDir(key));
-    }
-    setPage(1);
-  };
-
-  const sortIndicator = (key: string): string =>
-    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    setAppliedSearch(search.trim());
-    setPage(1);
-  };
+  // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery。
+  const {
+    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
+    sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload
+  } = usePagedLogQuery<AgentActivityLogPage>("/agent-activity-logs", {
+    defaultSortDir,
+    initialSortBy: "processedAt",
+    initialPageSize: 20
+  });
 
   const items = data?.items ?? [];
 
@@ -99,7 +56,7 @@ export default function AgentActivityLogSettings() {
           <p className="muted">记录各 Agent 处理工单的处理时间、Agent 名称、项目名称与起止时间，可按关键词搜索并点击表头排序。</p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新日志</button>
+          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新日志</button>
         </div>
       </div>
 
@@ -166,7 +123,7 @@ export default function AgentActivityLogSettings() {
           <div className="api-performance-pagination">
             <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
             <label>每页
-              <select aria-label="每页 Agent 处理日志数" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+              <select aria-label="每页 Agent 处理日志数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
                 <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
               </select>
             </label>

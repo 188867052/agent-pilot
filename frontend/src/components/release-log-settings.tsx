@@ -1,6 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
-import { apiRequest } from "../api";
 import { formatDateTime } from "../lib/format";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 
 type ReleaseLogItem = {
   id: number;
@@ -79,57 +78,15 @@ export function formatPackageSize(bytes: number): string {
 
 /** AP-219：全局设置页「Release 日志」：展示发布包大小、开始/结束时间与项目名称，支持搜索、排序与分页。 */
 export default function ReleaseLogSettings() {
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [sortBy, setSortBy] = useState("startedAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [reloadTick, setReloadTick] = useState(0);
-  const [data, setData] = useState<ReleaseLogPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({
-      search: appliedSearch,
-      sortBy,
-      sortDir,
-      page: String(page),
-      pageSize: String(pageSize)
-    });
-    setLoading(true);
-    setError("");
-    apiRequest<ReleaseLogPage>(`/release-logs?${query}`, { signal: controller.signal })
-      .then((result) => setData(result))
-      .catch((requestError: Error) => {
-        if (requestError.name !== "AbortError") setError(requestError.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [appliedSearch, page, pageSize, sortBy, sortDir, reloadTick]);
-
-  const toggleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(key);
-      setSortDir(defaultSortDir(key));
-    }
-    setPage(1);
-  };
-
-  const sortIndicator = (key: string): string =>
-    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    setAppliedSearch(search.trim());
-    setPage(1);
-  };
+  // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery。
+  const {
+    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
+    sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload
+  } = usePagedLogQuery<ReleaseLogPage>("/release-logs", {
+    defaultSortDir,
+    initialSortBy: "startedAt",
+    initialPageSize: 20
+  });
 
   const items = data?.items ?? [];
 
@@ -141,7 +98,7 @@ export default function ReleaseLogSettings() {
           <p className="muted">记录各项目发布包的包大小、发布耗时与网站不可用时间（发布重启到健康检查通过的实测停机时长），可按项目名称或 Release 编号搜索，并点击表头排序。</p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新日志</button>
+          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新日志</button>
         </div>
       </div>
 
@@ -214,7 +171,7 @@ export default function ReleaseLogSettings() {
           <div className="api-performance-pagination">
             <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
             <label>每页
-              <select aria-label="每页 Release 日志数" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+              <select aria-label="每页 Release 日志数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
                 <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
               </select>
             </label>
