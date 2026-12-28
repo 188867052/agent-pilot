@@ -240,9 +240,10 @@ async function main() {
     record("独立菜单展示调用日志", `表格 ${panel.rowCount} 行，含 tools/call + whoami`);
 
     // AP-272：点击 whoami 行，按需读取请求/响应并验证 JSON 高亮与弹窗内容。
+    const whoamiRowIndex = logs.findIndex((item) => item.mcpTool === "whoami");
     const clicked = await cdp.eval(`(() => {
-      const row = Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).find((item) => item.innerText.includes('whoami'));
-      if (!row) return false;
+      const row = document.querySelectorAll('#settings-mcp-logs tbody tr')[${whoamiRowIndex}];
+      if (!row || !row.innerText.includes('whoami')) return false;
       row.querySelector('button').click();
       return true;
     })()`);

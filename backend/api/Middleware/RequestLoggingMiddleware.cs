@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
@@ -89,7 +90,7 @@ public sealed class RequestLoggingMiddleware(
                     McpMethod = string.IsNullOrWhiteSpace(mcp.Method) ? null : Limit(mcp.Method, 50),
                     McpTool = string.IsNullOrWhiteSpace(mcp.Tool) ? null : Limit(mcp.Tool, 80),
                     RequestBody = LimitBody(mcp.Body),
-                    ResponseBody = isMcp ? LimitBody(countingBody?.CapturedText) : null
+                    ResponseBody = isMcp ? LimitBody(countingBody?.GetCapturedText(context.Response.Headers.ContentEncoding.ToString())) : null
                 });
             }
             logger.LogInformation(
@@ -182,15 +183,33 @@ public sealed class CountingWriteStream(Stream inner, bool captureBody = false) 
     private readonly MemoryStream? _captured = captureBody ? new MemoryStream() : null;
     public long BytesWritten { get; private set; }
 
-    /// <summary>AP-272：最多保留 64K 字符供日志详情展示，超出部分继续透传但不缓存。</summary>
-    public string? CapturedText
+    /// <summary>AP-272：请求日志位于响应压缩中间件外层，捕获的可能是 gzip/br/deflate 字节；详情展示前必须解压。</summary>
+    public string? GetCapturedText(string? contentEncoding)
     {
-        get
+        if (_captured is null) return null;
+        var bytes = _captured.GetBuffer().AsSpan(0, (int)_captured.Length);
+        var encoding = (contentEncoding ?? string.Empty).Trim().ToLowerInvariant();
+        if (encoding is "gzip" or "br" or "deflate")
         {
-            if (_captured is null) return null;
-            var text = Encoding.UTF8.GetString(_captured.GetBuffer(), 0, (int)_captured.Length);
-            return text.Length <= MaxCapturedChars ? text : text[..MaxCapturedChars] + "\n…[正文已截断]";
+            using var input = new MemoryStream(bytes.ToArray());
+            using var output = new MemoryStream();
+            Stream decompressor = encoding switch
+            {
+                "gzip" => new GZipStream(input, CompressionMode.Decompress),
+                "br" => new BrotliStream(input, CompressionMode.Decompress),
+                _ => new DeflateStream(input, CompressionMode.Decompress)
+            };
+            using (decompressor)
+            {
+                var buffer = new byte[16 * 1024];
+                int read;
+                while (output.Length < MaxCapturedChars * 4 && (read = decompressor.Read(buffer)) > 0)
+                    output.Write(buffer, 0, Math.Min(read, MaxCapturedChars * 4 - (int)output.Length));
+            }
+            bytes = output.GetBuffer().AsSpan(0, (int)output.Length);
         }
+        var text = Encoding.UTF8.GetString(bytes);
+        return text.Length <= MaxCapturedChars ? text : text[..MaxCapturedChars] + "\n…[正文已截断]";
     }
 
     private void Capture(ReadOnlySpan<byte> buffer)
