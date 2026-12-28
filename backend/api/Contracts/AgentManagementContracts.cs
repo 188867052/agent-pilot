@@ -53,3 +53,11 @@ public sealed record AgentCommandDto(
     DateTime? ConsumedAtUtc,
     DateTime? CompletedAtUtc,
     string? Result);
+
+/// <summary>AP-279：Agent 指令记录分页查询结果（关键词搜索 + 排序 + 分页）。</summary>
+public sealed record AgentCommandPageDto(
+    IReadOnlyList<AgentCommandDto> Items,
+    int Total,
+    int Page,
+    int PageSize,
+    int TotalPages);

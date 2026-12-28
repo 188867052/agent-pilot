@@ -201,6 +201,67 @@ public sealed class AgentManagementService(AppDbContext db)
         return commands.Select(ToCommandDto).ToList();
     }
 
+    /// <summary>
+    /// AP-279：Agent 指令记录分页查询：支持按 Agent / 状态筛选、按关键词搜索（Agent 名称、指令内容、执行结果），
+    /// 以及按时间（默认倒序）/ Agent / 指令类型 / 状态排序；分页归一化复用 <see cref="Paging"/>。
+    /// </summary>
+    public async Task<AgentCommandPageDto> QueryCommandsAsync(
+        string? search,
+        string? agentName,
+        string? status,
+        string? sortBy,
+        string? sortDir,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = db.AgentCommands.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(agentName))
+        {
+            var name = agentName.Trim();
+            query = query.Where(item => item.AgentName == name);
+        }
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = NormalizeCommandStatus(status);
+            query = query.Where(item => item.Status == normalized);
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(item =>
+                item.AgentName.Contains(term) ||
+                item.CommandType.Contains(term) ||
+                item.Status.Contains(term) ||
+                (item.Message != null && item.Message.Contains(term)) ||
+                (item.Result != null && item.Result.Contains(term)));
+        }
+
+        var ascending = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        var ordered = (sortBy ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "agent" or "agentname" => ascending ? query.OrderBy(item => item.AgentName) : query.OrderByDescending(item => item.AgentName),
+            "type" or "commandtype" => ascending ? query.OrderBy(item => item.CommandType) : query.OrderByDescending(item => item.CommandType),
+            "status" => ascending ? query.OrderBy(item => item.Status) : query.OrderByDescending(item => item.Status),
+            _ => ascending ? query.OrderBy(item => item.CreatedAtUtc) : query.OrderByDescending(item => item.CreatedAtUtc)
+        };
+        // 同值时按 Id 倒序，保证翻页顺序稳定。
+        ordered = ordered.ThenByDescending(item => item.Id);
+
+        var (current, size) = Paging.Normalize(page, pageSize);
+        var total = await ordered.CountAsync(cancellationToken);
+        var items = await ordered
+            .Skip(Paging.Skip(current, size))
+            .Take(size)
+            .ToListAsync(cancellationToken);
+        return new AgentCommandPageDto(
+            items.Select(ToCommandDto).ToList(),
+            total,
+            current,
+            size,
+            Paging.TotalPages(total, size));
+    }
+
     public async Task<AgentCommandDto> CreateCommandAsync(
         CreateAgentCommandRequest request,
         int userId,

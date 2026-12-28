@@ -88,7 +88,7 @@ const workBuddyConfigPayload = {
   localApiOnline: null
 };
 
-function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; sendError?: string; sendResponse?: Record<string, unknown> }) {
+function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; sendError?: string; sendResponse?: Record<string, unknown>; commandTotal?: number }) {
   let currentConfig = { ...(options?.workBuddyConfig ?? workBuddyConfigPayload) };
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -119,6 +119,17 @@ function mockFetch(options?: { workBuddyConfig?: typeof workBuddyConfigPayload; 
     }
     if (method === "POST") {
       return { ok: true, status: 200, json: async () => ({ id: 99 }) };
+    }
+    if (url.includes("/api/agents/commands/paged")) {
+      const query = new URL(url, "http://localhost").searchParams;
+      const page = Number(query.get("page") ?? "1");
+      const pageSize = Number(query.get("pageSize") ?? "20");
+      const total = options?.commandTotal ?? commandsPayload.length;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: commandsPayload, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) })
+      };
     }
     if (url.includes("/api/agents/commands")) {
       return { ok: true, status: 200, json: async () => commandsPayload };
@@ -158,7 +169,39 @@ describe("AgentManagementSettings", () => {
     expect(commandsTable.textContent).toContain("已开始");
 
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/agents"), expect.anything());
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/agents/commands?limit=20"), expect.anything());
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/agents/commands/paged?"), expect.anything());
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("sortBy=createdAt"), expect.anything());
+  });
+
+  it("AP-279: Agent 指令记录支持关键词搜索、表头排序与分页", async () => {
+    vi.stubGlobal("fetch", mockFetch({ commandTotal: 45 }));
+    render(<AgentManagementSettings />);
+    const table = await screen.findByRole("table", { name: "Agent 指令列表" });
+    expect(table.textContent).toContain("请汇报当前进度");
+    expect(screen.getByText("共 45 条 · Agent 通过 MCP 工具 list_agent_commands / ack_agent_command 拉取并确认")).toBeTruthy();
+    expect(screen.getByText("第 1 / 3 页")).toBeTruthy();
+    const pagedUrls = () => vi.mocked(fetch).mock.calls.map(([input]) => String(input)).filter((url) => url.includes("/api/agents/commands/paged?"));
+
+    // 关键词搜索：回车 / 点搜索后回到第 1 页并带上 search 参数
+    fireEvent.change(screen.getByLabelText("搜索 Agent 指令记录"), { target: { value: "AP-279" } });
+    fireEvent.click(screen.getByRole("button", { name: "搜索" }));
+    await waitFor(() => expect(pagedUrls().some((url) => url.includes("search=AP-279") && url.includes("page=1"))).toBe(true));
+
+    // 表头排序：按 Agent 排序默认升序，再点一次切降序
+    fireEvent.click(screen.getByRole("button", { name: "按Agent排序" }));
+    await waitFor(() => expect(pagedUrls().some((url) => url.includes("sortBy=agent") && url.includes("sortDir=asc"))).toBe(true));
+    expect(within(table).getByRole("columnheader", { name: /Agent/ }).getAttribute("aria-sort")).toBe("ascending");
+    fireEvent.click(screen.getByRole("button", { name: "按Agent排序" }));
+    await waitFor(() => expect(pagedUrls().some((url) => url.includes("sortBy=agent") && url.includes("sortDir=desc"))).toBe(true));
+    expect(within(table).getByRole("columnheader", { name: /Agent/ }).getAttribute("aria-sort")).toBe("descending");
+
+    // 分页：下一页 / 每页条数切换
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    await waitFor(() => expect(pagedUrls().some((url) => url.includes("page=2"))).toBe(true));
+    expect(screen.getByText("第 2 / 3 页")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("每页 Agent 指令记录数"), { target: { value: "50" } });
+    await waitFor(() => expect(pagedUrls().some((url) => url.includes("pageSize=50") && url.includes("page=1"))).toBe(true));
+    expect(screen.getByText("第 1 / 1 页")).toBeTruthy();
   });
 
   it("AP-211: 可登记 Agent、开始/结束工作并发送指令", async () => {

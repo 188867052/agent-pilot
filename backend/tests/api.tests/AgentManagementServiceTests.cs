@@ -133,4 +133,58 @@ public sealed class AgentManagementServiceTests
         await Assert.ThrowsAsync<DomainException>(() => service.AckCommandAsync(
             999999, new AckAgentCommandRequest("done", null), adminId, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task QueryCommands_SearchesSortsAndPaginates()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = new AgentManagementService(context);
+        await service.RegisterAsync(new RegisterAgentRequest("Work Buddy", "WorkBuddy"), adminId, CancellationToken.None);
+        await service.RegisterAsync(new RegisterAgentRequest("千问Go-3号", "千问Go"), adminId, CancellationToken.None);
+
+        var first = await service.CreateCommandAsync(
+            new CreateAgentCommandRequest("Work Buddy", "instruction", "整理今日工单"), adminId, CancellationToken.None);
+        await service.CreateCommandAsync(
+            new CreateAgentCommandRequest("千问Go-3号", "start", null), adminId, CancellationToken.None);
+        var third = await service.CreateCommandAsync(
+            new CreateAgentCommandRequest("Work Buddy", "instruction", "汇报 AP-279 进展"), adminId, CancellationToken.None);
+        await service.AckCommandAsync(first.Id, new AckAgentCommandRequest("done", "已完成整理"), adminId, CancellationToken.None);
+
+        // 搜索：命中指令内容 / 执行结果
+        var byMessage = await service.QueryCommandsAsync("AP-279", null, null, null, null, 1, 20, CancellationToken.None);
+        Assert.Equal(1, byMessage.Total);
+        Assert.Equal(third.Id, Assert.Single(byMessage.Items).Id);
+        Assert.Equal(1, byMessage.Page);
+        Assert.Equal(20, byMessage.PageSize);
+        Assert.Equal(1, byMessage.TotalPages);
+
+        var byResult = await service.QueryCommandsAsync("已完成整理", null, null, null, null, 1, 20, CancellationToken.None);
+        Assert.Equal(first.Id, Assert.Single(byResult.Items).Id);
+
+        // 默认按创建时间倒序 + 分页（总 3 条，每页 2 条）
+        var page1 = await service.QueryCommandsAsync(null, null, null, null, null, 1, 2, CancellationToken.None);
+        Assert.Equal(3, page1.Total);
+        Assert.Equal(2, page1.TotalPages);
+        Assert.Equal(2, page1.Items.Count);
+        Assert.Equal(third.Id, page1.Items[0].Id);
+        var page2 = await service.QueryCommandsAsync(null, null, null, null, null, 2, 2, CancellationToken.None);
+        Assert.Equal(first.Id, Assert.Single(page2.Items).Id);
+
+        // 排序：按指令类型升序（instruction < start），时间升序最早在前
+        var byType = await service.QueryCommandsAsync(null, null, null, "commandType", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(new[] { "instruction", "instruction", "start" }, byType.Items.Select(item => item.CommandType).ToArray());
+        var oldest = await service.QueryCommandsAsync(null, null, null, "createdAt", "asc", 1, 20, CancellationToken.None);
+        Assert.Equal(first.Id, oldest.Items[0].Id);
+
+        // 筛选：状态 + Agent，且分页参数走 Paging 归一化
+        var done = await service.QueryCommandsAsync(null, null, "done", null, null, 1, 20, CancellationToken.None);
+        Assert.Equal(first.Id, Assert.Single(done.Items).Id);
+        var agentOnly = await service.QueryCommandsAsync(null, "千问Go-3号", null, null, null, 1, 20, CancellationToken.None);
+        Assert.Equal("start", Assert.Single(agentOnly.Items).CommandType);
+        var clamped = await service.QueryCommandsAsync(null, null, null, null, null, -3, 999, CancellationToken.None);
+        Assert.Equal(1, clamped.Page);
+        Assert.Equal(100, clamped.PageSize);
+    }
 }
