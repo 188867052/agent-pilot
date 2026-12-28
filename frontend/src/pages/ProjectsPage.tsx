@@ -246,6 +246,10 @@ export default function ProjectsPage() {
                   <StatIcon kind="progress" />
                   <strong>{project.inProgressCount}</strong> {resolveDisplayStatusLabel(statusConfig, "InProgress")}
                 </span>
+                <span className="stat-waiting-reply">
+                  <StatIcon kind="progress" />
+                  <strong>{project.waitingReplyCount ?? 0}</strong> {resolveDisplayStatusLabel(statusConfig, "WaitingReply")}
+                </span>
                 <span className="stat-pending-release">
                   <StatIcon kind="progress" />
                   <strong>{project.pendingReleaseCount}</strong> {resolveDisplayStatusLabel(statusConfig, "PendingRelease")}

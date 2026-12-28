@@ -98,18 +98,19 @@ git branch -d AP-<编号> && git fetch --prune
 
 **issue 工作流状态（看板列）与 agent 的职责边界**：
 
-工作流共 6 个状态，顺序固定为 `Draft`（草稿）→ `Todo`（待办）→ `In Progress`（进行中）→ `Pending Release`（待发布）→ `Pending Verification`（待验收）→ `Closed`（已关闭）。
+工作流共 7 个状态，顺序固定为 `Draft`（草稿）→ `Todo`（待办）→ `In Progress`（进行中）→ `Waiting Reply`（待回复）→ `Pending Release`（待发布）→ `Pending Verification`（待验收）→ `Closed`（已关闭）。
 
 | 顺序 | 英文列名（`BoardColumns.Name`） | 中文显示名 | 语义 / 进入条件 | 下一步由谁推进 |
 |---|---|---|---|---|
 | 1 | `Draft` | 草稿 | 需求刚记录，尚未排期 | Admin 排期 |
 | 2 | `Todo` | 待办 | 已排期，等待处理 | Agent 领单 |
 | 3 | `In Progress` | 进行中 | agent 正在开发 | Agent 提交 PR / 合并 |
-| 4 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Admin 决定发版 |
-| 5 | `Pending Verification` | 待验收 | 已构建 + 部署 + 线上校验完成，等待人工拍板 | Admin 点【关闭】 |
-| 6 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
+| 4 | `Waiting Reply` | 待回复 | Agent 已暂停，等待人工答复 / 补充信息 / 方案确认（不算完成，不参与超期自动回退） | 人工在评论答复后 Agent 移回进行中 |
+| 5 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Admin 决定发版 |
+| 6 | `Pending Verification` | 待验收 | 已构建 + 部署 + 线上校验完成，等待人工拍板 | Admin 点【关闭】 |
+| 7 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
 
-列的内部类别值（`Category`）为 `Draft` / `Todo` / `InProgress` / `PendingRelease` / `PendingReview` / `Closed`；待验收的类别值沿用历史名 `PendingReview`（数据库只存类别值，改显示名不影响存量数据）。旧列名 `To Do` / `Done` / `Pending Review` 在 MCP 与前端仍按对应新列兼容解析。
+列的内部类别值（`Category`）为 `Draft` / `Todo` / `InProgress` / `WaitingReply` / `PendingRelease` / `PendingReview` / `Closed`；待验收的类别值沿用历史名 `PendingReview`（数据库只存类别值，改显示名不影响存量数据）。旧列名 `To Do` / `Done` / `Pending Review` 在 MCP 与前端仍按对应新列兼容解析。
 
 **agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
 
@@ -117,10 +118,11 @@ git branch -d AP-<编号> && git fetch --prune
 - **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接与 merge commit。
 - **部署完成、health ok 且线上校验通过后把状态改成 `Pending Verification`（待验收）**，并按 0.2 三行格式补 comment。
 - **不要自己改成 `Closed`（已关闭）**；关闭只能由人工验收通过后操作。
+- **等待人工回复用 `Waiting Reply`（待回复，AP-283）**：处理中需要人工答复 / 补充信息 / 方案确认而无法继续时，把工单移到 `待回复`，并在评论首行以 `[需要回复]` 写明问题、为什么需要人确认、需要谁回复、回复后下一步；人工回复后移回 `进行中` 继续处理。**不允许**用 `待验收` / `待发布` 代替提问；`待回复` 不算完成，也不会被超期自动回退。
 - **更新状态一律用 MCP `move_issue`**（arguments 带 `issueId`、`issueKey`、`columnId`、`columnName`；目标列 id 从 MCP `get_project` / `get_board` 返回的列信息取）。禁止再用 `PUT /api/issues/<id>` 直接改列。
 - **每次变更 issue 状态都必须同时追加一条 comment 说明状态变更原因与当前处理策略**（如 `待办` → `进行中` 时说明已开始处理、`autoExecute` 取值、是否只建分支不部署）；**收尾置 `Pending Verification` 的状态说明 comment 结尾统一用「待人工验收」**，不再写「Close 留待人工验收」等措辞。评论作者必须为 Agent（`agent@sso.com`）；不要只改状态不留记录。
-- **【comment 里的状态流转一律写中文状态名（AP-204 三次打回）】**：评论正文描述工单状态变更时，统一使用中文状态名（`草稿` / `待办` / `进行中` / `待发布` / `待验收` / `已关闭`），例如 `状态：进行中 → 待发布`；**禁止**写英文列名（Draft / Todo / In Progress / Pending Release / Pending Verification / Closed）。看板界面已统一中文状态显示（AP-204），评论里再出现英文状态名会与页面不一致并被打回。
-- 统计口径：只有 `Pending Verification`（待验收）与 `Closed`（已关闭）算「完成」（计入完成数/完成点数/迭代完成判定）；`Pending Release`（待发布）**不算完成**，且仍计入 `OpenIssueCount`（代码尚未上线，问题实际未解决）。
+- **【comment 里的状态流转一律写中文状态名（AP-204 三次打回）】**：评论正文描述工单状态变更时，统一使用中文状态名（`草稿` / `待办` / `进行中` / `待回复` / `待发布` / `待验收` / `已关闭`），例如 `状态：进行中 → 待发布`；**禁止**写英文列名（Draft / Todo / In Progress / Waiting Reply / Pending Release / Pending Verification / Closed）。看板界面已统一中文状态显示（AP-204），评论里再出现英文状态名会与页面不一致并被打回。
+- 统计口径：只有 `Pending Verification`（待验收）与 `Closed`（已关闭）算「完成」（计入完成数/完成点数/迭代完成判定）；`Pending Release`（待发布）与 `Waiting Reply`（待回复）**不算完成**，且仍计入 `OpenIssueCount`（前者代码尚未上线、后者仍在等人工答复，问题实际未解决）。
 
 ### 0.2 每次改动必须同步到看板（Track）
 

@@ -359,6 +359,16 @@ public sealed class WorkBuddyOpenPlatformServiceTests
         Assert.Equal("InProgress", movedSnapshot.StatusCategory);
         Assert.Contains("已移动到", moved.Message);
 
+        // AP-283: 中文别名「待回复」映射到 WaitingReply 类别的看板列。
+        var waiting = await service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("move", "OPS-3", userId, Status: "待回复"), "local-token", CancellationToken.None);
+        Assert.Equal("WaitingReply", Assert.IsType<LocalTaskIssueSnapshotDto>(waiting.Issue).StatusCategory);
+
+        var back = await service.ExecuteLocalTaskActionAsync(
+            new LocalTaskActionRequest("move", "OPS-3", userId, Status: "进行中"), "local-token", CancellationToken.None);
+        Assert.Equal("InProgress", Assert.IsType<LocalTaskIssueSnapshotDto>(back.Issue).StatusCategory);
+        Assert.Contains("已移动到", back.Message);
+
         var again = await service.ExecuteLocalTaskActionAsync(
             new LocalTaskActionRequest("move", "OPS-3", userId, Status: "In Progress"), "local-token", CancellationToken.None);
         Assert.Contains("无需移动", again.Message);

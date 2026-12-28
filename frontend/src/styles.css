@@ -1704,6 +1704,12 @@ textarea {
   color: var(--primary-dark);
 }
 
+/* AP-283: 待回复（Waiting Reply）——琥珀/橙色系，区别于进行中的蓝色与待发布/待验收。 */
+.status-waitingreply {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
 .status-done {
   background: var(--success-soft);
   color: #15803d;
@@ -1857,6 +1863,10 @@ textarea {
 
 .column-dot.category-pendingreview {
   background: var(--success);
+}
+
+.column-dot.category-waitingreply {
+  background: #ea580c;
 }
 
 .column-dot.category-pendingrelease {
@@ -2216,6 +2226,10 @@ textarea {
   color: var(--primary);
 }
 
+.project-stats .stat-waiting-reply .stat-icon {
+  color: #ea580c;
+}
+
 .project-stats .stat-pending-release .stat-icon {
   color: #d97706;
 }
@@ -2265,6 +2279,10 @@ textarea {
 
 .global-stats .stat-in-progress .stat-icon {
   color: var(--primary);
+}
+
+.global-stats .stat-waiting-reply .stat-icon {
+  color: #ea580c;
 }
 
 .global-stats .stat-pending-release .stat-icon {
@@ -3267,6 +3285,10 @@ a.kpi-card:hover {
 
 .bar-fill.category-pendingreview {
   background: #22c55e;
+}
+
+.bar-fill.category-waitingreply {
+  background: #f97316;
 }
 
 .bar-fill.category-pendingrelease {
