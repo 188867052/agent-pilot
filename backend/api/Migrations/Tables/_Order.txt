@@ -20,3 +20,4 @@ Agents.sql
 AgentCommands.sql
 UiSettings.sql
 SystemMetricSamples.sql
+WorkBuddyIntegrations.sql

@@ -146,7 +146,7 @@ public sealed class MigrationRunnerTests
             .SingleAsync());
         foreach (var (schema, count) in new (string, int)[]
         {
-            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 5), ("release", 1), ("system", 4)
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 6), ("release", 1), ("system", 4)
         })
         {
             Assert.Equal(count, await context.Database

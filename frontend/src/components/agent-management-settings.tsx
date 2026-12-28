@@ -29,6 +29,29 @@ type AgentCommandItem = {
   result: string | null;
 };
 
+/** AP-261：WorkBuddy 开放平台对接配置状态（服务端不回传 client_secret / access_token）。 */
+type WorkBuddyConfig = {
+  clientId: string;
+  hasClientSecret: boolean;
+  redirectUri: string;
+  authorized: boolean;
+  openId: string | null;
+  tokenExpiresAtUtc: string | null;
+  lastError: string | null;
+  online: boolean | null;
+  apiBaseUrl: string;
+  requiredScope: string;
+  callbackPath: string;
+};
+
+type WorkBuddySendResult = {
+  success: boolean;
+  messageId: string | null;
+  error: string | null;
+  commandId: number | null;
+  requestId: string | null;
+};
+
 const AGENT_STATUS_LABEL: Record<string, string> = {
   working: "工作中",
   idle: "空闲",
@@ -64,7 +87,7 @@ function formatClock(iso: string | null): string {
   return date.toLocaleString("zh-CN", { hour12: false });
 }
 
-/** AP-211：全局设置「Agent 管理」：查看 Agent 状态、当前任务与实时处理时长，登记 Agent、开始/结束工作并发送指令。 */
+/** AP-211 / AP-261：全局设置「Agent 管理」：查看 Agent 状态、当前任务与实时处理时长，登记 Agent、开始/结束工作并发送指令；对接 WorkBuddy 开放平台，向本机 WorkBuddy 下发任务指令。 */
 export default function AgentManagementSettings() {
   const [agents, setAgents] = useState<AgentItem[]>([]);
   const [commands, setCommands] = useState<AgentCommandItem[]>([]);
@@ -79,7 +102,32 @@ export default function AgentManagementSettings() {
   const [commandAgent, setCommandAgent] = useState("");
   const [commandType, setCommandType] = useState("instruction");
   const [commandMessage, setCommandMessage] = useState("");
+  const [wbConfig, setWbConfig] = useState<WorkBuddyConfig | null>(null);
+  const [wbClientId, setWbClientId] = useState("");
+  const [wbClientSecret, setWbClientSecret] = useState("");
+  const [wbRedirectUri, setWbRedirectUri] = useState("");
+  const [wbTask, setWbTask] = useState("");
   const messageInputRef = useRef<HTMLInputElement>(null);
+
+  const applyWorkBuddyConfig = (config: WorkBuddyConfig) => {
+    setWbConfig(config);
+    setWbClientId(config.clientId ?? "");
+    setWbRedirectUri(config.redirectUri ?? "");
+  };
+
+  // AP-261：仅首次进入与手动刷新时读取 WorkBuddy 对接配置（服务端会实时查询本机在线状态），不随 5 秒轮询重复请求。
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const config = await apiRequest<WorkBuddyConfig>("/workbuddy/config", { signal: controller.signal });
+        if (!controller.signal.aborted && config) applyWorkBuddyConfig(config);
+      } catch {
+        // WorkBuddy 对接配置读取失败不影响 Agent 管理主视图。
+      }
+    })();
+    return () => controller.abort();
+  }, [reloadTick]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -133,7 +181,7 @@ export default function AgentManagementSettings() {
     setNotice("");
     try {
       await action();
-      setNotice(successText);
+      if (successText) setNotice(successText);
       setReloadTick((tick) => tick + 1);
     } catch (actionError) {
       setError((actionError as Error).message);
@@ -185,6 +233,52 @@ export default function AgentManagementSettings() {
     setCommandAgent(agentName);
     setCommandType("instruction");
     messageInputRef.current?.focus();
+  };
+
+  const saveWorkBuddyConfig = (event: FormEvent) => {
+    event.preventDefault();
+    const clientId = wbClientId.trim();
+    const clientSecret = wbClientSecret.trim();
+    if (!clientId) {
+      setError("请填写 WorkBuddy 开放平台的 Client ID。");
+      return;
+    }
+    if (!wbConfig?.hasClientSecret && !clientSecret) {
+      setError("请填写 WorkBuddy 开放平台的 Client Secret。");
+      return;
+    }
+    void runAction("wb:config", async () => {
+      const saved = await apiRequest<WorkBuddyConfig>("/workbuddy/config", {
+        method: "PUT",
+        body: JSON.stringify({ clientId, clientSecret, redirectUri: wbRedirectUri.trim() })
+      });
+      applyWorkBuddyConfig(saved);
+      setWbClientSecret("");
+    }, "已保存 WorkBuddy 开放平台配置");
+  };
+
+  const startWorkBuddyAuthorize = () => {
+    void runAction("wb:authorize", async () => {
+      const result = await apiRequest<{ authorizeUrl: string }>("/workbuddy/authorize-url", { method: "POST" });
+      window.open(result.authorizeUrl, "_blank", "noopener,noreferrer");
+    }, "已生成 WorkBuddy 授权链接，请在新窗口完成授权后返回本页");
+  };
+
+  const sendWorkBuddyTask = (event: FormEvent) => {
+    event.preventDefault();
+    const content = wbTask.trim();
+    if (!content) {
+      setError("请填写要发送给本机 WorkBuddy 的任务指令。");
+      return;
+    }
+    void runAction("wb:send", async () => {
+      const result = await apiRequest<WorkBuddySendResult>("/workbuddy/send", {
+        method: "POST",
+        body: JSON.stringify({ content })
+      });
+      setWbTask("");
+      setNotice(`已发送到本机 WorkBuddy（message_id: ${result.messageId ?? "—"}）`);
+    }, "");
   };
 
   const count = (status: string) => agents.filter((agent) => agent.status === status).length;
@@ -268,6 +362,76 @@ export default function AgentManagementSettings() {
         </label>
         <button type="submit" className="button primary small" disabled={!commandAgent || busy.startsWith("cmd:")}>发送指令</button>
       </form>
+
+      <div className="api-performance-table-section workbuddy-local-task" id="settings-workbuddy-local-task" role="region" aria-label="WorkBuddy 本机任务">
+        <div className="api-performance-table-heading">
+          <h3>WorkBuddy 本机任务</h3>
+          <span className="muted tiny">对接 WorkBuddy 开放平台本地助理，向本机 WorkBuddy 下发任务指令并执行</span>
+        </div>
+        <div className="agent-mgmt-summary" aria-label="WorkBuddy 对接状态">
+          <span className="agent-mgmt-chip">应用配置 <b>{wbConfig?.clientId ? "已保存" : "未配置"}</b></span>
+          <span className="agent-mgmt-chip">OAuth 授权 <b>{wbConfig?.authorized ? "已授权" : "未授权"}</b></span>
+          <span className="agent-mgmt-chip">本机 WorkBuddy <b>{wbConfig?.online === true ? "在线" : wbConfig?.online === false ? "离线" : "未知"}</b></span>
+          {wbConfig?.openId ? <span className="agent-mgmt-chip">open_id <b>{wbConfig.openId}</b></span> : null}
+        </div>
+        {wbConfig?.lastError ? <p className="form-error" role="alert">{wbConfig.lastError}</p> : null}
+        <form className="agent-mgmt-toolbar" aria-label="WorkBuddy 开放平台配置" onSubmit={saveWorkBuddyConfig}>
+          <label className="agent-mgmt-field">
+            Client ID
+            <input
+              aria-label="WorkBuddy Client ID"
+              value={wbClientId}
+              maxLength={200}
+              placeholder="开放平台应用 client_id"
+              onChange={(event) => setWbClientId(event.target.value)}
+            />
+          </label>
+          <label className="agent-mgmt-field">
+            Client Secret
+            <input
+              aria-label="WorkBuddy Client Secret"
+              type="password"
+              value={wbClientSecret}
+              maxLength={500}
+              placeholder={wbConfig?.hasClientSecret ? "已保存，留空表示不变" : "开放平台应用 client_secret"}
+              onChange={(event) => setWbClientSecret(event.target.value)}
+            />
+          </label>
+          <label className="agent-mgmt-field agent-mgmt-message-field">
+            授权回调地址
+            <input
+              aria-label="WorkBuddy 授权回调地址"
+              value={wbRedirectUri}
+              maxLength={500}
+              placeholder="https://agentpilot.ink/api/workbuddy/callback"
+              onChange={(event) => setWbRedirectUri(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="button ghost small" disabled={busy === "wb:config"}>保存配置</button>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={busy === "wb:authorize" || !wbConfig?.clientId || !wbConfig?.hasClientSecret}
+            onClick={startWorkBuddyAuthorize}
+          >前往授权</button>
+        </form>
+        <p className="muted tiny workbuddy-local-task-hint">
+          需先在 WorkBuddy 开放平台（<a href="https://open.workbuddy.cn/" target="_blank" rel="noreferrer">open.workbuddy.cn</a>）注册应用并开通本地助理权限（{wbConfig?.requiredScope ?? "user.localassistant.invokable user.localassistant.readable"}），把上面的授权回调地址登记到应用「OAuth 回调地址」，保存后点击「前往授权」完成 OAuth 授权，即可向本机 WorkBuddy 下发任务。
+        </p>
+        <form className="agent-mgmt-toolbar" aria-label="发送本机 WorkBuddy 任务" onSubmit={sendWorkBuddyTask}>
+          <label className="agent-mgmt-field agent-mgmt-message-field">
+            本机任务指令
+            <input
+              aria-label="本机任务指令"
+              value={wbTask}
+              maxLength={1000}
+              placeholder="输入要本机 WorkBuddy 执行的任务，如：整理今日处理工单并汇报"
+              onChange={(event) => setWbTask(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="button primary small" disabled={busy === "wb:send"}>发送到本机 WorkBuddy</button>
+        </form>
+      </div>
 
       <div className="api-performance-table-section">
         <div className="api-performance-table-heading">
