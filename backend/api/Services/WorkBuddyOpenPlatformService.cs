@@ -36,6 +36,9 @@ public sealed class WorkBuddyOpenPlatformService(
     private const int MaxIssueCommentChars = 300;
     private const int MaxIssueComments = 3;
     private const int MaxPromptChars = 12000;
+    // 本机 CLI 任务常跑几十秒到几分钟；全局 externalTimeout 只有 10 秒，这里单独放宽。
+    private const int LocalTaskTimeoutSeconds = 580;
+    private const string LocalTaskTimeoutFailure = "本机任务执行超时未返回";
     private static readonly Regex IssueKeyPattern = new(
         @"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,9}-\d{1,6})(?![0-9])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -363,6 +366,14 @@ public sealed class WorkBuddyOpenPlatformService(
             throw new DomainException(message);
         }
 
+        if (failure == LocalTaskTimeoutFailure)
+        {
+            // 本机 CLI 可能仍在后台执行：此时再入队会让 worker 把同一任务重复跑一遍，直接报错不回退队列。
+            var timeoutMessage = $"本机任务执行超过 {LocalTaskTimeoutSeconds} 秒仍未返回（可能仍在后台运行），为避免重复执行未转入队列，请稍后在本机任务日志查看结果。";
+            await RecordCommandAsync(agentName, content, false, timeoutMessage, null, userId, cancellationToken);
+            throw new DomainException(timeoutMessage);
+        }
+
         // statusCode == 0：网络不可达/超时（frp 不通）→ 入队，等本机 worker 轮询领取。
         var note = $"frp 通道不可用（{failure ?? "连接失败"}），已进入数据库队列，等待本机 worker 领取执行。";
         var queueCommand = new AgentCommand
@@ -403,8 +414,9 @@ public sealed class WorkBuddyOpenPlatformService(
             Encoding.UTF8,
             "application/json");
         var client = httpClientFactory.CreateClient("workbuddy");
+        client.Timeout = TimeSpan.FromSeconds(LocalTaskTimeoutSeconds + 10);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(180));
+        timeout.CancelAfter(TimeSpan.FromSeconds(LocalTaskTimeoutSeconds));
         try
         {
             using var response = await client.SendAsync(httpRequest, timeout.Token);
@@ -421,7 +433,7 @@ public sealed class WorkBuddyOpenPlatformService(
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (false, 0, string.Empty, "调用本机任务 API 超时");
+            return (false, 0, string.Empty, timeout.IsCancellationRequested ? LocalTaskTimeoutFailure : "调用本机任务 API 超时");
         }
         catch (HttpRequestException exception)
         {
