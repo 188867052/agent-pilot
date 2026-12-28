@@ -21,7 +21,8 @@ public static class MigrationRunner
             new MigrationOptions
             {
                 ReleaseRef = releaseRef,
-                SchemaSync = SchemaSynchronizer.SynchronizeAsync,
+                // AP-270：业务表已按功能模块拆分到多个 schema；SharedKit 1.1.0 的
+                // SchemaSynchronizer 硬编码 dbo，故关闭自动对齐，由 Tables/*.sql 幂等 DDL 负责结构对齐。
             },
             cancellationToken);
 }

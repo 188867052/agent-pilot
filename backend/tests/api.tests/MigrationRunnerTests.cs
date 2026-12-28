@@ -95,11 +95,12 @@ public sealed class MigrationRunnerTests
 
         Assert.Contains("Tables/Issues.sql", names);
         Assert.Contains("Tables/Attachments.sql", names);
+        Assert.Contains("Tables/__Schemas.sql", names);
     }
 
     /// <summary>
-    /// AP-192 回归：线上老库的 ApiLogs 没有 MCP 列。表脚本会被逐字执行且早于补列同步，
-    /// 一旦脚本在新增列上建索引，老库启动就会抛 "no such column" 并让服务崩溃循环。
+    /// AP-192 / AP-270 回归：线上老库的 ApiLogs 没有 MCP 列。表脚本会被逐字执行，
+    /// 一旦脚本在新增列上建索引或依赖自动补列，老库启动就会抛 "no such column" 并让服务崩溃循环。
     /// </summary>
     [Fact]
     public async Task ApplyAsync_UpgradesLegacyApiLogsWithoutMcpColumns()
@@ -109,8 +110,8 @@ public sealed class MigrationRunnerTests
         // 模拟老库：删掉两个 MCP 列（索引已不建在新增列上，因此可删）。
         await using (var setupContext = database.CreateContext())
         {
-            await setupContext.Database.ExecuteSqlRawAsync("ALTER TABLE [ApiLogs] DROP COLUMN [McpTool];");
-            await setupContext.Database.ExecuteSqlRawAsync("ALTER TABLE [ApiLogs] DROP COLUMN [McpMethod];");
+            await setupContext.Database.ExecuteSqlRawAsync("ALTER TABLE [system].[ApiLogs] DROP COLUMN [McpTool];");
+            await setupContext.Database.ExecuteSqlRawAsync("ALTER TABLE [system].[ApiLogs] DROP COLUMN [McpMethod];");
             await setupContext.Database.ExecuteSqlRawAsync(
                 "INSERT INTO [ApiLogs] ([RequestedAtUtc],[RequestedAtUnixMs],[Method],[Path],[StatusCode],[DurationMs],[Succeeded]) "
                 + "VALUES ('2026-01-01T00:00:00Z',1,'GET','/api/x',200,1,1);");
@@ -124,10 +125,42 @@ public sealed class MigrationRunnerTests
 
         await using var verified = database.CreateContext();
         var columns = await verified.Database
-            .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM sys.columns WHERE [object_id] = OBJECT_ID(N'[dbo].[ApiLogs]')")
+            .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM sys.columns WHERE [object_id] = OBJECT_ID(N'[system].[ApiLogs]')")
             .ToListAsync();
         Assert.Contains("McpMethod", columns);
         Assert.Contains("McpTool", columns);
         Assert.Equal(1, await verified.ApiLogs.CountAsync());
+    }
+
+    /// <summary>
+    /// AP-270 回归：业务表按功能模块拆分到独立 schema，dbo 仅保留迁移框架元数据表与兼容同义词。
+    /// </summary>
+    [Fact]
+    public async Task ApplyAsync_SplitsTablesIntoModuleSchemasWithDboSynonyms()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+
+        Assert.Equal(1, await context.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')")
+            .SingleAsync());
+        foreach (var (schema, count) in new (string, int)[]
+        {
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 5), ("release", 1), ("system", 4)
+        })
+        {
+            Assert.Equal(count, await context.Database
+                .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE schema_id = SCHEMA_ID(@schema)",
+                    new Microsoft.Data.SqlClient.SqlParameter("@schema", schema))
+                .SingleAsync());
+        }
+        Assert.Equal(20, await context.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.synonyms WHERE schema_id = SCHEMA_ID('dbo')")
+            .SingleAsync());
+
+        // 历史无 schema 表名仍可通过 dbo 同义词读写，且数据与 EF 查询一致。
+        Assert.Equal(5, await context.Users.CountAsync());
+        Assert.Equal(29, await context.Issues.CountAsync());
+        Assert.Equal(29, await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [Issues]").SingleAsync());
     }
 }

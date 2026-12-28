@@ -136,6 +136,37 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // AP-270：业务表按功能模块拆分 schema；dbo 仅保留迁移框架元数据表 __MigrationLogs。
+        var moduleSchemas = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Users"] = "auth",
+            ["Projects"] = "projects",
+            ["ProjectMembers"] = "projects",
+            ["BoardColumns"] = "projects",
+            ["Sprints"] = "projects",
+            ["Issues"] = "issues",
+            ["Comments"] = "issues",
+            ["Attachments"] = "issues",
+            ["IssueHistories"] = "issues",
+            ["IssueLinks"] = "issues",
+            ["AutomationSettings"] = "automation",
+            ["AutomationRunLogs"] = "automation",
+            ["AgentActivityLogs"] = "automation",
+            ["Agents"] = "automation",
+            ["AgentCommands"] = "automation",
+            ["ReleaseLogs"] = "release",
+            ["ApiLogs"] = "system",
+            ["SystemVariables"] = "system",
+            ["SystemMetricSamples"] = "system",
+            ["UiSettings"] = "system",
+        };
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var tableName = entityType.GetTableName();
+            if (tableName is not null && moduleSchemas.TryGetValue(tableName, out var schema))
+                entityType.SetSchema(schema);
+        }
+
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasKey(x => x.Id);
