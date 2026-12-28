@@ -130,6 +130,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
     // AP-261：WorkBuddy 开放平台对接配置与 OAuth 令牌。
     public DbSet<WorkBuddyIntegration> WorkBuddyIntegrations => Set<WorkBuddyIntegration>();
+    public DbSet<LocalTask> LocalTasks => Set<LocalTask>();
     public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
     // AP-253：界面展示配置（全局/个人）与系统监控历史采样。
@@ -412,7 +413,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.RedirectUri).HasMaxLength(500).IsRequired();
             entity.Property(x => x.OpenId).HasMaxLength(100);
             entity.Property(x => x.OAuthState).HasMaxLength(100);
+            entity.Property(x => x.LocalApiBaseUrl).HasMaxLength(500);
+            entity.Property(x => x.LocalApiToken).HasMaxLength(500);
             entity.Property(x => x.LastError).HasMaxLength(1000);
+        });
+
+        // 本机任务桥接队列（frp 直连不可用时由本机 worker 轮询领取）。
+        modelBuilder.Entity<LocalTask>(entity =>
+        {
+            entity.ToTable("LocalTasks", "automation");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.Instruction).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Error).HasMaxLength(1000);
+            entity.HasIndex(x => x.Status);
         });
     }
 }
