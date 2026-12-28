@@ -84,14 +84,14 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
     /// <summary>WS-30：按时间倒序分页查询运行日志（page 从 1 开始，pageSize 限制在 1~100）。</summary>
     public async Task<AutomationRunLogPageDto> GetLogsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        var currentPage = Math.Max(1, page);
-        var size = Math.Clamp(pageSize <= 0 ? DefaultLogPageSize : pageSize, 1, MaxLogPageSize);
+        // AP-277：分页归一化走公共 Paging（未传页大小时取默认 20 条）。
+        var (currentPage, size) = Paging.NormalizeOrDefault(page, pageSize, DefaultLogPageSize, MaxLogPageSize);
         var query = db.AutomationRunLogs.AsNoTracking().Where(log => log.TaskKey == TaskKey);
         var total = await query.CountAsync(cancellationToken);
         var rows = await query
             .OrderByDescending(log => log.RanAtUtc)
             .ThenByDescending(log => log.Id)
-            .Skip((currentPage - 1) * size)
+            .Skip(Paging.Skip(currentPage, size))
             .Take(size)
             .ToListAsync(cancellationToken);
         var items = rows

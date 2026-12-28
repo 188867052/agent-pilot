@@ -82,10 +82,10 @@ public sealed class ApiLogService(AppDbContext db)
         var callsToday = await db.ApiLogs.AsNoTracking()
             .CountAsync(log => log.RequestedAtUnixMs >= todayStartMs, cancellationToken);
 
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        // AP-277：分页归一化走公共 Paging。
+        (page, pageSize) = Paging.Normalize(page, pageSize);
         var total = stats?.Total ?? 0;
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+        var totalPages = Paging.TotalPages(total, pageSize);
         page = Math.Min(page, totalPages);
 
         // AP-170: 日志表格所有列均支持点击表头排序（sortBy 指定列、sortDir 指定升/降序），默认按时间倒序。
@@ -108,7 +108,7 @@ public sealed class ApiLogService(AppDbContext db)
 
         var items = await ordered
             .ThenBy(log => log.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(Paging.Skip(page, pageSize))
             .Take(pageSize)
             .Select(log => new ApiLogItem(
                 log.Id,

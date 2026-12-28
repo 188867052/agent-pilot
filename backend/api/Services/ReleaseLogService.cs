@@ -43,11 +43,11 @@ public sealed class ReleaseLogService(AppDbContext db)
             _ => ascending ? query.OrderBy(item => item.StartedAtUtc) : query.OrderByDescending(item => item.StartedAtUtc)
         };
 
-        var current = Math.Max(1, page);
-        var size = Math.Clamp(pageSize, 1, 100);
+        // AP-277：分页归一化走公共 Paging。
+        var (current, size) = Paging.Normalize(page, pageSize);
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .Skip((current - 1) * size)
+            .Skip(Paging.Skip(current, size))
             .Take(size)
             .Select(item => new ReleaseLogDto(
                 item.Id,
@@ -59,7 +59,7 @@ public sealed class ReleaseLogService(AppDbContext db)
                 item.CreatedAtUtc,
                 item.UnavailableMs))
             .ToListAsync(cancellationToken);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var totalPages = Paging.TotalPages(total, size);
         return new ReleaseLogPageDto(items, total, current, size, totalPages);
     }
 

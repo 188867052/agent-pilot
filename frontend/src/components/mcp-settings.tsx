@@ -1,5 +1,6 @@
-import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { apiRequest, authStorage } from "../api";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { useConfirm } from "./confirm-provider";
 import Modal from "./modal";
 import { formatDateTime } from "../lib/format";
@@ -390,23 +391,24 @@ export default function McpSettings() {
  */
 export function McpCallLogs() {
   const [range, setRange] = useState("24h");
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState("time");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [reloadTick, setReloadTick] = useState(0);
   const [cleanupRange, setCleanupRange] = useState("all");
   const [cleaning, setCleaning] = useState(false);
   const [cleanupMsg, setCleanupMsg] = useState("");
-  const [data, setData] = useState<McpLogPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [selected, setSelected] = useState<McpLogItem | null>(null);
   const [payload, setPayload] = useState<{ requestBody: string | null; responseBody: string | null } | null>(null);
   const [payloadLoading, setPayloadLoading] = useState(false);
   const [payloadError, setPayloadError] = useState("");
   const confirm = useConfirm();
+  // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery（MCP 调用日志每页固定 10 条）。
+  const {
+    data, loading, error, search, setSearch, page, setPage, sortBy, sortDir,
+    toggleSort, sortIndicator, submitSearch, reload
+  } = usePagedLogQuery<McpLogPage>("/logs", {
+    defaultSortDir: logSortDir,
+    initialSortBy: "time",
+    fixedPageSize: LOG_PAGE_SIZE,
+    filters: { range, mcp: "true" }
+  });
 
   const openPayload = async (item: McpLogItem) => {
     setSelected(item);
@@ -440,55 +442,12 @@ export function McpCallLogs() {
       );
       setCleanupMsg(`已清理 ${result.deleted} 条 MCP 调用日志`);
       setPage(1);
-      setReloadTick((tick) => tick + 1);
+      reload();
     } catch (cleanupError) {
       setCleanupMsg((cleanupError as Error).message || "清理失败，请稍后重试");
     } finally {
       setCleaning(false);
     }
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({
-      range,
-      mcp: "true",
-      search: appliedSearch,
-      sortBy,
-      sortDir,
-      page: String(page),
-      pageSize: String(LOG_PAGE_SIZE)
-    });
-    setLoading(true);
-    setError("");
-    apiRequest<McpLogPage>(`/logs?${query}`, { signal: controller.signal })
-      .then((result) => setData(result))
-      .catch((requestError: Error) => {
-        if (requestError.name !== "AbortError") setError(requestError.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [range, appliedSearch, page, sortBy, sortDir, reloadTick]);
-
-  const toggleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(key);
-      setSortDir(logSortDir(key));
-    }
-    setPage(1);
-  };
-
-  const sortIndicator = (key: string): string =>
-    sortBy !== key ? "↕" : sortDir === "asc" ? "↑" : "↓";
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    setAppliedSearch(search.trim());
-    setPage(1);
   };
 
   const items = data?.items ?? [];
@@ -518,7 +477,7 @@ export function McpCallLogs() {
               {LOG_RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
           </label>
-          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>
+          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>
             {loading ? "正在加载…" : "刷新日志"}
           </button>
         </div>

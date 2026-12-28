@@ -74,10 +74,10 @@ public sealed class IssueService(
                 $"查询结果超过 {limit} 条，请增加筛选条件后重试。",
                 StatusCodes.Status400BadRequest);
 
-        var current = Math.Max(1, page);
-        var size = Math.Clamp(pageSize, 1, 200);
+        // AP-277：分页归一化走公共 Paging（工单列表每页上限 200）。
+        var (current, size) = Paging.Normalize(page, pageSize, 200);
         var items = await ApplyOrdering(issues, query.Sort)
-            .Skip((current - 1) * size)
+            .Skip(Paging.Skip(current, size))
             .Take(size)
             .Select(IssueProjection.Summary)
             .ToListAsync(cancellationToken);

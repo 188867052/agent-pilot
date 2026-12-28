@@ -107,12 +107,12 @@ public sealed class ApiPerformanceService(AppDbContext db)
         };
         var allEndpoints = ordered.ThenBy(item => item.Method).ThenBy(item => item.Path).ToArray();
 
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        // AP-277：分页归一化走公共 Paging。
+        (page, pageSize) = Paging.Normalize(page, pageSize);
         var total = allEndpoints.Length;
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+        var totalPages = Paging.TotalPages(total, pageSize);
         page = Math.Min(page, totalPages);
-        var pagedEndpoints = allEndpoints.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+        var pagedEndpoints = allEndpoints.Skip(Paging.Skip(page, pageSize)).Take(pageSize).ToArray();
 
         return new ApiPerformanceResponse(
             summary,
