@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
+using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -375,6 +376,144 @@ public sealed class WorkBuddyOpenPlatformServiceTests
         var unknown = await Assert.ThrowsAsync<DomainException>(() => service.ExecuteLocalTaskActionAsync(
             new LocalTaskActionRequest("archive", "OPS-3", userId), "local-token", CancellationToken.None));
         Assert.Contains("不支持的 action", unknown.Message);
+    }
+
+    [Fact]
+    public async Task DispatchInstructionCommand_WorkBuddyAgent_RunsOnLocalCliAndCompletesCommand()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var handler = new StubHandler((request, body) => request.RequestUri!.AbsolutePath switch
+        {
+            "/api/tasks" => Json("""{"ok":true,"result":"本机执行完成"}"""),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var service = CreateService(context, handler);
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest("", "", null, "http://frp.test:18990", "local-token"), RedirectUri, CancellationToken.None);
+        if (!await context.Agents.AnyAsync(item => item.Name == "Work Buddy"))
+        {
+            context.Agents.Add(new Agent
+            {
+                Name = "Work Buddy",
+                AgentType = "WorkBuddy",
+                Status = "idle",
+                LastHeartbeatAtUtc = DateTime.UtcNow,
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow,
+            });
+        }
+        var command = new AgentCommand
+        {
+            AgentName = "Work Buddy",
+            CommandType = "instruction",
+            Message = "整理今日工单",
+            Status = "pending",
+            CreatedByUserId = userId,
+            CreatedAtUtc = DateTime.UtcNow,
+        };
+        context.AgentCommands.Add(command);
+        await context.SaveChangesAsync();
+
+        var dispatched = await service.DispatchInstructionCommandAsync(command.Id, CancellationToken.None);
+        Assert.True(dispatched);
+
+        var taskRequest = handler.Requests.Last(item => item.PathAndQuery == "/api/tasks");
+        Assert.Equal("Bearer local-token", taskRequest.Authorization);
+        Assert.Contains("整理今日工单", taskRequest.Body);
+        var saved = await context.AgentCommands.AsNoTracking().SingleAsync(item => item.Id == command.Id);
+        Assert.Equal("done", saved.Status);
+        Assert.Contains("frp 直连执行成功", saved.Result);
+        Assert.Contains("本机执行完成", saved.Result);
+        Assert.NotNull(saved.ConsumedAtUtc);
+        Assert.NotNull(saved.CompletedAtUtc);
+        Assert.Empty(await context.LocalTasks.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task DispatchInstructionCommand_FrpUnreachable_QueuesForWorker()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var handler = new StubHandler((request, body) => throw new HttpRequestException("connection refused"));
+        var service = CreateService(context, handler);
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest("", "", null, "http://frp.test:18990", "local-token"), RedirectUri, CancellationToken.None);
+        if (!await context.Agents.AnyAsync(item => item.Name == "Work Buddy"))
+        {
+            context.Agents.Add(new Agent
+            {
+                Name = "Work Buddy",
+                AgentType = "WorkBuddy",
+                Status = "idle",
+                LastHeartbeatAtUtc = DateTime.UtcNow,
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow,
+            });
+        }
+        var command = new AgentCommand
+        {
+            AgentName = "Work Buddy",
+            CommandType = "instruction",
+            Message = "断网时的指令",
+            Status = "pending",
+            CreatedByUserId = userId,
+            CreatedAtUtc = DateTime.UtcNow,
+        };
+        context.AgentCommands.Add(command);
+        await context.SaveChangesAsync();
+
+        var dispatched = await service.DispatchInstructionCommandAsync(command.Id, CancellationToken.None);
+        Assert.True(dispatched);
+
+        var saved = await context.AgentCommands.AsNoTracking().SingleAsync(item => item.Id == command.Id);
+        Assert.Equal("pending", saved.Status);
+        Assert.Null(saved.ConsumedAtUtc);
+        Assert.Contains("已进入数据库队列", saved.Result);
+        var queued = await context.LocalTasks.AsNoTracking().SingleAsync();
+        Assert.Equal("断网时的指令", queued.Instruction);
+        Assert.Equal(command.Id, queued.AgentCommandId);
+        Assert.Equal("Pending", queued.Status);
+    }
+
+    [Fact]
+    public async Task DispatchInstructionCommand_NonWorkBuddyAgent_StaysPending()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var handler = new StubHandler();
+        var service = CreateService(context, handler);
+        await service.SaveConfigAsync(
+            new SaveWorkBuddyConfigRequest("", "", null, "http://frp.test:18990", "local-token"), RedirectUri, CancellationToken.None);
+        context.Agents.Add(new Agent
+        {
+            Name = "Other Agent",
+            AgentType = "General",
+            Status = "idle",
+            LastHeartbeatAtUtc = DateTime.UtcNow,
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow,
+        });
+        var command = new AgentCommand
+        {
+            AgentName = "Other Agent",
+            CommandType = "instruction",
+            Message = "别的 Agent 的指令",
+            Status = "pending",
+            CreatedByUserId = userId,
+            CreatedAtUtc = DateTime.UtcNow,
+        };
+        context.AgentCommands.Add(command);
+        await context.SaveChangesAsync();
+
+        var dispatched = await service.DispatchInstructionCommandAsync(command.Id, CancellationToken.None);
+        Assert.False(dispatched);
+        Assert.DoesNotContain(handler.Requests, item => item.PathAndQuery == "/api/tasks");
+        var saved = await context.AgentCommands.AsNoTracking().SingleAsync(item => item.Id == command.Id);
+        Assert.Equal("pending", saved.Status);
     }
 
     private static WorkBuddyOpenPlatformService CreateService(AppDbContext context, StubHandler handler)

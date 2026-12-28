@@ -3,6 +3,7 @@ using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AgentPilot.Api.Controllers;
 
@@ -10,7 +11,7 @@ namespace AgentPilot.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/agents")]
-public sealed class AgentsController(AgentManagementService agents) : ControllerBase
+public sealed class AgentsController(AgentManagementService agents, IServiceScopeFactory scopeFactory, ILogger<AgentsController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<AgentDto>>> Get(
@@ -55,7 +56,28 @@ public sealed class AgentsController(AgentManagementService agents) : Controller
     public async Task<ActionResult<AgentCommandDto>> CreateCommand(
         CreateAgentCommandRequest request,
         CancellationToken cancellationToken)
-        => Ok(await agents.CreateCommandAsync(request, User.RequireUserId(), cancellationToken));
+    {
+        var created = await agents.CreateCommandAsync(request, User.RequireUserId(), cancellationToken);
+        if (string.Equals(created.CommandType, AgentManagementService.CommandInstruction, StringComparison.OrdinalIgnoreCase))
+        {
+            // AP-280：发给 WorkBuddy 本机 Agent 的指令异步转交本机 CLI 执行，避免长期停在「待领取」。
+            var commandId = created.Id;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var scope = scopeFactory.CreateScope();
+                    var workBuddy = scope.ServiceProvider.GetRequiredService<WorkBuddyOpenPlatformService>();
+                    await workBuddy.DispatchInstructionCommandAsync(commandId, CancellationToken.None);
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(exception, "Dispatch WorkBuddy agent command {CommandId} failed", commandId);
+                }
+            });
+        }
+        return Ok(created);
+    }
 
     [HttpPost("commands/{id:long}/ack")]
     public async Task<ActionResult<AgentCommandDto>> AckCommand(
