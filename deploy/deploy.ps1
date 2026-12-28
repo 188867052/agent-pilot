@@ -1,5 +1,6 @@
 param(
-    [string]$Server = "agentpilot.ink",
+    # AP-273：默认部署目标改为当前承载服务的天翼云主机；agentpilot.ink 未备案且解析仍指向备案前的旧机器。
+    [string]$Server = "117.62.207.234",
     [string]$User = "root",
     [int]$SshPort = 22,
     [int]$HttpPort = 80,

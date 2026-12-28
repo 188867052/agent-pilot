@@ -12,7 +12,9 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVER="${DEPLOY_SERVER:-agentpilot.ink}"
+# AP-273：默认部署目标改为当前承载服务的天翼云主机。agentpilot.ink 未备案且解析仍指向
+# 备案前的旧机器，用它当默认目标会把服务部署到错误的机器上。
+SERVER="${DEPLOY_SERVER:-117.62.207.234}"
 REMOTE_USER="${DEPLOY_USER:-root}"
 SSH_PORT="${DEPLOY_SSH_PORT:-22}"
 HTTP_PORT="${DEPLOY_HTTP_PORT:-80}"
