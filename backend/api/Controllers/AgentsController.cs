@@ -38,6 +38,11 @@ public sealed class AgentsController(AgentManagementService agents, IServiceScop
         CancellationToken cancellationToken)
         => Ok(await agents.CheckHeartbeatsAsync(name, cancellationToken));
 
+    /// <summary>AP-282：活跃 Agent 列表（MCP 设置页「活跃 Agent」面板展示上报时间、正在处理的任务等）。</summary>
+    [HttpGet("active")]
+    public async Task<ActionResult<ActiveAgentListDto>> Active(CancellationToken cancellationToken)
+        => Ok(await agents.ListActiveAgentsAsync(cancellationToken));
+
     [HttpGet("commands")]
     public async Task<ActionResult<IReadOnlyList<AgentCommandDto>>> Commands(
         [FromQuery] string? agentName,

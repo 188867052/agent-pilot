@@ -39,6 +39,58 @@ function jsonResponse(status: number, payload: unknown): any {
   return { status, text: async () => (payload === null ? "" : JSON.stringify(payload)) };
 }
 
+/** AP-282：MCP 服务页「活跃 Agent」列表接口返回。 */
+const ACTIVE_AGENTS_PAYLOAD = {
+  checkedAtUtc: "2026-12-28T13:30:00Z",
+  heartbeatIntervalSeconds: 300,
+  total: 2,
+  activeCount: 1,
+  workingCount: 1,
+  idleCount: 0,
+  offlineCount: 1,
+  stoppedCount: 0,
+  agents: [
+    {
+      id: 7,
+      name: "Work Buddy",
+      agentType: "WorkBuddy",
+      status: "working",
+      currentIssueKey: "AP-282",
+      currentIssueTitle: "在mcp模块下面添加活跃agent列表",
+      currentTask: "实现活跃 Agent 列表",
+      workStartedAtUtc: "2026-12-28T13:20:00Z",
+      durationSeconds: 840,
+      lastHeartbeatAtUtc: "2026-12-28T13:29:48Z",
+      secondsSinceHeartbeat: 12,
+      nextHeartbeatDueAtUtc: "2026-12-28T13:34:48Z",
+      heartbeatOverdue: false,
+      overdueSeconds: 0,
+      pendingCommands: 2
+    },
+    {
+      id: 3,
+      name: "千问Go-3号",
+      agentType: "千问Go",
+      status: "offline",
+      currentIssueKey: null,
+      currentIssueTitle: null,
+      currentTask: null,
+      workStartedAtUtc: null,
+      durationSeconds: 0,
+      lastHeartbeatAtUtc: "2026-12-28T13:15:00Z",
+      secondsSinceHeartbeat: 900,
+      nextHeartbeatDueAtUtc: "2026-12-28T13:20:00Z",
+      heartbeatOverdue: true,
+      overdueSeconds: 600,
+      pendingCommands: 0
+    }
+  ]
+};
+
+function activeAgentsResponse(payload: unknown = ACTIVE_AGENTS_PAYLOAD): any {
+  return { ok: true, status: 200, json: async () => payload };
+}
+
 function logsResponse(): any {
   return {
     ok: true,
@@ -51,6 +103,7 @@ function rpcResponses(order: string[]) {
   return async (input: any, init?: any): Promise<any> => {
     const url = String(input);
     if (url.startsWith("/api/logs")) return logsResponse();
+    if (url.startsWith("/api/agents/active")) return activeAgentsResponse();
 
     const body = JSON.parse(String(init?.body ?? "{}"));
     const method = body.method;
@@ -108,6 +161,50 @@ describe("McpSettings 一键测试", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.removeItem(TOKEN_KEY);
+  });
+
+  it("AP-282: 展示活跃 Agent 列表（ID、名称、上报时间、当前工单与任务、处理时长）", async () => {
+    const fetchMock = vi.fn(rpcResponses([]));
+    vi.stubGlobal("fetch", fetchMock);
+    renderSettings();
+
+    const table = await screen.findByRole("table", { name: "活跃 Agent 列表" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+
+    const working = within(table).getByTestId("active-agent-row-Work Buddy");
+    expect(within(working).getByText("7")).toBeInTheDocument();
+    expect(within(working).getByText("WorkBuddy")).toBeInTheDocument();
+    expect(within(working).getByText("工作中")).toBeInTheDocument();
+    expect(within(working).getByText("12 秒前", { exact: false })).toBeInTheDocument();
+    const issueLink = within(working).getByRole("link", { name: "AP-282" });
+    expect(issueLink).toHaveAttribute("href", "/issues/AP-282");
+    expect(within(working).getByText("在mcp模块下面添加活跃agent列表")).toBeInTheDocument();
+    expect(within(working).getByText("实现活跃 Agent 列表")).toBeInTheDocument();
+    expect(within(working).getByText("14 分钟")).toBeInTheDocument();
+    expect(within(working).getByText("2")).toBeInTheDocument();
+
+    const offline = within(table).getByTestId("active-agent-row-千问Go-3号");
+    expect(within(offline).getByText("离线")).toBeInTheDocument();
+    expect(within(offline).getByText("心跳超时 10 分钟", { exact: false })).toBeInTheDocument();
+    expect(within(offline).getByText("15 分钟前", { exact: false })).toBeInTheDocument();
+    expect(within(offline).getAllByText("—").length).toBeGreaterThanOrEqual(3);
+    expect(fetchMock.mock.calls.some((call: any[]) => String(call[0]) === "/api/agents/active")).toBe(true);
+  });
+
+  it("AP-282: 活跃 Agent 接口失败时在面板内提示错误", async () => {
+    const fetchMock = vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.startsWith("/api/agents/active")) {
+        return { ok: false, status: 500, json: async () => ({ message: "活跃 Agent 查询失败" }) };
+      }
+      return rpcResponses([])(input);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSettings();
+
+    const alertText = await screen.findByText("活跃 Agent 查询失败");
+    expect(alertText).toBeInTheDocument();
   });
 
   it("AP-185: 展示一键测试入口与四个测试步骤", () => {

@@ -85,3 +85,33 @@ public sealed record AgentHeartbeatCheckDto(
     int OverdueCount,
     int StoppedCount,
     IReadOnlyList<AgentHeartbeatCheckItemDto> Agents);
+
+/// <summary>AP-282：活跃 Agent 列表项（MCP 设置页「活跃 Agent」面板：身份、心跳、当前工单/任务与处理时长）。</summary>
+public sealed record ActiveAgentDto(
+    long Id,
+    string Name,
+    string AgentType,
+    string Status,
+    string? CurrentIssueKey,
+    string? CurrentIssueTitle,
+    string? CurrentTask,
+    DateTime? WorkStartedAtUtc,
+    long DurationSeconds,
+    DateTime LastHeartbeatAtUtc,
+    long SecondsSinceHeartbeat,
+    DateTime NextHeartbeatDueAtUtc,
+    bool HeartbeatOverdue,
+    long OverdueSeconds,
+    int PendingCommands);
+
+/// <summary>AP-282：活跃 Agent 列表（检测时间、心跳周期、数量汇总与明细，明细按活跃优先排序）。</summary>
+public sealed record ActiveAgentListDto(
+    DateTime CheckedAtUtc,
+    int HeartbeatIntervalSeconds,
+    int Total,
+    int ActiveCount,
+    int WorkingCount,
+    int IdleCount,
+    int OfflineCount,
+    int StoppedCount,
+    IReadOnlyList<ActiveAgentDto> Agents);

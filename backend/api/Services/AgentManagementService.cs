@@ -241,6 +241,106 @@ public sealed class AgentManagementService(AppDbContext db)
             items);
     }
 
+    /// <summary>
+    /// AP-282：活跃 Agent 列表（MCP 设置页「活跃 Agent」面板）。返回每个 Agent 的 id、名称、类型、实时状态、
+    /// 最后上报（心跳）时间、距上次上报秒数、下次应上报时间、是否心跳超时、当前工单及其标题、当前任务、
+    /// 已处理时长与待领取指令数；按工作中 → 空闲 → 离线 → 已停止排序，便于一眼看到正在工作的 Agent。
+    /// </summary>
+    public async Task<ActiveAgentListDto> ListActiveAgentsAsync(CancellationToken cancellationToken)
+    {
+        var agents = await db.Agents.AsNoTracking().ToListAsync(cancellationToken);
+        var names = agents.Select(item => item.Name).ToList();
+        var pending = names.Count == 0
+            ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            : await db.AgentCommands.AsNoTracking()
+                .Where(item => names.Contains(item.AgentName) && item.Status == CommandPending)
+                .GroupBy(item => item.AgentName)
+                .Select(group => new { group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.Key, item => item.Count, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var issueTitles = await LoadIssueTitlesAsync(
+            agents.Where(item => !string.IsNullOrWhiteSpace(item.CurrentIssueKey)).Select(item => item.CurrentIssueKey!).Distinct().ToList(),
+            cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var items = agents.Select(agent =>
+        {
+            var status = ComputeStatus(agent, now);
+            var since = Math.Max(0, (long)(now - agent.LastHeartbeatAtUtc).TotalSeconds);
+            var dueAt = agent.LastHeartbeatAtUtc + HeartbeatInterval;
+            var overdue = status != StatusStopped && now > dueAt;
+            var overdueSeconds = overdue ? Math.Max(0, (long)(now - dueAt).TotalSeconds) : 0;
+            long durationSeconds = 0;
+            if (status == StatusWorking && agent.WorkStartedAtUtc is not null)
+                durationSeconds = Math.Max(0, (long)(now - agent.WorkStartedAtUtc.Value).TotalSeconds);
+            string? issueTitle = null;
+            if (!string.IsNullOrWhiteSpace(agent.CurrentIssueKey))
+                issueTitles.TryGetValue(agent.CurrentIssueKey, out issueTitle);
+            return new ActiveAgentDto(
+                agent.Id,
+                agent.Name,
+                agent.AgentType,
+                status,
+                agent.CurrentIssueKey,
+                issueTitle,
+                agent.CurrentTask,
+                agent.WorkStartedAtUtc,
+                durationSeconds,
+                agent.LastHeartbeatAtUtc,
+                since,
+                dueAt,
+                overdue,
+                overdueSeconds,
+                pending.TryGetValue(agent.Name, out var count) ? count : 0);
+        })
+        .OrderBy(item => ActivityRank(item.Status))
+        .ThenBy(item => item.Name, StringComparer.Ordinal)
+        .ToList();
+
+        return new ActiveAgentListDto(
+            now,
+            (int)HeartbeatInterval.TotalSeconds,
+            items.Count,
+            items.Count(item => item.Status is not (StatusOffline or StatusStopped)),
+            items.Count(item => item.Status == StatusWorking),
+            items.Count(item => item.Status == StatusIdle),
+            items.Count(item => item.Status == StatusOffline),
+            items.Count(item => item.Status == StatusStopped),
+            items);
+    }
+
+    /// <summary>AP-282：活跃 Agent 列表排序权重（工作中 → 空闲 → 离线 → 已停止）。</summary>
+    private static int ActivityRank(string status) => status switch
+    {
+        StatusWorking => 0,
+        StatusIdle => 1,
+        StatusOffline => 2,
+        _ => 3
+    };
+
+    /// <summary>AP-282：把 Agent 当前工单编号（如 AP-282）批量解析为工单标题，用于活跃 Agent 列表展示。</summary>
+    private async Task<Dictionary<string, string>> LoadIssueTitlesAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken)
+    {
+        var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var parsed = new List<(string ProjectKey, int Number)>();
+        foreach (var key in keys)
+        {
+            var separator = key.LastIndexOf('-');
+            if (separator <= 0 || !int.TryParse(key[(separator + 1)..], out var number)) continue;
+            parsed.Add((key[..separator], number));
+        }
+        if (parsed.Count == 0) return titles;
+
+        var projectKeys = parsed.Select(item => item.ProjectKey).Distinct().ToList();
+        var numbers = parsed.Select(item => item.Number).Distinct().ToList();
+        var rows = await db.Issues.AsNoTracking()
+            .Where(issue => issue.Project != null && projectKeys.Contains(issue.Project.Key) && numbers.Contains(issue.Number))
+            .Select(issue => new { ProjectKey = issue.Project!.Key, issue.Number, issue.Title })
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows)
+            titles[row.ProjectKey + "-" + row.Number] = row.Title;
+        return titles;
+    }
+
     public async Task<IReadOnlyList<AgentCommandDto>> ListCommandsAsync(
         string? agentName,
         string? status,
