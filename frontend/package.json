@@ -10,8 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node e2e/board-sort.mjs && node e2e/avatar-color.mjs && node e2e/project-key-rename.mjs && node e2e/issue-recent-menu.mjs && node e2e/issue-autosave.mjs && node e2e/system-variables.mjs && node e2e/dashboard-icons.mjs && node e2e/mcp-call-logs.mjs && node e2e/service-logs.mjs && node e2e/workbuddy-local-task.mjs && node e2e/settings-tabs.mjs",
+    "test:e2e": "node e2e/board-sort.mjs && node e2e/avatar-color.mjs && node e2e/project-key-rename.mjs && node e2e/issue-recent-menu.mjs && node e2e/issue-autosave.mjs && node e2e/system-variables.mjs && node e2e/dashboard-icons.mjs && node e2e/mcp-call-logs.mjs && node e2e/service-logs.mjs && node e2e/workbuddy-local-task.mjs && node e2e/settings-tabs.mjs && node e2e/issue-detail-ui.mjs",
     "test:e2e:settings-tabs": "node e2e/settings-tabs.mjs",
+    "test:e2e:issue-detail-ui": "node e2e/issue-detail-ui.mjs",
     "test:e2e:dashboard-icons": "node e2e/dashboard-icons.mjs",
     "test:e2e:key": "node e2e/project-key-rename.mjs",
     "test:e2e:issue-recent-menu": "node e2e/issue-recent-menu.mjs"

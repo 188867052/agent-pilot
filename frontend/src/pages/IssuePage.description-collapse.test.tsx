@@ -100,7 +100,7 @@ describe("IssuePage AP-255 描述框折叠", () => {
     expect(screen.queryByRole("button", { name: "收起" })).toBeNull();
   });
 
-  it("长描述：默认折叠，上下对称各有一个开关，点任一个展开后再收起", async () => {
+  it("长描述：默认折叠，整页只有一个图标开关（框在上半屏时位于框下方），点击展开后再收起", async () => {
     mockBodyHeight(900);
     stubDescription("<p>很长的描述</p><p>第二段</p>");
     renderIssue();
@@ -110,24 +110,44 @@ describe("IssuePage AP-255 描述框折叠", () => {
     expect(view.classList.contains("is-collapsed")).toBe(true);
     expect(view.classList.contains("is-collapsible")).toBe(true);
 
-    // 描述框上、下各一个开关，位于框体前后两侧（对称）
+    // AP-278: 整页只保留一个开关（描述框在上半屏时显示在框下方，离页面中线更近），且为图标按钮
     const toggles = screen.getAllByRole("button", { name: "展开全部" });
-    expect(toggles).toHaveLength(2);
-    const parent = view.parentElement!;
-    expect(parent.firstElementChild).toBe(toggles[0]);
-    expect(parent.lastElementChild).toBe(toggles[1]);
-    expect(toggles.every((btn) => btn.getAttribute("aria-expanded") === "false")).toBe(true);
+    expect(toggles).toHaveLength(1);
+    expect(toggles[0].textContent).toBe("");
+    expect(toggles[0].querySelector("svg")).not.toBeNull();
+    expect(toggles[0].className).not.toContain("link-button");
+    expect(view.parentElement!.lastElementChild).toBe(toggles[0]);
+    expect(toggles[0].getAttribute("aria-expanded")).toBe("false");
 
     fireEvent.click(toggles[0]);
     expect(view.getAttribute("data-collapsed")).toBe("false");
     expect(view.classList.contains("is-collapsed")).toBe(false);
     const collapseButtons = screen.getAllByRole("button", { name: "收起" });
-    expect(collapseButtons).toHaveLength(2);
-    expect(collapseButtons.every((btn) => btn.getAttribute("aria-expanded") === "true")).toBe(true);
-    // 点下方开关同样能收起
-    fireEvent.click(collapseButtons[1]);
+    expect(collapseButtons).toHaveLength(1);
+    expect(collapseButtons[0].getAttribute("aria-expanded")).toBe("true");
+    expect(collapseButtons[0].querySelector("svg")).not.toBeNull();
+    fireEvent.click(collapseButtons[0]);
     expect(view.classList.contains("is-collapsed")).toBe(true);
-    expect(screen.getAllByRole("button", { name: "展开全部" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "展开全部" })).toHaveLength(1);
+  });
+
+  it("AP-278: 描述框位于视口下半屏时，唯一的开关改放框上方（离页面中间更近的一侧）", async () => {
+    mockBodyHeight(900);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const box = this.classList.contains("issue-description-body")
+        ? { top: 600, bottom: 900, height: 300 }
+        : { top: 0, bottom: 0, height: 0 };
+      return { ...box, left: 0, right: 400, width: 400, x: 0, y: box.top, toJSON: () => box } as DOMRect;
+    });
+    stubDescription("<p>很长的描述</p><p>第二段</p>");
+    renderIssue();
+    expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
+    const view = document.querySelector(".issue-description-view")!;
+    expect(view.getAttribute("data-collapsed")).toBe("true");
+    // jsdom 默认 innerHeight=768（中线 384），描述框中心 750 在下半屏 → 上方开关离中线更近
+    const toggles = screen.getAllByRole("button", { name: "展开全部" });
+    expect(toggles).toHaveLength(1);
+    expect(view.parentElement!.firstElementChild).toBe(toggles[0]);
   });
 
   it("折叠容器纵向拉伸，描述框保持整行全宽（不再被压缩成窄框居中）", async () => {
@@ -139,6 +159,11 @@ describe("IssuePage AP-255 描述框折叠", () => {
     expect(block).toContain("align-items: stretch");
     expect(block).not.toContain("align-items: center");
     const toggleStart = css.indexOf(".description-collapse-toggle {");
-    expect(css.slice(toggleStart, css.indexOf("}", toggleStart))).toContain("align-self: center");
+    const toggleBlock = css.slice(toggleStart, css.indexOf("}", toggleStart));
+    expect(toggleBlock).toContain("align-self: center");
+    // AP-278: 图标开关为 28px 圆形按钮
+    expect(toggleBlock).toContain("width: 28px");
+    expect(toggleBlock).toContain("height: 28px");
+    expect(toggleBlock).toContain("border-radius: 999px");
   });
 });

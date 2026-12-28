@@ -372,7 +372,7 @@ describe("IssuePage 复制标题按钮", () => {
     expect(screen.getAllByText("WORKSPACE-38").length).toBeGreaterThan(0);
   });
 
-  it("KEY-NUMBER 前缀显示在标题前且只读，keyline 不再重复显示 key", async () => {
+  it("KEY-NUMBER 前缀显示在标题前且只读，卡片内不再出现项目名徽标与重复的 key 行", async () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
     const row = document.querySelector(".issue-title-row")!;
@@ -381,9 +381,17 @@ describe("IssuePage 复制标题按钮", () => {
     expect(prefix!.textContent).toBe("WORKSPACE-38");
     // 前缀只读：不在可编辑输入框内。
     expect(row.querySelector("input")!.value.startsWith("WORKSPACE-38")).toBe(false);
-    // keyline 只保留项目名，不再重复显示 key。
-    const keyline = document.querySelector(".issue-keyline")!;
-    expect(keyline.textContent).not.toContain("WORKSPACE-38");
+    // AP-278: 去掉卡片内的项目徽标（keyline）和卡片上方的「key · 项目名」顶栏
+    expect(document.querySelector(".issue-keyline")).toBeNull();
+    expect(document.querySelector(".issue-topbar")).toBeNull();
+    const head = document.querySelector(".issue-head")!;
+    // 项目名不再以徽标形式出现在卡片头部（标题行只保留只读 key 前缀）
+    expect(head.textContent).not.toContain("Workspace");
+    // AP-278: 返回按钮位于卡片左上角、标题上方
+    const back = screen.getByRole("button", { name: /返回/ });
+    expect(back.closest(".issue-shell")).not.toBeNull();
+    expect(back.closest(".issue-head-top")).not.toBeNull();
+    expect(document.querySelector(".issue-head-top")!.firstElementChild).toBe(back);
   });
 });
 
