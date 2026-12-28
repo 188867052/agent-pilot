@@ -73,8 +73,8 @@ describe("ProjectsPage 项目卡片", () => {
     await screen.findByText("JIRA");
     const stats = container.querySelector(".global-tabs .global-stats")!;
     expect(stats).not.toBeNull();
-    // AP-225 去掉「最近访问」后，顶部导航最后一个 Tab「设置」右侧直接是全局状态统计。
-    expect(stats.previousElementSibling?.textContent?.trim()).toBe("设置");
+    // AP-276 去掉顶部「设置」后，顶部导航最后一个 Tab「仪表盘」右侧直接是全局状态统计。
+    expect(stats.previousElementSibling?.textContent?.trim()).toBe("仪表盘");
     expect(stats.textContent).toContain("1 待办");
     expect(stats.textContent).toContain("1 进行中");
     expect(stats.textContent).toContain("0 待发布");

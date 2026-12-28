@@ -171,7 +171,7 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘", "设置"]);
+    expect([...container.querySelectorAll(".global-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
     expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
     const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
@@ -188,8 +188,13 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("API 响应统计");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("服务管理");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "MCP 调用日志", "Release 日志", "Agent 处理日志", "Agent 管理", "系统监控"]);
-    expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("设置");
+    // AP-276：左侧目录保留，「状态设置 / MCP 调用日志 / Agent 处理日志」合并进对应目录项的内容区顶部 Tab。
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 管理", "系统监控"]);
+    expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置"]);
+    expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
+    // 顶部全局导航只保留 项目 / 看板 / 列表 / 仪表盘，不再有「设置」。
+    expect([...container.querySelectorAll(".global-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
+    expect(container.querySelector(".global-tabs .tab.active")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
@@ -227,8 +232,8 @@ describe("AP-89 全局仪表盘与设置", () => {
       expect(saved["global:sites"]).toBe(false);
     });
 
-    // 状态显示名称修改同样立即生效（AP-214：状态配置在「状态设置」菜单）。
-    fireEvent.click(screen.getByRole("button", { name: /状态设置/ }));
+    // 状态显示名称修改同样立即生效（AP-214 / AP-276：状态配置合并为「显示设置」目录项顶部「状态设置」Tab）。
+    fireEvent.click(container.querySelector('[role="tab"].nav-settings-subtab:not(.active)')!);
     fireEvent.change(screen.getByLabelText("状态名称：Todo"), { target: { value: "待处理" } });
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("jl:status-config") ?? "{}");
@@ -297,6 +302,9 @@ describe("AP-89 全局仪表盘与设置", () => {
     const mcpRegion = await screen.findByRole("region", { name: "MCP" });
     expect(within(mcpRegion).getAllByText(/\/api\/mcp/).length).toBeGreaterThan(0);
     expect(mcp.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("MCP");
+    // AP-276：MCP 调用日志合并为「MCP」目录项内容区顶部的 Tab。
+    expect([...mcp.container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["MCP 服务", "MCP 调用日志"]);
+    expect(mcp.container.querySelector(".nav-settings-subtab.active")?.textContent).toBe("MCP 服务");
     expect(within(mcpRegion).getByRole("table", { name: "MCP 工具" })).toBeInTheDocument();
     expect(within(mcpRegion).getByText(/未实现方法返回 -32601 Method not found/)).toBeInTheDocument();
   });
@@ -319,8 +327,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("API 响应统计");
     expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
 
-    // 切回「显示设置」后统计区域不再出现在该 tab。
-    fireEvent.click(screen.getByRole("button", { name: /显示设置/ }));
+    // 切回「显示设置」目录项后统计区域不再出现在该 tab。
+    fireEvent.click([...container.querySelectorAll(".nav-settings-side-item")].find((el) => el.textContent?.includes("显示设置"))!);
     expect(await screen.findByRole("table", { name: "系统变量表" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
