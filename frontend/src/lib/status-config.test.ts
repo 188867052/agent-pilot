@@ -17,7 +17,7 @@ describe("status-config", () => {
   });
 
   it("AP-204: STATUS_CATEGORIES 与默认标签保持与后端列定义一致", () => {
-    expect(STATUS_CATEGORIES).toEqual(["Draft", "Todo", "InProgress", "PendingReview", "Closed"]);
+    expect(STATUS_CATEGORIES).toEqual(["Draft", "Todo", "InProgress", "PendingRelease", "PendingReview", "Closed"]);
     expect(getStatusConfig().labels.Todo).toBe("待办");
     expect(STATUS_CATEGORIES.every((category) => isStatusEnabled(category))).toBe(true);
   });
@@ -50,7 +50,8 @@ describe("status-config", () => {
     expect(
       resolveDisplayStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理" } }, "Todo", "To Do")
     ).toBe("待处理");
-    expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "PendingReview", "Pending Review")).toBe("已完成");
+    expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "PendingReview", "Pending Verification")).toBe("待验收");
+    expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "PendingRelease", "Pending Release")).toBe("待发布");
     expect(
       resolveDisplayStatusLabel({ ...DEFAULT_STATUS_CONFIG, labels: { ...DEFAULT_STATUS_CONFIG.labels, PendingReview: "已归档" } }, "PendingReview", "Pending Review")
     ).toBe("已归档");
@@ -66,14 +67,17 @@ describe("status-config", () => {
     expect(defaultStatusDisplayName("Draft")).toBe("草稿");
     expect(defaultStatusDisplayName("Todo")).toBe("待办");
     expect(defaultStatusDisplayName("InProgress")).toBe("进行中");
-    expect(defaultStatusDisplayName("PendingReview")).toBe("已完成");
+    expect(defaultStatusDisplayName("PendingRelease")).toBe("待发布");
+    expect(defaultStatusDisplayName("PendingReview")).toBe("待验收");
     expect(defaultStatusDisplayName("Closed")).toBe("已关闭");
   });
 
   it("AP-204: statusDisplayNameByLabel 按英文列名反查类别统一显示", () => {
     expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "Todo")).toBe("待办");
     expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "To Do")).toBe("待办");
-    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "Pending Review")).toBe("已完成");
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "Pending Verification")).toBe("待验收");
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "Pending Review")).toBe("待验收");
+    expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "Pending Release")).toBe("待发布");
     expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "In Progress")).toBe("进行中");
     expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, "QA 验证")).toBe("QA 验证");
     expect(statusDisplayNameByLabel(DEFAULT_STATUS_CONFIG, null)).toBeNull();

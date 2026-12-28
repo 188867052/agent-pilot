@@ -31,14 +31,18 @@ public enum ColumnCategory
     Draft,
     Todo,
     InProgress,
+    PendingRelease,
     PendingReview,
     Closed
 }
 
 /// <summary>
-/// 状态类别扩展。工作流：草稿(Draft) → 待办(Todo) → 进行中(InProgress) →
-/// 待验收(PendingReview，Agent 已 build 完成) → 关闭(Closed，验收通过)。
-/// 待验收与关闭都算“完成”，保持既有统计口径稳定。
+/// 状态类别扩展。AP-268 六状态工作流：草稿(Draft) → 待办(Todo) → 进行中(InProgress) →
+/// 待发布(PendingRelease，代码已合并、等待人工决定发版部署) →
+/// 待验收(PendingReview，已构建+部署+线上校验完成，等待人工拍板) → 已关闭(Closed，验收通过)。
+/// 待发布不算“完成”——代码尚未上线，不计入完成数/完成点数/迭代完成判定，
+/// 仍计入 OpenIssueCount（尚未交付到线上，属于未完结工作）。
+/// 待验收与已关闭算“完成”，保持既有统计口径稳定。
 /// </summary>
 public static class ColumnCategoryExtensions
 {

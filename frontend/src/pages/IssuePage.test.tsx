@@ -151,7 +151,8 @@ describe("IssuePage 扁平 key 路由", () => {
     const stats = nav.nextElementSibling!;
     expect(stats.classList.contains("global-stats")).toBe(true);
     expect(stats.parentElement).toBe(header);
-    expect(stats.querySelectorAll("a")).toHaveLength(3);
+    // AP-268: 待发布列上线后顶部胶囊为 待办 / 进行中 / 待发布 / 待验收 四项
+    expect(stats.querySelectorAll("a")).toHaveLength(4);
   });
 
   it("非法 key 显示问题不存在且不请求详情", async () => {
@@ -642,12 +643,12 @@ describe("IssuePage 评论操作区", () => {
 
   it("AP-166: 标题下方状态显示中文并可直接下拉修改，右侧栏不再有状态下拉", async () => {
     window.localStorage.setItem("jl:status-config", JSON.stringify({
-      labels: { InProgress: "进行中", PendingReview: "已完成" },
+      labels: { InProgress: "进行中", PendingReview: "待验收" },
       enabled: { InProgress: true, PendingReview: true }
     }));
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 8, name: "Pending Review", category: "PendingReview", sortOrder: 3, wipLimit: null }
+      { id: 8, name: "Pending Verification", category: "PendingReview", sortOrder: 3, wipLimit: null }
     ];
     vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
       if (options?.method === "PUT" && url.includes("/issues/25")) {
@@ -669,7 +670,7 @@ describe("IssuePage 评论操作区", () => {
     const statusSelect = badges?.querySelector('select[aria-label="状态"]') as HTMLSelectElement | null;
     expect(statusSelect).not.toBeNull();
     expect(statusSelect?.value).toBe("6");
-    expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(["进行中", "已完成"]);
+    expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(["进行中", "待验收"]);
     expect(container.querySelector(".issue-side")?.textContent).not.toContain("状态");
 
     fireEvent.change(statusSelect!, { target: { value: "8" } });
@@ -684,7 +685,7 @@ describe("IssuePage 评论操作区", () => {
   it("AP-133: 去掉状态操作功能，详情页不再显示状态操作下拉", async () => {
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 8, name: "Pending Review", category: "PendingReview", sortOrder: 3, wipLimit: null }
+      { id: 8, name: "Pending Verification", category: "PendingReview", sortOrder: 3, wipLimit: null }
     ];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };

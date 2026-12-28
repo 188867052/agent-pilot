@@ -15,6 +15,7 @@ const project = (overrides: Record<string, unknown> = {}) => ({
   openIssueCount: 2,
   todoCount: 1,
   inProgressCount: 1,
+  pendingReleaseCount: 0,
   doneCount: 3,
   closeCount: 5,
   memberCount: 2,
@@ -59,7 +60,8 @@ describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
     await screen.findByText("JIRA");
     expect(cardStats()).toContain("1 待办");
     expect(cardStats()).toContain("1 进行中");
-    expect(cardStats()).toContain("3 已完成");
+    expect(cardStats()).toContain("0 待发布");
+    expect(cardStats()).toContain("3 待验收");
 
     // 模拟一次轮询返回新计数：待办 1→0、进行中 1→2、待检测 3→4、已关闭 5→6
     act(() => {
@@ -70,12 +72,12 @@ describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
 
     await waitFor(() => expect(cardStats()).toContain("0 待办"));
     expect(cardStats()).toContain("2 进行中");
-    expect(cardStats()).toContain("4 已完成");
+    expect(cardStats()).toContain("4 待验收");
     expect(cardStats()).toContain("6 已关闭");
     const globalStats = document.querySelector(".global-stats")?.textContent ?? "";
     expect(globalStats).toContain("0 待办");
     expect(globalStats).toContain("2 进行中");
-    expect(globalStats).toContain("4 已完成");
+    expect(globalStats).toContain("4 待验收");
   });
 
   it("拖拽排序后仍保留手工顺序，同时继续跟随最新计数的刷新", async () => {

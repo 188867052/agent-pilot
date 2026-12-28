@@ -39,7 +39,8 @@ export const CATEGORY_LABEL: Record<ColumnCategory, string> = {
   Draft: "草稿",
   Todo: "待办",
   InProgress: "进行中",
-  PendingReview: "已完成",
+  PendingRelease: "待发布",
+  PendingReview: "待验收",
   Closed: "已关闭"
 };
 
@@ -49,9 +50,12 @@ export const STATUS_NAME_LABEL: Record<string, string> = {
   Todo: "待办",
   "To Do": "待办",
   "In Progress": "进行中",
-  PendingReview: "已完成",
-  "Pending Review": "已完成",
-  Done: "已完成",
+  PendingRelease: "待发布",
+  "Pending Release": "待发布",
+  PendingReview: "待验收",
+  "Pending Verification": "待验收",
+  "Pending Review": "待验收",
+  Done: "待验收",
   Closed: "已关闭"
 };
 

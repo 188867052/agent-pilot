@@ -36,7 +36,7 @@ export default function DashboardPage() {
 
   // 按列类别拆分未完成 / 已完成列，供 KPI 卡片跳转携带 columnIds。
   const openColumnIds = dashboard.byStatus
-    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress")
+    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "PendingRelease")
     .map((item) => item.columnId)
     .join(",");
   const doneColumnIds = dashboard.byStatus

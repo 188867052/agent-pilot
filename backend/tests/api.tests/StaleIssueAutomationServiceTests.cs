@@ -180,7 +180,7 @@ public sealed class StaleIssueAutomationServiceTests
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
         var projectId = await TestSeed.ProjectIdAsync(context, "AP");
         var inProgressId = await TestSeed.ColumnIdAsync(context, "AP", "In Progress");
-        var doneId = await TestSeed.ColumnIdAsync(context, "AP", "Pending Review");
+        var doneId = await TestSeed.ColumnIdAsync(context, "AP", "Pending Verification");
         var now = DateTime.UtcNow;
         // 基线演示数据里已有较早的 In Progress issue，先统一刷新为刚更新，避免干扰本用例的计数。
         await context.Issues.ExecuteUpdateAsync(setters => setters.SetProperty(i => i.UpdatedAtUtc, now));

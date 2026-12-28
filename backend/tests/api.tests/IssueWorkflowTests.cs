@@ -47,7 +47,7 @@ public sealed class IssueWorkflowTests
         var access = new ProjectAccessService(context);
         var issues = new IssueService(context, access, TestDatabase.CreateMapper());
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
-        var doneId = await TestSeed.ColumnIdAsync(context, "DEMO", "Pending Review");
+        var doneId = await TestSeed.ColumnIdAsync(context, "DEMO", "Pending Verification");
         var todoId = await TestSeed.ColumnIdAsync(context, "DEMO", "Todo");
         var issueId = await TestSeed.IssueIdAsync(context, "DEMO", 5);
 

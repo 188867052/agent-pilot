@@ -1,6 +1,6 @@
 export type IssueType = "Task" | "Bug" | "Story" | "Epic" | "SubTask";
 export type IssuePriority = "Lowest" | "Low" | "Medium" | "High" | "Highest";
-export type ColumnCategory = "Draft" | "Todo" | "InProgress" | "PendingReview" | "Closed";
+export type ColumnCategory = "Draft" | "Todo" | "InProgress" | "PendingRelease" | "PendingReview" | "Closed";
 export type SprintState = "Future" | "Active" | "Completed";
 export type ProjectRole = "Viewer" | "Member" | "Admin";
 
@@ -21,6 +21,7 @@ export interface ProjectSummary {
   openIssueCount: number;
   todoCount: number;
   inProgressCount: number;
+  pendingReleaseCount: number;
   doneCount: number;
   closeCount: number;
   memberCount: number;

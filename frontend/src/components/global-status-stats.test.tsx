@@ -12,13 +12,13 @@ describe("GlobalStatusStats", () => {
       status: 200,
       json: async () => [{
         id: 1, key: "AP", name: "Agent Pilot", description: "",
-        issueCount: 5, openIssueCount: 3, todoCount: 2, inProgressCount: 1, doneCount: 2,
+        issueCount: 5, openIssueCount: 3, todoCount: 2, inProgressCount: 1, pendingReleaseCount: 0, doneCount: 2,
         closeCount: 0, memberCount: 1, myRole: "Admin", lead: null, sortOrder: 10
       }]
     })));
   });
 
-  it("AP-103 / AP-204: 待办 / 进行中 / 已完成 统计分别链接到按状态筛选的全局列表", async () => {
+  it("AP-103 / AP-204: 待办 / 进行中 / 待发布 / 待验收 统计分别链接到按状态筛选的全局列表", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -29,7 +29,8 @@ describe("GlobalStatusStats", () => {
     );
     expect(await screen.findByRole("link", { name: /2 待办/ })).toHaveAttribute("href", "/issues?status=Todo");
     expect(screen.getByRole("link", { name: /1 进行中/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
-    expect(screen.getByRole("link", { name: /2 已完成/ })).toHaveAttribute("href", "/issues?status=Pending%20Review");
+    expect(screen.getByRole("link", { name: /0 待发布/ })).toHaveAttribute("href", "/issues?status=Pending%20Release");
+    expect(screen.getByRole("link", { name: /2 待验收/ })).toHaveAttribute("href", "/issues?status=Pending%20Verification");
   });
 
   it("AP-132: 统计数据默认每 3 秒自动刷新，可按系统设置改为 1 秒", async () => {

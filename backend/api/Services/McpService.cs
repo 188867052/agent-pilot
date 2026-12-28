@@ -440,8 +440,7 @@ public sealed class McpService(
             if (!string.IsNullOrWhiteSpace(columnName))
             {
                 var project = await projects.GetAsync(projectKey, userId, cancellationToken);
-                var match = project.Columns.FirstOrDefault(item =>
-                    string.Equals(item.Name, columnName, StringComparison.OrdinalIgnoreCase));
+                var match = MatchColumn(project.Columns, columnName);
                 if (match is not null)
                     columnId = match.Id;
                 else
@@ -460,8 +459,7 @@ public sealed class McpService(
         if (expectedFromColumnId is null && !string.IsNullOrWhiteSpace(expectedFromName))
         {
             var project = await projects.GetAsync(projectKey, userId, cancellationToken);
-            var expectedMatch = project.Columns.FirstOrDefault(item =>
-                string.Equals(item.Name, expectedFromName, StringComparison.OrdinalIgnoreCase));
+            var expectedMatch = MatchColumn(project.Columns, expectedFromName);
             if (expectedMatch is null)
             {
                 var available = string.Join(" / ", project.Columns.OrderBy(item => item.SortOrder).Select(item => $"{item.Name}(id={item.Id})"));
@@ -597,6 +595,35 @@ public sealed class McpService(
 
     private static bool Has(JsonElement args, string name)
         => args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out _);
+
+    /// <summary>
+    /// AP-268：把列名解析为项目状态列。除精确列名外，还兼容改名前的旧名
+    /// （Pending Review / Done → Pending Verification）与常用中文别名，
+    /// 避免列改名后存量 Agent 调用直接报「不存在状态列」。
+    /// </summary>
+    private static ColumnDto? MatchColumn(IReadOnlyList<ColumnDto> columns, string name)
+    {
+        var trimmed = name.Trim();
+        var direct = columns.FirstOrDefault(item =>
+            string.Equals(item.Name, trimmed, StringComparison.OrdinalIgnoreCase));
+        if (direct is not null)
+            return direct;
+        var category = ColumnAliasCategory(trimmed);
+        return category is null
+            ? null
+            : columns.FirstOrDefault(item => item.Category == category.Value);
+    }
+
+    private static ColumnCategory? ColumnAliasCategory(string name) => name switch
+    {
+        "Pending Review" or "Done" or "待验收" or "已完成" or "待检测" => ColumnCategory.PendingReview,
+        "待发布" or "等待发布" => ColumnCategory.PendingRelease,
+        "待办" or "待处理" => ColumnCategory.Todo,
+        "进行中" => ColumnCategory.InProgress,
+        "草稿" => ColumnCategory.Draft,
+        "已关闭" or "关闭" => ColumnCategory.Closed,
+        _ => null
+    };
 
     private static bool TryGet(JsonElement args, string name, out JsonElement value)
     {
@@ -804,7 +831,7 @@ public sealed class McpService(
             IssueRefProperties(new JsonObject
             {
                 ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
-                ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Pending Review（与 columnId 二选一）。"),
+                ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Pending Release / Pending Verification / Closed（与 columnId 二选一；旧列名 Pending Review、Done 仍兼容，自动按待验收列解析）。"),
                 ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。"),
                 ["expectedFromColumnId"] = Prop("integer", "可选，期望的当前状态列 id（条件移动 CAS）：仅当工单当前仍在该列时才执行移动，否则返回冲突错误。"),
                 ["expectedFrom"] = Prop("string", "可选，期望的当前状态列名称（如 Todo）；与 expectedFromColumnId 二选一。")

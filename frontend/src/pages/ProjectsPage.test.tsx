@@ -29,7 +29,7 @@ describe("ProjectsPage 项目卡片", () => {
           status: 200,
           json: async () => [{
             id: 5, key: "JIRA", name: "Jira", description: "问题跟踪看板",
-            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, doneCount: 3, closeCount: 5,
+            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, pendingReleaseCount: 0, doneCount: 3, closeCount: 5,
             memberCount: 2, myRole: "Admin", lead: null
           }]
         };
@@ -45,7 +45,7 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.getByText("问题跟踪看板")).toBeInTheDocument();
     expect(screen.getByText("待办")).toBeInTheDocument();
     expect(screen.getByText("进行中")).toBeInTheDocument();
-    expect(screen.getByText("已完成")).toBeInTheDocument();
+    expect(screen.getByText("待验收")).toBeInTheDocument();
   });
 
   it("JIRA-51 返工 / JIRA-58 / AP-73：统计行去掉 X 问题与成员，成员数移到顶部与 Key/管理员同排", async () => {
@@ -58,12 +58,13 @@ describe("ProjectsPage 项目卡片", () => {
     expect(screen.queryByText("10")).not.toBeInTheDocument();
     expect(stats).toContain("1 待办");
     expect(stats).toContain("1 进行中");
-    expect(stats).toContain("3 已完成");
+    expect(stats).toContain("0 待发布");
+    expect(stats).toContain("3 待验收");
     expect(stats).toContain("5 已关闭");
     expect(top).toContain("2 成员");
     expect(top).toContain("管理员");
-    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(4);
-    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(4);
+    expect(container.querySelectorAll(".project-stats .stat-icon")).toHaveLength(5);
+    expect(container.querySelectorAll(".project-stats svg[aria-hidden='true']")).toHaveLength(5);
     expect(container.querySelectorAll(".project-member-count .stat-icon")).toHaveLength(1);
   });
 
@@ -76,9 +77,10 @@ describe("ProjectsPage 项目卡片", () => {
     expect(stats.previousElementSibling?.textContent?.trim()).toBe("设置");
     expect(stats.textContent).toContain("1 待办");
     expect(stats.textContent).toContain("1 进行中");
-    expect(stats.textContent).toContain("3 已完成");
-    expect(stats.querySelectorAll(".stat-icon")).toHaveLength(3);
-    expect(stats.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(3);
+    expect(stats.textContent).toContain("0 待发布");
+    expect(stats.textContent).toContain("3 待验收");
+    expect(stats.querySelectorAll(".stat-icon")).toHaveLength(4);
+    expect(stats.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(4);
   });
 
   it("AP-64: 首页项目卡片拖动后提交 /api/projects/reorder 持久化顺序", async () => {
@@ -120,7 +122,7 @@ describe("ProjectsPage 项目卡片", () => {
           status: 200,
           json: async () => [{
             id: 5, key: "JIRA", name: "Jira", description: "<p>repo: https://github.com/188867052/jira</p>",
-            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, doneCount: 3, closeCount: 5,
+            issueCount: 10, openIssueCount: 2, todoCount: 1, inProgressCount: 1, pendingReleaseCount: 0, doneCount: 3, closeCount: 5,
             memberCount: 2, myRole: "Admin", lead: null
           }]
         };

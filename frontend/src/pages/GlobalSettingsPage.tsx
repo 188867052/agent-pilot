@@ -245,7 +245,7 @@ export default function GlobalSettingsPage() {
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔数量系统监控CPU内存磁盘运行时长数据库负载网络吞吐线程句柄GC回收请求".includes(keyword);
-  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressPending ReviewClosed草稿待办进行中已完成已关闭".includes(keyword)
+  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressPending ReleasePending VerificationClosed草稿待办进行中待发布待验收已关闭".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
   const overviewVisible = !keyword || "项目设置总览项目角色自动执行操作".includes(keyword) ||
@@ -351,7 +351,7 @@ export default function GlobalSettingsPage() {
                           />
                         </td>
                         <td className="muted">
-                          顶部状态统计栏（待办 / 进行中 / 已完成）的自动刷新间隔，取值范围 {MIN_STATS_REFRESH_SECONDS}–{MAX_STATS_REFRESH_SECONDS} 秒，默认 3 秒。
+                          顶部状态统计栏（待办 / 进行中 / 待发布 / 待验收）的自动刷新间隔，取值范围 {MIN_STATS_REFRESH_SECONDS}–{MAX_STATS_REFRESH_SECONDS} 秒，默认 3 秒。
                         </td>
                       </tr>
                     </tbody>
