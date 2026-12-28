@@ -20,6 +20,7 @@ describe("nav-visibility (AP-117)", () => {
     window.addEventListener("jl:nav-visibility-change", (e) => events.push(e));
     const saved = saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:dashboard": false, "project:members": false });
     expect(isNavVisible(saved, "global:dashboard")).toBe(false);
+    // AP-275：成员入口已移入项目设置，即使旧配置要求显示也不再出现在导航。
     expect(isNavVisible(saved, "project:members")).toBe(false);
     expect(isNavVisible(saved, "global:projects")).toBe(true);
     expect(events).toHaveLength(1);

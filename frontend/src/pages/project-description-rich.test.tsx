@@ -41,6 +41,9 @@ describe("AP-72 项目描述富文本", () => {
         putBody = JSON.parse(String(options.body));
         if (typeof putBody.autoMergeAndDeploy === "boolean") storedAutoMerge = putBody.autoMergeAndDeploy;
       }
+      if (String(url).includes("/api/projects/AP/members")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
       if (String(url).includes("/api/projects/AP")) {
         return {
           ok: true, status: 200,

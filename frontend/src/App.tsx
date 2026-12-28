@@ -19,12 +19,12 @@ const ListPage = lazy(() => import("./pages/ListPage"));
 const BacklogPage = lazy(() => import("./pages/BacklogPage"));
 const IssuePage = lazy(() => import("./pages/IssuePage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
-const MembersPage = lazy(() => import("./pages/MembersPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AllIssuesPage = lazy(() => import("./pages/AllIssuesPage"));
 const GlobalBoardPage = lazy(() => import("./pages/GlobalBoardPage"));
 const GlobalDashboardPage = lazy(() => import("./pages/GlobalDashboardPage"));
 const GlobalSettingsPage = lazy(() => import("./pages/GlobalSettingsPage"));
+const AccountPage = lazy(() => import("./pages/AccountPage"));
 
 function NotFoundPage() {
   return (
@@ -147,7 +147,7 @@ export default function App() {
   }, [auth.isAuthenticated]);
 
   return (
-    <AuthContext.Provider value={{ ...auth, signingOut, signIn, signOut }}>
+    <AuthContext.Provider value={{ ...auth, signingOut, signIn, signOut, updateUser: (user) => setAuth((current) => ({ ...current, user, accountEmail: user.email })) }}>
       <Suspense fallback={<div className="page-shell route-loading">页面加载中…</div>}>
         <Routes>
           <Route path="/login" element={<SsoLoginRedirect />} />
@@ -161,6 +161,7 @@ export default function App() {
             <Route path="/dashboard" element={<GlobalDashboardPage />} />
             <Route path="/board" element={<GlobalBoardPage />} />
             <Route path="/settings" element={<GlobalSettingsPage />} />
+            <Route path="/account" element={<AccountPage />} />
             {/* AP-128: 设置页统一到 /settings，旧 /settings/navigation 兼容重定向 */}
             <Route path="/settings/navigation" element={<Navigate to="/settings" replace />} />
             {/* AP-216: 旧链接（/p/issues/AP-207、/p/AP/board）兼容重定向到不带 /p/ 的新地址。 */}
@@ -171,7 +172,7 @@ export default function App() {
               <Route path="list" element={<ListPage />} />
               <Route path="backlog" element={<BacklogPage />} />
               <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="members" element={<MembersPage />} />
+              <Route path="members" element={<Navigate to="../settings#members" replace />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="readme" element={<ProjectReadmePage />} />
             </Route>

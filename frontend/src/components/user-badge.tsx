@@ -6,7 +6,7 @@ interface UserBadgeProps {
   user: UserDto | null;
   accountEmail: string;
   onSignOut: () => void;
-  /** AP-231：项目页 / 工单详情页传入 projectKey，右上角显示三点「导航栏设置」菜单。 */
+  /** 兼容旧调用方；AP-275 起菜单不再区分项目页与全局页。 */
   projectKey?: string;
 }
 
@@ -24,12 +24,8 @@ export default function UserBadge({ user, accountEmail, onSignOut, projectKey }:
     <div className="app-header-right">
       <span className="current-user">
         <Avatar user={avatarUser} size={26} tooltip={user ? undefined : null} />
-        <span>{displayName}</span>
       </span>
-      <button type="button" className="button ghost small" onClick={onSignOut}>
-        退出
-      </button>
-      {projectKey ? <HeaderMenu projectKey={projectKey} /> : null}
+      <HeaderMenu onSignOut={onSignOut} />
     </div>
   );
 }

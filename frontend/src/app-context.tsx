@@ -9,6 +9,8 @@ export interface AuthState {
   signingOut?: boolean;
   signIn: (token: string, email: string) => void;
   signOut: () => void;
+  /** AP-275：账号资料保存后同步更新顶部头像与菜单上下文。 */
+  updateUser?: (user: UserDto) => void;
 }
 
 export const AuthContext = createContext<AuthState>(null);

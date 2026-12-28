@@ -1,25 +1,37 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import UserBadge from "./user-badge";
 
-describe("UserBadge", () => {
-  it("用户资料未加载时也显示邮箱与退出按钮", () => {
-    const onSignOut = vi.fn();
-    render(<UserBadge user={null} accountEmail="agent@sso.com" onSignOut={onSignOut} />);
-    expect(screen.getByText("agent@sso.com")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "退出" }));
+function renderBadge(user: Parameters<typeof UserBadge>[0]["user"] = null) {
+  const onSignOut = vi.fn();
+  render(
+    <MemoryRouter>
+      <UserBadge user={user} accountEmail="agent@sso.com" onSignOut={onSignOut} />
+    </MemoryRouter>
+  );
+  return onSignOut;
+}
+
+describe("UserBadge AP-275", () => {
+  it("只显示头像与横向三点按钮，设置和退出收进菜单", () => {
+    const onSignOut = renderBadge();
+    expect(screen.queryByText("agent@sso.com")).toBeNull();
+    expect(screen.queryByRole("button", { name: "退出" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "打开菜单" }));
+    const menu = screen.getByRole("menu", { name: "主菜单" });
+    expect(menu.querySelectorAll("a[role=menuitem] svg, button[role=menuitem] svg")).toHaveLength(3);
+    expect(screen.getByRole("menuitem", { name: "设置" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("menuitem", { name: "我的账号" })).toHaveAttribute("href", "/account");
+    fireEvent.click(screen.getByRole("menuitem", { name: "退出" }));
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
-  it("资料加载后优先显示友好名", () => {
-    render(
-      <UserBadge
-        user={{ id: 9, email: "agent@sso.com", displayName: "Agent", avatarColor: "#2563eb" }}
-        accountEmail="agent@sso.com"
-        onSignOut={vi.fn()}
-      />
-    );
-    expect(screen.getAllByText("Agent").length).toBeGreaterThan(0);
+  it("资料加载后显示友好头像，Escape 可关闭菜单", () => {
+    renderBadge({ id: 9, email: "agent@sso.com", displayName: "Agent", avatarColor: "#2563eb" });
     expect(screen.getByRole("tooltip")).toHaveTextContent("agent@sso.com");
+    fireEvent.click(screen.getByRole("button", { name: "打开菜单" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: "主菜单" })).toBeNull();
   });
 });
