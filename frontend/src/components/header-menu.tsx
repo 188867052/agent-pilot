@@ -2,14 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 interface HeaderMenuProps {
-  projectKey: string;
+  onSignOut: () => void;
 }
 
-/**
- * AP-231：顶部导航栏右侧的三点「⋯」菜单（类似 Chrome 右上角菜单）。
- * 项目页与工单详情页共用；原导航栏里的「设置」「关于」收进此菜单。
- */
-export default function HeaderMenu({ projectKey }: HeaderMenuProps) {
+/** AP-275：全站统一的横向三点菜单，集中放置设置、我的账号与退出。 */
+export default function HeaderMenu({ onSignOut }: HeaderMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -34,31 +31,33 @@ export default function HeaderMenu({ projectKey }: HeaderMenuProps) {
       <button
         type="button"
         className="icon-button header-menu-trigger"
-        aria-label="导航栏设置"
+        aria-label="打开菜单"
         aria-haspopup="menu"
         aria-expanded={open}
-        title="导航栏设置"
+        title="菜单"
         onClick={() => setOpen((current) => !current)}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.9" />
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.9" />
           <circle cx="12" cy="12" r="1.9" />
-          <circle cx="12" cy="19" r="1.9" />
+          <circle cx="19" cy="12" r="1.9" />
         </svg>
       </button>
       {open ? (
-        <div className="header-menu-popover" role="menu" aria-label="导航栏设置菜单">
-          <div className="header-menu-heading">导航栏设置</div>
-          <Link role="menuitem" to={`/${projectKey}/settings`} onClick={() => setOpen(false)}>
-            项目设置
-          </Link>
+        <div className="header-menu-popover" role="menu" aria-label="主菜单">
           <Link role="menuitem" to="/settings" onClick={() => setOpen(false)}>
-            全局设置
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3.1 14H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg>
+            <span>设置</span>
+          </Link>
+          <Link role="menuitem" to="/account" onClick={() => setOpen(false)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+            <span>我的账号</span>
           </Link>
           <div className="header-menu-divider" />
-          <Link role="menuitem" to={`/${projectKey}/readme`} onClick={() => setOpen(false)}>
-            关于
-          </Link>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></svg>
+            <span>退出</span>
+          </button>
         </div>
       ) : null}
     </div>

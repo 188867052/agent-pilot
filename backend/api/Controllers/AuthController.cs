@@ -41,6 +41,26 @@ public sealed class AuthController(
         return user is null ? Unauthorized() : Ok(Dto(user));
     }
 
+    [Authorize]
+    [HttpPatch("me")]
+    public async Task<ActionResult<UserDto>> UpdateMe(UpdateProfileRequest request, CancellationToken cancellationToken)
+    {
+        var displayName = request.DisplayName.Trim();
+        var avatarColor = request.AvatarColor.Trim();
+        if (displayName.Length is < 1 or > 50)
+            return BadRequest(new { message = "显示名称长度必须为 1–50 个字符。" });
+        if (!System.Text.RegularExpressions.Regex.IsMatch(avatarColor, "^#[0-9a-fA-F]{6}$"))
+            return BadRequest(new { message = "头像颜色必须是 6 位十六进制颜色。" });
+
+        var userId = User.RequireUserId();
+        var user = await db.Users.SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        if (user is null) return Unauthorized();
+        user.DisplayName = displayName;
+        user.AvatarColor = avatarColor;
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(Dto(user));
+    }
+
     private static UserDto Dto(User user) => new(user.Id, user.Email, user.DisplayName, user.AvatarColor);
 }
 

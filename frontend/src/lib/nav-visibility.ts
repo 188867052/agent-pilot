@@ -5,8 +5,7 @@ export const PROJECT_NAV_ITEMS = [
   { to: "board", label: "看板", key: "project:board" },
   { to: "list", label: "列表", key: "project:list" },
   { to: "backlog", label: "Backlog", key: "project:backlog" },
-  { to: "dashboard", label: "仪表盘", key: "project:dashboard" },
-  { to: "members", label: "成员", key: "project:members" }
+  { to: "dashboard", label: "仪表盘", key: "project:dashboard" }
 ] as const;
 
 /** AP-117: 用户可配置顶部导航链接的显示与隐藏。设置入口始终保留，避免无法返回导航设置。 */
@@ -28,8 +27,7 @@ export const NAV_LINK_GROUPS = [
       { key: "project:board", label: "看板" },
       { key: "project:list", label: "列表" },
       { key: "project:backlog", label: "Backlog" },
-      { key: "project:dashboard", label: "仪表盘" },
-      { key: "project:members", label: "成员" }
+      { key: "project:dashboard", label: "仪表盘" }
     ]
   }
 ] as const;
@@ -97,5 +95,7 @@ export function useNavVisibility(): NavVisibility {
 }
 
 export function isNavVisible(visibility: NavVisibility, key: string): boolean {
+  // AP-275：成员管理已移入项目设置，不再作为项目导航链接展示。
+  if (key === "project:members") return false;
   return visibility[key] !== false;
 }

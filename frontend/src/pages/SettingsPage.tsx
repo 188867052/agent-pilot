@@ -6,6 +6,7 @@ import { projectQueryKey, useProject, useRefreshProject } from "../hooks/use-pro
 import { defaultStatusDisplayName, STATUS_CATEGORIES } from "../lib/status-config";
 import { useConfirm } from "../components/confirm-provider";
 import { RichTextEditor } from "../components/rich-text-editor";
+import { MembersPanel } from "./MembersPage";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
 
 export default function SettingsPage() {
@@ -290,7 +291,7 @@ export default function SettingsPage() {
         {removeColumn.isError ? <p className="form-error">{(removeColumn.error as Error).message}</p> : null}
         {reorderColumns.isError ? <p className="form-error">{(reorderColumns.error as Error).message}</p> : null}
       </section>
-
+      <MembersPanel projectKey={projectKey} />
     </div>
   );
 }
