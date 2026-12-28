@@ -28,13 +28,13 @@ import {
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
-import McpSettings from "../components/mcp-settings";
+import McpSettings, { McpCallLogs } from "../components/mcp-settings";
 import SystemMonitorSettings from "../components/system-monitor-settings";
 import ReleaseLogSettings from "../components/release-log-settings";
 import AgentActivityLogSettings from "../components/agent-activity-log-settings";
 import AgentManagementSettings from "../components/agent-management-settings";
 
-type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "releases" | "agents" | "agentManage" | "system";
+type SidebarTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system";
 type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
 
 /** AP-214 返工：原「全部设置」拆分为「显示设置」「状态设置」「项目设置」三个独立菜单。 */
@@ -49,6 +49,8 @@ const SIDEBAR_ITEMS: { key: SidebarTab; label: string; anchor: string; icon: Sid
   { key: "services", label: "服务管理", anchor: "settings-services", icon: "services" },
   // AP-158: 新增「MCP」菜单，说明 Agent 通过 MCP 接入 Agent Pilot 的端点、认证与工具。
   { key: "mcp", label: "MCP", anchor: "settings-mcp", icon: "mcp" },
+  // AP-272：MCP 调用日志独立成菜单，支持搜索与请求/响应详情弹窗。
+  { key: "mcpLogs", label: "MCP 调用日志", anchor: "settings-mcp-logs", icon: "logs" },
   // AP-219: 新增「Release 日志」菜单，展示各项目发布包大小与发布起止时间（可搜索、可排序）。
   { key: "releases", label: "Release 日志", anchor: "settings-release-logs", icon: "release" },
   // AP-220: 新增「Agent 处理日志」菜单，展示各 Agent 处理时间、Agent 名称、项目名称与起止时间（可搜索、可排序）。
@@ -287,7 +289,7 @@ export default function GlobalSettingsPage() {
           </aside>
 
           <div className="nav-settings-main">
-            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
+            {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input

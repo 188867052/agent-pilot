@@ -110,6 +110,7 @@ public sealed class RequestLoggingMiddlewareTests
                 bodySeenByEndpoint = await reader.ReadToEndAsync(CancellationToken.None);
                 http.Response.StatusCode = 200;
                 await http.Response.StartAsync(CancellationToken.None);
+                await http.Response.Body.WriteAsync(System.Text.Encoding.UTF8.GetBytes("{\"ok\":true}"), CancellationToken.None);
             },
             new CapturingLogger(),
             Options.Create(new AgentPilotOptions()),
@@ -140,6 +141,8 @@ public sealed class RequestLoggingMiddlewareTests
         Assert.NotNull(logged);
         Assert.Equal("tools/call", logged!.McpMethod);
         Assert.Equal("add_comment", logged.McpTool);
+        Assert.Equal(payload, logged.RequestBody);
+        Assert.Equal("{\"ok\":true}", logged.ResponseBody);
         await writer.StopAsync(CancellationToken.None);
     }
 
@@ -190,6 +193,7 @@ public sealed class RequestLoggingMiddlewareTests
 
         Assert.NotNull(logged);
         Assert.Equal(payload.Length, logged!.ResponseBytes);
+        Assert.Equal("{\"status\":\"ok\",\"size\":2048}", logged.ResponseBody);
         await writer.StopAsync(CancellationToken.None);
     }
 
