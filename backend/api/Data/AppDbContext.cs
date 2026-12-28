@@ -128,6 +128,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<AgentActivityLog> AgentActivityLogs => Set<AgentActivityLog>();
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
+    public DbSet<AgentHeartbeat> AgentHeartbeats => Set<AgentHeartbeat>();
     // AP-261：WorkBuddy 开放平台对接配置与 OAuth 令牌。
     public DbSet<WorkBuddyIntegration> WorkBuddyIntegrations => Set<WorkBuddyIntegration>();
     public DbSet<LocalTask> LocalTasks => Set<LocalTask>();
@@ -157,6 +158,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             ["AgentActivityLogs"] = "automation",
             ["Agents"] = "automation",
             ["AgentCommands"] = "automation",
+            ["AgentHeartbeats"] = "automation",
             ["ReleaseLogs"] = "release",
             ["ApiLogs"] = "system",
             ["SystemVariables"] = "system",
@@ -403,6 +405,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.Result).HasMaxLength(1000);
             entity.HasIndex(x => new { x.AgentName, x.Status });
             entity.HasIndex(x => x.CreatedAtUtc);
+        });
+
+        // AP-281：Agent 心跳 / 工作状态上报记录。
+        modelBuilder.Entity<AgentHeartbeat>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AgentName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.CurrentIssueKey).HasMaxLength(32);
+            entity.Property(x => x.CurrentTask).HasMaxLength(500);
+            entity.HasIndex(x => new { x.AgentId, x.ReportedAtUtc });
+            entity.HasIndex(x => x.ReportedAtUtc);
         });
 
         // AP-261：WorkBuddy 开放平台对接配置（单行表，Id 固定为 1）。
