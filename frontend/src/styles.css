@@ -2411,7 +2411,8 @@ textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: 0 1 auto;
+  /* AP-283: 七状态后列宽变窄，列名优先完整展示，不再被分页信息挤成「待..」。 */
+  flex: 0 0 auto;
   min-width: 0;
 }
 
@@ -2426,7 +2427,8 @@ textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: 1 1 auto;
+  /* AP-283: 分页信息让位给列名，空间不足时优先收缩省略。 */
+  flex: 1 1 0;
   min-width: 0;
 }
 
