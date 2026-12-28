@@ -144,9 +144,20 @@ fi
 chmod 0600 /etc/agent-pilot/agent-pilot.env
 
 # SSO 配置：密钥只在缺失时写入（从 /etc/sso/sso.env 读取，保证与 SSO 完全一致）；
-# ServerUrl / RedirectUri 每次部署强制同步——AP-215 后入口改为域名 agentpilot.ink，
-# 且回跳端口必须跟随本次部署的 ${http_port}，否则换端口后登录会回到旧地址。
-SSO_DOMAIN="${SSO_DOMAIN:-agentpilot.ink}"
+# ServerUrl / RedirectUri 同样**只在缺失时写入**（AP-273）。这两项是「一值两用」的环境相关配置：
+# 既用于拼给浏览器的登录跳转地址，又用于服务器之间验票（/api/sso/tickets/validate）。
+# 旧版本每次部署把它们强制同步回未备案域名 agentpilot.ink，会把现场人工配好的地址静默改回去：
+# 域名被云厂商按端口拦截 → 浏览器跳到 DNSPod webblock 页；同时验票打到域名解析指向的旧机器
+# → 401、表现为所有登录令牌失效。地址随部署变化的场景已不存在（入口走 nginx 反代的固定端口）。
+# 需要改地址时显式传入，不再隐式覆盖现场值：
+#   SSO_SERVER_URL=... SSO_REDIRECT_URI=... ./deploy/deploy.sh
+# 仍兼容旧变量名 SSO_DOMAIN（会拼成 http://$SSO_DOMAIN:8083），便于备案后切回域名入口。
+if [[ -n "${SSO_DOMAIN:-}" ]]; then
+    SSO_SERVER_URL="${SSO_SERVER_URL:-http://${SSO_DOMAIN}:8083}"
+    SSO_REDIRECT_URI="${SSO_REDIRECT_URI:-http://${SSO_DOMAIN}:${http_port}/api/auth/sso/callback}"
+fi
+SSO_SERVER_URL="${SSO_SERVER_URL:-https://117.62.207.234:8483}"
+SSO_REDIRECT_URI="${SSO_REDIRECT_URI:-https://117.62.207.234:8482/api/auth/sso/callback}"
 if ! grep -q '^Sso__ClientSecret=' /etc/agent-pilot/agent-pilot.env 2>/dev/null; then
     sso_secret="replace-with-the-agent-pilot-secret-from-sso-env"
     if [[ -f /etc/sso/sso.env ]]; then
@@ -166,10 +177,25 @@ sync_env_key() {
         printf '%s=%s\n' "$key" "$value" >> /etc/agent-pilot/agent-pilot.env
     fi
 }
+
+# AP-273：ensure_env_key 仅在配置缺失时写入，已存在则原样保留并打印现场值。
+# SSO 地址两项必须走这里——它们随环境（域名是否备案、入口端口、证书）而变，
+# 每次部署强制覆盖会把现场人工配好的地址改回去，直接导致登录跳拦截页 / 验票 401。
+# sync_env_key 只用于与机器无关的固定项。
+ensure_env_key() {
+    local key="$1" value="$2"
+    if grep -q "^${key}=" /etc/agent-pilot/agent-pilot.env 2>/dev/null; then
+        echo "keep existing ${key}=$(sed -n "s|^${key}=||p" /etc/agent-pilot/agent-pilot.env | head -n1)"
+    else
+        printf '%s=%s\n' "$key" "$value" >> /etc/agent-pilot/agent-pilot.env
+        echo "initialized ${key}=${value}"
+    fi
+}
+
 sync_env_key "Sso__Enabled" "true"
-sync_env_key "Sso__ServerUrl" "http://${SSO_DOMAIN}:8083"
 sync_env_key "Sso__ClientId" "agentpilot"
-sync_env_key "Sso__RedirectUri" "http://${SSO_DOMAIN}:${http_port}/api/auth/sso/callback"
+ensure_env_key "Sso__ServerUrl" "$SSO_SERVER_URL"
+ensure_env_key "Sso__RedirectUri" "$SSO_REDIRECT_URI"
 chmod 0600 /etc/agent-pilot/agent-pilot.env
 
 install -m 0644 /tmp/agent-pilot.service /etc/systemd/system/agent-pilot.service

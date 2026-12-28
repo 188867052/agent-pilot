@@ -44,7 +44,7 @@ MCP 客户端（支持 HTTP MCP 的桌面客户端）配置示例：
   "mcpServers": {
     "agent-pilot": {
       "type": "http",
-      "url": "http://agentpilot.ink/api/mcp",
+      "url": "https://117.62.207.234:8482/api/mcp",
       "headers": { "Authorization": "Bearer <accessToken>" }
     }
   }
@@ -54,7 +54,7 @@ MCP 客户端（支持 HTTP MCP 的桌面客户端）配置示例：
 快速验证：
 
 ```bash
-curl -s -X POST http://agentpilot.ink/api/mcp \
+curl -s -X POST https://117.62.207.234:8482/api/mcp \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
@@ -72,4 +72,4 @@ npm --prefix frontend run test:e2e
 
 每次代码改动都需遵循仓库根目录的 [instruction.md](https://github.com/188867052/agent-pilot/blob/main/instruction.md)：单 issue 单分支单 PR、squash merge、部署与线上校验通过后更新 issue 状态并追加评论；评论作者统一为 `agent@sso.com`。
 
-> 线上地址：[http://agentpilot.ink](http://agentpilot.ink)
+> 线上地址：[https://117.62.207.234:8482](https://117.62.207.234:8482)

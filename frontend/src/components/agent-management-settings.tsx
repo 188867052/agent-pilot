@@ -403,7 +403,7 @@ export default function AgentManagementSettings() {
               aria-label="WorkBuddy 授权回调地址"
               value={wbRedirectUri}
               maxLength={500}
-              placeholder="https://agentpilot.ink/api/workbuddy/callback"
+              placeholder="https://117.62.207.234:8482/api/workbuddy/callback"
               onChange={(event) => setWbRedirectUri(event.target.value)}
             />
           </label>
