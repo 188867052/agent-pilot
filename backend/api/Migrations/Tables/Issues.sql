@@ -1,5 +1,5 @@
-IF OBJECT_ID(N'[dbo].[Issues]', N'U') IS NULL
-CREATE TABLE [dbo].[Issues] (
+IF OBJECT_ID(N'[issues].[Issues]', N'U') IS NULL
+CREATE TABLE [issues].[Issues] (
     [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Issues] PRIMARY KEY,
     [ProjectId] INT NOT NULL,
     [Number] INT NOT NULL,
@@ -19,24 +19,24 @@ CREATE TABLE [dbo].[Issues] (
     [UpdatedAtUtc] DATETIME2(7) NOT NULL,
     [CompletedAtUtc] DATETIME2(7) NULL,
     CONSTRAINT [FK_Issues_Projects_ProjectId]
-        FOREIGN KEY ([ProjectId]) REFERENCES [Projects] ([Id]) ON DELETE CASCADE,
+        FOREIGN KEY ([ProjectId]) REFERENCES [projects].[Projects] ([Id]) ON DELETE CASCADE,
     CONSTRAINT [FK_Issues_BoardColumns_ColumnId]
-        FOREIGN KEY ([ColumnId]) REFERENCES [BoardColumns] ([Id]) ON DELETE NO ACTION,
+        FOREIGN KEY ([ColumnId]) REFERENCES [projects].[BoardColumns] ([Id]) ON DELETE NO ACTION,
     -- SQL Server 不允许从 Projects 到 Issues 的多重级联路径；
     -- 删除迭代时由 EF Core 的 SetNull 行为先清空 Issue.SprintId。
     CONSTRAINT [FK_Issues_Sprints_SprintId]
-        FOREIGN KEY ([SprintId]) REFERENCES [Sprints] ([Id]) ON DELETE NO ACTION,
+        FOREIGN KEY ([SprintId]) REFERENCES [projects].[Sprints] ([Id]) ON DELETE NO ACTION,
     CONSTRAINT [FK_Issues_Users_AssigneeId]
-        FOREIGN KEY ([AssigneeId]) REFERENCES [Users] ([Id]) ON DELETE SET NULL,
+        FOREIGN KEY ([AssigneeId]) REFERENCES [auth].[Users] ([Id]) ON DELETE SET NULL,
     CONSTRAINT [FK_Issues_Users_ReporterId]
-        FOREIGN KEY ([ReporterId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+        FOREIGN KEY ([ReporterId]) REFERENCES [auth].[Users] ([Id]) ON DELETE NO ACTION
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[Issues]') AND name = N'IX_Issues_ProjectId_Number')
-CREATE UNIQUE INDEX [IX_Issues_ProjectId_Number] ON [dbo].[Issues] ([ProjectId], [Number]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[Issues]') AND name = N'IX_Issues_ColumnId_Rank')
-CREATE INDEX [IX_Issues_ColumnId_Rank] ON [dbo].[Issues] ([ColumnId], [Rank]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[Issues]') AND name = N'IX_Issues_SprintId')
-CREATE INDEX [IX_Issues_SprintId] ON [dbo].[Issues] ([SprintId]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[dbo].[Issues]') AND name = N'IX_Issues_AssigneeId')
-CREATE INDEX [IX_Issues_AssigneeId] ON [dbo].[Issues] ([AssigneeId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_ProjectId_Number')
+CREATE UNIQUE INDEX [IX_Issues_ProjectId_Number] ON [issues].[Issues] ([ProjectId], [Number]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_ColumnId_Rank')
+CREATE INDEX [IX_Issues_ColumnId_Rank] ON [issues].[Issues] ([ColumnId], [Rank]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_SprintId')
+CREATE INDEX [IX_Issues_SprintId] ON [issues].[Issues] ([SprintId]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_AssigneeId')
+CREATE INDEX [IX_Issues_AssigneeId] ON [issues].[Issues] ([AssigneeId]);
