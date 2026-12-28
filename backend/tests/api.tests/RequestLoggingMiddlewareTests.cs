@@ -198,6 +198,21 @@ public sealed class RequestLoggingMiddlewareTests
     }
 
     [Fact]
+    public void CountingWriteStream_AP272_DecodesCompressedResponseForLogDetail()
+    {
+        const string text = "{\"result\":\"压缩响应可读\"}";
+        using var compressed = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(compressed, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+            gzip.Write(System.Text.Encoding.UTF8.GetBytes(text));
+        var output = new MemoryStream();
+        var stream = new CountingWriteStream(output, captureBody: true);
+        stream.Write(compressed.ToArray(), 0, (int)compressed.Length);
+
+        Assert.Equal(text, stream.GetCapturedText("gzip"));
+        Assert.Equal(compressed.ToArray(), output.ToArray());
+    }
+
+    [Fact]
     public async Task InvokeAsync_AP192_LeavesNonMcpRequestWithoutMcpColumns()
     {
         var middleware = new RequestLoggingMiddleware(
