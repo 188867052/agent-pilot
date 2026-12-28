@@ -1912,6 +1912,29 @@ textarea {
   gap: 16px;
 }
 
+/* AP-267: 首页项目卡片分页 */
+.projects-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 16px 0 8px;
+}
+
+.projects-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.projects-pagination .button.small {
+  min-width: 26px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
 .project-card {
   display: flex;
   flex-direction: column;
