@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { apiRequest, authStorage } from "../api";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { useConfirm } from "./confirm-provider";
@@ -173,6 +173,185 @@ function extractText(result: any): string {
   return texts.join("\n");
 }
 
+/** AP-282：活跃 Agent 列表接口返回的单个 Agent（含心跳 / 当前任务 / 处理时长）。 */
+type ActiveAgent = {
+  id: number;
+  name: string;
+  agentType: string;
+  status: string;
+  currentIssueKey: string | null;
+  currentIssueTitle: string | null;
+  currentTask: string | null;
+  workStartedAtUtc: string | null;
+  durationSeconds: number;
+  lastHeartbeatAtUtc: string;
+  secondsSinceHeartbeat: number;
+  nextHeartbeatDueAtUtc: string;
+  heartbeatOverdue: boolean;
+  overdueSeconds: number;
+  pendingCommands: number;
+};
+
+type ActiveAgentList = {
+  checkedAtUtc: string;
+  heartbeatIntervalSeconds: number;
+  total: number;
+  activeCount: number;
+  workingCount: number;
+  idleCount: number;
+  offlineCount: number;
+  stoppedCount: number;
+  agents: ActiveAgent[];
+};
+
+const ACTIVE_AGENT_REFRESH_MS = 5000;
+
+const AGENT_STATUS_LABEL: Record<string, string> = {
+  working: "工作中",
+  idle: "空闲",
+  offline: "离线",
+  stopped: "已停止"
+};
+
+/** AP-282：把已处理秒数格式化为「x 小时 y 分」「y 分 z 秒」等易读文本。 */
+function formatElapsed(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  if (seconds < 60) return `${seconds} 秒`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return seconds % 60 === 0 ? `${minutes} 分钟` : `${minutes} 分 ${seconds % 60} 秒`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours} 小时` : `${hours} 小时 ${minutes % 60} 分`;
+}
+
+/** AP-282：距上次上报的秒数展示（刚刚 / x 秒前 / x 分钟前 / x 小时前）。 */
+function formatHeartbeatAgo(seconds: number): string {
+  const value = Math.max(0, Math.floor(seconds));
+  if (value < 5) return "刚刚";
+  if (value < 60) return `${value} 秒前`;
+  const minutes = Math.floor(value / 60);
+  if (minutes < 60) return `${minutes} 分钟前`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} 小时前` : `${Math.floor(hours / 24)} 天前`;
+}
+
+/**
+ * AP-282：MCP 服务页「活跃 Agent」列表。
+ * 展示 Agent 通过 heartbeat 上报的状态、最后上报时间、名称与 ID、正在处理的工单 / 任务、已处理时长与待领取指令数，
+ * 每 5 秒（与心跳周期一致）自动刷新，便于确认哪些 Agent 正在工作、是否心跳超时。
+ */
+export function ActiveAgentsPanel() {
+  const [data, setData] = useState<ActiveAgentList | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
+    try {
+      const result = await apiRequest<ActiveAgentList>("/agents/active");
+      setData(result);
+      setError("");
+    } catch (requestError) {
+      setError((requestError as Error).message || "活跃 Agent 列表加载失败");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => { void load(); }, ACTIVE_AGENT_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const agents = data?.agents ?? [];
+  const intervalMinutes = Math.max(1, Math.round((data?.heartbeatIntervalSeconds ?? 300) / 60));
+
+  return (
+    <div className="api-performance-table-section active-agents-panel" id="settings-mcp-active-agents">
+      <div className="api-performance-table-heading mcp-settings-heading">
+        <div>
+          <h3>活跃 Agent</h3>
+          <span className="muted">
+            Agent 通过 MCP <code>heartbeat</code> 每 {intervalMinutes} 分钟上报一次工作状态；
+            当前在线 <b>{data?.activeCount ?? 0}</b> / 共 <b>{data?.total ?? 0}</b>
+            （工作中 {data?.workingCount ?? 0} · 空闲 {data?.idleCount ?? 0} · 离线 {data?.offlineCount ?? 0} · 已停止 {data?.stoppedCount ?? 0}）
+            {data ? ` · 更新于 ${formatDateTime(data.checkedAtUtc)}` : ""}
+          </span>
+        </div>
+        <div className="api-log-actions">
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={loading || refreshing}
+            onClick={() => void load(true)}
+          >
+            {refreshing ? "刷新中…" : "刷新"}
+          </button>
+        </div>
+      </div>
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {loading && !data ? <p className="muted api-performance-loading">正在加载活跃 Agent…</p> : null}
+      {!loading && !error && agents.length === 0 ? (
+        <p className="empty-state api-performance-empty">暂无 Agent 上报过心跳。</p>
+      ) : null}
+
+      {agents.length > 0 ? (
+        <div className="table-wrap">
+          <table className="all-issues-table api-performance-table" aria-label="活跃 Agent 列表">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>名称</th>
+                <th>类型</th>
+                <th>状态</th>
+                <th>上报时间</th>
+                <th>当前工单</th>
+                <th>正在处理的任务</th>
+                <th>已处理时长</th>
+                <th>待领取指令</th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map((agent) => (
+                <tr key={agent.id} data-testid={`active-agent-row-${agent.name}`}>
+                  <td>{agent.id}</td>
+                  <td><strong>{agent.name}</strong></td>
+                  <td>{agent.agentType}</td>
+                  <td>
+                    <span className={`agent-status agent-status-${agent.status}`}>{AGENT_STATUS_LABEL[agent.status] ?? agent.status}</span>
+                    {agent.heartbeatOverdue ? (
+                      <span className="muted tiny"> 心跳超时 {formatElapsed(agent.overdueSeconds)}</span>
+                    ) : null}
+                  </td>
+                  <td title={agent.lastHeartbeatAtUtc}>
+                    {formatDateTime(agent.lastHeartbeatAtUtc)}
+                    <span className="muted tiny">（{formatHeartbeatAgo(agent.secondsSinceHeartbeat)}）</span>
+                  </td>
+                  <td>
+                    {agent.currentIssueKey ? (
+                      <>
+                        <a href={`/issues/${agent.currentIssueKey}`}>{agent.currentIssueKey}</a>
+                        {agent.currentIssueTitle ? <div className="muted tiny">{agent.currentIssueTitle}</div> : null}
+                      </>
+                    ) : "—"}
+                  </td>
+                  <td>{agent.currentTask || "—"}</td>
+                  <td>{agent.status === "working" ? formatElapsed(agent.durationSeconds) : "—"}</td>
+                  <td>{agent.pendingCommands > 0 ? <span className="agent-pending-count">{agent.pendingCommands}</span> : "0"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <p className="muted tiny">最后上报时间按浏览器本地时区显示；超过 {intervalMinutes} 分钟没有心跳即判定为离线（心跳超时）。</p>
+    </div>
+  );
+}
+
 export default function McpSettings() {
   const origin = typeof window === "undefined" ? DEFAULT_ORIGIN : window.location.origin;
   const endpoint = origin + "/api/mcp";
@@ -319,6 +498,8 @@ export default function McpSettings() {
           </tbody>
         </table>
       </div>
+
+      <ActiveAgentsPanel />
 
       <div className="api-performance-table-heading mcp-settings-heading">
         <h3>可用工具</h3>

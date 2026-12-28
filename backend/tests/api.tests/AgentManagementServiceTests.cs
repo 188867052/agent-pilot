@@ -251,4 +251,55 @@ public sealed class AgentManagementServiceTests
 
         await Assert.ThrowsAsync<DomainException>(() => service.CheckHeartbeatsAsync("不存在的 Agent", CancellationToken.None));
     }
+
+    [Fact]
+    public async Task ListActiveAgents_ReturnsHeartbeatTaskIssueTitleAndCounts_OrderedByActivity()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = new AgentManagementService(context);
+        var issue = await context.Issues.Include(item => item.Project).FirstAsync(item => item.Project!.Key == "DEMO");
+        var issueKey = $"DEMO-{issue.Number}";
+
+        // AP-282：工作中、空闲、已停止三种状态各登记一个 Agent，并给工作中 Agent 下发一条待领取指令。
+        await service.HeartbeatAsync(
+            new HeartbeatRequest("Work Buddy", "WorkBuddy", "working", issueKey, "实现活跃 Agent 列表", DateTime.UtcNow.AddMinutes(-2)),
+            adminId, CancellationToken.None);
+        await service.CreateCommandAsync(new CreateAgentCommandRequest("Work Buddy", "instruction", "汇报进度"), adminId, CancellationToken.None);
+        await service.HeartbeatAsync(new HeartbeatRequest("千问Go-3号", "千问Go", "idle", null, null, null), adminId, CancellationToken.None);
+        await service.HeartbeatAsync(new HeartbeatRequest("已下线 Agent", "WorkBuddy", "stopped", null, null, null), adminId, CancellationToken.None);
+
+        var list = await service.ListActiveAgentsAsync(CancellationToken.None);
+        Assert.Equal(300, list.HeartbeatIntervalSeconds);
+        Assert.Equal(3, list.Total);
+        Assert.Equal(2, list.ActiveCount);
+        Assert.Equal(1, list.WorkingCount);
+        Assert.Equal(1, list.IdleCount);
+        Assert.Equal(0, list.OfflineCount);
+        Assert.Equal(1, list.StoppedCount);
+
+        // 排序：工作中 → 空闲 → 已停止。
+        Assert.Equal(["Work Buddy", "千问Go-3号", "已下线 Agent"], list.Agents.Select(item => item.Name).ToArray());
+
+        var working = list.Agents[0];
+        Assert.True(working.Id > 0);
+        Assert.Equal("WorkBuddy", working.AgentType);
+        Assert.Equal("working", working.Status);
+        Assert.Equal(issueKey, working.CurrentIssueKey);
+        Assert.Equal(issue.Title, working.CurrentIssueTitle);
+        Assert.Equal("实现活跃 Agent 列表", working.CurrentTask);
+        Assert.InRange(working.DurationSeconds, 118, 130);
+        Assert.InRange(working.SecondsSinceHeartbeat, 0, 5);
+        Assert.False(working.HeartbeatOverdue);
+        Assert.Equal(0, working.OverdueSeconds);
+        Assert.Equal(1, working.PendingCommands);
+        Assert.Equal(working.LastHeartbeatAtUtc + AgentManagementService.HeartbeatInterval, working.NextHeartbeatDueAtUtc);
+
+        var stopped = list.Agents[2];
+        Assert.Equal("stopped", stopped.Status);
+        Assert.False(stopped.HeartbeatOverdue);
+        Assert.Null(stopped.CurrentIssueKey);
+        Assert.Null(stopped.CurrentIssueTitle);
+    }
 }
