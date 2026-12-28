@@ -1,7 +1,9 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Models;
@@ -18,14 +20,25 @@ namespace AgentPilot.Api.Services;
 public sealed class WorkBuddyOpenPlatformService(
     AppDbContext db,
     IHttpClientFactory httpClientFactory,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    IssueService issueService,
+    CommentService commentService)
 {
     public const int SingletonId = 1;
     public const string RequiredScope = "user.localassistant.invokable user.localassistant.readable";
     public const string DefaultAgentName = "Work Buddy";
     public const string DefaultBaseUrl = "https://www.workbuddy.cn";
     public const string CallbackPath = "/api/workbuddy/callback";
+    public const string LocalActionsPath = "/api/workbuddy/local-actions";
     private const int MaxInstructionLength = 1000;
+    private const int MaxContextIssues = 3;
+    private const int MaxDescriptionChars = 2500;
+    private const int MaxIssueCommentChars = 300;
+    private const int MaxIssueComments = 3;
+    private const int MaxPromptChars = 12000;
+    private static readonly Regex IssueKeyPattern = new(
+        @"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,9}-\d{1,6})(?![0-9])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly TimeSpan TokenRefreshSkew = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan AuthorizeStateLifetime = TimeSpan.FromMinutes(10);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -246,10 +259,12 @@ public sealed class WorkBuddyOpenPlatformService(
             throw new DomainException($"任务指令最多 {MaxInstructionLength} 个字符。");
         var agentName = string.IsNullOrWhiteSpace(request.AgentName) ? DefaultAgentName : request.AgentName.Trim();
         if (agentName.Length > 120) throw new DomainException("Agent 名称最多 120 个字符。");
+        // 指令里提到工单（AP-279 / 工单链接）时自动附带工单上下文与操作接口说明，本机 CLI 无需登录网页即可开工。
+        var prompt = await BuildDispatchPromptAsync(content, userId, defaultRedirectUri, cancellationToken);
 
         var row = await db.WorkBuddyIntegrations.SingleOrDefaultAsync(item => item.Id == SingletonId, cancellationToken);
         if (row is not null && HasLocalConfig(row))
-            return await SendViaLocalBridgeAsync(row, agentName, content, userId, cancellationToken);
+            return await SendViaLocalBridgeAsync(row, agentName, content, prompt, userId, cancellationToken);
         if (row is null || string.IsNullOrWhiteSpace(row.ClientId) || string.IsNullOrWhiteSpace(row.ClientSecret))
             throw new DomainException("尚未配置 WorkBuddy 开放平台应用凭据，请先在「WorkBuddy 本机任务」填写 Client ID 与 Client Secret 并完成授权。");
         if (!IsAuthorized(row))
@@ -262,7 +277,7 @@ public sealed class WorkBuddyOpenPlatformService(
         httpRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
         httpRequest.Headers.Accept.ParseAdd("application/json");
         httpRequest.Content = new StringContent(
-            JsonSerializer.Serialize(new { content, msg_type = "text" }, JsonOptions),
+            JsonSerializer.Serialize(new { content = prompt, msg_type = "text" }, JsonOptions),
             Encoding.UTF8,
             "application/json");
 
@@ -314,11 +329,12 @@ public sealed class WorkBuddyOpenPlatformService(
         WorkBuddyIntegration row,
         string agentName,
         string content,
+        string prompt,
         int userId,
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var (ok, statusCode, body, failure) = await PostLocalTaskAsync(row, content, cancellationToken);
+        var (ok, statusCode, body, failure) = await PostLocalTaskAsync(row, prompt, cancellationToken);
         if (ok)
         {
             var resultText = ParseLocalTaskResult(body) ?? "本机任务已执行完成。";
@@ -363,7 +379,7 @@ public sealed class WorkBuddyOpenPlatformService(
         await db.SaveChangesAsync(cancellationToken);
         db.LocalTasks.Add(new LocalTask
         {
-            Instruction = content,
+            Instruction = prompt,
             Status = LocalTask.StatusPending,
             CreatedByUserId = userId,
             AgentCommandId = queueCommand.Id,
@@ -549,6 +565,310 @@ public sealed class WorkBuddyOpenPlatformService(
             // 非 JSON 错误体按文本截断。
         }
         return string.IsNullOrWhiteSpace(body) ? null : Truncate(body.Trim(), 300);
+    }
+
+    /// <summary>提取指令里提到的工单编号（如 AP-279），保持出现顺序并去重。</summary>
+    public static IReadOnlyList<string> ExtractIssueKeys(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return [];
+        var keys = new List<string>();
+        foreach (Match match in IssueKeyPattern.Matches(content))
+        {
+            var key = match.Groups[1].Value;
+            if (!keys.Contains(key, StringComparer.OrdinalIgnoreCase)) keys.Add(key);
+            if (keys.Count >= MaxContextIssues) break;
+        }
+        return keys;
+    }
+
+    /// <summary>从回调地址推导服务对外根地址（scheme://host[:port]），用于拼本机动作接口。</summary>
+    public static string ResolvePublicBaseUrl(string? defaultRedirectUri)
+        => Uri.TryCreate(defaultRedirectUri, UriKind.Absolute, out var uri)
+           && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? uri.GetLeftPart(UriPartial.Authority)
+            : string.Empty;
+
+    /// <summary>
+    /// 把用户指令扩成实际下发给本机 CLI 的提示词：指令里提到工单编号/工单链接时，
+    /// 附带该工单的标题、状态、描述纯文本、最近评论、附件名，以及本机动作接口调用方式，
+    /// 这样本机 CLI 不需要访问带登录态的网页链接。
+    /// </summary>
+    public async Task<string> BuildDispatchPromptAsync(
+        string content,
+        int userId,
+        string defaultRedirectUri,
+        CancellationToken cancellationToken)
+    {
+        var keys = ExtractIssueKeys(content);
+        if (keys.Count == 0) return content;
+        var baseUrl = ResolvePublicBaseUrl(defaultRedirectUri);
+        var blocks = new List<string>();
+        foreach (var key in keys)
+        {
+            var block = await DescribeIssueAsync(key, cancellationToken);
+            if (block is not null) blocks.Add(block);
+        }
+        if (blocks.Count == 0) return content;
+
+        var sample = keys[0].ToUpperInvariant();
+        var footer = new StringBuilder();
+        footer.AppendLine("【工单操作接口】需要查询工单、修改状态或追加评论时，直接用命令行调用下面的接口，不要访问网页链接：");
+        footer.AppendLine(baseUrl.Length > 0
+            ? $"- 地址：POST {baseUrl}{LocalActionsPath}（等价于 $AGENT_PILOT_BASE_URL{LocalActionsPath}）"
+            : $"- 地址：POST $AGENT_PILOT_BASE_URL{LocalActionsPath}");
+        footer.AppendLine("- 鉴权：请求头 X-Task-Token: $AGENT_PILOT_TASK_TOKEN（本机已注入这两个环境变量）");
+        footer.AppendLine($$"""- 查询：{"action":"get_issue","issueKey":"{{sample}}","userId":{{userId}}}""");
+        footer.AppendLine($$"""- 改状态：{"action":"move","issueKey":"{{sample}}","status":"进行中","userId":{{userId}}}（status 可填 草稿/待办/进行中/待发布/待验收/已关闭，或看板列名）""");
+        footer.AppendLine($$"""- 加评论：{"action":"comment","issueKey":"{{sample}}","body":"评论内容","userId":{{userId}}}""");
+        var footerText = footer.ToString();
+
+        var builder = new StringBuilder(content);
+        builder.AppendLine();
+        builder.AppendLine();
+        builder.AppendLine("===== 以下是 Agent Pilot 自动附加的工单上下文（无需打开浏览器链接或登录） =====");
+        builder.AppendLine($"发起人（userId）：{userId}");
+        foreach (var block in blocks)
+        {
+            if (builder.Length + block.Length + footerText.Length > MaxPromptChars) break;
+            builder.AppendLine();
+            builder.AppendLine(block);
+        }
+        builder.AppendLine();
+        builder.Append(footerText);
+        return builder.ToString();
+    }
+
+    private async Task<string?> DescribeIssueAsync(string issueKey, CancellationToken cancellationToken)
+    {
+        var (prefix, number) = ParseIssueKey(issueKey);
+        if (prefix is null || number is null) return null;
+        var issue = await db.Issues.AsNoTracking()
+            .Include(item => item.Project)
+            .Include(item => item.Column)
+            .Include(item => item.Assignee)
+            .FirstOrDefaultAsync(item => item.Project!.Key == prefix && item.Number == number.Value, cancellationToken);
+        if (issue is null) return null;
+
+        var builder = new StringBuilder();
+        builder.AppendLine($"工单 {prefix}-{issue.Number}：{issue.Title}");
+        builder.AppendLine($"- 当前状态：{issue.Column?.Name ?? "未知"}（类别 {issue.Column?.Category}，常用中文名：{StatusDisplayName(issue.Column?.Category)}）");
+        builder.AppendLine($"- 项目：{issue.Project?.Name}（{issue.Project?.Key}）｜类型：{issue.Type}｜优先级：{issue.Priority}｜负责人：{issue.Assignee?.DisplayName ?? "未分配"}｜自动执行：{(issue.AutoExecute ? "是" : "否")}");
+        var description = TruncateText(HtmlToPlainText(issue.Description), MaxDescriptionChars);
+        builder.AppendLine("- 描述：" + (string.IsNullOrWhiteSpace(description) ? "（无描述）" : "\n" + description));
+        var comments = await db.Comments.AsNoTracking()
+            .Where(comment => comment.IssueId == issue.Id)
+            .OrderByDescending(comment => comment.CreatedAtUtc).ThenByDescending(comment => comment.Id)
+            .Take(MaxIssueComments)
+            .Select(comment => new
+            {
+                comment.Body,
+                comment.CreatedAtUtc,
+                AuthorName = comment.Author != null ? comment.Author.DisplayName : "未知",
+            })
+            .ToListAsync(cancellationToken);
+        if (comments.Count > 0)
+        {
+            builder.AppendLine($"- 最近 {comments.Count} 条评论（新→旧）：");
+            foreach (var comment in comments)
+                builder.AppendLine($"  · [{comment.CreatedAtUtc:yyyy-MM-dd HH:mm} UTC] {comment.AuthorName}：{TruncateText(HtmlToPlainText(comment.Body), MaxIssueCommentChars)}");
+        }
+        var attachments = await db.Attachments.AsNoTracking()
+            .Where(item => item.IssueId == issue.Id)
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.FileName, item.ContentType, item.SizeBytes })
+            .ToListAsync(cancellationToken);
+        if (attachments.Count > 0)
+            builder.AppendLine("- 附件（网页查看需登录，仅列文件名）：" + string.Join("、", attachments.Select(item => $"{item.FileName}（{item.ContentType}, {item.SizeBytes} 字节）")));
+        return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// 本机任务动作：本机 CLI 凭 X-Task-Token 调用，支持 get_issue（读工单快照）/ move（按状态名或列 ID 移动）/ comment（追加评论）。
+    /// 操作人以请求里的 userId 为准，缺省取最近一次本机任务的发起人。
+    /// </summary>
+    public async Task<LocalTaskActionResponseDto> ExecuteLocalTaskActionAsync(
+        LocalTaskActionRequest request,
+        string? token,
+        CancellationToken cancellationToken)
+    {
+        await RequireWorkerTokenAsync(token, cancellationToken);
+        var action = (request.Action ?? string.Empty).Trim().ToLowerInvariant();
+        var issueKey = (request.IssueKey ?? string.Empty).Trim();
+        if (issueKey.Length == 0) throw new DomainException("缺少 issueKey，例如 AP-279。");
+        var (prefix, number) = ParseIssueKey(issueKey);
+        var issue = prefix is null || number is null
+            ? null
+            : await db.Issues.AsNoTracking()
+                .Include(item => item.Project)
+                .FirstOrDefaultAsync(item => item.Project!.Key == prefix && item.Number == number.Value, cancellationToken);
+        if (issue is null) throw new DomainException($"工单 {issueKey.ToUpperInvariant()} 不存在。", StatusCodes.Status404NotFound);
+        var displayKey = $"{issue.Project!.Key}-{issue.Number}";
+
+        if (action is "get_issue" or "get")
+        {
+            var snapshot = await BuildIssueSnapshotAsync(issue.Id, cancellationToken);
+            return new LocalTaskActionResponseDto(true, $"已读取工单 {displayKey}（当前状态：{snapshot.Status}）。", snapshot);
+        }
+
+        var userId = request.UserId ?? await ResolveActionUserIdAsync(cancellationToken);
+        if (action == "move")
+            return await MoveByActionAsync(issue.Id, displayKey, userId, request, cancellationToken);
+        if (action == "comment")
+        {
+            var body = (request.Body ?? string.Empty).Trim();
+            if (body.Length == 0) throw new DomainException("comment 动作需要非空的 body。");
+            if (body.Length > 4000) throw new DomainException("评论内容最多 4000 个字符。");
+            var created = await commentService.AddAsync(issue.Id, userId, new AddCommentRequest(body), cancellationToken);
+            var snapshot = await BuildIssueSnapshotAsync(issue.Id, cancellationToken);
+            return new LocalTaskActionResponseDto(true, $"已为 {displayKey} 添加评论（评论 id {created.Id}）。", snapshot);
+        }
+        throw new DomainException("不支持的 action，可用：get_issue / move / comment。");
+    }
+
+    private async Task<LocalTaskActionResponseDto> MoveByActionAsync(
+        int issueId,
+        string displayKey,
+        int userId,
+        LocalTaskActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var projectId = await db.Issues.AsNoTracking()
+            .Where(item => item.Id == issueId)
+            .Select(item => item.ProjectId)
+            .SingleAsync(cancellationToken);
+        var columns = await db.BoardColumns.AsNoTracking()
+            .Where(item => item.ProjectId == projectId)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync(cancellationToken);
+        var currentColumnId = await db.Issues.AsNoTracking()
+            .Where(item => item.Id == issueId)
+            .Select(item => item.ColumnId)
+            .SingleAsync(cancellationToken);
+        var column = ResolveActionColumn(columns, request);
+        if (column.Id == currentColumnId)
+        {
+            var snapshot = await BuildIssueSnapshotAsync(issueId, cancellationToken);
+            return new LocalTaskActionResponseDto(true, $"工单 {displayKey} 已处于「{column.Name}」，无需移动。", snapshot);
+        }
+        await issueService.MoveAsync(issueId, userId, new MoveIssueRequest(column.Id, null), cancellationToken);
+        var moved = await BuildIssueSnapshotAsync(issueId, cancellationToken);
+        return new LocalTaskActionResponseDto(true, $"工单 {displayKey} 已移动到「{column.Name}」。", moved);
+    }
+
+    private static BoardColumn ResolveActionColumn(IReadOnlyList<BoardColumn> columns, LocalTaskActionRequest request)
+    {
+        if (request.ColumnId is int columnId)
+            return columns.FirstOrDefault(item => item.Id == columnId)
+                ?? throw new DomainException($"目标列 {columnId} 不存在，可用列：{string.Join("、", columns.Select(item => $"{item.Name}({item.Id})"))}。");
+        var status = (request.Status ?? string.Empty).Trim();
+        if (status.Length == 0) throw new DomainException("move 动作需要 status（如 进行中）或 columnId。");
+        var byName = columns.FirstOrDefault(item => string.Equals(item.Name, status, StringComparison.OrdinalIgnoreCase));
+        if (byName is not null) return byName;
+        if (StatusAliasToCategory(status) is ColumnCategory category)
+            return columns.FirstOrDefault(item => item.Category == category)
+                ?? throw new DomainException($"项目中没有类别为 {category} 的看板列，可用列：{string.Join("、", columns.Select(item => item.Name))}。");
+        throw new DomainException($"未知状态「{status}」，可用列：{string.Join("、", columns.Select(item => item.Name))}（也可直接传 columnId）。");
+    }
+
+    private static ColumnCategory? StatusAliasToCategory(string status) => status.Trim().ToLowerInvariant() switch
+    {
+        "草稿" or "draft" => ColumnCategory.Draft,
+        "待办" or "待处理" or "todo" or "to do" or "to-do" => ColumnCategory.Todo,
+        "进行中" or "处理中" or "in progress" or "inprogress" or "doing" or "progress" => ColumnCategory.InProgress,
+        "待发布" or "pending release" or "pendingrelease" => ColumnCategory.PendingRelease,
+        "待验收" or "待验证" or "验收中" or "pending verification" or "pending review" or "pendingreview" or "pendingverification" => ColumnCategory.PendingReview,
+        "已关闭" or "已完成" or "关闭" or "closed" or "done" or "resolved" => ColumnCategory.Closed,
+        _ => null,
+    };
+
+    private static string StatusDisplayName(ColumnCategory? category) => category switch
+    {
+        ColumnCategory.Draft => "草稿",
+        ColumnCategory.Todo => "待办",
+        ColumnCategory.InProgress => "进行中",
+        ColumnCategory.PendingRelease => "待发布",
+        ColumnCategory.PendingReview => "待验收",
+        ColumnCategory.Closed => "已关闭",
+        _ => "未知",
+    };
+
+    private async Task<int> ResolveActionUserIdAsync(CancellationToken cancellationToken)
+    {
+        var userId = await db.LocalTasks.AsNoTracking()
+            .OrderByDescending(item => item.Id)
+            .Select(item => item.CreatedByUserId)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? await db.AgentCommands.AsNoTracking()
+                .Where(item => item.CreatedByUserId != null)
+                .OrderByDescending(item => item.Id)
+                .Select(item => item.CreatedByUserId)
+                .FirstOrDefaultAsync(cancellationToken);
+        return userId ?? throw new DomainException("缺少 userId，无法确定以哪个用户身份执行工单动作。");
+    }
+
+    private async Task<LocalTaskIssueSnapshotDto> BuildIssueSnapshotAsync(int issueId, CancellationToken cancellationToken)
+    {
+        var issue = await db.Issues.AsNoTracking()
+            .Include(item => item.Project)
+            .Include(item => item.Column)
+            .Include(item => item.Assignee)
+            .FirstAsync(item => item.Id == issueId, cancellationToken);
+        var comments = await db.Comments.AsNoTracking()
+            .Where(comment => comment.IssueId == issueId)
+            .OrderBy(comment => comment.CreatedAtUtc).ThenBy(comment => comment.Id)
+            .Take(20)
+            .Select(comment => new LocalTaskIssueCommentDto(
+                comment.Author != null ? comment.Author.DisplayName : "未知",
+                comment.CreatedAtUtc,
+                comment.Body))
+            .ToListAsync(cancellationToken);
+        var attachments = await db.Attachments.AsNoTracking()
+            .Where(item => item.IssueId == issueId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.FileName)
+            .ToListAsync(cancellationToken);
+        return new LocalTaskIssueSnapshotDto(
+            $"{issue.Project!.Key}-{issue.Number}",
+            issue.Title,
+            issue.Column?.Name ?? "未知",
+            (issue.Column?.Category ?? ColumnCategory.Draft).ToString(),
+            issue.ColumnId,
+            issue.Project.Key,
+            issue.Project.Name,
+            issue.Type.ToString(),
+            issue.Priority.ToString(),
+            issue.Assignee?.DisplayName,
+            issue.AutoExecute,
+            TruncateText(HtmlToPlainText(issue.Description), 4000),
+            comments,
+            attachments);
+    }
+
+    private static (string? Prefix, int? Number) ParseIssueKey(string? issueKey)
+    {
+        var key = (issueKey ?? string.Empty).Trim();
+        var dash = key.LastIndexOf('-');
+        if (dash <= 0 || dash == key.Length - 1) return (null, null);
+        var prefix = key[..dash].ToUpperInvariant();
+        return int.TryParse(key[(dash + 1)..], out var number) && number > 0 ? (prefix, number) : (null, null);
+    }
+
+    private static string HtmlToPlainText(string? html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return string.Empty;
+        var text = Regex.Replace(html, @"<\s*(br|/p|/div|/li|/h[1-6]|/tr)\s*/?\s*>", "\n", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"<\s*li[^>]*>", "- ", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"<\s*[^>]+>", string.Empty);
+        text = WebUtility.HtmlDecode(text).Replace("\r\n", "\n").Replace('\r', '\n');
+        text = Regex.Replace(text, @"[ \t]+\n", "\n");
+        text = Regex.Replace(text, @"\n{3,}", "\n\n");
+        return text.Trim();
+    }
+
+    private static string TruncateText(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length <= maxLength) return value ?? string.Empty;
+        return value[..maxLength] + "…";
     }
 
     private async Task<WorkBuddyIntegration> EnsureConfigAsync(string defaultRedirectUri, CancellationToken cancellationToken)
