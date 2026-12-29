@@ -5304,13 +5304,14 @@ a.related-link:hover .related-title {
   font-weight: 600;
 }
 
-/* AP-295：Agent 状态表「当前工单」链接 */
-.agent-mgmt-issue-link {
+/* AP-295：Agent 状态表「当前工单」链接（覆盖 .all-issues-table a 的默认正文色，链接态显示主题色） */
+.all-issues-table a.agent-mgmt-issue-link {
   color: var(--primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 600;
   text-decoration: none;
 }
-.agent-mgmt-issue-link:hover {
+.all-issues-table a.agent-mgmt-issue-link:hover {
+  color: var(--primary-dark);
   text-decoration: underline;
 }
