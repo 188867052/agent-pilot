@@ -129,6 +129,49 @@ public sealed class ApiPerformanceTests
         Assert.Equal("POST", byLastSeenAsc.Endpoints[0].Method);
     }
 
+    [Fact]
+    public async Task GetAsync_AP301_MapsSlowRequestResultSetByColumnName()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var slowAt = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, TimeSpan.Zero).AddSeconds(-30);
+        // AP-301 返工：结果集 4 由 Dapper 按列名映射到行模型，这里锁定 6 列（含可空 QueryString 与时间/状态码）的映射结果。
+        context.ApiLogs.AddRange(
+            new ApiLog
+            {
+                RequestedAtUtc = slowAt,
+                RequestedAtUnixMs = slowAt.ToUnixTimeMilliseconds(),
+                Method = "GET",
+                Path = "/api/issues/42",
+                RouteTemplate = "/api/issues/{issueId:int}",
+                QueryString = "?verbose=1",
+                StatusCode = 503,
+                DurationMs = 2500,
+                Succeeded = false,
+            },
+            Log(slowAt.AddSeconds(1), "POST", "/api/issues", null, 1500, 201),
+            Log(now.AddMinutes(-1), "GET", "/api/projects", null, 30, 200));
+        await context.SaveChangesAsync();
+        var service = new ApiPerformanceService(context);
+
+        var result = await service.GetAsync("24h", "issues", null, null, 1, 10, CancellationToken.None);
+
+        Assert.Equal(2, result.SlowRequests.Count);
+        var first = result.SlowRequests[0];
+        Assert.Equal(slowAt, first.RequestedAtUtc);
+        Assert.Equal("GET", first.Method);
+        Assert.Equal("/api/issues/{issueId:int}", first.Path);
+        Assert.Equal("?verbose=1", first.QueryString);
+        Assert.Equal(2500, first.DurationMs);
+        Assert.Equal(503, first.StatusCode);
+        var second = result.SlowRequests[1];
+        Assert.Equal("POST", second.Method);
+        Assert.Equal("/api/issues", second.Path);
+        Assert.Null(second.QueryString);
+        Assert.Equal(201, second.StatusCode);
+    }
+
     private static ApiLog Log(
         DateTimeOffset requestedAt,
         string method,

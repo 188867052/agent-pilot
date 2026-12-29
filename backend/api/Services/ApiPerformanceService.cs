@@ -1,7 +1,7 @@
 using System.Data;
-using System.Data.Common;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
@@ -10,7 +10,9 @@ namespace AgentPilot.Api.Services;
 /// AP-296：/api/performance 性能面板数据。概览（汇总 / 汇总分位数 / 按接口聚合）与慢请求 Top10
 /// 由存储过程 [dbo].[spApiPerformance_GetOverview] 一次调用返回 4 个结果集（脚本位于 Migrations/StoredProcedures，
 /// 每次启动由 SharedKit StoredProcedureRunner 全量 CREATE OR ALTER 更新并校验结果集契约）；
-/// AP-301：慢请求 Top10 从应用层 EF 查询并入第 4 个结果集，数据库往返 2 次 → 1 次。
+/// AP-301：慢请求 Top10 从应用层 EF 查询并入第 4 个结果集，数据库往返 2 次 → 1 次；
+/// AP-301 返工：4 个结果集由 Dapper 的 QueryMultipleAsync 按列名映射到强类型行模型
+/// （Data/ApiPerformanceRows.cs），不再手写 reader.ReadAsync + GetString/GetInt64 逐列取值。
 /// 分位数口径：第 ceil(p*n) 个样本（nearest-rank），空窗口返回 0；端点上只对聚合结果排序分页。
 /// </summary>
 public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWriter = null)
@@ -41,91 +43,55 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
         var pattern = "%" + term + "%";
 
         // 概览与慢请求 Top10：1 次存储过程调用返回 4 个结果集（汇总 / 分位数 / 按接口聚合 / 慢请求 Top10）。
-        var summaryRow = new SummaryRow();
-        var percentileRow = new PercentileRow();
-        var endpointRows = new List<EndpointRow>();
-        var slowRequests = new List<ApiPerformanceSlowRequest>();
+        // AP-301 返工：由 Dapper 按列名映射到强类型行模型（ReadFirstOrDefaultAsync / ReadAsync），不手写 reader 取值。
+        PerformanceSummaryRow summaryRow;
+        PerformancePercentileRow percentileRow;
+        List<PerformanceEndpointRow> endpointRows;
+        List<PerformanceSlowRequestRow> slowRows;
         var connection = db.Database.GetDbConnection();
         var closeConnection = connection.State != ConnectionState.Open;
         if (closeConnection)
             await connection.OpenAsync(cancellationToken);
         try
         {
-            await using var command = connection.CreateCommand();
-            command.CommandType = CommandType.StoredProcedure;
-            command.CommandText = OverviewProcedure;
-            AddParameter(command, "@FromMs", fromMs);
-            AddParameter(command, "@Term", term);
-            AddParameter(command, "@Pattern", pattern);
-            AddParameter(command, "@SlowThresholdMs", SlowThresholdMs);
-
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-
-            // 结果集 1：汇总
-            if (await reader.ReadAsync(cancellationToken))
-            {
-                summaryRow = new SummaryRow
+            using var results = await connection.QueryMultipleAsync(
+                OverviewProcedure,
+                new
                 {
-                    TotalCalls = reader.GetInt64(0),
-                    FailedCalls = reader.GetInt64(1),
-                    AverageMs = reader.GetDouble(2),
-                    MaxMs = reader.GetInt64(3),
-                    SlowCalls = reader.GetInt64(4),
-                };
-            }
+                    FromMs = fromMs,
+                    Term = term,
+                    Pattern = pattern,
+                    SlowThresholdMs
+                },
+                commandType: CommandType.StoredProcedure);
 
-            // 结果集 2：汇总分位数
-            if (await reader.NextResultAsync(cancellationToken) && await reader.ReadAsync(cancellationToken))
-            {
-                percentileRow = new PercentileRow
-                {
-                    P50Ms = reader.GetInt64(0),
-                    P95Ms = reader.GetInt64(1),
-                    P99Ms = reader.GetInt64(2),
-                };
-            }
+            // 结果集 1：汇总（单行）
+            summaryRow = await results.ReadFirstOrDefaultAsync<PerformanceSummaryRow>() ?? new PerformanceSummaryRow();
+
+            // 结果集 2：汇总分位数（单行；空窗口由 SQL 的 ISNULL 返回 0）
+            percentileRow = await results.ReadFirstOrDefaultAsync<PerformancePercentileRow>() ?? new PerformancePercentileRow();
 
             // 结果集 3：按接口聚合（已按 Method + RoutePath 去重分组）
-            if (await reader.NextResultAsync(cancellationToken))
-            {
-                while (await reader.ReadAsync(cancellationToken))
-                {
-                    endpointRows.Add(new EndpointRow
-                    {
-                        Method = reader.GetString(0),
-                        Path = reader.GetString(1),
-                        Calls = reader.GetInt64(2),
-                        FailedCalls = reader.GetInt64(3),
-                        AverageMs = reader.GetDouble(4),
-                        P50Ms = reader.GetInt64(5),
-                        P95Ms = reader.GetInt64(6),
-                        P99Ms = reader.GetInt64(7),
-                        MaxMs = reader.GetInt64(8),
-                        LastSeenUnixMs = reader.GetInt64(9),
-                    });
-                }
-            }
+            endpointRows = (await results.ReadAsync<PerformanceEndpointRow>()).AsList();
 
             // 结果集 4（AP-301）：慢请求 Top10（耗时降序，同耗时按 Id 降序）
-            if (await reader.NextResultAsync(cancellationToken))
-            {
-                while (await reader.ReadAsync(cancellationToken))
-                {
-                    slowRequests.Add(new ApiPerformanceSlowRequest(
-                        reader.GetFieldValue<DateTimeOffset>(0),
-                        reader.GetString(1),
-                        reader.GetString(2),
-                        reader.IsDBNull(3) ? null : reader.GetString(3),
-                        reader.GetInt64(4),
-                        reader.GetInt32(5)));
-                }
-            }
+            slowRows = (await results.ReadAsync<PerformanceSlowRequestRow>()).AsList();
         }
         finally
         {
             if (closeConnection)
                 await connection.CloseAsync();
         }
+
+        var slowRequests = slowRows
+            .Select(row => new ApiPerformanceSlowRequest(
+                row.RequestedAtUtc,
+                row.Method,
+                row.Path,
+                row.QueryString,
+                row.DurationMs,
+                row.StatusCode))
+            .ToList();
 
         var summary = new ApiPerformanceSummary(
             summaryRow.TotalCalls,
@@ -188,48 +154,10 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
             totalPages);
     }
 
-    private static void AddParameter(DbCommand command, string name, object value)
-    {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = name;
-        parameter.Value = value;
-        command.Parameters.Add(parameter);
-    }
-
     private static IOrderedEnumerable<ApiPerformanceEndpoint> OrderBy<TKey>(
         IEnumerable<ApiPerformanceEndpoint> items,
         Func<ApiPerformanceEndpoint, TKey> keySelector,
         bool descending,
         IComparer<TKey>? comparer = null)
         => descending ? items.OrderByDescending(keySelector, comparer) : items.OrderBy(keySelector, comparer);
-
-    private sealed class SummaryRow
-    {
-        public long TotalCalls { get; set; }
-        public long FailedCalls { get; set; }
-        public double AverageMs { get; set; }
-        public long MaxMs { get; set; }
-        public long SlowCalls { get; set; }
-    }
-
-    private sealed class PercentileRow
-    {
-        public long P50Ms { get; set; }
-        public long P95Ms { get; set; }
-        public long P99Ms { get; set; }
-    }
-
-    private sealed class EndpointRow
-    {
-        public string Method { get; set; } = string.Empty;
-        public string Path { get; set; } = string.Empty;
-        public long Calls { get; set; }
-        public long FailedCalls { get; set; }
-        public double AverageMs { get; set; }
-        public long P50Ms { get; set; }
-        public long P95Ms { get; set; }
-        public long P99Ms { get; set; }
-        public long MaxMs { get; set; }
-        public long LastSeenUnixMs { get; set; }
-    }
 }
