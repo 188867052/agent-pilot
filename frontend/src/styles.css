@@ -4,23 +4,23 @@
    ============================================================ */
 
 :root {
-  --bg: var(--bg);
+  --bg: #f4f6fb;
   --surface: #ffffff;
-  --surface-muted: var(--surface-muted);
-  --surface-sunken: var(--surface-sunken);
-  --border: var(--border);
-  --border-strong: var(--border-strong);
-  --text: var(--text);
-  --text-soft: var(--text-soft);
-  --muted: var(--muted);
-  --primary: var(--primary);
-  --primary-dark: var(--primary-dark);
-  --primary-soft: var(--primary-soft);
-  --success: var(--success);
-  --success-soft: var(--success-soft);
-  --warning: var(--warning);
-  --danger: var(--danger);
-  --danger-soft: var(--danger-soft);
+  --surface-muted: #eef2f9;
+  --surface-sunken: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-soft: #334155;
+  --muted: #64748b;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --success: #16a34a;
+  --success-soft: #dcfce7;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
   --radius-lg: 14px;
   --radius: 10px;
   --radius-sm: 7px;
@@ -5375,14 +5375,14 @@ a.related-link:hover .related-title {
    常用条件（关键字 / 项目 / 状态 / 负责人）一行；其余收进「更多筛选」；
    已选条件以 chip 展示可单个移除；<1280px 折叠为带已选条件数的按钮。
    ============================================================ */
-.filter-bar {
+.filter-bar.global-filter-bar {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2);
   padding: var(--space-3);
 }
 
-.filter-bar-body {
+.global-filter-bar .filter-bar-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -5402,13 +5402,13 @@ a.related-link:hover .related-title {
   min-width: 0;
 }
 
-.filter-bar .multi-select {
+.global-filter-bar .multi-select {
   flex: 0 1 170px;
   min-width: 0;
   max-width: 220px;
 }
 
-.filter-bar .multi-select > summary {
+.global-filter-bar .multi-select > summary {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5510,13 +5510,13 @@ a.related-link:hover .related-title {
 
 /* < 1280px（含 1024 档）：筛选区整块折叠为按钮 + 已选条件数，展开后纵向铺满 */
 @media (max-width: 1279px) {
-  .filter-bar {
+  .filter-bar.global-filter-bar {
     padding: var(--space-2) var(--space-3);
   }
   .filter-collapse-toggle {
     display: inline-flex;
   }
-  .filter-bar:not(.is-open) .filter-bar-body {
+  .global-filter-bar:not(.is-open) .filter-bar-body {
     display: none;
   }
   .filter-row {
@@ -5576,7 +5576,7 @@ a.related-link:hover .related-title {
 
 /* 480 档：手机 */
 @media (max-width: 480px) {
-  .filter-bar {
+  .filter-bar.global-filter-bar {
     padding: var(--space-2);
   }
   .filter-chip {

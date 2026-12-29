@@ -62,7 +62,7 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
     + (props.createdFrom ? 1 : 0) + (props.createdTo ? 1 : 0);
 
   return (
-    <section className={`filter-bar panel${panelOpen ? " is-open" : ""}`} aria-label="全局 issue 筛选">
+    <section className={`filter-bar global-filter-bar panel${panelOpen ? " is-open" : ""}`} aria-label="全局 issue 筛选">
       <button
         type="button"
         className="filter-collapse-toggle"
