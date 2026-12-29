@@ -16,7 +16,8 @@ const LOGS_PAYLOAD = {
       responseBytes: 2048,
       succeeded: true,
       mcpMethod: "tools/call",
-      mcpTool: "add_comment"
+      mcpTool: "add_comment",
+      callerIdentity: "Agent (agent@sso.com) · Python-urllib"
     },
     {
       id: 12,
@@ -26,7 +27,8 @@ const LOGS_PAYLOAD = {
       responseBytes: 512,
       succeeded: true,
       mcpMethod: "tools/list",
-      mcpTool: null
+      mcpTool: null,
+      callerIdentity: null
     }
   ],
   total: 2,
@@ -281,6 +283,9 @@ describe("McpSettings MCP 调用日志", () => {
     expect(table).toBeInTheDocument();
     expect(within(table).getByText("add_comment")).toBeInTheDocument();
     expect(within(table).getByText("tools/list")).toBeInTheDocument();
+    // AP-287：展示调用者身份列
+    expect(within(table).getByRole("button", { name: "按调用者身份排序" })).toBeInTheDocument();
+    expect(within(table).getByText("Agent (agent@sso.com) · Python-urllib")).toBeInTheDocument();
     expect(within(table).getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.getByText(/共 2 条/)).toBeInTheDocument();
   });

@@ -310,6 +310,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             // AP-192：MCP 调用日志列（仅 /api/mcp 有值）。
             entity.Property(x => x.McpMethod).HasMaxLength(50);
             entity.Property(x => x.McpTool).HasMaxLength(80);
+            // AP-287：调用者身份，老库由 ApiLogs.sql 幂等补列。
+            entity.Property(x => x.CallerIdentity).HasMaxLength(200);
             // AP-272：MCP 请求/响应正文；老库由 ApiLogs.sql 幂等补列。
             entity.Property(x => x.RequestBody).HasColumnType("nvarchar(max)");
             entity.Property(x => x.ResponseBody).HasColumnType("nvarchar(max)");

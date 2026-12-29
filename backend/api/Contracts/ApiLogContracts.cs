@@ -12,7 +12,8 @@ public sealed record ApiLogItem(
     long ResponseBytes,
     bool Succeeded,
     string? McpMethod,
-    string? McpTool);
+    string? McpTool,
+    string? CallerIdentity);
 
 public sealed record ApiLogStats(
     long TotalCalls,

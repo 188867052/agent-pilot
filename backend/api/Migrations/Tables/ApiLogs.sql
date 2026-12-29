@@ -15,6 +15,8 @@ CREATE TABLE [system].[ApiLogs] (
     -- AP-192：MCP 端点专用列，记录 JSON-RPC 方法与被调用的 MCP 工具名。
     [McpMethod] NVARCHAR(50) NULL,
     [McpTool] NVARCHAR(80) NULL,
+    -- AP-287：调用者身份（认证用户 + MCP 客户端标识）。
+    [CallerIdentity] NVARCHAR(200) NULL,
     -- AP-272：按需查看 MCP 请求/响应正文，列表查询不返回大字段。
     [RequestBody] NVARCHAR(MAX) NULL,
     [ResponseBody] NVARCHAR(MAX) NULL
@@ -32,6 +34,8 @@ IF COL_LENGTH(N'[system].[ApiLogs]', N'McpMethod') IS NULL
     ALTER TABLE [system].[ApiLogs] ADD [McpMethod] NVARCHAR(50) NULL;
 IF COL_LENGTH(N'[system].[ApiLogs]', N'McpTool') IS NULL
     ALTER TABLE [system].[ApiLogs] ADD [McpTool] NVARCHAR(80) NULL;
+IF COL_LENGTH(N'[system].[ApiLogs]', N'CallerIdentity') IS NULL
+    ALTER TABLE [system].[ApiLogs] ADD [CallerIdentity] NVARCHAR(200) NULL;
 IF COL_LENGTH(N'[system].[ApiLogs]', N'RequestBody') IS NULL
     ALTER TABLE [system].[ApiLogs] ADD [RequestBody] NVARCHAR(MAX) NULL;
 IF COL_LENGTH(N'[system].[ApiLogs]', N'ResponseBody') IS NULL
