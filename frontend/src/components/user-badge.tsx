@@ -24,6 +24,8 @@ export default function UserBadge({ user, accountEmail, onSignOut, projectKey }:
     <div className="app-header-right">
       <span className="current-user">
         <Avatar user={avatarUser} size={26} tooltip={user ? undefined : null} />
+        {/* AP-295：右上角直接显示当前登录用户名称（如「管理员」）。 */}
+        <span className="current-user-name">{displayName}</span>
       </span>
       <HeaderMenu onSignOut={onSignOut} />
     </div>

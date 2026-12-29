@@ -5289,3 +5289,14 @@ a.related-link:hover .related-title {
   flex: none;
   display: block;
 }
+
+/* AP-295：右上角显示当前登录用户名称 */
+.current-user-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}

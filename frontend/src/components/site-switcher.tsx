@@ -8,6 +8,9 @@ import { ApProjectIcon } from "./robot-icon";
 /** AP-100: 鼠标移出站点菜单后的延迟收起时间（毫秒），留出移动到菜单的缓冲。 */
 export const SITE_SWITCHER_CLOSE_DELAY_MS = 450;
 
+/** AP-295：站点下拉只保留「文档」（Folio），其它站点（含当前站点自己）不再显示。 */
+export const SITE_SWITCHER_CLIENT_IDS: readonly string[] = ["folio"];
+
 function SiteIcon({ mark, current = false }: { mark: string; current?: boolean }) {
   const robot = current || mark === CURRENT_SITE.mark;
   return (
@@ -62,9 +65,8 @@ export function SiteSwitcher() {
     loadSsoSites().then(setSites);
   }, []);
 
-  // AP-226：当前站点与其它站点一样由 SSO 下发显示名/说明；接口未返回或不可达时回退本地品牌常量。
-  const currentSite = sites.find((site) => site.clientId === CURRENT_SITE.clientId) ?? CURRENT_SITE;
-  const otherSites = sites.filter((site) => site.clientId !== CURRENT_SITE.clientId);
+  // AP-295：下拉列表只显示「文档」（Folio）这一个链接，其它站点包括当前站点自己都不显示。
+  const otherSites = sites.filter((site) => SITE_SWITCHER_CLIENT_IDS.includes(site.clientId));
 
   useEffect(() => {
     if (!open) return;
@@ -124,20 +126,6 @@ export function SiteSwitcher() {
 
       {showSiteLinks && open ? (
         <div className="site-switcher-menu" role="menu">
-          <Link
-            to="/"
-            className="site-switcher-item current"
-            role="menuitem"
-            onClick={cancelAndClose}
-          >
-            <SiteIcon mark={currentSite.mark} current />
-            <span className="site-switcher-meta">
-              <span className="site-switcher-label">{currentSite.label}</span>
-              <span className="site-switcher-desc">{currentSite.description}</span>
-            </span>
-            <span className="site-switcher-current">当前</span>
-          </Link>
-
           {otherSites.map((site) => (
             <a
               key={site.clientId}
