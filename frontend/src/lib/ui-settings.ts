@@ -10,18 +10,19 @@ import { apiRequest, authStorage } from "../api";
  * localStorage 降级为「首屏缓存」：登录后 loadUiSettings() 从后端拉取覆盖；保存时先写本地并立即生效，
  * 再 PUT 回服务端。loadUiSettings 完成前的保存调用会被忽略（页面挂载时用默认值回写不会覆盖服务端）。
  */
-export type UiSettingKey = "status-config" | "nav-visibility" | "table-columns" | "list-filters";
+export type UiSettingKey = "status-config" | "nav-visibility" | "table-columns" | "list-filters" | "quick-links";
 
-export const UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility", "table-columns", "list-filters"];
+export const UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility", "table-columns", "list-filters", "quick-links"];
 
 /** 站点级共享配置：后端存 ScopeKey='global'，另一个客户端也能读到。 */
-export const GLOBAL_UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility"];
+export const GLOBAL_UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility", "quick-links"];
 
 const LOCAL_KEYS: Record<UiSettingKey, string> = {
   "status-config": "jl:status-config",
   "nav-visibility": "jl:nav-visibility",
   "table-columns": "jl:global-list-columns",
-  "list-filters": "jl:list-filters-map"
+  "list-filters": "jl:list-filters-map",
+  "quick-links": "jl:quick-links"
 };
 
 /** 后端数据到达后需要通知各页面/模块刷新的事件名（沿用各模块已有的变更事件）。 */
@@ -29,7 +30,8 @@ const EVENTS: Record<UiSettingKey, string> = {
   "status-config": "jl:status-config",
   "nav-visibility": "jl:nav-visibility-change",
   "table-columns": "jl:ui-settings-loaded",
-  "list-filters": "jl:ui-settings-loaded"
+  "list-filters": "jl:ui-settings-loaded",
+  "quick-links": "jl:quick-links-change"
 };
 
 /** 全局列表（未选项目）的筛选偏好桶名。 */

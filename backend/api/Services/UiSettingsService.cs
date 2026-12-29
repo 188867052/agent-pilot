@@ -20,6 +20,7 @@ public sealed class UiSettingsService(AppDbContext db)
     public const string NavVisibilityKey = "nav-visibility";
     public const string TableColumnsKey = "table-columns";
     public const string ListFiltersKey = "list-filters";
+    public const string QuickLinksKey = "quick-links";
 
     private const string GlobalScope = "global";
 
@@ -28,6 +29,7 @@ public sealed class UiSettingsService(AppDbContext db)
     {
         StatusConfigKey,
         NavVisibilityKey,
+        QuickLinksKey,
     };
 
     /// <summary>个人配置：按登录用户隔离。</summary>
