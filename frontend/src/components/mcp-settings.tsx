@@ -236,8 +236,9 @@ function formatHeartbeatAgo(seconds: number): string {
 
 /**
  * AP-282：MCP 服务页「活跃 Agent」列表。
- * 展示 Agent 通过 heartbeat 上报的状态、最后上报时间、名称与 ID、正在处理的工单 / 任务、已处理时长与待领取指令数，
+ * 展示 Agent 通过 heartbeat 上报的状态、最后上报时间、名称与 ID、正在处理的工单 / 任务与已处理时长，
  * 每 5 秒（与心跳周期一致）自动刷新，便于确认哪些 Agent 正在工作、是否心跳超时。
+ * AP-287：按管理员要求去掉「待领取指令」列。
  */
 export function ActiveAgentsPanel() {
   const [data, setData] = useState<ActiveAgentList | null>(null);
@@ -311,7 +312,6 @@ export function ActiveAgentsPanel() {
                 <th>当前工单</th>
                 <th>正在处理的任务</th>
                 <th>已处理时长</th>
-                <th>待领取指令</th>
               </tr>
             </thead>
             <tbody>
@@ -340,7 +340,6 @@ export function ActiveAgentsPanel() {
                   </td>
                   <td>{agent.currentTask || "—"}</td>
                   <td>{agent.status === "working" ? formatElapsed(agent.durationSeconds) : "—"}</td>
-                  <td>{agent.pendingCommands > 0 ? <span className="agent-pending-count">{agent.pendingCommands}</span> : "0"}</td>
                 </tr>
               ))}
             </tbody>

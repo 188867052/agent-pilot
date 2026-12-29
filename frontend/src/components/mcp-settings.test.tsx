@@ -182,7 +182,8 @@ describe("McpSettings 一键测试", () => {
     expect(within(working).getByText("在mcp模块下面添加活跃agent列表")).toBeInTheDocument();
     expect(within(working).getByText("实现活跃 Agent 列表")).toBeInTheDocument();
     expect(within(working).getByText("14 分钟")).toBeInTheDocument();
-    expect(within(working).getByText("2")).toBeInTheDocument();
+    // AP-287：活跃 Agent 表格去掉「待领取指令」列
+    expect(within(table).queryByText("待领取指令")).toBeNull();
 
     const offline = within(table).getByTestId("active-agent-row-千问Go-3号");
     expect(within(offline).getByText("离线")).toBeInTheDocument();
