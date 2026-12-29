@@ -9,6 +9,9 @@ CREATE TABLE [release].[ReleaseLogs] (
     [FinishedAtUtc] DATETIME2(7) NOT NULL,
     -- AP-254：网站不可用时间（毫秒，发布重启服务到健康检查通过的实测停机时长；历史记录为 NULL）。
     [UnavailableMs] BIGINT NULL,
+    -- AP-266：发布环境（如「生产环境」）与对应的 release 工单编号（可空，供发布记录跳转 release ticket）。
+    [Environment] NVARCHAR(64) NULL,
+    [ReleaseTicketKey] NVARCHAR(64) NULL,
     [ReportedByUserId] INT NULL,
     [CreatedAtUtc] DATETIME2(7) NOT NULL
 );

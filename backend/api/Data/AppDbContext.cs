@@ -385,6 +385,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.HasKey(x => x.Id);
             entity.Property(x => x.ProjectName).HasMaxLength(120).IsRequired();
             entity.Property(x => x.ReleaseId).HasMaxLength(64);
+            // AP-266：发布环境与关联的 release 工单编号。
+            entity.Property(x => x.Environment).HasMaxLength(64);
+            entity.Property(x => x.ReleaseTicketKey).HasMaxLength(64);
             entity.HasIndex(x => x.StartedAtUtc);
         });
 

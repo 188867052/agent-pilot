@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ReleaseLogSettings, { formatPackageSize, formatReleaseDuration, formatUnavailableDuration } from "./release-log-settings";
 
@@ -12,7 +14,9 @@ const payload = {
       startedAtUtc: "2026-12-26T02:59:44Z",
       finishedAtUtc: "2026-12-26T03:03:00Z",
       createdAtUtc: "2026-12-26T03:05:00Z",
-      unavailableMs: 3200
+      unavailableMs: 3200,
+      environment: "生产环境",
+      releaseTicketKey: "AP-266"
     },
     {
       id: 1,
@@ -22,7 +26,9 @@ const payload = {
       startedAtUtc: "2026-12-26T01:00:00Z",
       finishedAtUtc: "2026-12-26T01:02:00Z",
       createdAtUtc: "2026-12-26T01:03:00Z",
-      unavailableMs: null
+      unavailableMs: null,
+      environment: null,
+      releaseTicketKey: null
     }
   ],
   total: 2,
@@ -30,6 +36,10 @@ const payload = {
   pageSize: 20,
   totalPages: 1
 };
+
+function render(ui: ReactElement) {
+  return rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
+}
 
 describe("ReleaseLogSettings", () => {
   beforeEach(() => {
@@ -119,5 +129,29 @@ describe("ReleaseLogSettings", () => {
     const url = String(vi.mocked(fetch).mock.calls[1][0]);
     expect(url).toContain("sortBy=unavailable");
     expect(url).toContain("sortDir=desc");
+  });
+
+  it("AP-266: 新增环境列与 Release 工单链接列，并支持按环境/Release 工单排序", async () => {
+    render(<ReleaseLogSettings />);
+    const section = await screen.findByRole("region", { name: "Release 日志列表" });
+    expect(within(section).getByRole("columnheader", { name: /环境/ })).toBeInTheDocument();
+    expect(within(section).getByRole("columnheader", { name: /Release 工单/ })).toBeInTheDocument();
+    expect(within(section).getByText("生产环境")).toBeInTheDocument();
+    // 有 release 工单的记录渲染为可点击链接（指向 /issues/<KEY>），历史记录显示破折号。
+    const ticketLink = within(section).getByRole("link", { name: "AP-266" });
+    expect(ticketLink).toHaveAttribute("href", "/issues/AP-266");
+    expect(within(section).getAllByText("—").length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "按环境排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    let url = String(vi.mocked(fetch).mock.calls[1][0]);
+    expect(url).toContain("sortBy=environment");
+    expect(url).toContain("sortDir=asc");
+
+    fireEvent.click(screen.getByRole("button", { name: "按Release 工单排序" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    url = String(vi.mocked(fetch).mock.calls[2][0]);
+    expect(url).toContain("sortBy=ticket");
+    expect(url).toContain("sortDir=asc");
   });
 });
