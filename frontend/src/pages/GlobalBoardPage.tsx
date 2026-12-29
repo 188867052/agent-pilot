@@ -17,6 +17,7 @@ import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
+import BoardColumnSettings from "../components/board-column-settings";
 import type { ColumnCategory, IssueSummary, ProjectDetail } from "../lib/types";
 
 type GlobalIssue = IssueSummary & { projectKey: string };
@@ -184,6 +185,9 @@ export default function GlobalBoardPage() {
             <p className="muted">
               {projects ? `${projects.reduce((sum, item) => sum + item.issueCount, 0)} 个问题 · ${projects.reduce((sum, item) => sum + item.openIssueCount, 0)} 个未完成` : "拖拽卡片即可修改状态"}
             </p>
+          </div>
+          <div className="heading-actions">
+            <BoardColumnSettings categories={STATUS_COLUMNS} />
           </div>
         </section>
 
