@@ -153,6 +153,20 @@ git branch -d AP-<编号> && git fetch --prune
 - **紧急单发（hotfix）**：仍按原流程「合并 → 立即部署 → 校验 → 待验收」，但需在评论中注明「hotfix 单发」及原因（管理员要求或 P0 阻断）。
 - **效果度量**：采集每日发布次数、累计不可用时长、合并到待验收等待时间（P95），对照调研文档 §7 目标（每日发布 30 → 8–12 次、累计不可用 ≤ 30 s、等待 P95 ≤ 30–45 分钟）复盘。
 
+### 0.1.4 多 Agent 并发处理（AP-313）
+
+多个 Agent 使用**完全相同**的一段提示词并发处理「待办」工单，彼此不通信、不分工，**全部协调只通过看板状态（列 + 评论 + 心跳）完成**。可直接复制的统一提示词与场景推演见 `docs/AP-313-multi-agent-concurrency-prompt.md`。
+
+- **统一提示词**：所有 Agent 使用 `docs/AP-313-multi-agent-concurrency-prompt.md` §2 的同一段提示词，只替换 `{{AGENT_NAME}}`（唯一名称，如 `Work Buddy`）与 `{{AGENT_TYPE}}`；不得给不同 Agent 不同分工或不同的领单规则。
+- **心跳唯一且必须**：启动时 `register_agent` 登记唯一名称；每 ≤5 分钟 `heartbeat` 上报一次（空闲 `idle`；处理中 `working` + `currentIssueKey` + `currentTask`）；`currentTask` 在执行发布时须含「批次发布中」或「hotfix 部署」字样，供其他 Agent 判断互斥。
+- **原子领取（CAS，强制）**：领取工单必须用 `move_issue(columnId=15, expectedFromColumnId=14)`；只有返回成功才算拥有该工单。返回失败/冲突即视为已被他人领取，**立即放弃并换下一张**（不重试同一张、不追加评论、不报错刷屏）。领取前先 `list_agents` 排除心跳 `working` 且 `currentIssueKey` 相同的工单；**禁止**抢 `进行中` / `待回复` / `待发布` / `待验收` 列里别人的工单。
+- **占用自检**：建分支前检查 `GET /repos/188867052/agent-pilot/git/ref/heads/AP-<编号>`，返回 200 说明分支已存在（他人占用）→ 立即停止本单，不推送任何代码；禁止 force push、禁止改他人 PR、禁止一单多 PR。
+- **处理中即时退出**：沿用 §0.1.2 每 5 秒 `get_issue` 轮询；若工单被移出 `进行中`（改派、退回、关闭、被他人接手）→ 立即停止处理：不推送、不合并、不部署、不再改状态与评论，释放本地改动、心跳回 `idle` 后重新选单。
+- **每次写操作前复核持有权**：写评论 / 改列 / 合并前重新 `get_issue` 确认仍在 `进行中`；收尾移动用 `expectedFromColumnId=15` 做 CAS 保护，防止覆盖人工或他人的状态变更。
+- **发布互斥**：批次发布（§0.1.3）与 hotfix 单发同一时刻只允许一个 Agent 执行。部署前先 `heartbeat(working, currentTask="批次发布中 …")`，再 `list_agents` 确认没有其他 Agent 的 `currentTask` 含「批次发布」/「hotfix 部署」；若有人在发布则等 30 秒后复查；发布完成（登记 1 条 Release 日志或失败回滚收尾）后才释放互斥。发布取的是 `main` HEAD，期间新合并的 PR 归入下一批，不存在丢改动。
+- **无单可做时**：`heartbeat(idle)` 后等待 60 秒再查 `待办`，有新单立即领取（处理期间新出现的工单同样按此领取），不要停摆等人工唤醒；不要自行新建重复工单。
+- **冲突以看板为准**：任何本地快照、记忆与看板最新读取冲突时，以看板为准；`autoExecute=false` 只留分支不 merge 的规则对每个 Agent 同样适用。
+
 ### 0.2 每次改动必须同步到看板（Track）
 
 **顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：先提交代码 → 建 PR 并 merge（→ 置 `Pending Release` 待发布，按 §0.1.3 并入批次）→ 部署成功 → `/api/health` 返回 ok → 线上校验通过，最后才更新 issue 记录（补三行 comment + 把状态置为 `Pending Verification` 待验收）。顺序绝不能颠倒。**
