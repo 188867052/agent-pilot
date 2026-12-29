@@ -5351,3 +5351,21 @@ a.related-link:hover .related-title {
     flex-wrap: wrap;
   }
 }
+
+/* AP-292：快捷链接侧栏调整——去掉「快捷链接」标题与管理按钮的占位，侧栏在左侧区域垂直居中，去除卡片背景/边框/阴影，链接文字不加粗 */
+.quick-links-sidebar {
+  top: calc((100vh + var(--header-height)) / 2);
+  bottom: auto;
+  transform: translateY(-50%);
+  max-height: calc(100vh - var(--header-height) - 28px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0 10px;
+}
+.quick-links-item { font-weight: 400; }
+.quick-links-heading,
+.quick-links-manage { display: none; }
+@media (max-width: 1280px) {
+  .quick-links-sidebar { top: calc((100vh + var(--header-height)) / 2); bottom: auto; }
+}
