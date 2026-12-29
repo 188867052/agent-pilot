@@ -119,6 +119,10 @@ if [ -n "${DEPLOY_PASS:-}" ]; then
   export DISPLAY="${DISPLAY:-:0}"
 fi
 
+# AP-296：发布前存储过程脚本 lint（SharedKit StoredProcedureValidator，与启动时校验同一套规则），失败即中止发布。
+echo "==> Lint stored procedures"
+(cd "$ROOT" && dotnet run --project backend/tools/SpLint/SpLint.csproj -c Release -- backend/api/Migrations/StoredProcedures)
+
 echo "==> Build frontend"
 (cd "$ROOT/frontend" && npm install --no-audit --no-fund && npm run build)
 

@@ -1,3 +1,5 @@
+using System.Data;
+using System.Data.Common;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -5,15 +7,16 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>
-/// AP-296 第一阶段：/api/performance 聚合全部下推到 SQL Server 执行（COUNT/AVG/MAX + 单次排序行号最近秩），
-/// 不再把时间窗口内的明细行（此前最多 200,000 行）整批读入内存排序；端点上仍只对聚合结果（约百行）排序分页。
-/// 分位数口径与原实现一致：第 ceil(p*n) 个样本，等价于原 nearest-rank 算法。
+/// AP-296：/api/performance 性能面板数据。概览（汇总 / 汇总分位数 / 按接口聚合）由存储过程
+/// [dbo].[spApiPerformance_GetOverview] 一次调用返回 3 个结果集（脚本位于 Migrations/StoredProcedures，
+/// 每次启动由 SharedKit StoredProcedureRunner 全量 CREATE OR ALTER 更新并校验结果集契约）；
+/// 慢请求 Top10 仍走 EF 查询（仅取 10 行）。
+/// 分位数口径：第 ceil(p*n) 个样本（nearest-rank），空窗口返回 0；端点上只对聚合结果排序分页。
 /// </summary>
 public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWriter = null)
 {
     private const long SlowThresholdMs = 1000;
-
-    private const string FilterClause = "[RequestedAtUnixMs] >= {0} AND ({1} = N'' OR [Path] LIKE {2} OR [RouteTemplate] LIKE {2})";
+    private const string OverviewProcedure = "spApiPerformance_GetOverview";
 
     public async Task<ApiPerformanceResponse> GetAsync(
         string? range,
@@ -56,90 +59,87 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
                 log.StatusCode))
             .ToListAsync(cancellationToken);
 
-        // 1) 汇总：调用量 / 失败 / 平均 / 最大 / 慢调用，全部由数据库聚合。
-        var summarySql = $"""
-            SELECT
-                COUNT_BIG(*) AS [TotalCalls],
-                CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
-                CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
-                CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
-                CAST(ISNULL(SUM(CASE WHEN [DurationMs] >= {SlowThresholdMs} THEN 1 ELSE 0 END), 0) AS BIGINT) AS [SlowCalls]
-            FROM [system].[ApiLogs]
-            WHERE {FilterClause}
-            """;
-        var summaryRow = (await db.Database
-            .SqlQueryRaw<SummaryRow>(summarySql, fromMs, term, pattern)
-            .ToListAsync(cancellationToken))
-            .FirstOrDefault() ?? new SummaryRow();
+        // 概览：1 次存储过程调用返回 3 个结果集（汇总 / 分位数 / 按接口聚合）。
+        var summaryRow = new SummaryRow();
+        var percentileRow = new PercentileRow();
+        var endpointRows = new List<EndpointRow>();
+        var connection = db.Database.GetDbConnection();
+        var closeConnection = connection.State != ConnectionState.Open;
+        if (closeConnection)
+            await connection.OpenAsync(cancellationToken);
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandType = CommandType.StoredProcedure;
+            command.CommandText = OverviewProcedure;
+            AddParameter(command, "@FromMs", fromMs);
+            AddParameter(command, "@Term", term);
+            AddParameter(command, "@Pattern", pattern);
+            AddParameter(command, "@SlowThresholdMs", SlowThresholdMs);
 
-        // 2) 汇总分位数：最近秩口径（第 ceil(p*n) 个样本，空窗口返回 0）。
-        //    用单次排序 + ROW_NUMBER 定位替代 PERCENTILE_DISC 的三次窗口排序：线上 9 万行窗口实测 1.4s → 0.2s
-        //    （PERCENTILE_DISC 的 Worktable 逻辑读约 58 万）。
-        var percentileSql = $"""
-            SELECT
-                CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 50 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P50Ms],
-                CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 95 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P95Ms],
-                CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 99 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P99Ms]
-            FROM (
-                SELECT [DurationMs], ROW_NUMBER() OVER (ORDER BY [DurationMs]) AS [Rn]
-                FROM [system].[ApiLogs]
-                WHERE {FilterClause}
-            ) AS [Values]
-            CROSS JOIN (
-                SELECT COUNT_BIG(*) AS [N]
-                FROM [system].[ApiLogs]
-                WHERE {FilterClause}
-            ) AS [Counts]
-            """;
-        var pct = (await db.Database
-            .SqlQueryRaw<PercentileRow>(percentileSql, fromMs, term, pattern)
-            .ToListAsync(cancellationToken))
-            .FirstOrDefault() ?? new PercentileRow();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+            // 结果集 1：汇总
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                summaryRow = new SummaryRow
+                {
+                    TotalCalls = reader.GetInt64(0),
+                    FailedCalls = reader.GetInt64(1),
+                    AverageMs = reader.GetDouble(2),
+                    MaxMs = reader.GetInt64(3),
+                    SlowCalls = reader.GetInt64(4),
+                };
+            }
+
+            // 结果集 2：汇总分位数
+            if (await reader.NextResultAsync(cancellationToken) && await reader.ReadAsync(cancellationToken))
+            {
+                percentileRow = new PercentileRow
+                {
+                    P50Ms = reader.GetInt64(0),
+                    P95Ms = reader.GetInt64(1),
+                    P99Ms = reader.GetInt64(2),
+                };
+            }
+
+            // 结果集 3：按接口聚合（已按 Method + RoutePath 去重分组）
+            if (await reader.NextResultAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    endpointRows.Add(new EndpointRow
+                    {
+                        Method = reader.GetString(0),
+                        Path = reader.GetString(1),
+                        Calls = reader.GetInt64(2),
+                        FailedCalls = reader.GetInt64(3),
+                        AverageMs = reader.GetDouble(4),
+                        P50Ms = reader.GetInt64(5),
+                        P95Ms = reader.GetInt64(6),
+                        P99Ms = reader.GetInt64(7),
+                        MaxMs = reader.GetInt64(8),
+                        LastSeenUnixMs = reader.GetInt64(9),
+                    });
+                }
+            }
+        }
+        finally
+        {
+            if (closeConnection)
+                await connection.CloseAsync();
+        }
 
         var summary = new ApiPerformanceSummary(
             summaryRow.TotalCalls,
             summaryRow.FailedCalls,
             Math.Round(summaryRow.AverageMs, 1),
-            pct.P50Ms,
-            pct.P95Ms,
-            pct.P99Ms,
+            percentileRow.P50Ms,
+            percentileRow.P95Ms,
+            percentileRow.P99Ms,
             summaryRow.MaxMs,
             summaryRow.SlowCalls,
             logWriter?.DroppedCount ?? 0);
-
-        // 3) 按接口聚合：METHOD + 路由模板（无模板时退化为 Path）分组，分位数用组内行号定位最近秩。
-        //    RoutePath 显式 CAST 到 NVARCHAR(400)（线上实测最长路由 54 字符），避免 nvarchar(max) 作为
-        //    PARTITION BY 键时窗口排序在 Worktable 中膨胀（实测 2.2s → 0.4s）。
-        var endpointSql = $"""
-            WITH [Filtered] AS (
-                SELECT [Method], CAST(COALESCE([RouteTemplate], [Path]) AS NVARCHAR(400)) AS [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs]
-                FROM [system].[ApiLogs]
-                WHERE {FilterClause}
-            ),
-            [Numbered] AS (
-                SELECT
-                    [Method], [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs],
-                    ROW_NUMBER() OVER (PARTITION BY [Method], [RoutePath] ORDER BY [DurationMs]) AS [Rn],
-                    COUNT_BIG(*) OVER (PARTITION BY [Method], [RoutePath]) AS [N]
-                FROM [Filtered]
-            )
-            SELECT
-                [Method] AS [Method],
-                [RoutePath] AS [Path],
-                CAST(COUNT_BIG(*) AS BIGINT) AS [Calls],
-                CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
-                CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
-                CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 50 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P50Ms],
-                CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 95 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P95Ms],
-                CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 99 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P99Ms],
-                CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
-                CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
-            FROM [Numbered]
-            GROUP BY [Method], [RoutePath]
-            """;
-        var endpointRows = await db.Database
-            .SqlQueryRaw<EndpointRow>(endpointSql, fromMs, term, pattern)
-            .ToListAsync(cancellationToken);
 
         var endpoints = endpointRows
             .Select(row => new ApiPerformanceEndpoint(
@@ -189,6 +189,14 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
             page,
             pageSize,
             totalPages);
+    }
+
+    private static void AddParameter(DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
     }
 
     private static IOrderedEnumerable<ApiPerformanceEndpoint> OrderBy<TKey>(
