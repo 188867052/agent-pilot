@@ -171,7 +171,7 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-tabs a.tab, .global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
+    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
     expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
     const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
@@ -192,8 +192,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 管理", "系统监控"]);
     expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置"]);
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
-    // 顶部全局导航只保留 项目 / 看板 / 列表 / 仪表盘，不再有「设置」。
-    expect([...container.querySelectorAll(".global-tabs a.tab, .global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
+    // AP-291：未选择项目时不显示「项目」按钮；顶栏中部视图导航为 看板 / 列表 / Backlog / 仪表盘。
+    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
     expect(container.querySelector(".global-view-tabs .tab.active")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
@@ -219,10 +219,10 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-toolbar .nav-settings-search")).toBe(search);
 
     // 取消勾选导航链接后无需点击保存，立即写入本地配置。
-    fireEvent.click(screen.getByRole("checkbox", { name: "全局导航链接：显示项目" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "全局导航链接：显示列表" }));
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("jl:nav-visibility") ?? "{}");
-      expect(saved["global:projects"]).toBe(false);
+      expect(saved["global:issues"]).toBe(false);
     });
 
     // AP-237: 系统设置可配置是否显示「其他站点快捷链接」下拉。

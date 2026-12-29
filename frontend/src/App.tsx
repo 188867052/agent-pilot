@@ -22,6 +22,7 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AllIssuesPage = lazy(() => import("./pages/AllIssuesPage"));
 const GlobalBoardPage = lazy(() => import("./pages/GlobalBoardPage"));
+const GlobalBacklogPage = lazy(() => import("./pages/GlobalBacklogPage"));
 const GlobalDashboardPage = lazy(() => import("./pages/GlobalDashboardPage"));
 const GlobalSettingsPage = lazy(() => import("./pages/GlobalSettingsPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
@@ -156,6 +157,7 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="/" element={<ProjectsPage />} />
             <Route path="/issues" element={<AllIssuesPage />} />
+            <Route path="/backlog" element={<GlobalBacklogPage />} />
             {/* AP-216: 问题详情短链 /issues/AP-207，与 /issues 列表路由共存。 */}
             <Route path="/issues/:issueKey" element={<IssuePage />} />
             <Route path="/dashboard" element={<GlobalDashboardPage />} />

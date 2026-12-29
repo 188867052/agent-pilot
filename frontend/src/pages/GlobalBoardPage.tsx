@@ -14,7 +14,6 @@ import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import MultiSelect from "../components/multi-select";
 import { SiteSwitcher } from "../components/site-switcher";
-import GlobalTabs from "../components/global-tabs";
 import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
@@ -174,7 +173,6 @@ export default function GlobalBoardPage() {
       <header className="app-header">
         <div className="app-header-left">
           <SiteSwitcher />
-          <GlobalTabs />
         </div>
         <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />

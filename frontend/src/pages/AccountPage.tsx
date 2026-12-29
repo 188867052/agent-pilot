@@ -3,7 +3,6 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { SiteSwitcher } from "../components/site-switcher";
-import GlobalTabs from "../components/global-tabs";
 import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import { Avatar } from "../components/avatar";
@@ -39,7 +38,7 @@ export default function AccountPage() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-header-left"><SiteSwitcher /><GlobalTabs /></div>
+        <div className="app-header-left"><SiteSwitcher /></div>
         <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>

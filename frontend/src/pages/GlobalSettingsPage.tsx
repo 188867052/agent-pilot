@@ -14,7 +14,6 @@ import {
   useStatsRefreshMs
 } from "../lib/stats-refresh";
 import { SiteSwitcher } from "../components/site-switcher";
-import GlobalTabs from "../components/global-tabs";
 import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
@@ -323,7 +322,6 @@ export default function GlobalSettingsPage() {
       <header className="app-header">
         <div className="app-header-left">
           <SiteSwitcher />
-          <GlobalTabs />
         </div>
         <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />

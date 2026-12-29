@@ -8,7 +8,6 @@ import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { formatMonthDay } from "../lib/format";
 import { SiteSwitcher } from "../components/site-switcher";
-import GlobalTabs from "../components/global-tabs";
 import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
@@ -121,7 +120,6 @@ export default function GlobalDashboardPage() {
       <header className="app-header">
         <div className="app-header-left">
           <SiteSwitcher />
-          <GlobalTabs />
         </div>
         <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
