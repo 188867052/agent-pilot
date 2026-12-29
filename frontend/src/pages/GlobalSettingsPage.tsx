@@ -15,6 +15,7 @@ import {
 } from "../lib/stats-refresh";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { DEFAULT_NAV_VISIBILITY, NAV_LINK_GROUPS, saveNavVisibility, useNavVisibility } from "../lib/nav-visibility";
@@ -324,6 +325,7 @@ export default function GlobalSettingsPage() {
           <SiteSwitcher />
           <GlobalTabs />
         </div>
+        <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell nav-settings-shell" id="settings-top">
