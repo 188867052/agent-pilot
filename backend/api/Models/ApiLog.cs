@@ -24,6 +24,9 @@ public sealed class ApiLog
     /// <summary>AP-192：仅 MCP tools/call 有值，记录被调用的 MCP 工具名（如 add_comment）。</summary>
     public string? McpTool { get; set; }
 
+    /// <summary>AP-287：调用者身份（认证用户显示名与邮箱，以及 MCP 客户端标识），用于区分不同 Agent 的调用。</summary>
+    public string? CallerIdentity { get; set; }
+
     /// <summary>AP-272：MCP 请求体，最多保存 64K 字符，超出时附加截断提示。</summary>
     public string? RequestBody { get; set; }
 

@@ -67,7 +67,9 @@ public sealed class ApiLogService(AppDbContext db)
                 (log.RouteTemplate != null && log.RouteTemplate.Contains(term)) ||
                 // AP-192：关键字也能直接搜 MCP 工具名与 JSON-RPC 方法。
                 (log.McpTool != null && log.McpTool.Contains(term)) ||
-                (log.McpMethod != null && log.McpMethod.Contains(term)));
+                (log.McpMethod != null && log.McpMethod.Contains(term)) ||
+                // AP-287：按调用者身份搜索。
+                (log.CallerIdentity != null && log.CallerIdentity.Contains(term)));
 
         // 单次往返拿到筛选后的聚合统计，避免为列表额外再查 4 次库。
         var stats = await query.GroupBy(_ => 1).Select(group => new
@@ -102,6 +104,7 @@ public sealed class ApiLogService(AppDbContext db)
             // AP-192：MCP 调用日志面板按工具名/方法排序。
             "mcptool" or "tool" => OrderBy(query, log => log.McpTool, descending),
             "mcpmethod" or "rpcmethod" => OrderBy(query, log => log.McpMethod, descending),
+            "caller" or "calleridentity" => OrderBy(query, log => log.CallerIdentity, descending),
             "time" or "requestedatutc" => OrderBy(query, log => log.RequestedAtUnixMs, descending),
             _ => OrderBy(query, log => log.RequestedAtUnixMs, true)
         };
@@ -122,7 +125,8 @@ public sealed class ApiLogService(AppDbContext db)
                 log.ResponseBytes,
                 log.Succeeded,
                 log.McpMethod,
-                log.McpTool))
+                log.McpTool,
+                log.CallerIdentity))
             .ToListAsync(cancellationToken);
 
         return new ApiLogPageResponse(

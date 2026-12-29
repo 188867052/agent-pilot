@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
@@ -89,6 +91,8 @@ public sealed class RequestLoggingMiddleware(
                     Succeeded = context.Response.StatusCode is >= 200 and < 400,
                     McpMethod = string.IsNullOrWhiteSpace(mcp.Method) ? null : Limit(mcp.Method, 50),
                     McpTool = string.IsNullOrWhiteSpace(mcp.Tool) ? null : Limit(mcp.Tool, 80),
+                    // AP-287：记录调用者身份（认证用户 + MCP 客户端标识），便于区分不同 Agent 的调用。
+                    CallerIdentity = ResolveCallerIdentity(context, isMcp, mcp.Body),
                     RequestBody = LimitBody(mcp.Body),
                     ResponseBody = isMcp ? LimitBody(countingBody?.GetCapturedText(context.Response.Headers.ContentEncoding.ToString())) : null
                 });
@@ -102,6 +106,43 @@ public sealed class RequestLoggingMiddleware(
                 stopwatch.ElapsedMilliseconds,
                 correlationId);
         }
+    }
+
+    /// <summary>AP-287：解析调用者身份——认证用户的显示名与邮箱，MCP 请求追加客户端标识（initialize clientInfo 或 User-Agent）。</summary>
+    private static string? ResolveCallerIdentity(HttpContext context, bool isMcp, string? mcpBody)
+    {
+        var displayName = context.User.Identity?.Name;
+        var email = context.User.FindFirstValue(ClaimTypes.Email);
+        var user = !string.IsNullOrWhiteSpace(displayName) && !string.IsNullOrWhiteSpace(email) && displayName != email
+            ? $"{displayName} ({email})"
+            : !string.IsNullOrWhiteSpace(email) ? email
+            : !string.IsNullOrWhiteSpace(displayName) ? displayName
+            : context.User.Identity?.IsAuthenticated == true ? "已认证用户" : "未认证";
+
+        if (!isMcp) return Limit(user, 200);
+
+        var client = ResolveMcpClient(mcpBody, context.Request.Headers.UserAgent.ToString());
+        return Limit(string.IsNullOrWhiteSpace(client) ? user : $"{user} · {client}", 200);
+    }
+
+    private static string? ResolveMcpClient(string? mcpBody, string? userAgent)
+    {
+        if (!string.IsNullOrWhiteSpace(mcpBody))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(mcpBody);
+                var name = doc.RootElement.GetProperty("params").GetProperty("clientInfo").GetProperty("name").GetString();
+                if (!string.IsNullOrWhiteSpace(name)) return name.Trim();
+            }
+            catch (JsonException) { /* 非 initialize 请求或无 clientInfo，回退 User-Agent。 */ }
+            catch (KeyNotFoundException) { }
+            catch (InvalidOperationException) { }
+        }
+        var ua = userAgent?.Trim();
+        if (string.IsNullOrWhiteSpace(ua)) return null;
+        var slash = ua.IndexOf('/');
+        return slash > 0 ? ua[..slash].Trim() : ua.Split(' ')[0].Trim();
     }
 
     private static string Limit(string value, int maxLength)

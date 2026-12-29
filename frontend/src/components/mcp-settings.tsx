@@ -39,6 +39,8 @@ const LOG_COLUMNS: { key: string; label: string }[] = [
   { key: "time", label: "时间" },
   { key: "mcpmethod", label: "JSON-RPC 方法" },
   { key: "mcptool", label: "MCP 工具" },
+  // AP-287：显示调用者身份（认证用户 + MCP 客户端标识）。
+  { key: "caller", label: "调用者身份" },
   { key: "status", label: "状态码" },
   { key: "duration", label: "耗时" },
   // AP-247：展示每次 MCP 响应的字节数换算后的 KB 大小。
@@ -64,6 +66,7 @@ type McpLogItem = {
   succeeded: boolean;
   mcpMethod: string | null;
   mcpTool: string | null;
+  callerIdentity?: string | null;
 };
 
 type McpLogPage = {
@@ -671,7 +674,7 @@ export function McpCallLogs() {
             type="search"
             value={search}
             aria-label="搜索 MCP 调用日志"
-            placeholder="搜索工具名或方法，如 add_comment"
+            placeholder="搜索工具名、方法或调用者，如 add_comment"
             onChange={(event) => setSearch(event.target.value)}
           />
           <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
@@ -712,6 +715,7 @@ export function McpCallLogs() {
                     <td title={item.requestedAtUtc}>{formatDateTime(item.requestedAtUtc)}</td>
                     <td><code>{item.mcpMethod || "—"}</code></td>
                     <td><code>{item.mcpTool || "—"}</code></td>
+                    <td title={item.callerIdentity || undefined}>{item.callerIdentity || "—"}</td>
                     <td><span className={`api-log-status ${item.succeeded ? "ok" : "failed"}`}>{item.statusCode}</span></td>
                     <td>{formatDuration(item.durationMs)}</td>
                     <td title={`${item.responseBytes ?? 0} 字节`}>{formatResponseKb(item.responseBytes)}</td>
