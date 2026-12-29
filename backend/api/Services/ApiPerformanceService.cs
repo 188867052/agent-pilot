@@ -7,10 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>
-/// AP-296：/api/performance 性能面板数据。概览（汇总 / 汇总分位数 / 按接口聚合）由存储过程
-/// [dbo].[spApiPerformance_GetOverview] 一次调用返回 3 个结果集（脚本位于 Migrations/StoredProcedures，
+/// AP-296：/api/performance 性能面板数据。概览（汇总 / 汇总分位数 / 按接口聚合）与慢请求 Top10
+/// 由存储过程 [dbo].[spApiPerformance_GetOverview] 一次调用返回 4 个结果集（脚本位于 Migrations/StoredProcedures，
 /// 每次启动由 SharedKit StoredProcedureRunner 全量 CREATE OR ALTER 更新并校验结果集契约）；
-/// 慢请求 Top10 仍走 EF 查询（仅取 10 行）。
+/// AP-301：慢请求 Top10 从应用层 EF 查询并入第 4 个结果集，数据库往返 2 次 → 1 次。
 /// 分位数口径：第 ceil(p*n) 个样本（nearest-rank），空窗口返回 0；端点上只对聚合结果排序分页。
 /// </summary>
 public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWriter = null)
@@ -40,29 +40,11 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
         var term = (search ?? string.Empty).Trim();
         var pattern = "%" + term + "%";
 
-        // 慢请求 Top10 仍走 EF 查询（只取 10 条明细，代价可忽略）。
-        var slowQuery = db.ApiLogs.AsNoTracking()
-            .Where(log => log.RequestedAtUnixMs >= fromMs);
-        if (term.Length > 0)
-            slowQuery = slowQuery.Where(log => log.Path.Contains(term) ||
-                (log.RouteTemplate != null && log.RouteTemplate.Contains(term)));
-        var slowRequests = await slowQuery
-            .OrderByDescending(log => log.DurationMs)
-            .ThenByDescending(log => log.Id)
-            .Take(10)
-            .Select(log => new ApiPerformanceSlowRequest(
-                log.RequestedAtUtc,
-                log.Method,
-                log.RouteTemplate ?? log.Path,
-                log.QueryString,
-                log.DurationMs,
-                log.StatusCode))
-            .ToListAsync(cancellationToken);
-
-        // 概览：1 次存储过程调用返回 3 个结果集（汇总 / 分位数 / 按接口聚合）。
+        // 概览与慢请求 Top10：1 次存储过程调用返回 4 个结果集（汇总 / 分位数 / 按接口聚合 / 慢请求 Top10）。
         var summaryRow = new SummaryRow();
         var percentileRow = new PercentileRow();
         var endpointRows = new List<EndpointRow>();
+        var slowRequests = new List<ApiPerformanceSlowRequest>();
         var connection = db.Database.GetDbConnection();
         var closeConnection = connection.State != ConnectionState.Open;
         if (closeConnection)
@@ -121,6 +103,21 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
                         MaxMs = reader.GetInt64(8),
                         LastSeenUnixMs = reader.GetInt64(9),
                     });
+                }
+            }
+
+            // 结果集 4（AP-301）：慢请求 Top10（耗时降序，同耗时按 Id 降序）
+            if (await reader.NextResultAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    slowRequests.Add(new ApiPerformanceSlowRequest(
+                        reader.GetFieldValue<DateTimeOffset>(0),
+                        reader.GetString(1),
+                        reader.GetString(2),
+                        reader.IsDBNull(3) ? null : reader.GetString(3),
+                        reader.GetInt64(4),
+                        reader.GetInt32(5)));
                 }
             }
         }
