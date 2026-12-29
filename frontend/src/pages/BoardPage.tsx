@@ -14,6 +14,7 @@ import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import MultiSelect from "../components/multi-select";
+import BoardColumnSettings from "../components/board-column-settings";
 
 export default function BoardPage() {
   const { projectKey = "" } = useParams();
@@ -112,6 +113,9 @@ export default function BoardPage() {
           </p>
         </div>
         <div className="heading-actions">
+          <BoardColumnSettings
+            categories={(board?.columns ?? []).map(({ column }) => ({ category: column.category, name: column.name }))}
+          />
           <label className="inline-field">
             <span className="muted">范围</span>
             <select
@@ -194,7 +198,9 @@ export default function BoardPage() {
       </section>
 
       <div className="board">
-        {board?.columns.map(({ column, issues }) => {
+        {board?.columns
+          .filter(({ column }) => statusConfig.enabled[column.category] !== false)
+          .map(({ column, issues }) => {
           const visibleIssues = filterIssues(issues);
           const overLimit = column.wipLimit != null && issues.length > column.wipLimit;
           const isDropTarget = dropTarget === `col-${column.id}`;
