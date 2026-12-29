@@ -29,7 +29,7 @@ import { GLOBAL_LIST_FILTER_BUCKET, readListFilterPrefs, saveListFilterPrefs } f
 import { RelativeTime } from "../components/relative-time";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
-import MultiSelect from "../components/multi-select";
+import GlobalIssueFilterBar, { type FilterChip } from "../components/global-issue-filter-bar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import type { IssueSummary } from "../lib/types";
@@ -306,6 +306,29 @@ export default function AllIssuesPage() {
     unassignedOnly ? 1 : 0, createdFrom ? 1 : 0, createdTo ? 1 : 0, dateType === "updated" ? 1 : 0, searchParam ? 1 : 0
   ].reduce((sum, count) => sum + count, 0);
 
+  // AP-302：已选条件以可单个移除的 chip 展示（窄屏折叠时仍能看清当前筛选）。
+  const setDateParam = (key: "from" | "to", value: string) => {
+    const next = new URLSearchParams(params);
+    next.delete("createdDate");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    next.delete("page");
+    setParams(next, { replace: true });
+  };
+  const statusCategoryOf = (name: string) => statusOptions.find(([option]) => option === name)?.[1] ?? "Todo";
+  const filterChips: FilterChip[] = [
+    ...(searchParam ? [{ key: "search", label: `关键字：${searchParam}`, onRemove: () => { setSearchText(""); setParam("search", null); } }] : []),
+    ...selectedProjects.map((value) => ({ key: `project-${value}`, label: `项目：${value}`, onRemove: () => setMultiParam("projects", "project", selectedProjects.filter((item) => item !== value)) })),
+    ...selectedStatuses.map((value) => ({ key: `status-${value}`, label: `状态：${resolveDisplayStatusLabel(statusConfig, statusCategoryOf(value), value)}`, onRemove: () => setMultiParam("statuses", "status", selectedStatuses.filter((item) => item !== value)) })),
+    ...selectedAssignees.map((value) => ({ key: `assignee-${value}`, label: `负责人：${value}`, onRemove: () => setMultiParam("assignees", "assignee", selectedAssignees.filter((item) => item !== value)) })),
+    ...selectedTypes.map((value) => ({ key: `type-${value}`, label: `类型：${ISSUE_TYPE_LABEL[value as keyof typeof ISSUE_TYPE_LABEL] ?? value}`, onRemove: () => setMultiParam("types", "type", selectedTypes.filter((item) => item !== value)) })),
+    ...selectedPriorities.map((value) => ({ key: `priority-${value}`, label: `优先级：${PRIORITY_LABEL[value as keyof typeof PRIORITY_LABEL] ?? value}`, onRemove: () => setMultiParam("priorities", "priority", selectedPriorities.filter((item) => item !== value)) })),
+    ...(unassignedOnly ? [{ key: "unassigned", label: "仅看未分配", onRemove: () => setParam("unassigned", null) }] : []),
+    ...(dateType === "updated" ? [{ key: "dateType", label: "时间字段：更新时间", onRemove: () => setParam("dateType", null) }] : []),
+    ...(createdFrom ? [{ key: "from", label: `开始日期：${createdFrom}`, onRemove: () => setDateParam("from", "") }] : []),
+    ...(createdTo ? [{ key: "to", label: `结束日期：${createdTo}`, onRemove: () => setDateParam("to", "") }] : []),
+  ];
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -341,108 +364,36 @@ export default function AllIssuesPage() {
           </div>
         </section>
 
-        <section className="filter-bar panel" aria-label="全局 issue 筛选">
-          <input
-            className="filter-search"
-            aria-label="搜索所有项目 issue"
-            placeholder="搜索标题、编号、描述或评论…"
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-          />
-          <MultiSelect
-            label="项目"
-            options={projectKeys.map((key) => ({ value: key, label: key }))}
-            selected={selectedProjects}
-            onChange={(values) => setMultiParam("projects", "project", values)}
-          />
-          <MultiSelect
-            label="类型"
-            options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
-            selected={selectedTypes}
-            onChange={(values) => setMultiParam("types", "type", values)}
-          />
-          <MultiSelect
-            label="优先级"
-            options={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
-            selected={selectedPriorities}
-            onChange={(values) => setMultiParam("priorities", "priority", values)}
-          />
-          <MultiSelect
-            label="状态"
-            options={statusOptions.map(([name, category]) => ({ value: name, label: resolveDisplayStatusLabel(statusConfig, category, name) }))}
-            selected={selectedStatuses}
-            onChange={(values) => setMultiParam("statuses", "status", values)}
-          />
-          <MultiSelect
-            label="负责人"
-            options={assigneeOptions.map((name) => ({ value: name, label: name }))}
-            selected={selectedAssignees}
-            onChange={(values) => setMultiParam("assignees", "assignee", values)}
-          />
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={unassignedOnly}
-              onChange={(event) => setParam("unassigned", event.target.checked ? "1" : null)}
-            />
-            仅看未分配
-          </label>
-          <select
-            aria-label="时间类型"
-            title="From / To 按哪个时间字段筛选"
-            value={dateType}
-            onChange={(event) => setParam("dateType", event.target.value === "updated" ? "updated" : null)}
-          >
-            <option value="created">创建时间</option>
-            <option value="updated">更新时间</option>
-          </select>
-          <div className="date-range-filter" role="group" aria-label={dateType === "updated" ? "更新时间范围" : "创建时间范围"}>
-            <label className="date-range-field">
-              <span>From</span>
-              <input
-                type="date"
-                aria-label="From"
-                value={createdFrom}
-                max={createdTo || undefined}
-                onChange={(event) => {
-                  const next = new URLSearchParams(params);
-                  next.delete("createdDate");
-                  if (event.target.value) next.set("from", event.target.value);
-                  else next.delete("from");
-                  next.delete("page");
-                  setParams(next, { replace: true });
-                }}
-              />
-            </label>
-            <label className="date-range-field">
-              <span>To</span>
-              <input
-                type="date"
-                aria-label="To"
-                value={createdTo}
-                min={createdFrom || undefined}
-                onChange={(event) => {
-                  const next = new URLSearchParams(params);
-                  next.delete("createdDate");
-                  if (event.target.value) next.set("to", event.target.value);
-                  else next.delete("to");
-                  next.delete("page");
-                  setParams(next, { replace: true });
-                }}
-              />
-            </label>
-          </div>
-          <button
-            type="button"
-            className="button ghost small"
-            onClick={() => {
-              setSearchText("");
-              setParams(new URLSearchParams(), { replace: true });
-            }}
-          >
-            清空筛选
-          </button>
-        </section>
+        <GlobalIssueFilterBar
+          searchText={searchText}
+          onSearchChange={setSearchText}
+          projectKeys={projectKeys}
+          statusOptions={statusOptions.map(([name, category]) => ({ value: name, label: resolveDisplayStatusLabel(statusConfig, category, name) }))}
+          assigneeOptions={assigneeOptions}
+          typeOptions={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
+          priorityOptions={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
+          selectedProjects={selectedProjects}
+          onProjectsChange={(values) => setMultiParam("projects", "project", values)}
+          selectedStatuses={selectedStatuses}
+          onStatusesChange={(values) => setMultiParam("statuses", "status", values)}
+          selectedAssignees={selectedAssignees}
+          onAssigneesChange={(values) => setMultiParam("assignees", "assignee", values)}
+          selectedTypes={selectedTypes}
+          onTypesChange={(values) => setMultiParam("types", "type", values)}
+          selectedPriorities={selectedPriorities}
+          onPrioritiesChange={(values) => setMultiParam("priorities", "priority", values)}
+          unassignedOnly={unassignedOnly}
+          onUnassignedChange={(value) => setParam("unassigned", value ? "1" : null)}
+          dateType={dateType}
+          onDateTypeChange={(value) => setParam("dateType", value === "updated" ? "updated" : null)}
+          createdFrom={createdFrom}
+          createdTo={createdTo}
+          onFromChange={(value) => setDateParam("from", value)}
+          onToChange={(value) => setDateParam("to", value)}
+          activeFilterCount={activeFilterCount}
+          chips={filterChips}
+          onClear={() => { setSearchText(""); setParams(new URLSearchParams(), { replace: true }); }}
+        />
 
         {loading ? <p className="muted">正在加载所有项目的 issue…</p> : null}
         {failed ? <p className="form-error">{(failed.error as Error).message}</p> : null}

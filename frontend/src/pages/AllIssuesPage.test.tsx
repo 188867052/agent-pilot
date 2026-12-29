@@ -100,7 +100,7 @@ describe("AllIssuesPage", () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
 
-    const statusFilter = container.querySelectorAll(".multi-select")[3];
+    const statusFilter = [...container.querySelectorAll(".multi-select")].find((node) => node.querySelector("summary")?.textContent?.includes("全部状态"))!;
     expect(statusFilter.querySelector("summary")?.textContent).toContain("全部状态");
     fireEvent.click(statusFilter.querySelector("summary")!);
     const menuText = statusFilter.querySelector(".multi-select-menu")?.textContent ?? "";
@@ -125,7 +125,7 @@ describe("AllIssuesPage", () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
 
-    const statusFilter = container.querySelectorAll(".multi-select")[3];
+    const statusFilter = [...container.querySelectorAll(".multi-select")].find((node) => node.querySelector("summary")?.textContent?.includes("全部状态"))!;
     fireEvent.click(statusFilter.querySelector("summary")!);
     const menuText = statusFilter.querySelector(".multi-select-menu")?.textContent ?? "";
     expect(menuText).toContain("待处理");
@@ -146,7 +146,9 @@ describe("AllIssuesPage", () => {
     expect(container.querySelector(".global-tabs")).toBeNull();
     expect(container.querySelector('.global-view-tabs .tab.active')?.textContent).toBe("列表");
 
-    const typeFilter = container.querySelectorAll(".multi-select")[1];
+    // AP-302：类型 / 优先级收进「更多筛选」折叠面板，先展开再选择。
+    fireEvent.click(screen.getByRole("button", { name: /更多筛选/ }));
+    const typeFilter = [...container.querySelectorAll(".multi-select")].find((node) => node.querySelector("summary")?.textContent?.includes("全部类型"))!;
     fireEvent.click(typeFilter.querySelector("summary")!);
     fireEvent.click(screen.getByLabelText("缺陷"));
     await waitFor(() => expect(screen.getByText("共 1 条")).toBeInTheDocument());
