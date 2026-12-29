@@ -5252,3 +5252,12 @@ a.related-link:hover .related-title {
   .quick-links-sidebar { display: none; }
   .app-with-quick-links .page-shell { margin-left: 0; width: 100%; }
 }
+
+/* AP-289: 「看板 → 列表 → Backlog → 仪表盘」靠近居中状态统计，从右往左排列 */
+.app-header-left:has(.global-tabs) { flex: 1; min-width: 0; }
+.global-view-tabs,
+.app-header > .project-view-tabs {
+  margin-left: auto;
+  flex-direction: row-reverse;
+}
+.app-header > .project-view-tabs { flex: none; }

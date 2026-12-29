@@ -4,9 +4,12 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import GlobalStatusStats from "./global-status-stats";
 import { DEFAULT_STATS_REFRESH_MS, saveStatsRefreshMs } from "../lib/stats-refresh";
+import { DEFAULT_STATUS_CONFIG, saveStatusConfig } from "../lib/status-config";
 
 describe("GlobalStatusStats", () => {
   beforeEach(() => {
+    localStorage.clear();
+    saveStatusConfig(DEFAULT_STATUS_CONFIG);
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -32,6 +35,27 @@ describe("GlobalStatusStats", () => {
     expect(screen.getByRole("link", { name: /1 待回复/ })).toHaveAttribute("href", "/issues?status=Waiting%20Reply");
     expect(screen.getByRole("link", { name: /0 待发布/ })).toHaveAttribute("href", "/issues?status=Pending%20Release");
     expect(screen.getByRole("link", { name: /2 待验收/ })).toHaveAttribute("href", "/issues?status=Pending%20Verification");
+  });
+
+  it("AP-289: 显示设置可控制顶部状态统计显示哪几种状态", async () => {
+    saveStatusConfig({
+      ...DEFAULT_STATUS_CONFIG,
+      statsEnabled: { Todo: true, InProgress: false, WaitingReply: false, PendingRelease: true, PendingReview: false }
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <GlobalStatusStats />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByRole("link", { name: /2 待办/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /0 待发布/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /1 进行中/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /1 待回复/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /2 待验收/ })).toBeNull();
+    saveStatusConfig(DEFAULT_STATUS_CONFIG);
   });
 
   it("AP-132: 统计数据默认每 3 秒自动刷新，可按系统设置改为 1 秒", async () => {

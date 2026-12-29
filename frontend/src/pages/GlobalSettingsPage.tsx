@@ -20,6 +20,7 @@ import ScrollControls from "../components/scroll-controls";
 import { DEFAULT_NAV_VISIBILITY, NAV_LINK_GROUPS, saveNavVisibility, useNavVisibility } from "../lib/nav-visibility";
 import {
   DEFAULT_STATUS_CONFIG,
+  STAT_CATEGORIES,
   STATUS_CATEGORIES,
   STATUS_COLUMN_NAMES,
   saveStatusConfig,
@@ -268,7 +269,8 @@ export default function GlobalSettingsPage() {
     saveStatsRefreshMs(DEFAULT_STATS_REFRESH_MS);
     setStatusDraft({
       labels: { ...DEFAULT_STATUS_CONFIG.labels },
-      enabled: { ...DEFAULT_STATUS_CONFIG.enabled }
+      enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
+      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled }
     });
     setQuickLinksDraft(DEFAULT_QUICK_LINKS.map((item) => ({ ...item })));
     setNotice("已恢复默认设置并立即生效");
@@ -576,6 +578,30 @@ export default function GlobalSettingsPage() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </section>
+            ) : null}
+
+            {/* AP-289：显示设置中可配置顶部状态统计显示哪几种状态 */}
+            {activeTab === "display" && (!query || "顶部状态统计显示的状态待办进行中待回复待发布待验收".includes(query)) ? (
+              <section className="panel nav-settings-panel" id="settings-stats" aria-label="顶部状态统计显示的状态">
+                <h2>顶部状态统计显示的状态</h2>
+                <p className="muted">勾选需要显示在顶部状态统计栏中的状态，修改后立即全站生效。</p>
+                <div className="nav-settings-list">
+                  {STAT_CATEGORIES.map((category) => (
+                    <label className="checkbox" key={category}>
+                      <input
+                        type="checkbox"
+                        aria-label={`顶部状态统计显示：${statusDraft.labels[category] ?? DEFAULT_STATUS_CONFIG.labels[category]}`}
+                        checked={statusDraft.statsEnabled?.[category] !== false}
+                        onChange={(event) => setStatusDraft((prev) => ({
+                          ...prev,
+                          statsEnabled: { ...prev.statsEnabled, [category]: event.target.checked }
+                        }))}
+                      />
+                      <span>{statusDraft.labels[category] ?? DEFAULT_STATUS_CONFIG.labels[category]}</span>
+                    </label>
+                  ))}
                 </div>
               </section>
             ) : null}

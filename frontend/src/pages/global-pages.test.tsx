@@ -171,8 +171,8 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
-    expect(container.querySelector(".global-tabs .tab.active")?.textContent).toBe("仪表盘");
+    expect([...container.querySelectorAll(".global-tabs a.tab, .global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
+    expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
     const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
     expect(labels.some((text) => /总问题\s*15/.test(text ?? ""))).toBe(true);
@@ -193,8 +193,8 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置"]);
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
     // 顶部全局导航只保留 项目 / 看板 / 列表 / 仪表盘，不再有「设置」。
-    expect([...container.querySelectorAll(".global-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
-    expect(container.querySelector(".global-tabs .tab.active")).toBeNull();
+    expect([...container.querySelectorAll(".global-tabs a.tab, .global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["项目", "看板", "列表", "仪表盘"]);
+    expect(container.querySelector(".global-view-tabs .tab.active")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 

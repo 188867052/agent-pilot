@@ -29,7 +29,8 @@ export default function ProjectLayout() {
           {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
         </div>
 
-        <nav className="project-tabs">
+        {/* AP-289: 看板 → 列表 → Backlog → 仪表盘靠近居中的状态统计，从右往左排列。 */}
+        <nav className="project-tabs project-view-tabs">
           {/* AP-231: 「设置」「关于」已收进右上角三点菜单，导航栏只保留项目核心视图。 */}
           {PROJECT_NAV_ITEMS.map((item) => (
             <NavLink
