@@ -22,7 +22,7 @@ import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } 
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
 import { resolveDisplayStatusLabel, statusDisplayNameByLabel, useStatusConfig } from "../lib/status-config";
-import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "../lib/nav-visibility";
+import { PROJECT_NAV_ITEMS } from "../lib/nav-visibility";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
@@ -34,7 +34,7 @@ import { RichTextEditor } from "../components/rich-text-editor";
 import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
-import GlobalStatusStats from "../components/global-status-stats";
+import AppHeaderCenter from "../components/app-header-center";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
 
@@ -221,7 +221,6 @@ export default function IssuePage() {
   // AP-216: URL 形如 /issues/WORKSPACE-38（旧 /p/issues/... 已重定向）：从中解析出全局唯一的 issue key 与项目 key。
   const parsedKey = parseIssueKey(issueKey);
   const projectKey = parsedKey?.projectKey ?? "";
-  const navVisibility = useNavVisibility();
 
   const { data: issue, isLoading, error } = useIssueByKey(parsedKey ? issueKey : null);
   // 后端写操作仍按数字 id，从查询结果里取。
@@ -500,20 +499,19 @@ export default function IssuePage() {
             </>
           ) : null}
         </div>
-        {/* AP-157: 详情页顶部导航紧跟面包屑，结构与项目页完全一致（看板 → … → 设置 → 关于）；AP-225 去掉「最近访问」。
-            AP-178: 状态统计（AP-120 / AP-117）移出导航胶囊，与项目页、全局页一致，
-            作为顶部栏直接子元素渲染为独立居中胶囊，窄屏按 1440 / 1280 回退避让。 */}
-        {projectKey ? (
-          <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
-            {/* AP-231: 「设置」「关于」已收进右上角三点菜单。 */}
-            {PROJECT_NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={`/${projectKey}/${item.to}`} className="tab">
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        ) : null}
-        {isNavVisible(navVisibility, "global:stats") ? <GlobalStatusStats /> : null}
+        {/* AP-157: 详情页顶部导航；AP-291: 与项目页/全局页一致，视图导航紧邻状态统计左侧，整组屏幕居中。 */}
+        <AppHeaderCenter>
+          {projectKey ? (
+            <nav className="project-tabs issue-project-tabs" aria-label="项目导航">
+              {/* AP-231: 「设置」「关于」已收进右上角三点菜单。 */}
+              {PROJECT_NAV_ITEMS.map((item) => (
+                <NavLink key={item.to} to={`/${projectKey}/${item.to}`} className="tab">
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          ) : null}
+        </AppHeaderCenter>
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} projectKey={projectKey || undefined} />
       </header>
       <main className="page-shell">

@@ -6,14 +6,13 @@ import { useProject } from "./hooks/use-project-data";
 import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
-import GlobalStatusStats from "./components/global-status-stats";
-import { isNavVisible, PROJECT_NAV_ITEMS, useNavVisibility } from "./lib/nav-visibility";
+import AppHeaderCenter from "./components/app-header-center";
+import { PROJECT_NAV_ITEMS } from "./lib/nav-visibility";
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
   const { user, accountEmail, signOut } = useAuth();
   const { isLoading, error } = useProject(projectKey);
-  const visibility = useNavVisibility();
 
   return (
     <div className="app-shell">
@@ -29,22 +28,21 @@ export default function ProjectLayout() {
           {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
         </div>
 
-        {/* AP-289: 看板 → 列表 → Backlog → 仪表盘靠近居中的状态统计，从右往左排列。 */}
-        <nav className="project-tabs project-view-tabs">
-          {/* AP-231: 「设置」「关于」已收进右上角三点菜单，导航栏只保留项目核心视图。 */}
-          {PROJECT_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) => `tab${isActive ? " active" : ""}`}
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        {/* AP-190: 项目页状态统计改为独立居中胶囊，导航胶囊内只保留靠左的 Tab（与首页一致） */}
-        {isNavVisible(visibility, "global:stats") ? <GlobalStatusStats /> : null}
+        {/* AP-291: 视图导航（看板 → 列表 → Backlog → 仪表盘）在所有页面显示，紧邻状态统计左侧，整组屏幕居中。 */}
+        <AppHeaderCenter>
+          <nav className="project-tabs project-view-tabs" aria-label="项目导航">
+            {/* AP-231: 「设置」「关于」已收进右上角三点菜单，导航栏只保留项目核心视图。 */}
+            {PROJECT_NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `tab${isActive ? " active" : ""}`}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        </AppHeaderCenter>
 
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} projectKey={projectKey} />
       </header>

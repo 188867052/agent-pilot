@@ -5302,3 +5302,52 @@ a.related-link:hover .related-title {
 .app-header > .project-view-tabs { flex: none; }
 /* 项目页视图导航靠右贴近状态统计，避免与 .app-header-right 的 auto 边距平分空间导致重叠 */
 .app-header:has(> .project-view-tabs) .app-header-right { margin-left: 0; padding-left: 18px; }
+
+/* AP-291：顶栏中部「视图导航 + 状态统计」整组屏幕水平居中，视图导航紧邻状态统计左侧（看板 → 列表 → [Backlog] → 仪表盘） */
+.app-header-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-header-center > .project-tabs {
+  order: 0;
+  flex: none;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  overflow: visible;
+  flex-direction: row;
+}
+.app-header .app-header-center .global-stats {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex-wrap: nowrap;
+  justify-content: center;
+  margin: 0;
+}
+@media (max-width: 1280px) {
+  .app-header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 16px;
+    row-gap: 8px;
+  }
+  .app-header-center {
+    position: static;
+    order: 3;
+    flex: 1 0 100%;
+    transform: none;
+    justify-content: center;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .app-header .app-header-center .global-stats {
+    flex-wrap: wrap;
+  }
+}
