@@ -1,9 +1,32 @@
 using AgentPilot.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using SharedKit.Data;
 
 public partial class Program
 {
-    /// <summary>启动前初始化：连接性检查 + 脚本式迁移（Tables / Schema 对齐 / Seeds / once）。</summary>
+    /// <summary>
+    /// AP-296：/api/performance 概览存储过程的结果集契约（列名与列顺序固定，启动时用空窗口参数探测校验）。
+    /// </summary>
+    private static readonly StoredProcedureContract PerformanceOverviewContract = new()
+    {
+        ProcedureName = "spApiPerformance_GetOverview",
+        ResultSets =
+        [
+            ["TotalCalls", "FailedCalls", "AverageMs", "MaxMs", "SlowCalls"],
+            ["P50Ms", "P95Ms", "P99Ms"],
+            ["Method", "Path", "Calls", "FailedCalls", "AverageMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "LastSeenUnixMs"],
+        ],
+        // 用 2100 年作为窗口起点（空窗口）探测结果集结构，避免启动时扫描真实数据。
+        ProbeParameters = new Dictionary<string, object?>
+        {
+            ["@FromMs"] = 4102444800000L,
+            ["@Term"] = string.Empty,
+            ["@Pattern"] = "%%",
+            ["@SlowThresholdMs"] = 1000L,
+        },
+    };
+
+    /// <summary>启动前初始化：连接性检查 + 脚本式迁移（Tables / Schema 对齐 / Seeds / once）+ 存储过程更新与契约校验。</summary>
     private static async Task InitializeAsync(WebApplication app, IConfiguration configuration)
     {
         await using var scope = app.Services.CreateAsyncScope();
@@ -13,9 +36,21 @@ public partial class Program
         Console.WriteLine($"[mssql] database={db.Database.GetDbConnection().Database}");
         await db.Database.CloseConnectionAsync();
 
-        await MigrationRunner.ApplyAsync(
+        var releaseRef = configuration["Release:Ref"];
+        await AgentPilot.Api.Data.MigrationRunner.ApplyAsync(
             db.Database.GetDbConnection(),
             Path.Combine(AppContext.BaseDirectory, "Migrations"),
-            configuration["Release:Ref"]);
+            releaseRef);
+
+        // AP-296：每次进程启动（= 每次发布启动）校验并全量 CREATE OR ALTER 存储过程脚本，
+        // 记录写入 __MigrationLogs（ScriptType=StoredProcedure），随后校验结果集契约；失败即阻止启动。
+        await StoredProcedureRunner.ApplyAsync(
+            db.Database.GetDbConnection(),
+            Path.Combine(AppContext.BaseDirectory, "Migrations", "StoredProcedures"),
+            new StoredProcedureOptions
+            {
+                ReleaseRef = releaseRef,
+                Contracts = [PerformanceOverviewContract],
+            });
     }
 }

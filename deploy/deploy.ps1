@@ -131,6 +131,13 @@ if (Test-Path $workDir) { Remove-Item -LiteralPath $workDir -Recurse -Force }
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 
 try {
+    # AP-296：发布前存储过程脚本 lint（SharedKit StoredProcedureValidator），失败即中止发布。
+    Write-Host "Linting stored procedures..."
+    Invoke-CheckedCommand "dotnet" @(
+        "run", "--project", (Join-Path $repoRoot "backend\tools\SpLint\SpLint.csproj"),
+        "-c", "Release", "--", (Join-Path $repoRoot "backend\api\Migrations\StoredProcedures")
+    )
+
     Write-Host "Building React frontend..."
     Push-Location $frontendDir
     try {

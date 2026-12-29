@@ -82,6 +82,33 @@ public sealed class TestDatabase : IAsyncDisposable
         {
             await using var context = database.CreateContext();
             await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), testMigrations);
+            // AP-296：与 Program.Startup 一致，迁移之后更新存储过程并校验结果集契约。
+            await SharedKit.Data.StoredProcedureRunner.ApplyAsync(
+                context.Database.GetDbConnection(),
+                Path.Combine(testMigrations, "StoredProcedures"),
+                new SharedKit.Data.StoredProcedureOptions
+                {
+                    Contracts =
+                    [
+                        new SharedKit.Data.StoredProcedureContract
+                        {
+                            ProcedureName = "spApiPerformance_GetOverview",
+                            ResultSets =
+                            [
+                                ["TotalCalls", "FailedCalls", "AverageMs", "MaxMs", "SlowCalls"],
+                                ["P50Ms", "P95Ms", "P99Ms"],
+                                ["Method", "Path", "Calls", "FailedCalls", "AverageMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "LastSeenUnixMs"],
+                            ],
+                            ProbeParameters = new Dictionary<string, object?>
+                            {
+                                ["@FromMs"] = 4102444800000L,
+                                ["@Term"] = string.Empty,
+                                ["@Pattern"] = "%%",
+                                ["@SlowThresholdMs"] = 1000L,
+                            },
+                        },
+                    ],
+                });
             return database;
         }
         catch
