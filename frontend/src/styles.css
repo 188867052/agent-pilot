@@ -5247,14 +5247,20 @@ a.related-link:hover .related-title {
 .quick-links-item.active { background: rgba(37, 99, 235, 0.10); color: var(--primary, #2563eb); }
 .quick-links-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-links-external { font-size: 11px; color: var(--muted); }
-.app-with-quick-links .page-shell { margin-left: 240px; width: calc(100% - 240px); }
+/* AP-290: 快捷链接侧栏固定在左侧，主体内容区左右对称留白（各让出侧栏宽度），保持屏幕水平居中 */
+.app-with-quick-links .page-shell {
+  width: calc(100% - 480px);
+  max-width: 1560px;
+  margin-left: auto;
+  margin-right: auto;
+}
 @media (max-width: 1280px) {
   .quick-links-sidebar { width: 176px; left: 10px; top: calc(var(--header-height) + 10px); bottom: 10px; }
-  .app-with-quick-links .page-shell { margin-left: 200px; width: calc(100% - 200px); }
+  .app-with-quick-links .page-shell { width: calc(100% - 400px); }
 }
 @media (max-width: 960px) {
   .quick-links-sidebar { display: none; }
-  .app-with-quick-links .page-shell { margin-left: 0; width: 100%; }
+  .app-with-quick-links .page-shell { width: 100%; }
 }
 /* AP-288: 快捷链接设置弹框 */
 .quick-links-modal-backdrop {
