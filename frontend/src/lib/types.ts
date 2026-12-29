@@ -28,6 +28,8 @@ export interface ProjectSummary {
   memberCount: number;
   myRole: ProjectRole;
   autoMergeAndDeploy?: boolean;
+  /** AP-264：项目默认 release 环境（NULL/空表示未设置）。 */
+  defaultReleaseEnvironment?: string | null;
   sortOrder?: number;
 }
 
@@ -55,6 +57,8 @@ export interface ProjectDetail {
   columns: ColumnDto[];
   members: MemberDto[];
   autoMergeAndDeploy?: boolean;
+  /** AP-264：项目默认 release 环境（NULL/空表示未设置）。 */
+  defaultReleaseEnvironment?: string | null;
 }
 
 export interface IssueSummary {

@@ -36,6 +36,7 @@ import SystemAlertSettings from "../components/system-alert-settings";
 import ReleaseLogSettings from "../components/release-log-settings";
 import AgentActivityLogSettings from "../components/agent-activity-log-settings";
 import AgentManagementSettings from "../components/agent-management-settings";
+import { ProjectSettingsPanel } from "../components/project-settings-panel";
 
 type SettingsTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system" | "alerts";
 type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
@@ -203,10 +204,21 @@ export default function GlobalSettingsPage() {
     ? (rawTab as SettingsTab)
     : "display";
   const activeGroup = SETTINGS_MENU.find((group) => group.tabs.some((tab) => tab.key === activeTab)) ?? SETTINGS_MENU[0];
+  // AP-264：具体项目设置直接在当前「项目设置」页签内展开（?tab=projects&project=AP），不再跳转到 /AP/settings 新页面。
+  const selectedProjectKey = rawTab === "projects" ? (params.get("project") ?? "") : "";
+  const selectProject = (projectKey: string) => {
+    const next = new URLSearchParams(params);
+    next.set("tab", "projects");
+    if (projectKey) next.set("project", projectKey);
+    else next.delete("project");
+    setParams(next);
+    document.getElementById("settings-project-detail")?.scrollIntoView?.({ block: "nearest" });
+  };
   const selectTab = (key: SettingsTab) => {
     const next = new URLSearchParams(params);
     if (key === "display") next.delete("tab");
     else next.set("tab", key);
+    next.delete("project");
     setParams(next);
     document.querySelector(".nav-settings-main")?.scrollTo({ top: 0 });
   };
@@ -214,7 +226,7 @@ export default function GlobalSettingsPage() {
   const settingsTabDescription = activeTab === "status"
     ? "全局配置 Ticket 状态的显示名称与看板状态列显示/隐藏（保存到数据库），问题详情页状态下拉始终列出全部状态，修改后立即生效。"
     : activeTab === "projects"
-      ? "查看各项目角色与自动执行开关，管理员可直接调整并保存。"
+      ? "查看各项目角色、自动执行开关与默认 release 环境；点击「项目设置」在本页签内展开该项目的完整设置（基本信息、默认 release 环境、工作流列、成员）。"
       : "集中配置顶部导航链接、其他站点快捷链接的显示/隐藏与状态统计自动刷新间隔，修改后立即生效。";
 
   useEffect(() => {
@@ -306,7 +318,7 @@ export default function GlobalSettingsPage() {
   const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressWaiting ReplyPending ReleasePending VerificationClosed草稿待办进行中待回复待发布待验收已关闭".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
-  const overviewVisible = !keyword || "项目设置总览项目角色自动执行操作".includes(keyword) ||
+  const overviewVisible = !keyword || "项目设置总览项目角色自动执行操作默认release环境未设置".includes(keyword) ||
     visibleProjects.length > 0;
 
   return (
@@ -553,6 +565,7 @@ export default function GlobalSettingsPage() {
                         <th>项目</th>
                         <th>角色</th>
                         <th>自动执行</th>
+                        <th>默认 release 环境</th>
                         <th>操作</th>
                       </tr>
                     </thead>
@@ -585,6 +598,12 @@ export default function GlobalSettingsPage() {
                               </label>
                             </td>
                             <td>
+                              {/* AP-264：默认 release 环境（在下方内嵌的项目设置里修改） */}
+                              {project.defaultReleaseEnvironment
+                                ? <span>{project.defaultReleaseEnvironment}</span>
+                                : <span className="muted">未设置</span>}
+                            </td>
+                            <td>
                               <div className="heading-actions">
                                 {isAdmin && dirty ? (
                                   <button
@@ -596,7 +615,16 @@ export default function GlobalSettingsPage() {
                                     保存
                                   </button>
                                 ) : null}
-                                <Link className="button ghost small" to={`/${project.key}/settings`}>项目设置</Link>
+                                {/* AP-264：不再跳转到 /:projectKey/settings，改为在当前页签内展开该项目的具体设置 */}
+                                <button
+                                  type="button"
+                                  className={`button small${selectedProjectKey === project.key ? "" : " ghost"}`}
+                                  aria-expanded={selectedProjectKey === project.key}
+                                  aria-label={`${project.key} 项目设置`}
+                                  onClick={() => selectProject(selectedProjectKey === project.key ? "" : project.key)}
+                                >
+                                  {selectedProjectKey === project.key ? "收起项目设置" : "项目设置"}
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -605,6 +633,20 @@ export default function GlobalSettingsPage() {
                     </tbody>
                   </table>
                 </div>
+              </section>
+            ) : null}
+
+            {activeTab === "projects" && selectedProjectKey && visibleProjects.some((project) => project.key === selectedProjectKey) ? (
+              <section
+                className="panel nav-settings-panel project-settings-embed"
+                id="settings-project-detail"
+                aria-label={`${selectedProjectKey} 项目设置`}
+              >
+                <header className="panel-header">
+                  <h2>{selectedProjectKey} 项目设置</h2>
+                  <button type="button" className="button ghost small" onClick={() => selectProject("")}>收起</button>
+                </header>
+                <ProjectSettingsPanel projectKey={selectedProjectKey} onProjectKeyChange={(nextKey) => selectProject(nextKey)} />
               </section>
             ) : null}
               </>

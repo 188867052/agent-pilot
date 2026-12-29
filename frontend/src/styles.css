@@ -5315,3 +5315,17 @@ a.related-link:hover .related-title {
   color: var(--primary-dark);
   text-decoration: underline;
 }
+
+/* AP-264: 全局设置「项目设置」页签内嵌的具体项目设置（不新开页面） */
+.project-settings-embed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.project-settings-embed > .panel-header {
+  margin-bottom: 0;
+}
+.project-settings-embed .panel {
+  box-shadow: none;
+  background: var(--surface-sunken);
+}
