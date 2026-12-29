@@ -147,7 +147,7 @@ public sealed class MigrationRunnerTests
         // AP-296：automation 新增 WorkBuddySendJobs（8→9）；system 新增 ApiLogPayloads、SystemAlerts（4→6）。
         foreach (var (schema, count) in new (string, int)[]
         {
-            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 6)
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 7)
         })
         {
             Assert.Equal(count, await context.Database
@@ -155,6 +155,7 @@ public sealed class MigrationRunnerTests
                     new Microsoft.Data.SqlClient.SqlParameter("@schema", schema))
                 .SingleAsync());
         }
+        // AP-306：system 新增 ClientErrorLogs（6→7）；ClientErrorLogs 为新增表，不建 dbo 兼容同义词（仍 20 个）。
         Assert.Equal(20, await context.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.synonyms WHERE schema_id = SCHEMA_ID('dbo')")
             .SingleAsync());

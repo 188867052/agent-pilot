@@ -14,6 +14,7 @@ import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import MultiSelect from "../components/multi-select";
 import SingleSelect from "../components/single-select";
+import { ListSkeleton } from "../components/skeleton";
 
 const BACKLOG_PAGE_SIZE = 10;
 
@@ -343,7 +344,7 @@ export default function BacklogPage() {
         </button>
       </section>
 
-      {isLoading ? <p className="muted">正在加载 Backlog…</p> : null}
+      {isLoading ? <div className="panel skeleton-panel"><ListSkeleton /></div> : null}
       {error ? <p className="form-error">{(error as Error).message}</p> : null}
 
       <div className="sprint-sections">

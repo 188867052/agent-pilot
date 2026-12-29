@@ -16,6 +16,7 @@ import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import MultiSelect from "../components/multi-select";
 import BoardColumnSettings from "../components/board-column-settings";
+import { BoardSkeleton } from "../components/skeleton";
 
 export default function BoardPage() {
   const { projectKey = "" } = useParams();
@@ -146,7 +147,7 @@ export default function BoardPage() {
         </div>
       </section>
 
-      {isLoading ? <p className="muted">正在加载看板…</p> : null}
+      {isLoading ? <BoardSkeleton /> : null}
       {error ? <p className="form-error">{(error as Error).message}</p> : null}
 
       {/* JIRA-52: 看板快捷搜索栏，与列表页筛选栏风格一致。 */}

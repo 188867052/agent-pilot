@@ -199,6 +199,12 @@ export default function ListPage() {
     return sortDir === "asc" ? "↑" : "↓";
   };
 
+  /** AP-306：表头 aria-sort，读屏可感知当前排序列与方向。 */
+  const ariaSort = (field: SortField): "ascending" | "descending" | "none" => {
+    if (sortBy !== field) return "none";
+    return sortDir === "asc" ? "ascending" : "descending";
+  };
+
   // 搜索输入做 300ms 防抖后再写回 URL，避免每敲一个字就多一次请求。
   const searchParam = filters.search ?? "";
   useEffect(() => {
@@ -370,42 +376,42 @@ export default function ListPage() {
         <table className="issue-table">
           <thead>
             <tr>
-              <th className="col-key">
+              <th className="col-key" aria-sort={ariaSort("key")}>
                 <button type="button" className={`th-sort ${sortBy === "key" ? "active" : ""}`} onClick={() => toggleSort("key")}>
                   编号 <span aria-hidden="true">{sortIndicator("key")}</span>
                 </button>
               </th>
-              <th>
+              <th aria-sort={ariaSort("title")}>
                 <button type="button" className={`th-sort ${sortBy === "title" ? "active" : ""}`} onClick={() => toggleSort("title")}>
                   标题 <span aria-hidden="true">{sortIndicator("title")}</span>
                 </button>
               </th>
-              <th className="col-status">
+              <th className="col-status" aria-sort={ariaSort("column")}>
                 <button type="button" className={`th-sort ${sortBy === "column" ? "active" : ""}`} onClick={() => toggleSort("column")}>
                   状态 <span aria-hidden="true">{sortIndicator("column")}</span>
                 </button>
               </th>
-              <th className="col-priority">
+              <th className="col-priority" aria-sort={ariaSort("priority")}>
                 <button type="button" className={`th-sort ${sortBy === "priority" ? "active" : ""}`} onClick={() => toggleSort("priority")}>
                   优先级 <span aria-hidden="true">{sortIndicator("priority")}</span>
                 </button>
               </th>
-              <th className="col-assignee">
+              <th className="col-assignee" aria-sort={ariaSort("assignee")}>
                 <button type="button" className={`th-sort ${sortBy === "assignee" ? "active" : ""}`} onClick={() => toggleSort("assignee")}>
                   负责人 <span aria-hidden="true">{sortIndicator("assignee")}</span>
                 </button>
               </th>
-              <th className="col-points">
+              <th className="col-points" aria-sort={ariaSort("points")}>
                 <button type="button" className={`th-sort ${sortBy === "points" ? "active" : ""}`} onClick={() => toggleSort("points")}>
                   点 <span aria-hidden="true">{sortIndicator("points")}</span>
                 </button>
               </th>
-              <th className="col-created">
+              <th className="col-created" aria-sort={ariaSort("created")}>
                 <button type="button" className={`th-sort ${sortBy === "created" ? "active" : ""}`} onClick={() => toggleSort("created")}>
                   创建 <span aria-hidden="true">{sortIndicator("created")}</span>
                 </button>
               </th>
-              <th className="col-updated">
+              <th className="col-updated" aria-sort={ariaSort("updated")}>
                 <button type="button" className={`th-sort ${sortBy === "updated" ? "active" : ""}`} onClick={() => toggleSort("updated")}>
                   更新 <span aria-hidden="true">{sortIndicator("updated")}</span>
                 </button>

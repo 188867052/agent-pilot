@@ -26,3 +26,4 @@ LocalTasks.sql
 ApiLogPayloads.sql
 WorkBuddySendJobs.sql
 SystemAlerts.sql
+ClientErrorLogs.sql
