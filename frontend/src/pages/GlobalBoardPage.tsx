@@ -19,6 +19,7 @@ import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import BoardColumnSettings from "../components/board-column-settings";
+import { BoardSkeleton } from "../components/skeleton";
 import type { ColumnCategory, IssueSummary, ProjectDetail } from "../lib/types";
 
 type GlobalIssue = IssueSummary & { projectKey: string };
@@ -243,7 +244,7 @@ export default function GlobalBoardPage() {
           ) : null}
         </section>
 
-        {isLoading ? <p className="muted">正在加载全部项目看板…</p> : null}
+        {isLoading ? <BoardSkeleton /> : null}
         {error ? <p className="form-error">{(error as Error).message}</p> : null}
         {moveIssue.isError ? <p className="form-error">{(moveIssue.error as Error).message}</p> : null}
 

@@ -38,59 +38,10 @@ import AppHeaderCenter from "../components/app-header-center";
 import NavTabIcon from "../components/nav-tab-icon";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
-
-interface CommentComposerProps {
-  value: string;
-  issueId: number;
-  pending: boolean;
-  onChange: (value: string) => void;
-  onSubmit: () => void;
-  formRef?: React.RefObject<HTMLDivElement | null>;
-}
-
-/** 评论输入区固定在评论列表下方，富文本框铺满评论区；发布按钮始终可见。 */
-function CommentComposer({ value, issueId, pending, onChange, onSubmit, formRef }: CommentComposerProps) {
-  return (
-    <div className="comment-form" ref={formRef}>
-      <div
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && value.trim()) onSubmit();
-        }}
-      >
-        <RichTextEditor
-          value={value}
-          issueId={issueId}
-          onChange={onChange}
-          placeholder="写下你的评论，支持粘贴图片、代码块与链接"
-          ariaLabel="评论编辑器"
-        />
-      </div>
-      <div className="comment-form-actions">
-        <button
-          type="button"
-          className="button primary"
-          disabled={pending}
-          onClick={onSubmit}
-        >
-          {pending ? "发布中…" : "发布评论"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-interface FormState {
-  title: string;
-  description: string;
-  type: IssueType;
-  priority: IssuePriority;
-  columnId: number | "";
-  sprintId: number | "";
-  assigneeId: number | "";
-  storyPoints: string;
-  dueDate: string;
-  autoExecute: boolean;
-}
+import { CommentComposer } from "./issue/comment-composer";
+import type { FormState } from "./issue/issue-form";
+import { CollapsibleDescription } from "./issue/collapsible-description";
+export { DESCRIPTION_COLLAPSE_HEIGHT } from "./issue/collapsible-description";
 
 function toFormState(issue: IssueDetail): FormState {
   return {
@@ -111,98 +62,6 @@ function toFormState(issue: IssueDetail): FormState {
 /** AP-174: 判断两份表单快照是否完全一致，一致时失焦不再发起保存请求。 */
 function sameForm(a: FormState, b: FormState): boolean {
   return (Object.keys(a) as (keyof FormState)[]).every((key) => a[key] === b[key]);
-}
-
-/** AP-255: 描述框折叠高度阈值（px）。查看态内容超过该高度即折叠，只露出前几行。 */
-export const DESCRIPTION_COLLAPSE_HEIGHT = 220;
-
-/**
- * AP-255: 可折叠的描述展示框。
- * - 内容高度超过阈值时默认折叠（受 max-height 限制 + 底部渐隐），点「展开全部 / 收起」切换；
- * - 查看态不再保留固定最小高度：描述较短时框体随内容收缩，下方不再显示空白区域。
- */
-function CollapsibleDescription({ html }: { html: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const [overflow, setOverflow] = useState(false);
-  // AP-278: 折叠开关整页只保留一个，按描述框与视口中线的相对位置决定放在框上方还是下方。
-  const [toggleBelow, setToggleBelow] = useState(true);
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    const measure = () => {
-      setOverflow(el.scrollHeight > DESCRIPTION_COLLAPSE_HEIGHT + 1);
-    };
-    measure();
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(measure);
-      observer.observe(el);
-    }
-    return () => observer?.disconnect();
-  }, [html]);
-
-  // AP-278: 滚动 / 缩放时重新判断唯一开关的位置——描述框在上半屏时放下方离中线更近，
-  // 在（或越过）下半屏时放上方离中线更近，页面不再同时出现两个开关。
-  useEffect(() => {
-    if (!overflow) return;
-    const update = () => {
-      const el = bodyRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const center = rect.top + rect.height / 2;
-      setToggleBelow(center <= window.innerHeight / 2);
-    };
-    update();
-    window.addEventListener("scroll", update, true);
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update, true);
-      window.removeEventListener("resize", update);
-    };
-  }, [overflow, html, expanded]);
-
-  const collapsed = overflow && !expanded;
-  // AP-278: 折叠开关改为图标按钮（展开=向下箭头，收起=向上箭头），名称仍由 aria-label / title 提供。
-  const toggleButton = (
-    <button
-      type="button"
-      className="description-collapse-toggle"
-      aria-label={expanded ? "收起" : "展开全部"}
-      title={expanded ? "收起" : "展开全部"}
-      aria-expanded={expanded}
-      onClick={() => setExpanded((value) => !value)}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {expanded ? <path d="M6 15l6-6 6 6" /> : <path d="M6 9l6 6 6-6" />}
-      </svg>
-    </button>
-  );
-  return (
-    <div className="issue-description-collapse">
-      {overflow && !toggleBelow ? toggleButton : null}
-      <div
-        className={`issue-description-view${collapsed ? " is-collapsed" : ""}${overflow ? " is-collapsible" : ""}`}
-        data-collapsed={collapsed ? "true" : "false"}
-      >
-        <div className="issue-description-body" ref={bodyRef}>
-          <RichText value={html} />
-        </div>
-      </div>
-      {overflow && toggleBelow ? toggleButton : null}
-    </div>
-  );
 }
 
 interface IssueLocationState {

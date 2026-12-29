@@ -127,6 +127,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
     public DbSet<ReleaseLog> ReleaseLogs => Set<ReleaseLog>();
+    public DbSet<ClientErrorLog> ClientErrorLogs => Set<ClientErrorLog>();
     public DbSet<AgentActivityLog> AgentActivityLogs => Set<AgentActivityLog>();
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
@@ -166,6 +167,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             ["AgentCommands"] = "automation",
             ["AgentHeartbeats"] = "automation",
             ["ReleaseLogs"] = "release",
+            ["ClientErrorLogs"] = "system",
             ["ApiLogs"] = "system",
             ["SystemVariables"] = "system",
             ["SystemMetricSamples"] = "system",
@@ -389,6 +391,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.Environment).HasMaxLength(64);
             entity.Property(x => x.ReleaseTicketKey).HasMaxLength(64);
             entity.HasIndex(x => x.StartedAtUtc);
+        });
+
+        // AP-306：前端客户端错误上报表。
+        modelBuilder.Entity<ClientErrorLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Source).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Stack).HasMaxLength(4000);
+            entity.Property(x => x.Route).HasMaxLength(300);
+            entity.Property(x => x.CorrelationId).HasMaxLength(64);
+            entity.Property(x => x.UserAgent).HasMaxLength(500);
+            entity.HasIndex(x => x.CreatedAtUtc);
         });
 
         // AP-220：Agent 处理日志。

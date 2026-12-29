@@ -16,6 +16,7 @@ import { RelativeTime } from "../components/relative-time";
 import ScrollControls from "../components/scroll-controls";
 import UserBadge from "../components/user-badge";
 import type { IssueSummary } from "../lib/types";
+import { ListSkeleton } from "../components/skeleton";
 
 const PAGE_SIZE = 20;
 
@@ -105,7 +106,7 @@ export default function GlobalBacklogPage() {
           </button>
         </section>
 
-        {loading ? <p className="muted">正在加载所有项目的 Backlog…</p> : null}
+        {loading ? <div className="panel skeleton-panel"><ListSkeleton /></div> : null}
         {failed ? <p className="form-error">{(failed.error as Error).message}</p> : null}
 
         <section className="panel all-issues-panel">

@@ -30,6 +30,7 @@ import { RelativeTime } from "../components/relative-time";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalIssueFilterBar, { type FilterChip } from "../components/global-issue-filter-bar";
+import { ListSkeleton } from "../components/skeleton";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import type { IssueSummary } from "../lib/types";
@@ -395,7 +396,7 @@ export default function AllIssuesPage() {
           onClear={() => { setSearchText(""); setParams(new URLSearchParams(), { replace: true }); }}
         />
 
-        {loading ? <p className="muted">正在加载所有项目的 issue…</p> : null}
+        {loading ? <div className="panel skeleton-panel"><ListSkeleton /></div> : null}
         {failed ? <p className="form-error">{(failed.error as Error).message}</p> : null}
 
         <section className="panel all-issues-panel">
@@ -407,7 +408,7 @@ export default function AllIssuesPage() {
                   const def = ISSUE_COLUMNS.find((column) => column.key === key);
                   if (!def) return null;
                   return (
-                    <th key={key}>
+                    <th key={key} aria-sort={sortBy === key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                       <button
                         type="button"
                         className={`th-sort${sortBy === key ? " active" : ""}`}
