@@ -66,6 +66,11 @@ describe("BusinessMetricsPanel", () => {
     expect(within(section).getAllByText("100.0%").length).toBeGreaterThan(0);
     expect(within(section).getByText("1 小时 35 分")).toBeInTheDocument();
     expect(calls.some((url) => url.includes("/business-metrics?days=14") && !url.includes("projectKey"))).toBe(true);
+    // AP-308 追修：已关闭列不进入当前积压条形图（避免大量已关闭工单压扁未关闭列的条形），仅在标题说明。
+    const backlogList = within(section).getByRole("list", { name: "当前积压分布" });
+    expect(within(backlogList).getByText("Todo")).toBeInTheDocument();
+    expect(within(backlogList).queryByText("Closed")).toBeNull();
+    expect(within(section).getByText(/已关闭列 20 不计入/)).toBeInTheDocument();
 
     expect(formatHours(0.75)).toBe("45 分钟");
     expect(formatHours(12.8)).toBe("12.8 小时");

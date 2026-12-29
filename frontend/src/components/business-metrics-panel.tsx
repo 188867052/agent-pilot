@@ -91,7 +91,11 @@ export default function BusinessMetricsPanel() {
     return () => { cancelled = true; };
   }, [projectKey, days, reloadTick]);
 
-  const maxBacklog = Math.max(1, ...(data?.backlog ?? []).map((item) => item.count));
+  // AP-308 追修：已关闭列不计入当前积压，不参与条形图与最大刻度计算（仅在标题处标注其数量）。
+  const closedBuckets = (data?.backlog ?? []).filter((item) => item.category === "Closed");
+  const backlogBars = (data?.backlog ?? []).filter((item) => item.category !== "Closed");
+  const closedTotal = closedBuckets.reduce((sum, item) => sum + item.count, 0);
+  const maxBacklog = Math.max(1, ...backlogBars.map((item) => item.count));
 
   return (
     <section className="panel nav-settings-panel business-metrics" id="settings-business-metrics" aria-label="业务指标面板">
@@ -184,11 +188,11 @@ export default function BusinessMetricsPanel() {
           <div className="api-performance-table-section">
             <div className="api-performance-table-heading">
               <h3>当前积压</h3>
-              <span className="muted">合计 {data.totalBacklog}（不含已关闭）</span>
+              <span className="muted">合计 {data.totalBacklog}（不含已关闭{closedTotal > 0 ? `；已关闭列 ${closedTotal} 不计入` : ""}）</span>
             </div>
-            {data.backlog.length === 0 ? <p className="empty-state">暂无工单数据。</p> : (
+            {backlogBars.length === 0 ? <p className="empty-state">暂无工单数据。</p> : (
               <ul className="business-metrics-backlog" aria-label="当前积压分布">
-                {data.backlog.map((bucket) => (
+                {backlogBars.map((bucket) => (
                   <li key={bucket.status}>
                     <span className="business-metrics-backlog-label">{bucket.status}</span>
                     <span className="business-metrics-backlog-bar" aria-hidden="true">
