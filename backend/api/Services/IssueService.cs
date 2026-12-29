@@ -523,17 +523,51 @@ public sealed class IssueService(
                     StatusCodes.Status409Conflict);
             }
 
+            // AP-299：条件移动（Agent 的 move_issue / claim 领取）也要进变更历史，操作人=调用者。
+            if (!string.Equals(issue.Column?.Name, column.Name, StringComparison.Ordinal))
+            {
+                db.IssueHistories.Add(new IssueHistory
+                {
+                    IssueId = issue.Id,
+                    ActorId = userId,
+                    Field = "columnId",
+                    FieldLabel = "状态",
+                    OldValue = issue.Column?.Name,
+                    NewValue = column.Name,
+                    CreatedAtUtc = conditionalNow
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             // AP-224 返工：条件移动走 ExecuteUpdate 不经过 SaveChanges，需手动失效该项目读缓存。
             if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Project(issue.Project!.Key)]);
             return await SummaryAsync(issue.Id, cancellationToken);
         }
 
         var newRank = await ResolveDropRankAsync(issue, column, request.BeforeIssueId, cancellationToken);
+        var previousColumnId = issue.ColumnId;
+        var previousColumnName = issue.Column?.Name;
 
         issue.ColumnId = column.Id;
         issue.Rank = newRank;
         ApplyCompletion(issue, column, DateTime.UtcNow);
         issue.UpdatedAtUtc = DateTime.UtcNow;
+
+        // AP-299：看板拖拽 / 普通移动改状态同样写入变更历史（仅跨列才记，列内排序不记）。
+        if (previousColumnId != column.Id)
+        {
+            issue.Histories.Add(new IssueHistory
+            {
+                IssueId = issue.Id,
+                ActorId = userId,
+                Field = "columnId",
+                FieldLabel = "状态",
+                OldValue = previousColumnName,
+                NewValue = column.Name,
+                CreatedAtUtc = issue.UpdatedAtUtc
+            });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         return await SummaryAsync(issue.Id, cancellationToken);
@@ -547,8 +581,34 @@ public sealed class IssueService(
     {
         var (issue, _) = await access.RequireIssueAsync(
             issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
-        issue.SprintId = await ResolveSprintIdAsync(issue.ProjectId, sprintId, cancellationToken);
-        issue.UpdatedAtUtc = DateTime.UtcNow;
+        var previousSprintId = issue.SprintId;
+        var previousSprintName = issue.Sprint?.Name ?? "Backlog";
+        var resolvedSprintId = await ResolveSprintIdAsync(issue.ProjectId, sprintId, cancellationToken);
+        issue.SprintId = resolvedSprintId;
+        var now = DateTime.UtcNow;
+        issue.UpdatedAtUtc = now;
+
+        // AP-299：改迭代同样写入变更历史（含 Agent 通过 MCP 调整迭代）。
+        if (previousSprintId != resolvedSprintId)
+        {
+            var newSprintName = resolvedSprintId is int id
+                ? await db.Sprints.AsNoTracking()
+                    .Where(item => item.Id == id)
+                    .Select(item => item.Name)
+                    .FirstOrDefaultAsync(cancellationToken)
+                : null;
+            issue.Histories.Add(new IssueHistory
+            {
+                IssueId = issue.Id,
+                ActorId = userId,
+                Field = "sprintId",
+                FieldLabel = "迭代",
+                OldValue = previousSprintName,
+                NewValue = newSprintName ?? "Backlog",
+                CreatedAtUtc = now
+            });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return await SummaryAsync(issue.Id, cancellationToken);
     }
