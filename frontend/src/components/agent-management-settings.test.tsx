@@ -1,6 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AgentManagementSettings from "./agent-management-settings";
+
+function renderSettings() {
+  return render(
+    <MemoryRouter>
+      <AgentManagementSettings />
+    </MemoryRouter>
+  );
+}
 
 const agentsPayload = [
   {
@@ -58,7 +67,7 @@ describe("AgentManagementSettings AP-295", () => {
   it("只展示 Agent 状态表：7 列，无「待处理指令」与「操作」列", async () => {
     const fetchMock = mockAgentsFetch();
     vi.stubGlobal("fetch", fetchMock);
-    render(<AgentManagementSettings />);
+    renderSettings();
     const section = await screen.findByRole("region", { name: "Agent 状态" });
     expect(within(section).getByRole("heading", { level: 2, name: "Agent 状态" })).toBeTruthy();
 
@@ -66,7 +75,7 @@ describe("AgentManagementSettings AP-295", () => {
     expect(within(workingRow).getByText("Work Buddy")).toBeTruthy();
     expect(within(workingRow).getByText("WorkBuddy")).toBeTruthy();
     expect(within(workingRow).getByText("工作中")).toBeTruthy();
-    expect(within(workingRow).getByText("AP-211")).toBeTruthy();
+    expect(within(workingRow).getByRole("link", { name: "AP-211" })).toHaveAttribute("href", "/issues/AP-211");
     expect(within(workingRow).getByText("实现 Agent 管理模块")).toBeTruthy();
     expect(workingRow.textContent).toMatch(/00:03:\d{2}/);
 
@@ -100,7 +109,7 @@ describe("AgentManagementSettings AP-295", () => {
   it("点击「刷新状态」会重新拉取 Agent 列表", async () => {
     const fetchMock = mockAgentsFetch();
     vi.stubGlobal("fetch", fetchMock);
-    render(<AgentManagementSettings />);
+    renderSettings();
     await screen.findByTestId("agent-row-Work Buddy");
     const before = fetchMock.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "刷新状态" }));
@@ -113,7 +122,7 @@ describe("AgentManagementSettings AP-295", () => {
       status: 500,
       json: async () => ({ message: "加载 Agent 状态失败" })
     })));
-    render(<AgentManagementSettings />);
+    renderSettings();
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 });
