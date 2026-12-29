@@ -79,6 +79,8 @@ public partial class Program
         // AP-253：界面展示配置持久化（原 localStorage 的全局/个人配置落库）。
         builder.Services.AddScoped<UiSettingsService>();
         builder.Services.AddScoped<ReleaseLogService>();
+        // AP-308：业务指标聚合（状态停留时长 / 当前积压 / Agent 成功率与耗时趋势）。
+        builder.Services.AddScoped<BusinessMetricsService>();
         builder.Services.AddScoped<AgentActivityLogService>();
         // AP-211：Agent 管理（状态/任务/处理时长、指令队列）。
         builder.Services.AddScoped<AgentManagementService>();
