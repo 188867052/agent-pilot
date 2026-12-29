@@ -189,14 +189,15 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("服务管理");
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
     // AP-276：左侧目录保留，「状态设置 / MCP 调用日志 / Agent 处理日志」合并进对应目录项的内容区顶部 Tab。
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 管理", "系统监控"]);
-    expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置"]);
+    // AP-295：项目设置并入「显示设置」页签，目录项「Agent 管理」更名为「Agent 状态」。
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 状态", "系统监控"]);
+    expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置"]);
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
     // AP-291：未选择项目时不显示「项目」按钮；AP-293：顶栏中部视图导航为 看板 / 列表 / Backlog / 仪表盘 / 设置。
     expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
     // AP-293：设置页对应顶栏「设置」入口高亮。
     expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("设置");
-    fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "项目设置" }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 
     const apToggle = screen.getByRole("checkbox", { name: "AP 自动执行" });
@@ -316,7 +317,7 @@ describe("AP-89 全局仪表盘与设置", () => {
 
     // AP-159 / AP-214: API 响应速度统计只在独立的「API 响应统计」菜单展示。
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "项目设置" }));
     expect(screen.getByRole("region", { name: "项目设置总览" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /API 响应统计/ }));

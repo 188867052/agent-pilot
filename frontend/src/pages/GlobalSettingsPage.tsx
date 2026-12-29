@@ -53,8 +53,8 @@ interface SettingsTabGroup {
 
 /**
  * AP-276：左侧「设置」目录保留，但同一需求的页面不再各占一个目录项，改为合并目录项 + 内容区顶部 Tab 切换：
- * 「显示设置」= 显示设置 / 状态设置，「MCP」= MCP 服务 / MCP 调用日志，「Agent 管理」= Agent 管理 / Agent 处理日志；
- * 其余目录项各自单页。URL 仍为 /settings?tab=xxx（原有 tab 参数全部兼容）。
+ * 「显示设置」= 显示设置 / 状态设置 / 项目设置，「MCP」= MCP 服务 / MCP 调用日志，「Agent 状态」= Agent 状态 / Agent 处理日志；
+ * 其余目录项各自单页。URL 仍为 /settings?tab=xxx（原有 tab 参数全部兼容）。AP-295：项目设置并入显示设置页签，Agent 管理更名为 Agent 状态。
  */
 const SETTINGS_MENU: SettingsTabGroup[] = [
   {
@@ -63,10 +63,11 @@ const SETTINGS_MENU: SettingsTabGroup[] = [
     icon: "display",
     tabs: [
       { key: "display", label: "显示设置", icon: "display" },
-      { key: "status", label: "状态设置", icon: "status" }
+      { key: "status", label: "状态设置", icon: "status" },
+      // AP-295：项目设置从独立目录项并入显示设置，作为第三个页签。
+      { key: "projects", label: "项目设置", icon: "projects" }
     ]
   },
-  { key: "projects", label: "项目设置", icon: "projects", tabs: [{ key: "projects", label: "项目设置", icon: "projects" }] },
   // AP-159: 「API 日志」与「API 响应统计」分别独立展示接口日志与响应速度统计。
   { key: "logs", label: "API 日志", icon: "logs", tabs: [{ key: "logs", label: "API 日志", icon: "logs" }] },
   { key: "performance", label: "API 响应统计", icon: "performance", tabs: [{ key: "performance", label: "API 响应统计", icon: "performance" }] },
@@ -84,13 +85,13 @@ const SETTINGS_MENU: SettingsTabGroup[] = [
   },
   // AP-219: 「Release 日志」展示各项目发布包大小与发布起止时间（可搜索、可排序）。
   { key: "releases", label: "Release 日志", icon: "release", tabs: [{ key: "releases", label: "Release 日志", icon: "release" }] },
-  // AP-211 / AP-220: 「Agent 管理」目录项内分 Tab：Agent 管理与 Agent 处理日志。
+  // AP-211 / AP-220 / AP-295: 「Agent 状态」目录项内分 Tab：Agent 状态与 Agent 处理日志。
   {
     key: "agents",
-    label: "Agent 管理",
+    label: "Agent 状态",
     icon: "agent",
     tabs: [
-      { key: "agentManage", label: "Agent 管理", icon: "agent" },
+      { key: "agentManage", label: "Agent 状态", icon: "agent" },
       { key: "agents", label: "Agent 处理日志", icon: "agent" }
     ]
   },
