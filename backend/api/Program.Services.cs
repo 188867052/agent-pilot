@@ -38,6 +38,12 @@ public partial class Program
         var runtime = new AgentPilotOptions();
         builder.Configuration.GetSection(AgentPilotOptions.SectionName).Bind(runtime);
         var externalTimeout = TimeSpan.FromSeconds(Math.Max(1, runtime.ExternalHttpTimeoutSeconds));
+        // AP-305：附件上传策略（单文件 / 单请求上限、扩展名与 MIME 白名单），可在 AgentPilot:Attachments 节覆盖。
+        var attachmentPolicy = new AttachmentPolicy();
+        builder.Configuration.GetSection(AgentPilotOptions.SectionName + ":Attachments").Bind(attachmentPolicy);
+        builder.Services.AddSingleton(attachmentPolicy);
+        // AP-305：/api/mcp 按用户限流（每分钟配额 + 同时并发上限）。
+        builder.Services.AddSingleton(new McpRateLimiter(runtime.McpPermitPerMinute, runtime.McpMaxConcurrent));
 
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));

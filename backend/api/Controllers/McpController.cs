@@ -15,7 +15,7 @@ namespace AgentPilot.Api.Controllers;
 /// </summary>
 [Authorize]
 [Route("api/mcp")]
-public sealed class McpController(McpService mcp) : ControllerBase
+public sealed class McpController(McpService mcp, McpRateLimiter? rateLimiter = null, ILogger<McpController>? logger = null) : ControllerBase
 {
     private const string JsonContentType = "application/json; charset=utf-8";
 
@@ -24,6 +24,35 @@ public sealed class McpController(McpService mcp) : ControllerBase
     public async Task<IActionResult> Post(CancellationToken cancellationToken)
     {
         var userId = User.RequireUserId();
+
+        // AP-305：按用户（token 所属用户）限流：每分钟配额 + 同时并发上限，超限返回 429 并记录日志。
+        var permit = rateLimiter?.TryAcquire(userId);
+        if (permit is { Allowed: false })
+        {
+            logger?.LogWarning(
+                "MCP 请求被限流：userId={UserId} reason={Reason} limit={Limit}",
+                userId, permit.Reason, permit.Limit);
+            Response.Headers.RetryAfter = permit.RetryAfterSeconds.ToString();
+            var message = permit.Reason == "concurrency"
+                ? "MCP 并发请求过多，请稍后再试。"
+                : "MCP 请求过于频繁，请稍后再试。";
+            return new JsonResult(new { message, code = "mcp_rate_limited", reason = permit.Reason, limit = permit.Limit })
+            {
+                StatusCode = StatusCodes.Status429TooManyRequests
+            };
+        }
+        try
+        {
+            return await PostCoreAsync(userId, cancellationToken);
+        }
+        finally
+        {
+            if (permit is { Allowed: true }) rateLimiter!.Release(userId);
+        }
+    }
+
+    private async Task<IActionResult> PostCoreAsync(int userId, CancellationToken cancellationToken)
+    {
 
         string raw;
         using (var reader = new StreamReader(Request.Body, Encoding.UTF8))

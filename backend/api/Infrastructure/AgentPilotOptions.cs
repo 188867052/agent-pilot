@@ -77,6 +77,12 @@ public sealed class AgentPilotOptions
 
     /// <summary>AP-296：告警 Webhook 地址（可选，配置后新告警会 POST JSON 通知）。</summary>
     public string? AlertWebhookUrl { get; set; }
+
+    /// <summary>AP-305：/api/mcp 按用户每分钟请求配额（超限返回 429）。</summary>
+    public int McpPermitPerMinute { get; set; } = 120;
+
+    /// <summary>AP-305：/api/mcp 按用户同时在途请求数上限（超限返回 429）。</summary>
+    public int McpMaxConcurrent { get; set; } = 4;
 }
 
 /// <summary>SSO 接入配置，SsoClient 与 SsoSessionValidator 共用同一份强类型实例。</summary>
