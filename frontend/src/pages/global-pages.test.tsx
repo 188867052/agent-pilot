@@ -262,7 +262,10 @@ describe("AP-89 全局仪表盘与设置", () => {
 
     const refreshInput = within(rows[0]).getByRole("spinbutton", { name: "状态统计自动刷新间隔（秒）" });
     expect((refreshInput as HTMLInputElement).value).toBe("3");
-    fireEvent.change(refreshInput, { target: { value: "6" } });
+    // AP-314：页面挂载/首次渲染不得把本地默认值 PUT 回系统变量表（否则会用 3 覆盖数据库里已保存的值）。
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds"))).toBe(false);
+    fireEvent.change(refreshInput, { target: { value: "1" } });
     await waitFor(() =>
       expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds"))).toBe(true));
 
