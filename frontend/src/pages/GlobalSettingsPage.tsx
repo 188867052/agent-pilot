@@ -257,14 +257,11 @@ export default function GlobalSettingsPage() {
     saveNavVisibility(navDraft);
   }, [navDraft]);
   useEffect(() => {
-    const seconds = Math.min(MAX_STATS_REFRESH_SECONDS, Math.max(MIN_STATS_REFRESH_SECONDS, Number(refreshSeconds) || 3));
-    saveStatsRefreshMs(seconds * 1000);
-  }, [refreshSeconds]);
-  useEffect(() => {
     saveStatusConfig(statusDraft);
   }, [statusDraft]);
-  // AP-176：刷新间隔存放在后端系统变量表。变量值加载或变化后同步输入框，
-  // 用户修改输入框时再显式写回系统变量表，避免页面刚打开时用默认值覆盖服务端已保存的值。
+  // AP-176 / AP-314：刷新间隔存放在后端系统变量表。变量值加载或变化后同步输入框，
+  // 只在用户修改输入框时显式写回系统变量表（onChange 内调用 saveStatsRefreshMs）；
+  // 不再用「refreshSeconds 变化即保存」的副作用，否则页面挂载时本地默认值 3 会 PUT 覆盖数据库里已保存的值。
   useEffect(() => {
     setRefreshSeconds(Math.round(currentRefreshMs / 1000));
   }, [currentRefreshMs]);
@@ -432,7 +429,10 @@ export default function GlobalSettingsPage() {
                             onChange={(event) => {
                               const next = Number(event.target.value);
                               setRefreshSeconds(next);
-                              if (Number.isFinite(next)) saveStatsRefreshMs(next * 1000);
+                              // AP-314：仅合法范围（1–60 秒）内的输入才写回数据库，避免清空输入框或中间态覆盖已保存值。
+                              if (Number.isFinite(next) && next >= MIN_STATS_REFRESH_SECONDS && next <= MAX_STATS_REFRESH_SECONDS) {
+                                saveStatsRefreshMs(next * 1000);
+                              }
                             }}
                           />
                         </td>
