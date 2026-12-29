@@ -690,6 +690,46 @@ describe("IssuePage 评论操作区", () => {
     window.localStorage.removeItem("jl:status-config");
   });
 
+  it("AP-294: 看板隐藏部分状态列后，详情页状态下拉仍列出全部状态（含待发布、已关闭）", async () => {
+    // 复现线上状态配置：待发布、已关闭在看板显示设置中被取消勾选。
+    window.localStorage.setItem("jl:status-config", JSON.stringify({
+      labels: {},
+      enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: false, PendingReview: true, Closed: false }
+    }));
+    const columns = [
+      { id: 127, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
+      { id: 14, name: "Todo", category: "Todo", sortOrder: 1, wipLimit: null },
+      { id: 15, name: "In Progress", category: "InProgress", sortOrder: 2, wipLimit: null },
+      { id: 657, name: "Waiting Reply", category: "WaitingReply", sortOrder: 3, wipLimit: null },
+      { id: 644, name: "Pending Release", category: "PendingRelease", sortOrder: 4, wipLimit: null },
+      { id: 128, name: "Pending Verification", category: "PendingReview", sortOrder: 5, wipLimit: null },
+      { id: 129, name: "Closed", category: "Closed", sortOrder: 6, wipLimit: null }
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    const { container } = renderIssue();
+    await screen.findByDisplayValue("每日备份脚本失败告警");
+    const statusSelect = container.querySelector('select[aria-label="状态"]') as HTMLSelectElement | null;
+    expect(statusSelect).not.toBeNull();
+    expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual([
+      "草稿", "待办", "进行中", "待回复", "待发布", "待验收", "已关闭"
+    ]);
+    fireEvent.change(statusSelect!, { target: { value: "129" } });
+    await waitFor(() => {
+      const putCall = vi.mocked(fetch).mock.calls.find((call) => call[1]?.method === "PUT" && String(call[0]).includes("/issues/25"));
+      expect(putCall).toBeTruthy();
+      expect(JSON.parse(String(putCall![1]?.body)).columnId).toBe(129);
+    });
+    window.localStorage.removeItem("jl:status-config");
+  });
+
   it("AP-133: 去掉状态操作功能，详情页不再显示状态操作下拉", async () => {
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
