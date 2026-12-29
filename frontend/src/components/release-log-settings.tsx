@@ -1,4 +1,4 @@
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, parseServerDate } from "../lib/format";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 
 type ReleaseLogItem = {
@@ -50,9 +50,13 @@ export function formatDurationMs(totalMs: number): string {
 
 /** AP-219 返工：按开始/结束时间计算发布耗时并格式化为易读文本（如「3 分 16 秒」）。 */
 export function formatReleaseDuration(startedAtUtc: string, finishedAtUtc: string): string {
-  const started = Date.parse(startedAtUtc);
-  const finished = Date.parse(finishedAtUtc);
-  if (!Number.isFinite(started) || !Number.isFinite(finished) || finished < started) return "—";
+  // AP-310：与服务端/列表展示保持一致——无时区标识的 UTC 字符串按 UTC 解析（原先 Date.parse 会按浏览器本地时区，混用带 Z 与不带 Z 的数据会偏差 8 小时）。
+  const startedDate = parseServerDate(startedAtUtc);
+  const finishedDate = parseServerDate(finishedAtUtc);
+  if (!startedDate || !finishedDate) return "—";
+  const started = startedDate.getTime();
+  const finished = finishedDate.getTime();
+  if (finished < started) return "—";
   return formatDurationMs(finished - started);
 }
 

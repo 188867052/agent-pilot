@@ -73,10 +73,11 @@ public sealed class ReleaseLogService(AppDbContext db)
             throw new DomainException("项目名称不能为空。", StatusCodes.Status400BadRequest);
         if (request.PackageSizeBytes < 0)
             throw new DomainException("包大小不能为负数。", StatusCodes.Status400BadRequest);
-        if (request.FinishedAtUtc < request.StartedAtUtc)
+        // AP-310：先归一化再比较/计算——无时区标识的入参按 UTC 处理（原先 Unspecified 直接 ToUniversalTime() 会被按 +08 多减 8 小时）。
+        var startedAtUtc = UtcTime.Normalize(request.StartedAtUtc);
+        var finishedAtUtc = UtcTime.Normalize(request.FinishedAtUtc);
+        if (finishedAtUtc < startedAtUtc)
             throw new DomainException("结束时间不能早于开始时间。", StatusCodes.Status400BadRequest);
-        var startedAtUtc = request.StartedAtUtc.ToUniversalTime();
-        var finishedAtUtc = request.FinishedAtUtc.ToUniversalTime();
         if (request.UnavailableMs is < 0)
             throw new DomainException("网站不可用时间不能为负数。", StatusCodes.Status400BadRequest);
         if (request.UnavailableMs is { } unavailableMs &&
