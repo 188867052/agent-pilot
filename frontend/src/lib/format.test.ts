@@ -49,6 +49,18 @@ describe("formatRelative", () => {
     const threeDaysAgo = new Date(Date.now() - 3 * 86400000).toISOString();
     expect(formatRelative(threeDaysAgo)).toBe("3 天前");
   });
+
+  it("AP-309：1 天前 formatRelative 显示「昨天」，formatListTime 显示「1 天前」", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T02:00:00Z"));
+    try {
+      const oneDayAgo = new Date(Date.now() - 86400000).toISOString();
+      expect(formatRelative(oneDayAgo)).toBe("昨天");
+      expect(formatListTime(oneDayAgo)).toBe("1 天前");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("formatListTime (AP-238)", () => {

@@ -43,13 +43,13 @@ export function formatDateTime(value?: string | null): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** 刚刚 / 12 分钟前 / 3 小时前 / 昨天 / 4 天前 / 具体日期 */
-export function formatRelative(value?: string | null): string {
-  const date = parseServerDate(value);
-  if (!date) return "—";
-
-  const diffMs = Date.now() - date.getTime();
-  const minutes = Math.floor(diffMs / 60000);
+/**
+ * AP-309：相对时间公共计算（formatRelative 与 formatListTime 原先各写了一遍分钟/小时/天换算）。
+ * 1 分钟内「刚刚」、1 小时内「xx 分钟前」、24 小时内「xx 小时前」、7 天内「xx 天前」；
+ * 更早返回 null，由调用方决定绝对时间格式。yesterdayLabel 为 true 时 1 天前显示「昨天」（formatRelative 口径）。
+ */
+function elapsedText(date: Date, yesterdayLabel = false): string | null {
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
   if (minutes < 1) return "刚刚";
   if (minutes < 60) return `${minutes} 分钟前`;
 
@@ -57,10 +57,16 @@ export function formatRelative(value?: string | null): string {
   if (hours < 24) return `${hours} 小时前`;
 
   const days = Math.floor(hours / 24);
-  if (days === 1) return "昨天";
+  if (days === 1 && yesterdayLabel) return "昨天";
   if (days < 7) return `${days} 天前`;
+  return null;
+}
 
-  return formatMonthDay(value);
+/** 刚刚 / 12 分钟前 / 3 小时前 / 昨天 / 4 天前 / 具体日期 */
+export function formatRelative(value?: string | null): string {
+  const date = parseServerDate(value);
+  if (!date) return "—";
+  return elapsedText(date, true) ?? formatMonthDay(value);
 }
 
 /**
@@ -70,19 +76,7 @@ export function formatRelative(value?: string | null): string {
 export function formatListTime(value?: string | null): string {
   const date = parseServerDate(value);
   if (!date) return "—";
-
-  const diffMs = Date.now() - date.getTime();
-  const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return "刚刚";
-  if (minutes < 60) return `${minutes} 分钟前`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
-
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} 天前`;
-
-  return formatMonthDayTime(value);
+  return elapsedText(date) ?? formatMonthDayTime(value);
 }
 
 /** 头像文字：中文取首字，英文取首字母（最多两位）。 */

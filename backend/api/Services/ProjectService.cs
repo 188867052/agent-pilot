@@ -147,7 +147,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
         {
             Key = key,
             Name = name,
-            Description = TextOrNull(request.Description),
+            Description = TextValue.OrNull(request.Description),
             LeadUserId = userId,
             AutoMergeAndDeploy = request.AutoMergeAndDeploy ?? true,
             SortOrder = (await db.Projects.MaxAsync(project => (int?)project.SortOrder, cancellationToken) ?? 0) + 10,
@@ -191,7 +191,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             throw new DomainException("请输入项目名称。");
 
         project.Name = name;
-        project.Description = TextOrNull(request.Description);
+        project.Description = TextValue.OrNull(request.Description);
 
         // TANKBATTLE-30: 项目标识支持管理员重命名，issue key 由 Project.Key + 序号实时拼出，无需迁移。
         if (!string.IsNullOrWhiteSpace(request.Key))
@@ -213,7 +213,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
         // AP-264：null = 本次请求未携带该字段（保持不变）；空字符串 = 显式清空；其余去空白后保存。
         if (request.DefaultReleaseEnvironment is not null)
         {
-            var environment = TextOrNull(request.DefaultReleaseEnvironment);
+            var environment = TextValue.OrNull(request.DefaultReleaseEnvironment);
             if (environment is { Length: > 64 })
                 throw new DomainException("默认 release 环境长度不能超过 64 个字符。");
             project.DefaultReleaseEnvironment = environment;
@@ -367,7 +367,4 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
         var repoUrl = match.Success ? $"https://github.com/{match.Groups[1].Value}/{match.Groups[2].Value}" : "";
         return new ProjectReadmeDto(repoUrl, $"/readme/{projectKey}.md", markdown);
     }
-
-    private static string? TextOrNull(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

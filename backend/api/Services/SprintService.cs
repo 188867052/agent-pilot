@@ -77,7 +77,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         {
             ProjectId = project.Id,
             Name = name,
-            Goal = TextOrNull(request.Goal),
+            Goal = TextValue.OrNull(request.Goal),
             State = SprintState.Future,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
@@ -100,7 +100,7 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
         if (!string.IsNullOrWhiteSpace(request.Name))
             sprint.Name = request.Name.Trim();
         if (request.Goal is not null)
-            sprint.Goal = TextOrNull(request.Goal);
+            sprint.Goal = TextValue.OrNull(request.Goal);
         if (request.StartDate is not null)
             sprint.StartDate = request.StartDate;
         if (request.EndDate is not null)
@@ -228,7 +228,4 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
             stat?.TotalPoints ?? 0,
             stat?.DonePoints ?? 0);
     }
-
-    private static string? TextOrNull(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
