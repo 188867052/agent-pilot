@@ -74,7 +74,7 @@ export default function GlobalStatusStats() {
   return (
     <div className="global-stats" aria-label="全局状态统计">
       {/* AP-103: 点击各状态统计跳转全局列表并按该状态筛选（筛选值仍用后端列名） */}
-      {stats.filter((item) => statusConfig.statsEnabled?.[item.key] !== false).map((item) => {
+      {stats.filter((item) => statusConfig.statsEnabled?.[item.key] !== false && !(statusConfig.statsHideZero && item.total === 0)).map((item) => {
         const label = resolveDisplayStatusLabel(statusConfig, item.key);
         return (
           <Link

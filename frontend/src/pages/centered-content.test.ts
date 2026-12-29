@@ -4,19 +4,19 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(__dirname, "../styles.css"), "utf-8");
 
-describe("AP-290 主体内容在屏幕水平居中（快捷链接侧栏存在时左右对称留白）", () => {
-  it("page-shell 以对称宽度 + 自动左右外边距居中，不再只让左侧给侧栏", () => {
-    const index = css.indexOf(".app-with-quick-links .page-shell {");
+describe("AP-293 快捷链接下线后主体内容由 page-shell 自身水平居中", () => {
+  it("page-shell 全宽 + 最大宽度 + 自动左右边距居中", () => {
+    const index = css.indexOf(".page-shell {");
     expect(index).toBeGreaterThanOrEqual(0);
     const rule = css.slice(css.indexOf("{", index) + 1, css.indexOf("}", index));
-    expect(rule).toMatch(/width:\s*calc\(100% - 480px\)/);
-    expect(rule).toMatch(/margin-left:\s*auto/);
-    expect(rule).toMatch(/margin-right:\s*auto/);
+    expect(rule).toMatch(/width:\s*100%/);
+    expect(rule).toMatch(/max-width:\s*1560px/);
+    expect(rule).toMatch(/margin:\s*0 auto/);
   });
 
-  it("窄屏对称收缩、隐藏侧栏时恢复全宽", () => {
-    expect(css).toMatch(/\.app-with-quick-links \.page-shell \{ width: calc\(100% - 400px\); \}/);
-    expect(css).toMatch(/\.app-with-quick-links \.page-shell \{ width: 100%; \}/);
-    expect(css).not.toMatch(/\.app-with-quick-links \.page-shell \{ margin-left: 240px/);
+  it("快捷链接相关样式类已全部移除", () => {
+    expect(css).not.toContain("app-with-quick-links");
+    expect(css).not.toContain("quick-links-sidebar");
+    expect(css).not.toContain("quick-links-item");
   });
 });

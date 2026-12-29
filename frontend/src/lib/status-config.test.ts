@@ -23,6 +23,14 @@ describe("status-config", () => {
     expect(STATUS_CATEGORIES.every((category) => isStatusEnabled(category))).toBe(true);
   });
 
+  it("AP-293: statsHideZero 默认关闭，保存后可持久化读取", () => {
+    expect(getStatusConfig().statsHideZero).toBe(false);
+    saveStatusConfig({ ...DEFAULT_STATUS_CONFIG, statsHideZero: true });
+    expect(getStatusConfig().statsHideZero).toBe(true);
+    saveStatusConfig(DEFAULT_STATUS_CONFIG);
+    expect(getStatusConfig().statsHideZero).toBe(false);
+  });
+
   it("AP-138: 保存后自定义显示名称与启用开关生效", () => {
     saveStatusConfig({
       labels: { ...DEFAULT_STATUS_CONFIG.labels, Todo: "待处理", InProgress: "   " },

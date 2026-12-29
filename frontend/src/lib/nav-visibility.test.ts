@@ -9,6 +9,13 @@ describe("nav-visibility (AP-117)", () => {
     expect(DEFAULT_NAV_VISIBILITY["global:sites"]).toBe(true);
   });
 
+  it("AP-293: 顶栏「设置」入口默认显示，可关闭并持久化", () => {
+    expect(DEFAULT_NAV_VISIBILITY["global:settings"]).toBe(true);
+    const saved = saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:settings": false });
+    expect(isNavVisible(saved, "global:settings")).toBe(false);
+    expect(JSON.parse(window.localStorage.getItem("jl:nav-visibility") ?? "{}")["global:settings"]).toBe(false);
+  });
+
   it("AP-237: 可关闭其他站点快捷链接并持久化", () => {
     const saved = saveNavVisibility({ ...DEFAULT_NAV_VISIBILITY, "global:sites": false });
     expect(saved["global:sites"]).toBe(false);

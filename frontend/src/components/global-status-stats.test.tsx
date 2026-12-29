@@ -58,6 +58,25 @@ describe("GlobalStatusStats", () => {
     saveStatusConfig(DEFAULT_STATUS_CONFIG);
   });
 
+  it("AP-293: 可设置隐藏数量为 0 的状态", async () => {
+    saveStatusConfig({ ...DEFAULT_STATUS_CONFIG, statsHideZero: true });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <GlobalStatusStats />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByRole("link", { name: /2 待办/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /1 进行中/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /1 待回复/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /2 待验收/ })).toBeInTheDocument();
+    // 数量为 0 的「待发布」被隐藏
+    expect(screen.queryByRole("link", { name: /0 待发布/ })).toBeNull();
+    saveStatusConfig(DEFAULT_STATUS_CONFIG);
+  });
+
   it("AP-132: 统计数据默认每 3 秒自动刷新，可按系统设置改为 1 秒", async () => {
     vi.useFakeTimers();
     // AP-176: 刷新间隔改存到后端系统变量表，写变量会额外发 PUT /api/system-variables/...，这里只统计状态统计接口的请求次数。

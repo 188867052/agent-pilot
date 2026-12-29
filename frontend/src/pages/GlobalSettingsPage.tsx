@@ -26,13 +26,6 @@ import {
   saveStatusConfig,
   useStatusConfig
 } from "../lib/status-config";
-import {
-  DEFAULT_QUICK_LINKS,
-  normalizeQuickLinks,
-  saveQuickLinks,
-  useQuickLinks,
-  type QuickLink
-} from "../lib/quick-links";
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
@@ -197,8 +190,6 @@ export default function GlobalSettingsPage() {
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
   const currentStatus = useStatusConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
-  const currentQuickLinks = useQuickLinks();
-  const [quickLinksDraft, setQuickLinksDraft] = useState<QuickLink[]>(currentQuickLinks);
   // AP-168: 每个设置菜单都有独立 URL（/settings?tab=logs 等），便于分享与直达。
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
@@ -239,9 +230,6 @@ export default function GlobalSettingsPage() {
   useEffect(() => {
     setStatusDraft((draft) => (JSON.stringify(draft) === JSON.stringify(currentStatus) ? draft : currentStatus));
   }, [currentStatus]);
-  useEffect(() => {
-    setQuickLinksDraft((draft) => (JSON.stringify(draft) === JSON.stringify(currentQuickLinks) ? draft : currentQuickLinks));
-  }, [currentQuickLinks]);
 
   // AP-144: 取消「保存设置」按钮，导航显隐、刷新间隔与状态配置修改后立即持久化。
   useEffect(() => {
@@ -254,9 +242,6 @@ export default function GlobalSettingsPage() {
   useEffect(() => {
     saveStatusConfig(statusDraft);
   }, [statusDraft]);
-  useEffect(() => {
-    saveQuickLinks(quickLinksDraft);
-  }, [quickLinksDraft]);
   // AP-176：刷新间隔存放在后端系统变量表。变量值加载或变化后同步输入框，
   // 用户修改输入框时再显式写回系统变量表，避免页面刚打开时用默认值覆盖服务端已保存的值。
   useEffect(() => {
@@ -270,9 +255,9 @@ export default function GlobalSettingsPage() {
     setStatusDraft({
       labels: { ...DEFAULT_STATUS_CONFIG.labels },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
-      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled }
+      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled },
+      statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero
     });
-    setQuickLinksDraft(DEFAULT_QUICK_LINKS.map((item) => ({ ...item })));
     setNotice("已恢复默认设置并立即生效");
   };
 
@@ -488,105 +473,11 @@ export default function GlobalSettingsPage() {
               </section>
             ) : null}
 
-            {/* AP-288：左侧区域快捷链接配置（显示名称、地址与顺序，修改后立即生效并持久化） */}
-            {activeTab === "display" && (!query || "快捷链接左侧区域名称地址顺序".includes(query)) ? (
-              <section className="panel nav-settings-panel" id="quick-links" aria-label="快捷链接">
-                <div className="nav-settings-toolbar">
-                  <div>
-                    <h2>快捷链接</h2>
-                    <p className="muted">配置每个页面左侧显示的快捷链接，可编辑名称、地址与上下顺序，修改后立即生效。</p>
-                  </div>
-                  <div className="heading-actions">
-                    <button
-                      type="button"
-                      className="button ghost small"
-                      onClick={() => setQuickLinksDraft((prev) => [...normalizeQuickLinks(prev), { id: `link-${Date.now()}`, label: "新链接", url: "/" }])}
-                    >
-                      添加链接
-                    </button>
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table className="all-issues-table" aria-label="快捷链接配置">
-                    <thead>
-                      <tr>
-                        <th>顺序</th>
-                        <th>名称</th>
-                        <th>地址</th>
-                        <th>操作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {quickLinksDraft.map((link, index) => (
-                        <tr key={link.id}>
-                          <td>{index + 1}</td>
-                          <td>
-                            <input
-                              aria-label={`快捷链接名称：${index + 1}`}
-                              value={link.label}
-                              onChange={(event) => setQuickLinksDraft((prev) => prev.map((item, i) => i === index ? { ...item, label: event.target.value } : item))}
-                            />
-                          </td>
-                          <td>
-                            <input
-                              aria-label={`快捷链接地址：${index + 1}`}
-                              value={link.url}
-                              onChange={(event) => setQuickLinksDraft((prev) => prev.map((item, i) => i === index ? { ...item, url: event.target.value } : item))}
-                            />
-                          </td>
-                          <td>
-                            <div className="heading-actions">
-                              <button
-                                type="button"
-                                className="button ghost small"
-                                aria-label={`上移快捷链接：${link.label}`}
-                                disabled={index === 0}
-                                onClick={() => setQuickLinksDraft((prev) => {
-                                  if (index === 0) return prev;
-                                  const next = [...prev];
-                                  [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                                  return next;
-                                })}
-                              >
-                                上移
-                              </button>
-                              <button
-                                type="button"
-                                className="button ghost small"
-                                aria-label={`下移快捷链接：${link.label}`}
-                                disabled={index === quickLinksDraft.length - 1}
-                                onClick={() => setQuickLinksDraft((prev) => {
-                                  if (index >= prev.length - 1) return prev;
-                                  const next = [...prev];
-                                  [next[index], next[index + 1]] = [next[index + 1], next[index]];
-                                  return next;
-                                })}
-                              >
-                                下移
-                              </button>
-                              <button
-                                type="button"
-                                className="button ghost small"
-                                aria-label={`删除快捷链接：${link.label}`}
-                                onClick={() => setQuickLinksDraft((prev) => prev.filter((_, i) => i !== index))}
-                              >
-                                删除
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            ) : null}
-
             {/* AP-289：显示设置中可配置顶部状态统计显示哪几种状态 */}
-            {activeTab === "display" && (!query || "顶部状态统计显示的状态待办进行中待回复待发布待验收".includes(query)) ? (
+            {activeTab === "display" && (!query || "顶部状态统计显示的状态待办进行中待回复待发布待验收隐藏数量为0".includes(query)) ? (
               <section className="panel nav-settings-panel" id="settings-stats" aria-label="顶部状态统计显示的状态">
                 <h2>顶部状态统计显示的状态</h2>
-                <p className="muted">勾选需要显示在顶部状态统计栏中的状态，修改后立即全站生效。</p>
+                <p className="muted">勾选需要显示在顶部状态统计栏中的状态，可设置隐藏数量为 0 的状态，修改后立即全站生效。</p>
                 <div className="nav-settings-list">
                   {STAT_CATEGORIES.map((category) => (
                     <label className="checkbox" key={category}>
@@ -602,6 +493,19 @@ export default function GlobalSettingsPage() {
                       <span>{statusDraft.labels[category] ?? DEFAULT_STATUS_CONFIG.labels[category]}</span>
                     </label>
                   ))}
+                  {/* AP-293：隐藏数量为 0 的状态 */}
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      aria-label="隐藏数量为 0 的状态"
+                      checked={statusDraft.statsHideZero === true}
+                      onChange={(event) => setStatusDraft((prev) => ({
+                        ...prev,
+                        statsHideZero: event.target.checked
+                      }))}
+                    />
+                    <span>隐藏数量为 0 的状态</span>
+                  </label>
                 </div>
               </section>
             ) : null}

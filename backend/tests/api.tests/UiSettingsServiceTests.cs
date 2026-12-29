@@ -48,20 +48,6 @@ public sealed class UiSettingsServiceTests
         Assert.Equal("global", row.ScopeKey);
     }
 
-    [Fact]
-    public async Task AP288_QuickLinks_AreGlobalShared()
-    {
-        await using var database = await TestDatabase.CreateAsync();
-        await using var context = database.CreateContext();
-        var service = new UiSettingsService(context);
-
-        const string links = "[{\"id\":\"docs\",\"label\":\"文档\",\"url\":\"https://example.com\"}]";
-        await service.SetAsync(UiSettingsService.QuickLinksKey, links, 1, "a@test");
-
-        var forUser2 = await new UiSettingsService(database.CreateContext()).GetAllAsync(2);
-        Assert.Equal(links, forUser2[UiSettingsService.QuickLinksKey]);
-    }
-
     [Theory]
     [InlineData("unknown-key", "{}")]
     [InlineData("status-config", "")]

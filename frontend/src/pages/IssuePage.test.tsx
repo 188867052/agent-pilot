@@ -95,11 +95,12 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(within(nav).queryByRole("link", { name: "成员" })).toBeNull();
   });
 
-  it("AP-275: 设置、我的账号与退出收进右上角横向三点菜单", async () => {
+  it("AP-275 / AP-293: 导航右侧显示可配置的「设置」入口，三点菜单仍保留设置、我的账号与退出", async () => {
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "项目导航" });
-    expect(within(nav).queryByRole("link", { name: "设置" })).toBeNull();
+    // AP-293：设置入口显示在仪表盘右侧的导航栏中，由全局导航链接的「设置」开关控制。
+    expect(within(nav).getByRole("link", { name: "设置" })).toHaveAttribute("href", "/settings");
     expect(within(nav).queryByRole("link", { name: "成员" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "打开菜单" }));
@@ -116,8 +117,8 @@ describe("IssuePage 扁平 key 路由", () => {
     const nav = screen.getByRole("navigation", { name: "项目导航" });
     expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
     expect(nav.querySelector(".recent-issues-menu")).toBeNull();
-    // 导航栏只保留项目核心视图，不含设置 / 关于 / 最近访问。
-    expect([...nav.children].map((el) => el.textContent?.trim())).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
+    // 导航栏只保留项目核心视图与设置入口，不含关于 / 最近访问。
+    expect([...nav.children].map((el) => el.textContent?.trim())).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
   });
 
   it("AP-225: 历史 localStorage 里隐藏/显示最近访问的配置不再产生入口", async () => {
@@ -128,7 +129,7 @@ describe("IssuePage 扁平 key 路由", () => {
       expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
       const nav = screen.getByRole("navigation", { name: "项目导航" });
       expect([...nav.children].map((el) => el.textContent?.trim())).toEqual(
-        ["看板", "列表", "Backlog", "仪表盘"]
+        ["看板", "列表", "Backlog", "仪表盘", "设置"]
       );
     } finally {
       window.localStorage.removeItem("jl:nav-visibility");
@@ -143,9 +144,9 @@ describe("IssuePage 扁平 key 路由", () => {
     const center = document.querySelector(".app-header-center")!;
     expect(nav.parentElement).toBe(center);
     expect(document.querySelector(".issue-header-right")).toBeNull();
-    // 顺序：看板 / 列表 / Backlog / 仪表盘；AP-275 成员入口移入项目设置，设置与关于收进三点菜单。
+    // 顺序：看板 / 列表 / Backlog / 仪表盘 / 设置（AP-293）；成员入口移入项目设置。
     const order = [...nav.children].map((el) => (el as HTMLElement).textContent?.trim());
-    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
+    expect(order).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
     expect(nav.querySelector(".global-stats")).toBeNull();
     const stats = nav.nextElementSibling!;
     expect(stats.classList.contains("global-stats")).toBe(true);

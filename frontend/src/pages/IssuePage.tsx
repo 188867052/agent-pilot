@@ -22,7 +22,7 @@ import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } 
 import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
 import { withAttachmentTokens } from "../lib/rich-text";
 import { resolveDisplayStatusLabel, statusDisplayNameByLabel, useStatusConfig } from "../lib/status-config";
-import { PROJECT_NAV_ITEMS } from "../lib/nav-visibility";
+import { isNavVisible, PROJECT_NAV_ITEMS, SETTINGS_NAV_ITEM, useNavVisibility } from "../lib/nav-visibility";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
@@ -35,6 +35,7 @@ import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import AppHeaderCenter from "../components/app-header-center";
+import NavTabIcon from "../components/nav-tab-icon";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
 
@@ -230,6 +231,7 @@ export default function IssuePage() {
   const { data: projects } = useProjects();
   const { data: sprints } = useSprints(projectKey);
   const statusConfig = useStatusConfig();
+  const visibility = useNavVisibility();
 
   // 表单值从服务端数据派生：用户没改过时直接跟随最新详情，
   // 这样首帧就带标题，保存后 invalidate 也会自动回到服务端真实值。
@@ -506,9 +508,16 @@ export default function IssuePage() {
               {/* AP-231: 「设置」「关于」已收进右上角三点菜单。 */}
               {PROJECT_NAV_ITEMS.map((item) => (
                 <NavLink key={item.to} to={`/${projectKey}/${item.to}`} className="tab">
+                  <NavTabIcon kind={item.icon} />
                   {item.label}
                 </NavLink>
               ))}
+              {isNavVisible(visibility, SETTINGS_NAV_ITEM.key) ? (
+                <NavLink to={SETTINGS_NAV_ITEM.to} className="tab">
+                  <NavTabIcon kind={SETTINGS_NAV_ITEM.icon} />
+                  {SETTINGS_NAV_ITEM.label}
+                </NavLink>
+              ) : null}
             </nav>
           ) : null}
         </AppHeaderCenter>
