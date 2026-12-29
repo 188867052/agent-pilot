@@ -106,7 +106,7 @@ git branch -d AP-<编号> && git fetch --prune
 | 2 | `Todo` | 待办 | 已排期，等待处理 | Agent 领单 |
 | 3 | `In Progress` | 进行中 | agent 正在开发 | Agent 提交 PR / 合并 |
 | 4 | `Waiting Reply` | 待回复 | Agent 已暂停，等待人工答复 / 补充信息 / 方案确认（不算完成，不参与超期自动回退） | 人工在评论答复后 Agent 移回进行中 |
-| 5 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Admin 决定发版 |
+| 5 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Agent 按 §0.1.3 批次发布规则统一发版；Admin 也可要求立即发版 |
 | 6 | `Pending Verification` | 待验收 | 已构建 + 部署 + 线上校验完成，等待人工拍板 | Admin 点【关闭】 |
 | 7 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
 
@@ -115,8 +115,8 @@ git branch -d AP-<编号> && git fetch --prune
 **agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
 
 - **一开始处理这个 issue（动手改代码）就立刻把状态改成 `In Progress`（进行中）**。
-- **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接与 merge commit。
-- **部署完成、health ok 且线上校验通过后把状态改成 `Pending Verification`（待验收）**，并按 0.2 三行格式补 comment。
+- **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接与 merge commit；随后按 §0.1.3 批次发布规则等待并入批次（不再「合并即发布」，hotfix / 管理员要求立即发版除外）。
+- **部署完成、health ok 且线上校验通过后把状态改成 `Pending Verification`（待验收）**，并按 0.2 三行格式补 comment（批次发布时由批次统一推进，见 §0.1.3）。
 - **不要自己改成 `Closed`（已关闭）**；关闭只能由人工验收通过后操作。
 - **等待人工回复用 `Waiting Reply`（待回复，AP-283）**：处理中需要人工答复 / 补充信息 / 方案确认而无法继续时，把工单移到 `待回复`，并在评论首行以 `[需要回复]` 写明问题、为什么需要人确认、需要谁回复、回复后下一步；人工回复后移回 `进行中` 继续处理。**不允许**用 `待验收` / `待发布` 代替提问；`待回复` 不算完成，也不会被超期自动回退。
 - **更新状态一律用 MCP `move_issue`**（arguments 带 `issueId`、`issueKey`、`columnId`、`columnName`；目标列 id 从 MCP `get_project` / `get_board` 返回的列信息取）。禁止再用 `PUT /api/issues/<id>` 直接改列。
@@ -135,9 +135,27 @@ git branch -d AP-<编号> && git fetch --prune
   - **状态列或其它字段变化**：以看板最新状态为准，不覆盖人工或其它 agent 的变更；若工单已被移出进行中、被关闭或改派他人，立即停止处理并同步最新情况。
 - **每 5 秒检查属于只读轮询**：只通过 MCP 读取并对比快照，不得借轮询反复追加无意义 comment 或修改工单；仅在有实质进展、状态变更或收尾时按规范写 comment、更新状态或登记处理日志。
 
+### 0.1.3 批次发布（Release Train，AP-298）
+
+调研与基线见 `docs/AP-298-release-batching-research.md`。除 hotfix 外，不再「一个 issue 合并即发布一次」，改为按队列批量发布，减少频繁重启造成的不可用窗口与发布噪声。`autoExecute=true` 且 PR 已合并的改动走以下规则（`autoExecute=false` 仍只留分支，不 merge、不入队）：
+
+- **入队**：PR squash merge 并删除分支后，issue 置 `Pending Release`（待发布），评论首行写 `状态：进行中 → 待发布`，并附 PR 链接、merge commit 与「已并入待发布队列，等待随批次发布」；此时**不部署、不登记 Release 日志**。看板「待发布」列即发布队列。
+- **触发条件（任一满足即发布，先到先发）**：
+  - 数量阈值：`待发布` 队列 ≥ **3** 个 issue；
+  - 时间阈值：队列中最早一条已等待 ≥ **30 分钟**（自合并/置待发布起算）；
+  - 固定窗口：工作日（Asia/Shanghai）**11:00 / 15:00 / 18:00**，到点且队列非空；
+  - 管理员评论明确要求立即发布 / 单发，或工单被管理员标注 `hotfix`、P0 阻断缺陷：允许单发插队，不等待阈值。
+- **单批上限 8 个 issue**：队列超过 8 条时按入队先后拆成多批。
+- **批次执行**：对当前 `main` HEAD 执行一次 `deploy/deploy.sh` 增量发布（构建、上传、重启、健康检查流程不变）；成功后登记 **1 条** Release 日志（releaseId、包大小、起止时间、不可用时长），并在该 issue 的收尾评论中写明本批包含的全部 issue 与 PR；随后把批次内每个 issue 由 `待发布` → `待验收`，逐条按 0.2 三行格式评论同一个 releaseId、批次号、归档大小与不可用时长，并补 `Test Evidence`、`已删除分支`。
+- **失败处理**：构建失败、健康检查不通过或线上校验失败时，保留/切回上一 release（`previous`），批次内 issue 保持 `Pending Release` 并在各自评论说明失败原因与下一步；不得置 `Pending Verification`。
+- **并发控制**：同一时刻只允许一个批次处于发布中；发布进行期间不合并新的 PR 到 `main`（若有新合并，归入下一批）。
+- **兼容既有规则**：一个 issue 一个 PR、merge 后立即删分支、开工置 `进行中`、收尾三行格式、`Test Evidence` 等规则不变；0.1「逐个处理」中的「部署 → 线上校验 → 收尾」在批次场景下以批次为单位统一执行。
+- **紧急单发（hotfix）**：仍按原流程「合并 → 立即部署 → 校验 → 待验收」，但需在评论中注明「hotfix 单发」及原因（管理员要求或 P0 阻断）。
+- **效果度量**：采集每日发布次数、累计不可用时长、合并到待验收等待时间（P95），对照调研文档 §7 目标（每日发布 30 → 8–12 次、累计不可用 ≤ 30 s、等待 P95 ≤ 30–45 分钟）复盘。
+
 ### 0.2 每次改动必须同步到看板（Track）
 
-**顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：先提交代码 → 建 PR 并 merge（→ 置 `Pending Release` 待发布）→ 部署成功 → `/api/health` 返回 ok → 线上校验通过，最后才更新 issue 记录（补三行 comment + 把状态置为 `Pending Verification` 待验收）。顺序绝不能颠倒。**
+**顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：先提交代码 → 建 PR 并 merge（→ 置 `Pending Release` 待发布，按 §0.1.3 并入批次）→ 部署成功 → `/api/health` 返回 ok → 线上校验通过，最后才更新 issue 记录（补三行 comment + 把状态置为 `Pending Verification` 待验收）。顺序绝不能颠倒。**
 
 - **禁止**先补 comment 或先置 `Done`、之后再部署/改代码。 issue 记录必须与当时线上真实状态一致，否则会被打回（历史上曾因此返工）。
 - comment「部署」行填写的时间，必须是已经完成部署、health ok 且功能已在线上校验通过之后的真实时间；此刻才允许写 comment、改状态。
