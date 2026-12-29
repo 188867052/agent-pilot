@@ -26,6 +26,7 @@ import {
   saveStatusConfig,
   useStatusConfig
 } from "../lib/status-config";
+import { isBoardColumnVisible, saveBoardColumnsConfig, useBoardColumnsConfig } from "../lib/board-columns";
 import ApiPerformanceSettings from "../components/api-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
@@ -190,6 +191,7 @@ export default function GlobalSettingsPage() {
   const currentRefreshMs = useStatsRefreshMs();
   const [refreshSeconds, setRefreshSeconds] = useState(Math.round(currentRefreshMs / 1000));
   const currentStatus = useStatusConfig();
+  const boardColumns = useBoardColumnsConfig();
   const [statusDraft, setStatusDraft] = useState(currentStatus);
   // AP-168: 每个设置菜单都有独立 URL（/settings?tab=logs 等），便于分享与直达。
   const [params, setParams] = useSearchParams();
@@ -207,7 +209,7 @@ export default function GlobalSettingsPage() {
   };
   const settingsTabTitle = activeTab === "status" ? "状态设置" : activeTab === "projects" ? "项目设置" : "显示设置";
   const settingsTabDescription = activeTab === "status"
-    ? "全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效。"
+    ? "全局配置 Ticket 状态的显示名称与看板状态列显示/隐藏（保存到数据库），问题详情页状态下拉始终列出全部状态，修改后立即生效。"
     : activeTab === "projects"
       ? "查看各项目角色与自动执行开关，管理员可直接调整并保存。"
       : "集中配置顶部导航链接、其他站点快捷链接的显示/隐藏与状态统计自动刷新间隔，修改后立即生效。";
@@ -259,6 +261,7 @@ export default function GlobalSettingsPage() {
       statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled },
       statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero
     });
+    saveBoardColumnsConfig({ hidden: [] });
     setNotice("已恢复默认设置并立即生效");
   };
 
@@ -428,7 +431,7 @@ export default function GlobalSettingsPage() {
             {activeTab === "status" && statusSettingsVisible ? (
               <section className="panel nav-settings-panel" id="settings-status" aria-label="状态配置">
                 <h2>状态配置</h2>
-                <p className="muted">全局配置 Ticket 状态的下拉显示名称与是否启用，修改后立即生效，issue 状态选择与全局看板同步。</p>
+                <p className="muted">全局配置 Ticket 状态的显示名称与看板状态列显示/隐藏，修改后立即保存到数据库；问题详情页状态下拉始终显示全部状态。</p>
                 <div className="table-wrap">
                   <table className="all-issues-table" aria-label="Ticket 状态配置">
                     <thead>
@@ -457,13 +460,15 @@ export default function GlobalSettingsPage() {
                               <input
                                 type="checkbox"
                                 aria-label={`启用状态：${category}`}
-                                checked={statusDraft.enabled[category] !== false}
-                                onChange={(event) => setStatusDraft((prev) => ({
-                                  ...prev,
-                                  enabled: { ...prev.enabled, [category]: event.target.checked }
-                                }))}
+                                checked={isBoardColumnVisible(boardColumns, category)}
+                                onChange={(event) => {
+                                  const hidden = event.target.checked
+                                    ? boardColumns.hidden.filter((item) => item !== category)
+                                    : [...boardColumns.hidden, category];
+                                  saveBoardColumnsConfig({ hidden });
+                                }}
                               />
-                              <span>{statusDraft.enabled[category] !== false ? "启用" : "隐藏"}</span>
+                              <span>{isBoardColumnVisible(boardColumns, category) ? "启用" : "隐藏"}</span>
                             </label>
                           </td>
                         </tr>

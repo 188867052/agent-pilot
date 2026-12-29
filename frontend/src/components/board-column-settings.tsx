@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  DEFAULT_STATUS_CONFIG,
-  resolveDisplayStatusLabel,
-  saveStatusConfig,
-  useStatusConfig
-} from "../lib/status-config";
+  getBoardColumnsConfig,
+  isBoardColumnVisible,
+  saveBoardColumnsConfig,
+  useBoardColumnsConfig
+} from "../lib/board-columns";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnCategory } from "../lib/types";
 
 interface BoardColumnSettingsProps {
   categories: { category: ColumnCategory; name: string }[];
 }
 
-/** AP-284: 看板右上角状态卡片显示/隐藏设置，与全局「状态配置」共用持久化入口。 */
+/**
+ * AP-284：看板右上角状态卡片显示/隐藏设置。
+ * 显隐配置独立存于数据库界面配置项 board-columns（global 共享），与 status-config.enabled 解耦，
+ * 隐藏看板列不再影响问题详情页的状态下拉（AP-294）。
+ */
 export default function BoardColumnSettings({ categories }: BoardColumnSettingsProps) {
   const statusConfig = useStatusConfig();
+  const boardColumns = useBoardColumnsConfig();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -33,11 +39,15 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
     };
   }, [open]);
 
-  const enabledCount = categories.filter((col) => statusConfig.enabled[col.category] !== false).length;
+  const enabledCount = categories.filter((col) => isBoardColumnVisible(boardColumns, col.category)).length;
 
-  const toggle = (category: ColumnCategory, checked: boolean) => {
-    if (!checked && enabledCount <= 1) return;
-    saveStatusConfig({ ...statusConfig, enabled: { ...statusConfig.enabled, [category]: checked } });
+  const toggle = (category: ColumnCategory, visible: boolean) => {
+    if (!visible && enabledCount <= 1) return;
+    const current = getBoardColumnsConfig();
+    const hidden = visible
+      ? current.hidden.filter((item) => item !== category)
+      : [...current.hidden, category];
+    saveBoardColumnsConfig({ hidden });
   };
 
   return (
@@ -47,7 +57,7 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
         className="icon-button"
         aria-label="状态卡片显示设置"
         aria-expanded={open}
-        title="设置状态卡片显示/隐藏"
+        title="设置状态卡片显示/隐藏（保存到数据库）"
         onClick={() => setOpen((value) => !value)}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -62,15 +72,15 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
             <button
               type="button"
               className="link-button"
-              onClick={() => saveStatusConfig({ ...statusConfig, enabled: { ...DEFAULT_STATUS_CONFIG.enabled } })}
+              onClick={() => saveBoardColumnsConfig({ hidden: [] })}
             >
               全部显示
             </button>
           </div>
-          <p className="muted tiny">勾选需要显示的状态列，至少保留一个。</p>
+          <p className="muted tiny">勾选需要显示的状态列，至少保留一个；设置将保存到数据库。</p>
           <div className="board-column-settings-list">
             {categories.map((col) => {
-              const isOn = statusConfig.enabled[col.category] !== false;
+              const isOn = isBoardColumnVisible(boardColumns, col.category);
               const label = resolveDisplayStatusLabel(statusConfig, col.category, col.name);
               return (
                 <label className="checkbox" key={col.category}>

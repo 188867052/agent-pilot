@@ -10,6 +10,7 @@ import { formatMonthDay, formatRelative } from "../lib/format";
 import { paginate } from "../lib/pagination";
 import { projectAccentStyle } from "../lib/project-color";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import { isBoardColumnVisible, useBoardColumnsConfig } from "../lib/board-columns";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import MultiSelect from "../components/multi-select";
@@ -48,8 +49,9 @@ export default function GlobalBoardPage() {
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const pageSize = useBoardPageSize();
   const statusConfig = useStatusConfig();
+  const boardColumns = useBoardColumnsConfig();
   const canWrite = Boolean(user);
-  const visibleStatusColumns = STATUS_COLUMNS.filter((col) => statusConfig.enabled[col.category] !== false);
+  const visibleStatusColumns = STATUS_COLUMNS.filter((col) => isBoardColumnVisible(boardColumns, col.category));
 
   const issueResults = useQueries({
     queries: (projects ?? []).map((project) => ({
