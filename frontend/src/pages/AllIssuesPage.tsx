@@ -4,6 +4,8 @@ import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { projectQueryKey, useProjects } from "../hooks/use-project-data";
+import { useActiveTab } from "../lib/active-tab";
+import { useStatsRefreshMs } from "../lib/stats-refresh";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { STATUS_CATEGORIES, resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { downloadIssuesExcel } from "../lib/export-excel";
@@ -174,11 +176,18 @@ export default function AllIssuesPage() {
   const pageSize = normalizePageSize(params.get("pageSize"));
 
   const projectKeys = useMemo(() => (projects ?? []).map((item) => item.key), [projects]);
+  // AP-286: 全局列表不再使用独立的 ["all-issues", key] 缓存；与顶部状态栏共用同一刷新周期与项目查询键，
+  // 所有项目的 issue 与状态统计一起刷新，避免列表停留在旧快照（如状态栏显示 2 条待验收而列表为 0 条）。
+  const refreshMs = useStatsRefreshMs();
+  const active = useActiveTab();
   const results = useQueries({
     queries: projectKeys.map((key) => ({
-      queryKey: ["all-issues", key],
+      queryKey: [...projectQueryKey(key), "issues", "sort=updated"],
       queryFn: () => apiRequest<IssueSummary[]>(`/projects/${key}/issues?sort=updated`),
-      enabled: Boolean(key)
+      enabled: Boolean(key),
+      staleTime: 0,
+      refetchInterval: active ? refreshMs : false,
+      refetchIntervalInBackground: false
     }))
   });
   const loading = results.some((item) => item.isLoading);
@@ -216,7 +225,10 @@ export default function AllIssuesPage() {
     queries: projectKeys.map((key) => ({
       queryKey: [...projectQueryKey(key), "issue-search", searchTerm],
       queryFn: () => apiRequest<IssueSummary[]>(`/projects/${key}/issues?search=${encodeURIComponent(searchTerm)}`),
-      enabled: Boolean(key) && Boolean(searchTerm)
+      enabled: Boolean(key) && Boolean(searchTerm),
+      staleTime: 0,
+      refetchInterval: active ? refreshMs : false,
+      refetchIntervalInBackground: false
     }))
   });
   const searchMatchIds = useMemo(

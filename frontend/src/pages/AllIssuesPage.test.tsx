@@ -29,17 +29,20 @@ const issue = (key: string, title: string, overrides: Record<string, unknown> = 
 
 function renderPage(initialEntries: string[] = ["/issues"]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider
-        value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
-      >
-        <MemoryRouter initialEntries={initialEntries}>
-          <AllIssuesPage />
-        </MemoryRouter>
-      </AuthContext.Provider>
-    </QueryClientProvider>
-  );
+  return {
+    queryClient,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider
+          value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}
+        >
+          <MemoryRouter initialEntries={initialEntries}>
+            <AllIssuesPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    )
+  };
 }
 
 describe("AllIssuesPage", () => {
@@ -272,5 +275,21 @@ describe("AllIssuesPage", () => {
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
     const headers = [...container.querySelectorAll(".all-issues-table thead th .th-sort")].map((btn) => btn.childNodes[0]?.textContent?.trim() ?? "");
     expect(headers).toEqual(["项目", "编号", "标题", "类型", "优先级", "状态", "负责人", "创建时间"]);
+  });
+
+  it("AP-286: 所有项目 issue 与状态栏共用项目查询键与刷新周期，不使用独立缓存", async () => {
+    const { queryClient } = renderPage(["/issues?status=Pending%20Verification"]);
+    expect(await screen.findByText("量化问题")).toBeInTheDocument();
+    const queries = queryClient.getQueryCache().getAll().map((item) => ({
+      key: item.queryKey,
+      refetchInterval: (item.options as { refetchInterval?: number | false }).refetchInterval
+    }));
+    expect(queries.some((item) => item.key[0] === "all-issues")).toBe(false);
+    const apIssues = queries.find((item) => JSON.stringify(item.key) === JSON.stringify(["project", "AP", "issues", "sort=updated"]));
+    const quantIssues = queries.find((item) => JSON.stringify(item.key) === JSON.stringify(["project", "QUANT", "issues", "sort=updated"]));
+    expect(apIssues).toBeTruthy();
+    expect(quantIssues).toBeTruthy();
+    expect(apIssues!.refetchInterval).toBeGreaterThan(0);
+    expect(quantIssues!.refetchInterval).toBe(apIssues!.refetchInterval);
   });
 });
