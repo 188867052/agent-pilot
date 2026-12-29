@@ -9,6 +9,7 @@ import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config
 import { formatMonthDay } from "../lib/format";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import { Avatar } from "../components/avatar";
@@ -122,6 +123,7 @@ export default function GlobalDashboardPage() {
           <SiteSwitcher />
           <GlobalTabs />
         </div>
+        <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">

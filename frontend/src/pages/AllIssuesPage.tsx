@@ -22,6 +22,7 @@ import { projectAccentStyle } from "../lib/project-color";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import GlobalHeaderCenter from "../components/global-header-center";
 import ColumnCustomizer from "../components/column-customizer";
 import ExcelIcon from "../components/excel-icon";
 import { ISSUE_COLUMNS, loadColumnConfig, saveColumnConfig, type IssueColumnKey } from "../lib/table-columns";
@@ -313,6 +314,7 @@ export default function AllIssuesPage() {
           <SiteSwitcher />
           <GlobalTabs />
         </div>
+        <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">

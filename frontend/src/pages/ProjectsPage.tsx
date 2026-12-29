@@ -14,6 +14,7 @@ import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import GlobalTabs from "../components/global-tabs";
+import GlobalHeaderCenter from "../components/global-header-center";
 import Modal from "../components/modal";
 import { StatIcon } from "../components/global-status-stats";
 
@@ -109,6 +110,7 @@ export default function ProjectsPage() {
           <SiteSwitcher />
           <GlobalTabs />
         </div>
+        <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
 

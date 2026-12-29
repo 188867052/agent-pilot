@@ -15,6 +15,7 @@ import { Avatar } from "../components/avatar";
 import MultiSelect from "../components/multi-select";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";
 import BoardColumnSettings from "../components/board-column-settings";
@@ -175,6 +176,7 @@ export default function GlobalBoardPage() {
           <SiteSwitcher />
           <GlobalTabs />
         </div>
+        <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">

@@ -4,6 +4,7 @@ import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
 import { SiteSwitcher } from "../components/site-switcher";
 import GlobalTabs from "../components/global-tabs";
+import GlobalHeaderCenter from "../components/global-header-center";
 import UserBadge from "../components/user-badge";
 import { Avatar } from "../components/avatar";
 import type { UserDto } from "../lib/types";
@@ -39,6 +40,7 @@ export default function AccountPage() {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-left"><SiteSwitcher /><GlobalTabs /></div>
+        <GlobalHeaderCenter />
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} />
       </header>
       <main className="page-shell">
