@@ -70,11 +70,11 @@ public sealed class AgentActivityLogService(AppDbContext db)
         var agentName = (request.AgentName ?? string.Empty).Trim();
         if (agentName.Length == 0)
             throw new DomainException("Agent 名称不能为空。", StatusCodes.Status400BadRequest);
-        if (request.FinishedAtUtc < request.StartedAtUtc)
+        // AP-310：先按公共规则归一化（无时区标识按 UTC，Local 转 UTC）再校验先后。
+        var started = UtcTime.Normalize(request.StartedAtUtc);
+        var finished = UtcTime.Normalize(request.FinishedAtUtc);
+        if (finished < started)
             throw new DomainException("结束时间不能早于开始时间。", StatusCodes.Status400BadRequest);
-
-        var started = request.StartedAtUtc.ToUniversalTime();
-        var finished = request.FinishedAtUtc.ToUniversalTime();
         var entity = new AgentActivityLog
         {
             ProjectName = projectName,

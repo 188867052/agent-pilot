@@ -155,7 +155,8 @@ public sealed class AgentManagementService(AppDbContext db)
                 if (request.CurrentIssueKey is not null) agent.CurrentIssueKey = issueKey;
                 if (request.CurrentTask is not null) agent.CurrentTask = task;
                 if (request.WorkStartedAtUtc is not null)
-                    agent.WorkStartedAtUtc = request.WorkStartedAtUtc.Value.ToUniversalTime();
+                    // AP-310：无时区标识的入参按 UTC 归一化，避免按服务器时区再偏移。
+                    agent.WorkStartedAtUtc = UtcTime.Normalize(request.WorkStartedAtUtc.Value);
                 else if (previousStatus != StatusWorking || agent.WorkStartedAtUtc is null
                          || (issueKey is not null && !string.Equals(previousIssue, issueKey, StringComparison.OrdinalIgnoreCase)))
                     agent.WorkStartedAtUtc = now;
