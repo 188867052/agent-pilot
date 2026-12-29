@@ -23,12 +23,20 @@ RELEASE_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 KEEP_RELEASES="${DEPLOY_KEEP_RELEASES:-3}"
 FORCE_FULL="${DEPLOY_FULL:-0}"
 INCREMENTAL_MAX_BYTES="${DEPLOY_INCREMENTAL_MAX_BYTES:-33554432}"
+# AP-307：发布环境（写入 Release 日志「环境」列，默认生产环境）、关联的 Release 工单（可选）。
+DEPLOY_ENV="${DEPLOY_ENV:-生产环境}"
+RELEASE_TICKET_KEY="${RELEASE_TICKET_KEY:-}"
+# AP-307：部署时间与阶段记录（Release 日志自动登记用）。
+DEPLOY_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+DEPLOY_STARTED_MS="$(date +%s%3N)"
+# AP-307：CI 使用 SSH 私钥文件认证（本地交互仍走 DEPLOY_PASS askpass）。
+SSH_KEY_FILE="${DEPLOY_SSH_KEY_FILE:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --full) FORCE_FULL=1 ;;
     -h|--help)
-      echo "Usage: deploy.sh [--full]   (env: DEPLOY_SERVER DEPLOY_USER DEPLOY_SSH_PORT DEPLOY_HTTP_PORT DEPLOY_KEEP_RELEASES DEPLOY_FULL DEPLOY_INCREMENTAL_MAX_BYTES)"
+      echo "Usage: deploy.sh [--full]   (env: DEPLOY_SERVER DEPLOY_USER DEPLOY_SSH_PORT DEPLOY_HTTP_PORT DEPLOY_KEEP_RELEASES DEPLOY_FULL DEPLOY_INCREMENTAL_MAX_BYTES DEPLOY_ENV RELEASE_TICKET_KEY RELEASE_LOG_TOKEN RELEASE_LOG_EMAIL RELEASE_LOG_PASSWORD DEPLOY_SSH_KEY_FILE)"
       exit 0
       ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -44,6 +52,9 @@ MANIFEST_TOOL="$DEPLOY_DIR/release_manifest.py"
 STAGE_SCRIPT="$DEPLOY_DIR/stage-release.sh"
 TARGET="${REMOTE_USER}@${SERVER}"
 SSH_OPTS=(-o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+if [ -n "$SSH_KEY_FILE" ]; then
+  SSH_OPTS+=(-i "$SSH_KEY_FILE" -o IdentitiesOnly=yes)
+fi
 ASKPASS=""
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agent-pilot-deploy-${RELEASE_ID}-XXXXXX")"
 BASE_MANIFEST="$WORK_DIR/base-release-manifest.json"
@@ -198,8 +209,20 @@ if [ "$install_rc" -eq 42 ] && [ "$MODE" = "incremental" ]; then
   install_rc=0
   run_remote_install full "" || install_rc=$?
 fi
+if [ "$install_rc" -eq 43 ]; then
+  # AP-307：远端健康检查失败后已自动回滚到上一 release（旧版本恢复健康）。
+  echo "==> Remote health check failed; installer automatically rolled back to the previous release" >&2
+  grep -E '^(ROLLBACK_|Rolled back to release)' "$INSTALL_LOG" || true
+  ROLLBACK_LINE="$(grep -E '^ROLLBACK_OK ' "$INSTALL_LOG" | tail -n 1 || true)"
+  echo "ROLLBACK_RESULT=${ROLLBACK_LINE:-ROLLBACK_UNKNOWN}"
+  exit 43
+fi
 if [ "$install_rc" -ne 0 ]; then
   echo "Remote install failed with exit code $install_rc" >&2
+  if grep -q '^ROLLBACK_FAILED ' "$INSTALL_LOG"; then
+    grep -E '^ROLLBACK_FAILED ' "$INSTALL_LOG" || true
+    echo "ROLLBACK_RESULT=FAILED"
+  fi
   exit "$install_rc"
 fi
 
@@ -215,6 +238,61 @@ if [ -n "$UNAVAILABLE_MS" ]; then
   echo "UNAVAILABLE_MS=$UNAVAILABLE_MS"
 else
   echo "UNAVAILABLE_MS=unknown"
+fi
+
+# AP-307：发布完成后自动登记 Release 日志（POST /api/release-logs），并写入本地发布摘要
+# artifacts/release-summary-<releaseId>.json（关联 commit / 变更文件数 / 发布耗时）。
+DEPLOY_FINISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+DEPLOY_DURATION_MS="$(( $(date +%s%3N) - DEPLOY_STARTED_MS ))"
+ARCHIVE_BYTES="$(wc -c < "$ARCHIVE" | tr -d '[:space:]')"
+COMMIT_SHA="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+CHANGED_FILE_COUNT="${UPLOAD_FILES:-all}"
+if [ "$MODE" = "full" ] && [ -z "${UPLOAD_FILES:-}" ]; then CHANGED_FILE_COUNT="all (full)"; fi
+PREVIOUS_RELEASE_ID="$(sed -n 's/^Previous release: //p' "$INSTALL_LOG" | tail -n 1 || true)"
+
+REGISTER_ARGS=(
+  --base-url "${RELEASE_LOG_BASE_URL:-https://117.62.207.234:8482}"
+  --project "${RELEASE_LOG_PROJECT:-Agent Pilot}"
+  --release-id "$RELEASE_ID"
+  --package-size "$ARCHIVE_BYTES"
+  --started-at "$DEPLOY_STARTED_AT"
+  --finished-at "$DEPLOY_FINISHED_AT"
+  --environment "$DEPLOY_ENV"
+)
+if [ -n "$UNAVAILABLE_MS" ]; then REGISTER_ARGS+=(--unavailable-ms "$UNAVAILABLE_MS"); fi
+if [ -n "$RELEASE_TICKET_KEY" ]; then REGISTER_ARGS+=(--ticket-key "$RELEASE_TICKET_KEY"); fi
+
+SUMMARY_JSON="$ROOT/artifacts/release-summary-${RELEASE_ID}.json"
+mkdir -p "$ROOT/artifacts"
+cat > "$SUMMARY_JSON" <<EOF
+{
+  "releaseId": "$RELEASE_ID",
+  "project": "${RELEASE_LOG_PROJECT:-Agent Pilot}",
+  "environment": "$DEPLOY_ENV",
+  "mode": "$MODE",
+  "commit": "$COMMIT_SHA",
+  "pr": "${DEPLOY_PR_URL:-}",
+  "releaseTicketKey": "$RELEASE_TICKET_KEY",
+  "previousReleaseId": "$PREVIOUS_RELEASE_ID",
+  "changedFiles": "$CHANGED_FILE_COUNT",
+  "archiveBytes": $ARCHIVE_BYTES,
+  "unavailableMs": ${UNAVAILABLE_MS:-null},
+  "startedAtUtc": "$DEPLOY_STARTED_AT",
+  "finishedAtUtc": "$DEPLOY_FINISHED_AT",
+  "deployDurationMs": $DEPLOY_DURATION_MS
+}
+EOF
+echo "RELEASE_SUMMARY=$SUMMARY_JSON"
+
+if [ -n "${RELEASE_LOG_TOKEN:-}" ] || { [ -n "${RELEASE_LOG_EMAIL:-}" ] && [ -n "${RELEASE_LOG_PASSWORD:-}" ]; }; then
+  echo "==> Register release log"
+  if python3 "$DEPLOY_DIR/register_release_log.py" "${REGISTER_ARGS[@]}"; then
+    echo "RELEASE_LOG=registered"
+  else
+    echo "WARNING: Release log auto-registration failed; deployment itself succeeded. Register manually if needed." >&2
+  fi
+else
+  echo "==> Release log auto-registration skipped (set RELEASE_LOG_TOKEN or RELEASE_LOG_EMAIL + RELEASE_LOG_PASSWORD to enable)"
 fi
 
 echo "Deployment complete ($MODE): http://$SERVER:$HTTP_PORT"

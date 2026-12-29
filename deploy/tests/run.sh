@@ -5,4 +5,5 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY="${PYTHON:-python3}"
 command -v "$PY" >/dev/null 2>&1 || PY=python
 "$PY" "$HERE/test_release_manifest.py" -v
+"$PY" "$HERE/test_release_automation.py" -v
 bash "$HERE/test_incremental_stage.sh"

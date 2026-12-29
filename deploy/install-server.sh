@@ -205,8 +205,23 @@ cat > /etc/systemd/system/agent-pilot.service.d/listen.conf <<EOF
 Environment=ASPNETCORE_URLS=http://0.0.0.0:$http_port
 EOF
 
+# AP-307：发布前记录当前运行版本，切换后把上一版本写入 /opt/agent-pilot/previous 软链，
+# 供健康检查失败时自动回滚（以及人工 `ln -sfn $(readlink /opt/agent-pilot/previous) current` 手动回退）。
+previous_target="$(readlink -f /opt/agent-pilot/current 2>/dev/null || true)"
+if [[ -n "$previous_target" && ! -d "$previous_target" ]]; then previous_target=""; fi
+
 ln -sfn "$release_dir" /opt/agent-pilot/current.next
 mv -Tf /opt/agent-pilot/current.next /opt/agent-pilot/current
+
+if [[ -n "$previous_target" && "$previous_target" != "$release_dir" ]]; then
+    ln -sfn "$previous_target" /opt/agent-pilot/previous.next
+    mv -Tf /opt/agent-pilot/previous.next /opt/agent-pilot/previous
+    echo "Previous release: $(basename "$previous_target")"
+else
+    previous_target=""
+    rm -f /opt/agent-pilot/previous /opt/agent-pilot/previous.next 2>/dev/null || true
+    echo "Previous release: none"
+fi
 
 if systemctl is-active --quiet firewalld; then
     firewall-cmd --permanent "--add-port=${http_port}/tcp"
@@ -235,6 +250,34 @@ done
 if [[ "$ready" -ne 1 ]]; then
     systemctl --no-pager --full status agent-pilot.service || true
     journalctl -u agent-pilot.service -n 60 --no-pager || true
+    # AP-307：健康检查失败或启动异常时自动回滚到上一 release（current 切回 previous、重启并复检健康检查）。
+    # 退出码：43 = 已自动回滚且旧版本恢复健康；1 = 回滚失败或没有可回滚的上一版本。
+    if [[ -n "$previous_target" && -d "$previous_target" && "$previous_target" != "$release_dir" ]]; then
+        previous_id="$(basename "$previous_target")"
+        echo "Health check failed for release $release_id; rolling back to previous release $previous_id."
+        ln -sfn "$previous_target" /opt/agent-pilot/current.next
+        mv -Tf /opt/agent-pilot/current.next /opt/agent-pilot/current
+        systemctl restart agent-pilot.service
+        rollback_ok=0
+        for _ in $(seq 1 150); do
+            if curl --fail --silent --max-time 1 "http://127.0.0.1:${http_port}/api/health" >/dev/null; then
+                rollback_ok=1
+                break
+            fi
+            sleep 0.2
+        done
+        if [[ "$rollback_ok" -eq 1 ]]; then
+            # 回滚后 current=上一版本，已无可再回退的更早版本。
+            rm -f /opt/agent-pilot/previous /opt/agent-pilot/previous.next 2>/dev/null || true
+            echo "ROLLBACK_OK previous=$previous_id failed=$release_id"
+            echo "Rolled back to release $previous_id after failed release $release_id (health check passed)."
+            exit 43
+        fi
+        echo "ROLLBACK_FAILED previous=$previous_id failed=$release_id"
+        echo "Rollback to release $previous_id failed: health check still not passing." >&2
+        exit 1
+    fi
+    echo "ROLLBACK_SKIPPED failed=$release_id reason=no-previous-release"
     exit 1
 fi
 
@@ -246,12 +289,18 @@ echo "Unavailable duration: ${unavailable_ms} ms"
 # 自包含发布每个版本约 110MB，避免历史版本把根分区撑满。
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 current_release="$(basename "$(readlink -f /opt/agent-pilot/current)")"
+# AP-307：previous 软链指向的上一版本（回滚目标）同样不参与清理。
+previous_release=""
+if [[ -L /opt/agent-pilot/previous ]]; then
+    previous_release="$(basename "$(readlink -f /opt/agent-pilot/previous)")"
+fi
 mapfile -t all_releases < <(find /opt/agent-pilot/releases -maxdepth 1 -mindepth 1 -type d \
     -name '20??????T??????Z' -printf '%f\n' | sort)
 removed=0
 for (( i = 0; i < ${#all_releases[@]} - KEEP_RELEASES; i++ )); do
     old="${all_releases[$i]}"
     [[ "$old" == "$current_release" ]] && continue
+    [[ -n "$previous_release" && "$old" == "$previous_release" ]] && continue
     rm -rf -- "/opt/agent-pilot/releases/$old"
     removed=$((removed + 1))
 done
