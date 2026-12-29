@@ -1,6 +1,7 @@
 -- AP-296：性能面板概览查询专用存储过程。
--- 一次调用返回 3 个结果集（汇总 / 汇总分位数 / 按接口聚合），供 ApiPerformanceService 读取；
+-- 一次调用返回 4 个结果集（汇总 / 汇总分位数 / 按接口聚合 / 慢请求 Top10），供 ApiPerformanceService 读取；
 -- 去掉应用层 3 次 SqlQueryRaw 往返与 EF 物化，SQL 收敛到本文件统一评审。
+-- AP-301：慢请求 Top10 并入第 4 个结果集（原应用层 EF 查询），/api/performance 数据库往返 2 次 → 1 次。
 -- 分位数口径保持「第 ceil(p*n) 个样本」最近秩（与 RowNumber 原实现一致），空窗口返回 0。
 -- RoutePath 显式 CAST 到 NVARCHAR(400)：线上最长路由 54 字符，避免 nvarchar(max) 作为分区/排序键时 Worktable 膨胀。
 -- 注：实测（24h 约 10 万行）用 #Filtered 临时表复用扫描反而比 3 条直查慢约 100ms（写 tempdb + 回读开销大于 2 次索引扫描），故保持直查。
@@ -69,4 +70,18 @@ BEGIN
         CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
     FROM [Numbered]
     GROUP BY [Method], [RoutePath];
+
+    -- 结果集 4（AP-301）：慢请求 Top10（耗时降序，同耗时按 Id 降序），与结果集 1/2/3 同一窗口与搜索条件。
+    -- 路径口径同按接口聚合：优先 RouteTemplate，空则回退实际 Path。
+    SELECT TOP (10)
+        [RequestedAtUtc] AS [RequestedAtUtc],
+        [Method] AS [Method],
+        COALESCE([RouteTemplate], [Path]) AS [Path],
+        [QueryString] AS [QueryString],
+        [DurationMs] AS [DurationMs],
+        [StatusCode] AS [StatusCode]
+    FROM [system].[ApiLogs]
+    WHERE [RequestedAtUnixMs] >= @FromMs
+      AND (@Term = N'' OR [Path] LIKE @Pattern OR [RouteTemplate] LIKE @Pattern)
+    ORDER BY [DurationMs] DESC, [Id] DESC;
 END

@@ -18,6 +18,7 @@ public sealed class StoredProcedureTests
             ["TotalCalls", "FailedCalls", "AverageMs", "MaxMs", "SlowCalls"],
             ["P50Ms", "P95Ms", "P99Ms"],
             ["Method", "Path", "Calls", "FailedCalls", "AverageMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "LastSeenUnixMs"],
+            ["RequestedAtUtc", "Method", "Path", "QueryString", "DurationMs", "StatusCode"],
         ],
         ProbeParameters = new Dictionary<string, object?>
         {
