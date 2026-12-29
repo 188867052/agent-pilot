@@ -5,9 +5,6 @@ import { projectAccentColor } from "../lib/project-color";
 import { isNavVisible, useNavVisibility } from "../lib/nav-visibility";
 import { ApProjectIcon } from "./robot-icon";
 
-/** AP-100: 鼠标移出站点菜单后的延迟收起时间（毫秒），留出移动到菜单的缓冲。 */
-export const SITE_SWITCHER_CLOSE_DELAY_MS = 450;
-
 /** AP-295：站点下拉只保留「文档」（Folio），其它站点（含当前站点自己）不再显示。 */
 export const SITE_SWITCHER_CLIENT_IDS: readonly string[] = ["folio"];
 
@@ -34,26 +31,8 @@ export function SiteSwitcher() {
   // 首屏只渲染当前站点，其它站点从接口取；已有缓存时直接复用，避免展开瞬间闪空白。
   const [sites, setSites] = useState<SsoSite[]>(() => cachedSsoSites() ?? []);
   const rootRef = useRef<HTMLDivElement>(null);
-  const closeTimerRef = useRef<number | null>(null);
-
-  const cancelClose = () => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  };
-  const scheduleClose = () => {
-    cancelClose();
-    closeTimerRef.current = window.setTimeout(() => {
-      closeTimerRef.current = null;
-      setOpen(false);
-    }, SITE_SWITCHER_CLOSE_DELAY_MS);
-  };
-
-  useEffect(() => cancelClose, []);
 
   const cancelAndClose = useCallback(() => {
-    cancelClose();
     setOpen(false);
   }, []);
 
@@ -96,11 +75,11 @@ export function SiteSwitcher() {
       ref={rootRef}
       onMouseEnter={() => {
         if (!showSiteLinks) return;
-        cancelClose();
         setOpen(true);
         refresh();
       }}
-      onMouseLeave={showSiteLinks ? scheduleClose : undefined}
+      // AP-295：鼠标离开弹出框（含品牌/触发按钮）范围立即隐藏，不再延迟收起。
+      onMouseLeave={showSiteLinks ? cancelAndClose : undefined}
     >
       <Link to="/" className="brand" title="返回 Agent Pilot 项目列表" onClick={cancelAndClose}>
         <span className="brand-mark ap-robot-badge"><ApProjectIcon size={30} /></span>

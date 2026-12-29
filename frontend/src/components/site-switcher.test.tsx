@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SITE_SWITCHER_CLOSE_DELAY_MS, SiteSwitcher } from "./site-switcher";
+import { SiteSwitcher } from "./site-switcher";
 import { resetSsoSitesCache } from "../lib/sites";
 import { DEFAULT_NAV_VISIBILITY, saveNavVisibility } from "../lib/nav-visibility";
 
@@ -137,8 +137,7 @@ describe("SiteSwitcher AP-295", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("hover 时自动展开站点下拉，移出后延迟收起（JIRA-56 / AP-100）", async () => {
-    vi.useFakeTimers();
+  it("AP-295: hover 展开站点下拉，鼠标移出弹出框范围立即隐藏", async () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
@@ -148,16 +147,10 @@ describe("SiteSwitcher AP-295", () => {
     const root = document.querySelector(".site-switcher") as HTMLElement;
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     fireEvent.mouseEnter(root);
-    await act(async () => { await Promise.resolve(); });
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Folio 文档/ })).toHaveAttribute("href", "http://folio.example:8085");
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: /Folio 文档/ })).toHaveAttribute("href", "http://folio.example:8085"));
+    // 移出后不等待延迟，立即收起。
     fireEvent.mouseLeave(root);
-    expect(screen.getByRole("menu")).toBeInTheDocument();
-    fireEvent.mouseEnter(root);
-    act(() => vi.advanceTimersByTime(SITE_SWITCHER_CLOSE_DELAY_MS + 50));
-    expect(screen.getByRole("menu")).toBeInTheDocument();
-    fireEvent.mouseLeave(root);
-    act(() => vi.advanceTimersByTime(SITE_SWITCHER_CLOSE_DELAY_MS + 50));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 

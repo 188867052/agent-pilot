@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
 import { parseServerDate } from "../lib/format";
 
@@ -136,7 +137,7 @@ export default function AgentManagementSettings() {
                       <td><strong>{agent.name}</strong></td>
                       <td>{agent.agentType}</td>
                       <td><span className={`agent-status agent-status-${agent.status}`}>{AGENT_STATUS_LABEL[agent.status] ?? agent.status}</span></td>
-                      <td>{agent.currentIssueKey ? <code>{agent.currentIssueKey}</code> : "—"}</td>
+                      <td>{agent.currentIssueKey ? <Link className="agent-mgmt-issue-link" to={`/issues/${agent.currentIssueKey}`}>{agent.currentIssueKey}</Link> : "—"}</td>
                       <td>{agent.currentTask || "—"}</td>
                       <td className="agent-mgmt-mono">{agent.status === "working" ? formatDuration(liveSeconds) : "—"}</td>
                       <td>{formatClock(agent.lastHeartbeatAtUtc)}</td>
