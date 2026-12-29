@@ -66,6 +66,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 MemberCount = member.Project.Members.Count,
                 member.Project.AutoMergeAndDeploy,
                 member.Project.SortOrder,
+                member.Project.DefaultReleaseEnvironment,
                 member.Role
             })
             .ToListAsync(cancellationToken);
@@ -88,7 +89,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 row.MemberCount,
                 row.Role,
                 row.AutoMergeAndDeploy,
-                row.SortOrder))
+                row.SortOrder,
+                row.DefaultReleaseEnvironment))
             .OrderBy(row => row.SortOrder)
             .ThenBy(row => row.Name)
             .ToList();
@@ -207,6 +209,15 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
 
         if (request.AutoMergeAndDeploy is bool autoMergeAndDeploy)
             project.AutoMergeAndDeploy = autoMergeAndDeploy;
+
+        // AP-264：null = 本次请求未携带该字段（保持不变）；空字符串 = 显式清空；其余去空白后保存。
+        if (request.DefaultReleaseEnvironment is not null)
+        {
+            var environment = TextOrNull(request.DefaultReleaseEnvironment);
+            if (environment is { Length: > 64 })
+                throw new DomainException("默认 release 环境长度不能超过 64 个字符。");
+            project.DefaultReleaseEnvironment = environment;
+        }
 
         if (request.LeadUserId is int leadUserId)
         {
@@ -332,7 +343,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             membership.Role,
             project.Columns.OrderBy(column => column.SortOrder).Select(column => mapper.Map<ColumnDto>(column)).ToList(),
             members.Select(item => new MemberDto(mapper.Map<UserDto>(item.User!), item.Role, item.JoinedAtUtc)).ToList(),
-            project.AutoMergeAndDeploy);
+            project.AutoMergeAndDeploy,
+            project.DefaultReleaseEnvironment);
     }
 
     /// <summary>

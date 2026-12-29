@@ -16,6 +16,9 @@ public sealed class Project
     /// <summary>AP-75: 是否允许 agent 自动 merge 代码并部署（默认开启）。</summary>
     public bool AutoMergeAndDeploy { get; set; } = true;
 
+    /// <summary>AP-264: 项目默认 release 环境（如「生产环境」「测试环境」），供 release 工单与发布默认使用；NULL 表示未设置。</summary>
+    public string? DefaultReleaseEnvironment { get; set; }
+
     /// <summary>AP-64: 首页项目卡片拖拽排序后持久化的顺序。</summary>
     public int SortOrder { get; set; }
 

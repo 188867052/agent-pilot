@@ -20,7 +20,8 @@ public sealed record ProjectSummaryDto(
     int MemberCount,
     ProjectRole MyRole,
     bool AutoMergeAndDeploy = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? DefaultReleaseEnvironment = null);
 
 public sealed record ProjectDetailDto(
     int Id,
@@ -31,7 +32,8 @@ public sealed record ProjectDetailDto(
     ProjectRole MyRole,
     IReadOnlyList<ColumnDto> Columns,
     IReadOnlyList<MemberDto> Members,
-    bool AutoMergeAndDeploy = true);
+    bool AutoMergeAndDeploy = true,
+    string? DefaultReleaseEnvironment = null);
 
 public sealed record CreateProjectRequest(
     [Required, MaxLength(10)] string Key,
@@ -44,7 +46,8 @@ public sealed record UpdateProjectRequest(
     [MaxLength(1000)] string? Description,
     int? LeadUserId,
     bool? AutoMergeAndDeploy = null,
-    [MaxLength(10)] string? Key = null);
+    [MaxLength(10)] string? Key = null,
+    [MaxLength(64)] string? DefaultReleaseEnvironment = null);
 
 public sealed record MemberDto(UserDto User, ProjectRole Role, DateTime JoinedAtUtc);
 
