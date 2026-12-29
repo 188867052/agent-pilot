@@ -62,30 +62,31 @@ export default function GlobalStatusStats() {
   }, [projects]);
 
   // AP-141 / AP-143 / AP-204: 全站状态显示统一走 resolveDisplayStatusLabel 单一入口。
-  const todoLabel = resolveDisplayStatusLabel(statusConfig, "Todo");
-  const progressLabel = resolveDisplayStatusLabel(statusConfig, "InProgress");
-  const waitingLabel = resolveDisplayStatusLabel(statusConfig, "WaitingReply");
-  const releaseLabel = resolveDisplayStatusLabel(statusConfig, "PendingRelease");
-  const doneLabel = resolveDisplayStatusLabel(statusConfig, "PendingReview");
+  // AP-289: 显示哪几种状态由显示设置中的 statusConfig.statsEnabled 控制。
+  const stats = [
+    { key: "Todo", className: "stat-todo", icon: "todo" as StatIconKind, status: "Todo", total: totals.todo },
+    { key: "InProgress", className: "stat-in-progress", icon: "progress" as StatIconKind, status: "In Progress", total: totals.inProgress },
+    { key: "WaitingReply", className: "stat-waiting-reply", icon: "progress" as StatIconKind, status: "Waiting Reply", total: totals.waitingReply },
+    { key: "PendingRelease", className: "stat-pending-release", icon: "progress" as StatIconKind, status: "Pending Release", total: totals.pendingRelease },
+    { key: "PendingReview", className: "stat-done", icon: "done" as StatIconKind, status: "Pending Verification", total: totals.done }
+  ] as const;
 
   return (
     <div className="global-stats" aria-label="全局状态统计">
       {/* AP-103: 点击各状态统计跳转全局列表并按该状态筛选（筛选值仍用后端列名） */}
-      <Link className="stat-todo" to={`/issues?status=${encodeURIComponent("Todo")}`} title={`查看所有 ${todoLabel} 问题`}>
-        <StatIcon kind="todo" /> {totals.todo} {todoLabel}
-      </Link>
-      <Link className="stat-in-progress" to={`/issues?status=${encodeURIComponent("In Progress")}`} title={`查看所有 ${progressLabel} 问题`}>
-        <StatIcon kind="progress" /> {totals.inProgress} {progressLabel}
-      </Link>
-      <Link className="stat-waiting-reply" to={`/issues?status=${encodeURIComponent("Waiting Reply")}`} title={`查看所有 ${waitingLabel} 问题`}>
-        <StatIcon kind="progress" /> {totals.waitingReply} {waitingLabel}
-      </Link>
-      <Link className="stat-pending-release" to={`/issues?status=${encodeURIComponent("Pending Release")}`} title={`查看所有 ${releaseLabel} 问题`}>
-        <StatIcon kind="progress" /> {totals.pendingRelease} {releaseLabel}
-      </Link>
-      <Link className="stat-done" to={`/issues?status=${encodeURIComponent("Pending Verification")}`} title={`查看所有 ${doneLabel} 问题`}>
-        <StatIcon kind="done" /> {totals.done} {doneLabel}
-      </Link>
+      {stats.filter((item) => statusConfig.statsEnabled?.[item.key] !== false).map((item) => {
+        const label = resolveDisplayStatusLabel(statusConfig, item.key);
+        return (
+          <Link
+            key={item.key}
+            className={item.className}
+            to={`/issues?status=${encodeURIComponent(item.status)}`}
+            title={`查看所有 ${label} 问题`}
+          >
+            <StatIcon kind={item.icon} /> {item.total} {label}
+          </Link>
+        );
+      })}
     </div>
   );
 }

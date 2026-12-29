@@ -28,14 +28,20 @@ export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
   Closed: "已关闭"
 };
 
+/** AP-289：顶部状态统计栏可单独配置显示哪几种状态（不含草稿与已关闭）。 */
+export type StatCategory = "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "PendingReview";
+export const STAT_CATEGORIES: StatCategory[] = ["Todo", "InProgress", "WaitingReply", "PendingRelease", "PendingReview"];
+
 export interface StatusConfig {
   labels: Record<ColumnCategory, string>;
   enabled: Record<ColumnCategory, boolean>;
+  statsEnabled?: Record<StatCategory, boolean>;
 }
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
-  enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true, Closed: true }
+  enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true, Closed: true },
+  statsEnabled: { Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true }
 };
 
 const STORAGE_KEY = "jl:status-config";
@@ -63,6 +69,7 @@ export function getStatusConfig(): StatusConfig {
     const parsed = JSON.parse(raw);
     const labels = { ...DEFAULT_STATUS_LABELS };
     const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
+    const statsEnabled = { ...DEFAULT_STATUS_CONFIG.statsEnabled };
     for (const category of STATUS_CATEGORIES) {
       // AP-222: 历史配置里 Done 类别改名为 PendingReview，读取时兼容旧键。
       const rawLabel = parsed?.labels?.[category] ?? (category === "PendingReview" ? parsed?.labels?.Done : undefined);
@@ -70,20 +77,32 @@ export function getStatusConfig(): StatusConfig {
       labels[category] = normalizeLabel(category, rawLabel);
       if (typeof rawEnabled === "boolean") enabled[category] = rawEnabled;
     }
-    return { labels, enabled };
+    for (const category of STAT_CATEGORIES) {
+      const raw = parsed?.statsEnabled?.[category] ?? (category === "PendingReview" ? parsed?.statsEnabled?.Done : undefined);
+      if (typeof raw === "boolean") statsEnabled[category] = raw;
+    }
+    return { labels, enabled, statsEnabled };
   } catch {
-    return { labels: { ...DEFAULT_STATUS_LABELS }, enabled: { ...DEFAULT_STATUS_CONFIG.enabled } };
+    return {
+      labels: { ...DEFAULT_STATUS_LABELS },
+      enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
+      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled }
+    };
   }
 }
 
 export function saveStatusConfig(config: StatusConfig): void {
   const labels = { ...DEFAULT_STATUS_LABELS };
   const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
+  const statsEnabled = { ...DEFAULT_STATUS_CONFIG.statsEnabled };
   for (const category of STATUS_CATEGORIES) {
     labels[category] = normalizeLabel(category, config.labels[category]);
     enabled[category] = config.enabled[category] !== false;
   }
-  const next: StatusConfig = { labels, enabled };
+  for (const category of STAT_CATEGORIES) {
+    statsEnabled[category] = config.statsEnabled?.[category] !== false;
+  }
+  const next: StatusConfig = { labels, enabled, statsEnabled };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {

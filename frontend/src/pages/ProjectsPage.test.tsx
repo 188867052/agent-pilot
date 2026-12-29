@@ -72,10 +72,11 @@ describe("ProjectsPage 项目卡片", () => {
   it("AP-94: 首页「设置」右侧汇总所有项目的待办 / 进行中 / 已完成数量与 icon", async () => {
     const { container } = renderProjects();
     await screen.findByText("JIRA");
-    const stats = container.querySelector(".global-tabs .global-stats")!;
+    const stats = container.querySelector(".global-stats")!;
     expect(stats).not.toBeNull();
-    // AP-276 去掉顶部「设置」后，顶部导航最后一个 Tab「仪表盘」右侧直接是全局状态统计。
-    expect(stats.previousElementSibling?.textContent?.trim()).toBe("仪表盘");
+    // AP-289：视图导航（看板~仪表盘）靠近状态统计、从右往左排列。
+    expect(stats.nextElementSibling?.classList.contains("global-view-tabs")).toBe(true);
+    expect(stats.nextElementSibling?.textContent?.trim()).toBe("看板列表仪表盘");
     expect(stats.textContent).toContain("1 待办");
     expect(stats.textContent).toContain("1 进行中");
     expect(stats.textContent).toContain("0 待回复");

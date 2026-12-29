@@ -140,9 +140,10 @@ describe("AllIssuesPage", () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
 
-    const tabs = [...container.querySelectorAll(".global-tabs a.tab")].map((node) => node.textContent);
+    // AP-289：项目 Tab 在左，视图导航（看板/列表/仪表盘）靠近状态统计从右往左排列
+    const tabs = [...container.querySelectorAll(".global-tabs a.tab, .global-view-tabs a.tab")].map((node) => node.textContent);
     expect(tabs).toEqual(["项目", "看板", "列表", "仪表盘"]);
-    expect(container.querySelector('.global-tabs .tab.active')?.textContent).toBe("列表");
+    expect(container.querySelector('.global-view-tabs .tab.active')?.textContent).toBe("列表");
 
     const typeFilter = container.querySelectorAll(".multi-select")[1];
     fireEvent.click(typeFilter.querySelector("summary")!);
