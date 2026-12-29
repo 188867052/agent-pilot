@@ -141,8 +141,14 @@ public sealed class RequestLoggingMiddlewareTests
         Assert.NotNull(logged);
         Assert.Equal("tools/call", logged!.McpMethod);
         Assert.Equal("add_comment", logged.McpTool);
-        Assert.Equal(payload, logged.RequestBody);
-        Assert.Equal("{\"ok\":true}", logged.ResponseBody);
+        // AP-296：MCP 正文拆到 ApiLogPayloads 表，主表不再存大字段；旧测试读取正文表核对。
+        Assert.Null(logged.RequestBody);
+        Assert.Null(logged.ResponseBody);
+        await using var payloadProbe = database.CreateContext();
+        var payloadRow = await payloadProbe.ApiLogPayloads.AsNoTracking()
+            .SingleAsync(item => item.ApiLogId == logged.Id, CancellationToken.None);
+        Assert.Equal(payload, payloadRow.RequestBody);
+        Assert.Equal("{\"ok\":true}", payloadRow.ResponseBody);
         await writer.StopAsync(CancellationToken.None);
     }
 
@@ -193,7 +199,12 @@ public sealed class RequestLoggingMiddlewareTests
 
         Assert.NotNull(logged);
         Assert.Equal(payload.Length, logged!.ResponseBytes);
-        Assert.Equal("{\"status\":\"ok\",\"size\":2048}", logged.ResponseBody);
+        // AP-296：MCP 响应正文拆分到 ApiLogPayloads。
+        Assert.Null(logged.ResponseBody);
+        await using var payloadProbe = database.CreateContext();
+        var payloadRow = await payloadProbe.ApiLogPayloads.AsNoTracking()
+            .SingleAsync(item => item.ApiLogId == logged.Id, CancellationToken.None);
+        Assert.Equal("{\"status\":\"ok\",\"size\":2048}", payloadRow.ResponseBody);
         await writer.StopAsync(CancellationToken.None);
     }
 

@@ -122,6 +122,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
     public DbSet<IssueLink> IssueLinks => Set<IssueLink>();
     public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
+    // AP-296：MCP 请求/响应正文拆表存储。
+    public DbSet<ApiLogPayload> ApiLogPayloads => Set<ApiLogPayload>();
     public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
     public DbSet<ReleaseLog> ReleaseLogs => Set<ReleaseLog>();
@@ -132,6 +134,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     // AP-261：WorkBuddy 开放平台对接配置与 OAuth 令牌。
     public DbSet<WorkBuddyIntegration> WorkBuddyIntegrations => Set<WorkBuddyIntegration>();
     public DbSet<LocalTask> LocalTasks => Set<LocalTask>();
+    // AP-296：WorkBuddy 任务下发异步作业。
+    public DbSet<WorkBuddySendJob> WorkBuddySendJobs => Set<WorkBuddySendJob>();
+    // AP-296：系统告警事件。
+    public DbSet<SystemAlert> SystemAlerts => Set<SystemAlert>();
     public DbSet<SystemVariable> SystemVariables => Set<SystemVariable>();
 
     // AP-253：界面展示配置（全局/个人）与系统监控历史采样。
@@ -322,6 +328,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.HasIndex(x => x.DurationMs);
         });
 
+        // AP-296：MCP 请求/响应正文单独存表（主键 ApiLogId，与 ApiLogs 一对一）。
+        modelBuilder.Entity<ApiLogPayload>(entity =>
+        {
+            entity.ToTable("ApiLogPayloads", "system");
+            entity.HasKey(x => x.ApiLogId);
+            entity.Property(x => x.ApiLogId).ValueGeneratedNever();
+            entity.Property(x => x.RequestBody).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.ResponseBody).HasColumnType("nvarchar(max)");
+        });
+
         modelBuilder.Entity<AutomationSetting>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -447,6 +463,39 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
             entity.Property(x => x.Error).HasMaxLength(1000);
             entity.HasIndex(x => x.Status);
+        });
+
+        // AP-296：WorkBuddy 任务下发异步作业。
+        modelBuilder.Entity<WorkBuddySendJob>(entity =>
+        {
+            entity.ToTable("WorkBuddySendJobs", "automation");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.AgentName).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Content).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.RedirectUri).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Mode).HasMaxLength(20);
+            entity.Property(x => x.MessageId).HasMaxLength(200);
+            entity.Property(x => x.RequestId).HasMaxLength(200);
+            entity.Property(x => x.Error).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.Status, x.Id });
+        });
+
+        // AP-296：系统告警事件。
+        modelBuilder.Entity<SystemAlert>(entity =>
+        {
+            entity.ToTable("SystemAlerts", "system");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.Type).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Severity).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AcknowledgedBy).HasMaxLength(120);
+            entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.Type, x.CreatedAtUtc });
         });
     }
 }

@@ -144,9 +144,10 @@ public sealed class MigrationRunnerTests
         Assert.Equal(1, await context.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')")
             .SingleAsync());
+        // AP-296：automation 新增 WorkBuddySendJobs（8→9）；system 新增 ApiLogPayloads、SystemAlerts（4→6）。
         foreach (var (schema, count) in new (string, int)[]
         {
-            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 8), ("release", 1), ("system", 4)
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 6)
         })
         {
             Assert.Equal(count, await context.Database

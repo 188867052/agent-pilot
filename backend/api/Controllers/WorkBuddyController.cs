@@ -11,7 +11,7 @@ namespace AgentPilot.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/workbuddy")]
-public sealed class WorkBuddyController(WorkBuddyOpenPlatformService workBuddy) : ControllerBase
+public sealed class WorkBuddyController(WorkBuddyOpenPlatformService workBuddy, WorkBuddySendJobService sendJobs) : ControllerBase
 {
     [HttpGet("config")]
     public async Task<ActionResult<WorkBuddyConfigDto>> GetConfig(CancellationToken cancellationToken)
@@ -61,11 +61,26 @@ public sealed class WorkBuddyController(WorkBuddyOpenPlatformService workBuddy) 
     public async Task<ActionResult<WorkBuddyStatusDto>> GetStatus(CancellationToken cancellationToken)
         => Ok(await workBuddy.GetStatusAsync(cancellationToken));
 
+    /// <summary>
+    /// AP-296：任务下发改为异步作业，提交后立即返回 202 与作业快照（jobId/status），不再同步占用请求线程等待本机执行；
+    /// 客户端用 GET /api/workbuddy/send/{id} 轮询作业状态与结果。
+    /// </summary>
     [HttpPost("send")]
-    public async Task<ActionResult<WorkBuddySendResultDto>> Send(
+    public async Task<ActionResult<WorkBuddySendJobDto>> Send(
         WorkBuddySendRequest request,
         CancellationToken cancellationToken)
-        => Ok(await workBuddy.SendMessageAsync(request, User.RequireUserId(), DefaultRedirectUri(), cancellationToken));
+    {
+        var job = await sendJobs.EnqueueAsync(request, User.RequireUserId(), DefaultRedirectUri(), cancellationToken);
+        return Accepted($"/api/workbuddy/send/{job.Id}", job);
+    }
+
+    /// <summary>AP-296：查询 WorkBuddy 异步下发作业的状态与结果。</summary>
+    [HttpGet("send/{id:long}")]
+    public async Task<ActionResult<WorkBuddySendJobDto>> GetSendJob(long id, CancellationToken cancellationToken)
+    {
+        var job = await sendJobs.GetAsync(id, cancellationToken);
+        return job is null ? NotFound() : Ok(job);
+    }
 
     /// <summary>本机 worker 轮询领取待执行队列任务（frp 不通时的兜底通道，靠 X-Task-Token 鉴权）。</summary>
     [AllowAnonymous]

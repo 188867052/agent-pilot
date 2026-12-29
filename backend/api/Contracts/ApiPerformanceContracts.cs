@@ -8,7 +8,9 @@ public sealed record ApiPerformanceSummary(
     long P95Ms,
     long P99Ms,
     long MaxMs,
-    long SlowCalls);
+    long SlowCalls,
+    // AP-296：日志队列满时被丢弃的样本累计数（0 表示无丢弃）。
+    long DroppedSamples = 0);
 
 public sealed record ApiPerformanceEndpoint(
     string Method,

@@ -190,7 +190,7 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
     // AP-276：左侧目录保留，「状态设置 / MCP 调用日志 / Agent 处理日志」合并进对应目录项的内容区顶部 Tab。
     // AP-295：项目设置并入「显示设置」页签，目录项「Agent 管理」更名为「Agent 状态」。
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 状态", "系统监控"]);
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 状态", "系统监控", "系统告警"]);
     expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置"]);
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
     // AP-291：未选择项目时不显示「项目」按钮；AP-293：顶栏中部视图导航为 看板 / 列表 / Backlog / 仪表盘 / 设置。

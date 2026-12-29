@@ -145,11 +145,37 @@ public sealed class ApiLogService(AppDbContext db)
     /// <summary>AP-272：按需读取单条 MCP 日志正文，避免列表接口传输大字段。</summary>
     public async Task<ApiLogPayloadResponse?> GetPayloadAsync(long id, CancellationToken cancellationToken)
     {
-        var payload = await db.ApiLogs.AsNoTracking()
+        // AP-296：新日志的正文存放在 ApiLogPayloads；旧日志仍回退读 ApiLogs 内联列。
+        var payload = await db.ApiLogPayloads.AsNoTracking()
+            .Where(item => item.ApiLogId == id)
+            .Select(item => new { item.RequestBody, item.ResponseBody })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (payload is not null)
+            return new ApiLogPayloadResponse(id, payload.RequestBody, payload.ResponseBody);
+        var legacy = await db.ApiLogs.AsNoTracking()
             .Where(log => log.Id == id && log.McpMethod != null)
             .Select(log => new { log.RequestBody, log.ResponseBody })
             .FirstOrDefaultAsync(cancellationToken);
-        return payload is null ? null : new ApiLogPayloadResponse(id, payload.RequestBody, payload.ResponseBody);
+        return legacy is null ? null : new ApiLogPayloadResponse(id, legacy.RequestBody, legacy.ResponseBody);
+    }
+
+    /// <summary>
+    /// AP-296：按保留天数清理过期 API 日志（先删正文表再删主表），由后台保留期任务定时调用。
+    /// retentionDays &lt;= 0 表示关闭自动清理。
+    /// </summary>
+    public async Task<ApiLogCleanupResult> PurgeExpiredAsync(int retentionDays, CancellationToken cancellationToken)
+    {
+        if (retentionDays <= 0) return new ApiLogCleanupResult("retention", 0, "all");
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays).ToUnixTimeMilliseconds();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE p FROM [system].[ApiLogPayloads] AS p
+            INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId]
+            WHERE l.[RequestedAtUnixMs] < {cutoff}
+            """, cancellationToken);
+        var deleted = await db.ApiLogs
+            .Where(log => log.RequestedAtUnixMs < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+        return new ApiLogCleanupResult("retention", deleted, "api");
     }
 
     private static IOrderedQueryable<ApiLog> OrderBy<TKey>(
@@ -175,6 +201,13 @@ public sealed class ApiLogService(AppDbContext db)
 
         if (normalizedRange == "all")
         {
+            // AP-296：先清理正文表，避免留下孤儿行。
+            if (mcpOnly)
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE p FROM [system].[ApiLogPayloads] AS p INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId] WHERE l.[McpMethod] IS NOT NULL",
+                    cancellationToken);
+            else
+                await db.ApiLogPayloads.ExecuteDeleteAsync(cancellationToken);
             var deletedAll = await target.ExecuteDeleteAsync(cancellationToken);
             return new ApiLogCleanupResult("all", deletedAll, scope);
         }
@@ -188,6 +221,18 @@ public sealed class ApiLogService(AppDbContext db)
             _ => now.AddHours(-24)
         };
         var cutoff = from.ToUnixTimeMilliseconds();
+        if (mcpOnly)
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE p FROM [system].[ApiLogPayloads] AS p
+                INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId]
+                WHERE l.[McpMethod] IS NOT NULL AND l.[RequestedAtUnixMs] < {cutoff}
+                """, cancellationToken);
+        else
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE p FROM [system].[ApiLogPayloads] AS p
+                INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId]
+                WHERE l.[RequestedAtUnixMs] < {cutoff}
+                """, cancellationToken);
         var deleted = await target
             .Where(log => log.RequestedAtUnixMs < cutoff)
             .ExecuteDeleteAsync(cancellationToken);

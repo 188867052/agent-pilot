@@ -23,3 +23,6 @@ UiSettings.sql
 SystemMetricSamples.sql
 WorkBuddyIntegrations.sql
 LocalTasks.sql
+ApiLogPayloads.sql
+WorkBuddySendJobs.sql
+SystemAlerts.sql

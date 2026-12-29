@@ -4,10 +4,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
 
-public sealed class ApiPerformanceService(AppDbContext db)
+/// <summary>
+/// AP-296 第一阶段：/api/performance 聚合全部下推到 SQL Server 执行（COUNT/AVG/MAX + PERCENTILE_DISC），
+/// 不再把时间窗口内的明细行（此前最多 200,000 行）整批读入内存排序；端点上仍只对聚合结果（约百行）排序分页。
+/// 分位数口径与原实现一致：PERCENTILE_DISC 取「第 ceil(p*n) 个样本」，等价于原 nearest-rank 算法。
+/// </summary>
+public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWriter = null)
 {
-    private const int MaxSample = 200_000;
     private const long SlowThresholdMs = 1000;
+
+    private const string FilterClause = "[RequestedAtUnixMs] >= {0} AND ({1} = N'' OR [Path] LIKE {2} OR [RouteTemplate] LIKE {2})";
 
     public async Task<ApiPerformanceResponse> GetAsync(
         string? range,
@@ -27,15 +33,17 @@ public sealed class ApiPerformanceService(AppDbContext db)
             "30d" => now.AddDays(-30),
             _ => now.AddHours(-24)
         };
-
-        var query = db.ApiLogs.AsNoTracking()
-            .Where(log => log.RequestedAtUnixMs >= from.ToUnixTimeMilliseconds());
+        var fromMs = from.ToUnixTimeMilliseconds();
         var term = (search ?? string.Empty).Trim();
-        if (term.Length > 0)
-            query = query.Where(log => log.Path.Contains(term) ||
-                (log.RouteTemplate != null && log.RouteTemplate.Contains(term)));
+        var pattern = "%" + term + "%";
 
-        var slowRequests = await query
+        // 慢请求 Top10 仍走 EF 查询（只取 10 条明细，代价可忽略）。
+        var slowQuery = db.ApiLogs.AsNoTracking()
+            .Where(log => log.RequestedAtUnixMs >= fromMs);
+        if (term.Length > 0)
+            slowQuery = slowQuery.Where(log => log.Path.Contains(term) ||
+                (log.RouteTemplate != null && log.RouteTemplate.Contains(term)));
+        var slowRequests = await slowQuery
             .OrderByDescending(log => log.DurationMs)
             .ThenByDescending(log => log.Id)
             .Take(10)
@@ -48,45 +56,98 @@ public sealed class ApiPerformanceService(AppDbContext db)
                 log.StatusCode))
             .ToListAsync(cancellationToken);
 
-        var rows = await query
-            .OrderByDescending(log => log.RequestedAtUnixMs)
-            .Take(MaxSample)
-            .Select(log => new PerformanceLogRow(
-                log.Method,
-                log.RouteTemplate ?? log.Path,
-                log.DurationMs,
-                log.Succeeded,
-                log.RequestedAtUtc))
+        // 1) 汇总：调用量 / 失败 / 平均 / 最大 / 慢调用，全部由数据库聚合。
+        var summarySql = $"""
+            SELECT
+                COUNT_BIG(*) AS [TotalCalls],
+                CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
+                CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
+                CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
+                CAST(ISNULL(SUM(CASE WHEN [DurationMs] >= {SlowThresholdMs} THEN 1 ELSE 0 END), 0) AS BIGINT) AS [SlowCalls]
+            FROM [system].[ApiLogs]
+            WHERE {FilterClause}
+            """;
+        var summaryRow = (await db.Database
+            .SqlQueryRaw<SummaryRow>(summarySql, fromMs, term, pattern)
+            .ToListAsync(cancellationToken))
+            .FirstOrDefault() ?? new SummaryRow();
+
+        // 2) 汇总分位数：PERCENTILE_DISC 与原 nearest-rank 口径一致（空窗口返回 0）。
+        var percentileSql = $"""
+            SELECT
+                CAST(ISNULL(MAX([p50]), 0) AS BIGINT) AS [P50Ms],
+                CAST(ISNULL(MAX([p95]), 0) AS BIGINT) AS [P95Ms],
+                CAST(ISNULL(MAX([p99]), 0) AS BIGINT) AS [P99Ms]
+            FROM (
+                SELECT DISTINCT
+                    PERCENTILE_DISC(0.50) WITHIN GROUP (ORDER BY [DurationMs]) OVER () AS [p50],
+                    PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY [DurationMs]) OVER () AS [p95],
+                    PERCENTILE_DISC(0.99) WITHIN GROUP (ORDER BY [DurationMs]) OVER () AS [p99]
+                FROM [system].[ApiLogs]
+                WHERE {FilterClause}
+            ) AS [Percentiles]
+            """;
+        var pct = (await db.Database
+            .SqlQueryRaw<PercentileRow>(percentileSql, fromMs, term, pattern)
+            .ToListAsync(cancellationToken))
+            .FirstOrDefault() ?? new PercentileRow();
+
+        var summary = new ApiPerformanceSummary(
+            summaryRow.TotalCalls,
+            summaryRow.FailedCalls,
+            Math.Round(summaryRow.AverageMs, 1),
+            pct.P50Ms,
+            pct.P95Ms,
+            pct.P99Ms,
+            summaryRow.MaxMs,
+            summaryRow.SlowCalls,
+            logWriter?.DroppedCount ?? 0);
+
+        // 3) 按接口聚合：METHOD + 路由模板（无模板时退化为 Path）分组，分位数用分区窗口函数后再 MAX 收敛到每组。
+        var endpointSql = $"""
+            WITH [Filtered] AS (
+                SELECT [Method], COALESCE([RouteTemplate], [Path]) AS [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs]
+                FROM [system].[ApiLogs]
+                WHERE {FilterClause}
+            ),
+            [Stats] AS (
+                SELECT
+                    [Method], [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs],
+                    PERCENTILE_DISC(0.50) WITHIN GROUP (ORDER BY [DurationMs]) OVER (PARTITION BY [Method], [RoutePath]) AS [p50],
+                    PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY [DurationMs]) OVER (PARTITION BY [Method], [RoutePath]) AS [p95],
+                    PERCENTILE_DISC(0.99) WITHIN GROUP (ORDER BY [DurationMs]) OVER (PARTITION BY [Method], [RoutePath]) AS [p99]
+                FROM [Filtered]
+            )
+            SELECT
+                [Method] AS [Method],
+                [RoutePath] AS [Path],
+                CAST(COUNT_BIG(*) AS BIGINT) AS [Calls],
+                CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
+                CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
+                CAST(MAX([p50]) AS BIGINT) AS [P50Ms],
+                CAST(MAX([p95]) AS BIGINT) AS [P95Ms],
+                CAST(MAX([p99]) AS BIGINT) AS [P99Ms],
+                CAST(MAX([DurationMs]) AS BIGINT) AS [MaxMs],
+                CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
+            FROM [Stats]
+            GROUP BY [Method], [RoutePath]
+            """;
+        var endpointRows = await db.Database
+            .SqlQueryRaw<EndpointRow>(endpointSql, fromMs, term, pattern)
             .ToListAsync(cancellationToken);
 
-        var allDurations = rows.Select(row => row.DurationMs).OrderBy(value => value).ToList();
-        var summary = new ApiPerformanceSummary(
-            rows.Count,
-            rows.Count(row => !row.Succeeded),
-            allDurations.Count == 0 ? 0 : Math.Round(allDurations.Average(), 1),
-            Percentile(allDurations, 0.50),
-            Percentile(allDurations, 0.95),
-            Percentile(allDurations, 0.99),
-            allDurations.Count == 0 ? 0 : allDurations[^1],
-            allDurations.Count(value => value >= SlowThresholdMs));
-
-        var endpoints = rows
-            .GroupBy(row => new { row.Method, row.Path })
-            .Select(group =>
-            {
-                var durations = group.Select(row => row.DurationMs).OrderBy(value => value).ToList();
-                return new ApiPerformanceEndpoint(
-                    group.Key.Method,
-                    group.Key.Path,
-                    group.Count(),
-                    group.Count(row => !row.Succeeded),
-                    Math.Round(durations.Average(), 1),
-                    Percentile(durations, 0.50),
-                    Percentile(durations, 0.95),
-                    Percentile(durations, 0.99),
-                    durations[^1],
-                    group.Max(row => row.RequestedAtUtc));
-            })
+        var endpoints = endpointRows
+            .Select(row => new ApiPerformanceEndpoint(
+                row.Method,
+                row.Path,
+                row.Calls,
+                row.FailedCalls,
+                Math.Round(row.AverageMs, 1),
+                row.P50Ms,
+                row.P95Ms,
+                row.P99Ms,
+                row.MaxMs,
+                DateTimeOffset.FromUnixTimeMilliseconds(row.LastSeenUnixMs)))
             .ToList();
 
         // AP-169: 表格所有列均支持点击表头排序（sortBy 指定列、sortDir 指定升/降序）。
@@ -118,7 +179,7 @@ public sealed class ApiPerformanceService(AppDbContext db)
             summary,
             pagedEndpoints,
             slowRequests,
-            rows.Count >= MaxSample,
+            false,
             total,
             page,
             pageSize,
@@ -132,17 +193,33 @@ public sealed class ApiPerformanceService(AppDbContext db)
         IComparer<TKey>? comparer = null)
         => descending ? items.OrderByDescending(keySelector, comparer) : items.OrderBy(keySelector, comparer);
 
-    private static long Percentile(IReadOnlyList<long> sorted, double fraction)
+    private sealed class SummaryRow
     {
-        if (sorted.Count == 0) return 0;
-        var index = (int)Math.Ceiling(fraction * sorted.Count) - 1;
-        return sorted[Math.Clamp(index, 0, sorted.Count - 1)];
+        public long TotalCalls { get; set; }
+        public long FailedCalls { get; set; }
+        public double AverageMs { get; set; }
+        public long MaxMs { get; set; }
+        public long SlowCalls { get; set; }
     }
 
-    private sealed record PerformanceLogRow(
-        string Method,
-        string Path,
-        long DurationMs,
-        bool Succeeded,
-        DateTimeOffset RequestedAtUtc);
+    private sealed class PercentileRow
+    {
+        public long P50Ms { get; set; }
+        public long P95Ms { get; set; }
+        public long P99Ms { get; set; }
+    }
+
+    private sealed class EndpointRow
+    {
+        public string Method { get; set; } = string.Empty;
+        public string Path { get; set; } = string.Empty;
+        public long Calls { get; set; }
+        public long FailedCalls { get; set; }
+        public double AverageMs { get; set; }
+        public long P50Ms { get; set; }
+        public long P95Ms { get; set; }
+        public long P99Ms { get; set; }
+        public long MaxMs { get; set; }
+        public long LastSeenUnixMs { get; set; }
+    }
 }
