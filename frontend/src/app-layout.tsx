@@ -7,11 +7,13 @@ import UserBadge from "./components/user-badge";
 import { projectAccentStyle } from "./lib/project-color";
 import ScrollControls from "./components/scroll-controls";
 import AppHeaderCenter from "./components/app-header-center";
-import { PROJECT_NAV_ITEMS } from "./lib/nav-visibility";
+import NavTabIcon from "./components/nav-tab-icon";
+import { isNavVisible, PROJECT_NAV_ITEMS, SETTINGS_NAV_ITEM, useNavVisibility } from "./lib/nav-visibility";
 
 export default function ProjectLayout() {
   const { projectKey = "" } = useParams();
   const { user, accountEmail, signOut } = useAuth();
+  const visibility = useNavVisibility();
   const { isLoading, error } = useProject(projectKey);
 
   return (
@@ -38,9 +40,20 @@ export default function ProjectLayout() {
                 to={item.to}
                 className={({ isActive }) => `tab${isActive ? " active" : ""}`}
               >
+                <NavTabIcon kind={item.icon} />
                 {item.label}
               </NavLink>
             ))}
+            {/* AP-293: 仪表盘右侧的「设置」入口（齿轮图标），由全局导航链接的「设置」开关控制显隐。 */}
+            {isNavVisible(visibility, SETTINGS_NAV_ITEM.key) ? (
+              <NavLink
+                to={SETTINGS_NAV_ITEM.to}
+                className={({ isActive }) => `tab${isActive ? " active" : ""}`}
+              >
+                <NavTabIcon kind={SETTINGS_NAV_ITEM.icon} />
+                {SETTINGS_NAV_ITEM.label}
+              </NavLink>
+            ) : null}
           </nav>
         </AppHeaderCenter>
 

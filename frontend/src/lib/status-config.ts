@@ -36,12 +36,15 @@ export interface StatusConfig {
   labels: Record<ColumnCategory, string>;
   enabled: Record<ColumnCategory, boolean>;
   statsEnabled?: Record<StatCategory, boolean>;
+  /** AP-293：隐藏顶部状态统计中数量为 0 的状态。 */
+  statsHideZero?: boolean;
 }
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
   enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true, Closed: true },
-  statsEnabled: { Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true }
+  statsEnabled: { Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true },
+  statsHideZero: false
 };
 
 const STORAGE_KEY = "jl:status-config";
@@ -65,7 +68,14 @@ function normalizeLabel(category: ColumnCategory, raw?: string | null): string {
 export function getStatusConfig(): StatusConfig {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { labels: { ...DEFAULT_STATUS_LABELS }, enabled: { ...DEFAULT_STATUS_CONFIG.enabled } };
+    if (!raw) {
+      return {
+        labels: { ...DEFAULT_STATUS_LABELS },
+        enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
+        statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled },
+        statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero
+      };
+    }
     const parsed = JSON.parse(raw);
     const labels = { ...DEFAULT_STATUS_LABELS };
     const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
@@ -81,12 +91,13 @@ export function getStatusConfig(): StatusConfig {
       const raw = parsed?.statsEnabled?.[category] ?? (category === "PendingReview" ? parsed?.statsEnabled?.Done : undefined);
       if (typeof raw === "boolean") statsEnabled[category] = raw;
     }
-    return { labels, enabled, statsEnabled };
+    return { labels, enabled, statsEnabled, statsHideZero: parsed?.statsHideZero === true };
   } catch {
     return {
       labels: { ...DEFAULT_STATUS_LABELS },
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
-      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled }
+      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled },
+      statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero
     };
   }
 }
@@ -102,7 +113,8 @@ export function saveStatusConfig(config: StatusConfig): void {
   for (const category of STAT_CATEGORIES) {
     statsEnabled[category] = config.statsEnabled?.[category] !== false;
   }
-  const next: StatusConfig = { labels, enabled, statsEnabled };
+  const statsHideZero = config.statsHideZero === true;
+  const next: StatusConfig = { labels, enabled, statsEnabled, statsHideZero };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {

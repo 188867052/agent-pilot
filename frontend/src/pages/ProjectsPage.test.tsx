@@ -78,7 +78,7 @@ describe("ProjectsPage 项目卡片", () => {
     const center = container.querySelector(".app-header-center")!;
     expect(stats.parentElement).toBe(center);
     expect(stats.previousElementSibling?.classList.contains("global-view-tabs")).toBe(true);
-    expect(stats.previousElementSibling?.textContent?.trim()).toBe("看板列表Backlog仪表盘");
+    expect(stats.previousElementSibling?.textContent?.trim()).toBe("看板列表Backlog仪表盘设置");
     expect(stats.textContent).toContain("1 待办");
     expect(stats.textContent).toContain("1 进行中");
     expect(stats.textContent).toContain("0 待回复");

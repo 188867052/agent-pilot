@@ -4,7 +4,6 @@ import { useAuth } from "../app-context";
 import { redirectToSso } from "../lib/sso";
 import { isProjectPagePath } from "../lib/project-routes";
 import { loadUiSettings } from "../lib/ui-settings";
-import QuickLinksSidebar from "./quick-links-sidebar";
 
 /**
  * 受保护路由的登录守卫：未登录时直接跳转 SSO 登录（不再展示站内登录页），
@@ -54,11 +53,6 @@ export default function RequireAuth() {
     return <div className="page-shell route-loading">正在加载界面配置…</div>;
   }
 
-  // AP-288：左侧快捷链接区域在所有受保护页面显示。
-  return (
-    <div className="app-with-quick-links">
-      <QuickLinksSidebar />
-      <div className="app-with-quick-links-main"><Outlet /></div>
-    </div>
-  );
+  // AP-293：快捷链接功能已下线，受保护页面直接渲染路由内容。
+  return <Outlet />;
 }

@@ -171,7 +171,7 @@ describe("AP-89 全局仪表盘与设置", () => {
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
+    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
     expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
     const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
@@ -192,9 +192,10 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "项目设置", "API 日志", "API 响应统计", "服务管理", "MCP", "Release 日志", "Agent 管理", "系统监控"]);
     expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置"]);
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
-    // AP-291：未选择项目时不显示「项目」按钮；顶栏中部视图导航为 看板 / 列表 / Backlog / 仪表盘。
-    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
-    expect(container.querySelector(".global-view-tabs .tab.active")).toBeNull();
+    // AP-291：未选择项目时不显示「项目」按钮；AP-293：顶栏中部视图导航为 看板 / 列表 / Backlog / 仪表盘 / 设置。
+    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
+    // AP-293：设置页对应顶栏「设置」入口高亮。
+    expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("设置");
     fireEvent.click(screen.getByRole("button", { name: /项目设置/ }));
     await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
 

@@ -65,7 +65,7 @@ describe("GlobalBacklogPage (AP-291)", () => {
     expect(screen.getByText("共 3 条")).toBeInTheDocument();
     expect(screen.getByText("3 条未排期问题")).toBeInTheDocument();
     const tabs = [...container.querySelectorAll(".app-header-center .global-view-tabs a.tab")].map((el) => el.textContent);
-    expect(tabs).toEqual(["看板", "列表", "Backlog", "仪表盘"]);
+    expect(tabs).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
     expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("Backlog");
     expect(container.querySelector(".global-tabs")).toBeNull();
   });
