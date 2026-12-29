@@ -1,0 +1,346 @@
+using System.Text;
+using System.Text.Json;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
+using AgentPilot.Api.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace AgentPilot.Api.Services;
+
+/// <summary>
+/// AP-296 告警评估上下文：由后台 Worker 每轮采集后传入（日志丢弃增量、是否重启）。
+/// </summary>
+public sealed record SystemAlertEvaluationContext(
+    long DroppedLogDelta,
+    bool RestartDetected,
+    DateTime? ProcessStartedAtUtc = null);
+
+/// <summary>
+/// AP-296：告警规则最小闭环。按分钟评估以下规则并写入 SystemAlerts（同类告警冷却期内不重复）：
+/// 慢调用数量、失败率、日志队列丢弃、服务重启、数据库事务日志/数据文件占比；可选 Webhook 通知。
+/// </summary>
+public sealed class SystemAlertService(
+    AppDbContext db,
+    IOptions<AgentPilotOptions> options,
+    IHttpClientFactory? httpClientFactory = null,
+    ILogger<SystemAlertService>? logger = null)
+{
+    private const long SlowThresholdMs = 1000;
+    public const string TypeSlowCalls = "slow_calls";
+    public const string TypeHighFailureRate = "high_failure_rate";
+    public const string TypeLogDropped = "log_dropped";
+    public const string TypeServiceRestart = "service_restart";
+    public const string TypeDatabaseGrowth = "database_growth";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public async Task<IReadOnlyList<SystemAlert>> EvaluateAsync(
+        SystemAlertEvaluationContext context,
+        CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var now = DateTime.UtcNow;
+        var cooldown = TimeSpan.FromMinutes(Math.Max(0, settings.AlertCooldownMinutes));
+        var created = new List<SystemAlert>();
+
+        if (context.RestartDetected)
+        {
+            var alert = await RaiseIfNotCoolingAsync(
+                TypeServiceRestart,
+                "info",
+                "服务已重启",
+                $"Agent Pilot 服务于 {now:yyyy-MM-dd HH:mm:ss} UTC 重新启动" +
+                (context.ProcessStartedAtUtc is { } started ? $"（进程启动时间 {started:HH:mm:ss} UTC）" : string.Empty) +
+                "，请确认发布或异常退出原因。",
+                cooldown, now, cancellationToken);
+            if (alert is not null) created.Add(alert);
+        }
+
+        // 1) 窗口内 API 调用指标：一次分组查询拿到调用量、失败数、慢调用数。
+        var fromMs = new DateTimeOffset(now).AddMinutes(-Math.Max(1, settings.AlertWindowMinutes)).ToUnixTimeMilliseconds();
+        var stats = await db.ApiLogs.AsNoTracking()
+            .Where(log => log.RequestedAtUnixMs >= fromMs)
+            .GroupBy(_ => 1)
+            .Select(group => new
+            {
+                Total = group.LongCount(),
+                Failed = group.LongCount(log => !log.Succeeded),
+                Slow = group.LongCount(log => log.DurationMs >= SlowThresholdMs),
+                MaxMs = group.Max(log => log.DurationMs)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (stats is not null)
+        {
+            if (settings.AlertSlowCallsThreshold > 0 && stats.Slow >= settings.AlertSlowCallsThreshold)
+            {
+                var alert = await RaiseIfNotCoolingAsync(
+                    TypeSlowCalls,
+                    "warning",
+                    "慢调用数量超过阈值",
+                    $"最近 {settings.AlertWindowMinutes} 分钟内出现 {stats.Slow} 次 ≥1s 的慢调用（阈值 {settings.AlertSlowCallsThreshold} 次），最长 {stats.MaxMs} ms。",
+                    cooldown, now, cancellationToken);
+                if (alert is not null) created.Add(alert);
+            }
+
+            var failureRate = stats.Total == 0 ? 0 : stats.Failed * 100.0 / stats.Total;
+            if (settings.AlertFailureMinCalls > 0
+                && stats.Total >= settings.AlertFailureMinCalls
+                && failureRate > settings.AlertFailureRatePercent)
+            {
+                var alert = await RaiseIfNotCoolingAsync(
+                    TypeHighFailureRate,
+                    "critical",
+                    "接口失败率超过阈值",
+                    $"最近 {settings.AlertWindowMinutes} 分钟内调用 {stats.Total} 次、失败 {stats.Failed} 次，失败率 {failureRate:F1}%（阈值 {settings.AlertFailureRatePercent}%）。",
+                    cooldown, now, cancellationToken);
+                if (alert is not null) created.Add(alert);
+            }
+        }
+
+        if (settings.AlertDroppedLogsThreshold > 0 && context.DroppedLogDelta >= settings.AlertDroppedLogsThreshold)
+        {
+            var alert = await RaiseIfNotCoolingAsync(
+                TypeLogDropped,
+                "warning",
+                "API 日志队列出现丢弃",
+                $"自上次检查以来 API 日志队列已满并丢弃 {context.DroppedLogDelta} 条样本（阈值 {settings.AlertDroppedLogsThreshold}），请检查写入压力或数据库健康。",
+                cooldown, now, cancellationToken);
+            if (alert is not null) created.Add(alert);
+        }
+
+        // 4) 数据库文件增长：事务日志与数据文件大小占比。
+        if (settings.AlertDbLogRatioPercent > 0)
+        {
+            try
+            {
+                var files = await db.Database.SqlQueryRaw<DatabaseFileRow>("""
+                    SELECT
+                        CAST(ISNULL(SUM(CASE WHEN [type] = 0 THEN [size] ELSE 0 END), 0) * 8 AS BIGINT) AS [DataKb],
+                        CAST(ISNULL(SUM(CASE WHEN [type] = 1 THEN [size] ELSE 0 END), 0) * 8 AS BIGINT) AS [LogKb]
+                    FROM sys.database_files
+                    """).ToListAsync(cancellationToken);
+                var row = files.FirstOrDefault();
+                if (row is not null && row.DataKb > 0 && row.LogKb > 0)
+                {
+                    var ratio = row.LogKb * 100.0 / row.DataKb;
+                    if (ratio >= settings.AlertDbLogRatioPercent)
+                    {
+                        var alert = await RaiseIfNotCoolingAsync(
+                            TypeDatabaseGrowth,
+                            "warning",
+                            "数据库事务日志相对数据文件过大",
+                            $"事务日志 {FormatBytes(row.LogKb * 1024)} / 数据文件 {FormatBytes(row.DataKb * 1024)}，占比 {ratio:F1}%（阈值 {settings.AlertDbLogRatioPercent}%），建议检查备份与恢复模式以截断日志。",
+                            cooldown, now, cancellationToken);
+                        if (alert is not null) created.Add(alert);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger?.LogWarning(exception, "Checking database growth alert failed.");
+            }
+        }
+
+        if (created.Count > 0) await NotifyWebhookAsync(created, cancellationToken);
+        return created;
+    }
+
+    private async Task<SystemAlert?> RaiseIfNotCoolingAsync(
+        string type,
+        string severity,
+        string title,
+        string message,
+        TimeSpan cooldown,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        if (cooldown > TimeSpan.Zero)
+        {
+            var since = now - cooldown;
+            var exists = await db.SystemAlerts.AsNoTracking()
+                .AnyAsync(alert => alert.Type == type && alert.CreatedAtUtc >= since, cancellationToken);
+            if (exists) return null;
+        }
+        var entity = new SystemAlert
+        {
+            Type = type,
+            Severity = severity,
+            Title = Truncate(title, 200),
+            Message = Truncate(message, 1000),
+            Status = SystemAlert.StatusOpen,
+            CreatedAtUtc = now,
+        };
+        db.SystemAlerts.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        return entity;
+    }
+
+    private async Task NotifyWebhookAsync(IReadOnlyList<SystemAlert> alerts, CancellationToken cancellationToken)
+    {
+        var url = options.Value.AlertWebhookUrl;
+        if (string.IsNullOrWhiteSpace(url) || httpClientFactory is null) return;
+        try
+        {
+            var client = httpClientFactory.CreateClient("alerts");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            var payload = JsonSerializer.Serialize(new
+            {
+                service = "agent-pilot",
+                alerts = alerts.Select(alert => new
+                {
+                    id = alert.Id,
+                    type = alert.Type,
+                    severity = alert.Severity,
+                    title = alert.Title,
+                    message = alert.Message,
+                    createdAtUtc = alert.CreatedAtUtc
+                })
+            }, JsonOptions);
+            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+            await client.PostAsync(url, content, timeout.Token);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger?.LogWarning(exception, "Delivering alert webhook failed.");
+        }
+    }
+
+    private static string Truncate(string value, int max)
+        => value.Length <= max ? value : value[..(max - 1)] + "…";
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes >= 1024L * 1024 * 1024) return $"{bytes / 1024.0 / 1024 / 1024:F2} GB";
+        if (bytes >= 1024L * 1024) return $"{bytes / 1024.0 / 1024:F1} MB";
+        if (bytes >= 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes} B";
+    }
+
+    private sealed class DatabaseFileRow
+    {
+        public long DataKb { get; set; }
+        public long LogKb { get; set; }
+    }
+}
+
+/// <summary>AP-296：告警列表查询与确认操作。</summary>
+public sealed class SystemAlertQueryService(AppDbContext db)
+{
+    public async Task<SystemAlertPageResponse> GetAsync(
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = db.SystemAlerts.AsNoTracking().AsQueryable();
+        var normalized = (status ?? string.Empty).Trim().ToLowerInvariant();
+        if (normalized is "open" or "acknowledged")
+            query = query.Where(alert => alert.Status == normalized);
+        var total = await query.LongCountAsync(cancellationToken);
+        (page, pageSize) = Paging.Normalize(page, pageSize);
+        var totalPages = Paging.TotalPages((int)Math.Min(total, int.MaxValue), pageSize);
+        page = Math.Min(page, totalPages);
+        var items = await query
+            .OrderByDescending(alert => alert.CreatedAtUtc)
+            .ThenByDescending(alert => alert.Id)
+            .Skip(Paging.Skip(page, pageSize))
+            .Take(pageSize)
+            .Select(alert => new SystemAlertDto(
+                alert.Id,
+                alert.Type,
+                alert.Severity,
+                alert.Title,
+                alert.Message,
+                alert.Status,
+                alert.CreatedAtUtc,
+                alert.AcknowledgedAtUtc,
+                alert.AcknowledgedBy))
+            .ToListAsync(cancellationToken);
+        var openCount = await db.SystemAlerts.AsNoTracking()
+            .LongCountAsync(alert => alert.Status == SystemAlert.StatusOpen, cancellationToken);
+        return new SystemAlertPageResponse(items, total, page, pageSize, totalPages, openCount, null);
+    }
+
+    public async Task<SystemAlertDto?> AcknowledgeAsync(long id, string? userName, CancellationToken cancellationToken)
+    {
+        var alert = await db.SystemAlerts.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (alert is null) return null;
+        if (alert.Status != SystemAlert.StatusAcknowledged)
+        {
+            alert.Status = SystemAlert.StatusAcknowledged;
+            alert.AcknowledgedAtUtc = DateTime.UtcNow;
+            alert.AcknowledgedBy = string.IsNullOrWhiteSpace(userName) ? null : userName.Trim();
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return new SystemAlertDto(
+            alert.Id, alert.Type, alert.Severity, alert.Title, alert.Message, alert.Status,
+            alert.CreatedAtUtc, alert.AcknowledgedAtUtc, alert.AcknowledgedBy);
+    }
+
+    public async Task<int> AcknowledgeAllAsync(string? userName, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var name = string.IsNullOrWhiteSpace(userName) ? null : userName.Trim();
+        return await db.SystemAlerts
+            .Where(alert => alert.Status == SystemAlert.StatusOpen)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(alert => alert.Status, SystemAlert.StatusAcknowledged)
+                .SetProperty(alert => alert.AcknowledgedAtUtc, now)
+                .SetProperty(alert => alert.AcknowledgedBy, name), cancellationToken);
+    }
+}
+
+/// <summary>AP-296：告警后台评估：每分钟一次，跟踪日志丢弃增量并在启动时上报服务重启事件。</summary>
+public sealed class SystemAlertWorker(
+    IServiceScopeFactory scopeFactory,
+    ApiLogWriter logWriter,
+    ILogger<SystemAlertWorker> logger) : BackgroundService
+{
+    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        long lastDropped = logWriter.DroppedCount;
+        var restarted = true;
+        var processStart = DateTime.UtcNow;
+        try
+        {
+            // 启动后稍等 5 秒再评估，避免与启动迁移/预热争抢资源。
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await using var scope = scopeFactory.CreateAsyncScope();
+                    var service = scope.ServiceProvider.GetRequiredService<SystemAlertService>();
+                    var currentDropped = logWriter.DroppedCount;
+                    var delta = Math.Max(0, currentDropped - lastDropped);
+                    lastDropped = currentDropped;
+                    var created = await service.EvaluateAsync(
+                        new SystemAlertEvaluationContext(delta, restarted, processStart),
+                        stoppingToken);
+                    restarted = false;
+                    if (created.Count > 0)
+                        logger.LogInformation("Raised {Count} system alerts.", created.Count);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    logger.LogWarning(exception, "System alert evaluation failed.");
+                }
+                await Task.Delay(Interval, stoppingToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 正常停止。
+        }
+    }
+}

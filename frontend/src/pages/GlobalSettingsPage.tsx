@@ -32,11 +32,12 @@ import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
 import McpSettings, { McpCallLogs } from "../components/mcp-settings";
 import SystemMonitorSettings from "../components/system-monitor-settings";
+import SystemAlertSettings from "../components/system-alert-settings";
 import ReleaseLogSettings from "../components/release-log-settings";
 import AgentActivityLogSettings from "../components/agent-activity-log-settings";
 import AgentManagementSettings from "../components/agent-management-settings";
 
-type SettingsTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system";
+type SettingsTab = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system" | "alerts";
 type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
 
 interface SettingsTabItem {
@@ -97,7 +98,9 @@ const SETTINGS_MENU: SettingsTabGroup[] = [
     ]
   },
   // AP-214: 系统监控模块，实时查看 CPU / 内存 / 磁盘 / 运行时长 / 数据库状态。
-  { key: "system", label: "系统监控", icon: "system", tabs: [{ key: "system", label: "系统监控", icon: "system" }] }
+  { key: "system", label: "系统监控", icon: "system", tabs: [{ key: "system", label: "系统监控", icon: "system" }] },
+  // AP-296：系统告警（慢调用 / 失败率 / 日志丢弃 / 服务重启 / 数据库增长）与确认。
+  { key: "alerts", label: "系统告警", icon: "system", tabs: [{ key: "alerts", label: "系统告警", icon: "system" }] }
 ];
 
 const SETTINGS_TAB_KEYS = SETTINGS_MENU.flatMap((group) => group.tabs.map((tab) => tab.key));
@@ -355,7 +358,7 @@ export default function GlobalSettingsPage() {
             ) : null}
 
             <div className="nav-settings-body">
-              {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : (
+              {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : activeTab === "alerts" ? <SystemAlertSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input

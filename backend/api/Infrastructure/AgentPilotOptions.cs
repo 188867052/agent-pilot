@@ -44,6 +44,39 @@ public sealed class AgentPilotOptions
 
     /// <summary>仅记录 /api 请求日志；静态资源和页面不产生业务日志噪音。</summary>
     public bool LogApiRequestsOnly { get; set; } = true;
+
+    /// <summary>AP-296：API 日志保留天数（0 或负数表示关闭自动清理）。</summary>
+    public int ApiLogRetentionDays { get; set; } = 7;
+
+    /// <summary>AP-296：/api/workbuddy/send 同步等待上限秒数，超时后立即返回任务 id 供轮询结果。</summary>
+    public int WorkBuddySendWaitSeconds { get; set; } = 10;
+
+    /// <summary>AP-296：WorkBuddy 异步作业最长执行秒数（超时标记 Failed，避免任务无限挂起）。</summary>
+    public int WorkBuddySendJobTimeoutSeconds { get; set; } = 600;
+
+    /// <summary>AP-296：告警评估窗口（分钟）。</summary>
+    public int AlertWindowMinutes { get; set; } = 5;
+
+    /// <summary>AP-296：窗口内慢调用（≥1s）达到该数量触发慢调用告警。</summary>
+    public int AlertSlowCallsThreshold { get; set; } = 5;
+
+    /// <summary>AP-296：窗口内调用量达到下限后，失败率百分比超过阈值触发失败率告警。</summary>
+    public int AlertFailureRatePercent { get; set; } = 10;
+
+    /// <summary>AP-296：窗口内失败率告警的最小调用量（避免低样本误报）。</summary>
+    public int AlertFailureMinCalls { get; set; } = 20;
+
+    /// <summary>AP-296：窗口内日志队列丢弃样本数达到该值触发日志丢弃告警。</summary>
+    public int AlertDroppedLogsThreshold { get; set; } = 1;
+
+    /// <summary>AP-296：数据库事务日志文件与数据文件大小之比（%）达到该值触发数据库增长告警。</summary>
+    public int AlertDbLogRatioPercent { get; set; } = 80;
+
+    /// <summary>AP-296：同类告警的静默冷却分钟数（冷却期内不重复产生新告警）。</summary>
+    public int AlertCooldownMinutes { get; set; } = 30;
+
+    /// <summary>AP-296：告警 Webhook 地址（可选，配置后新告警会 POST JSON 通知）。</summary>
+    public string? AlertWebhookUrl { get; set; }
 }
 
 /// <summary>SSO 接入配置，SsoClient 与 SsoSessionValidator 共用同一份强类型实例。</summary>

@@ -61,6 +61,8 @@ public partial class Program
         builder.Services.AddScoped<SsoSessionValidator>();
         builder.Services.AddSingleton<ApiLogWriter>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<ApiLogWriter>());
+        // AP-296：API 日志保留期清理（默认 7 天，启动后清理一次，之后每小时一次）。
+        builder.Services.AddHostedService<ApiLogRetentionWorker>();
         // AP-214 返工：系统监控每 2 秒采样主机 CPU / 内存 / 网络 / Top 进程并保留历史曲线。
         builder.Services.AddSingleton<AgentPilot.Api.Monitoring.SystemMetricsService>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<AgentPilot.Api.Monitoring.SystemMetricsService>());
@@ -76,6 +78,15 @@ public partial class Program
         builder.Services.AddScoped<AgentManagementService>();
         // AP-261：WorkBuddy 开放平台对接（OAuth 授权 + 本机本地助理下发任务指令）。
         builder.Services.AddScoped<WorkBuddyOpenPlatformService>();
+        // AP-296：WorkBuddy 下发改为异步作业（队列单例 + 后台 Worker + 作用域内处理器）。
+        builder.Services.AddSingleton<WorkBuddySendJobQueue>();
+        builder.Services.AddScoped<WorkBuddySendJobService>();
+        builder.Services.AddScoped<WorkBuddySendJobProcessor>();
+        builder.Services.AddHostedService<WorkBuddySendWorker>();
+        // AP-296：系统告警评估与查询。
+        builder.Services.AddScoped<SystemAlertService>();
+        builder.Services.AddScoped<SystemAlertQueryService>();
+        builder.Services.AddHostedService<SystemAlertWorker>();
         builder.Services.AddHostedService<StaleIssueAutomationWorker>();
 
         // AP-167：GET JSON 接口统一 ETag / If-None-Match 条件请求（304 无响应体）。

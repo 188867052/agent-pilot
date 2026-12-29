@@ -49,6 +49,7 @@ type PerformanceSummary = {
   p99Ms: number;
   maxMs: number;
   slowCalls: number;
+  droppedSamples?: number;
 };
 
 type PerformanceEndpoint = {
@@ -117,7 +118,9 @@ export default function ApiPerformanceSettings() {
     { label: "平均耗时", value: formatDuration(summary?.averageMs) },
     { label: "P95 耗时", value: formatDuration(summary?.p95Ms) },
     { label: "P99 耗时", value: formatDuration(summary?.p99Ms) },
-    { label: "慢请求（≥1 秒）", value: String(summary?.slowCalls ?? 0) }
+    { label: "慢请求（≥1 秒）", value: String(summary?.slowCalls ?? 0) },
+    // AP-296：日志队列满被丢弃的样本数（0 时不额外占位）。
+    ...(summary?.droppedSamples ? [{ label: "日志丢弃样本", value: String(summary.droppedSamples) }] : [])
   ];
 
   return (

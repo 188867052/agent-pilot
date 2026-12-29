@@ -48,6 +48,22 @@ public sealed record WorkBuddySendResultDto(
     bool Queued = false,
     string? Result = null);
 
+/// <summary>AP-296：WorkBuddy 异步下发作业（POST /api/workbuddy/send 立即返回，可轮询 GET /api/workbuddy/send/{id}）。</summary>
+public sealed record WorkBuddySendJobDto(
+    long Id,
+    string AgentName,
+    string Status,
+    string? Mode,
+    string? MessageId,
+    string? RequestId,
+    long? CommandId,
+    bool Queued,
+    string? Result,
+    string? Error,
+    DateTime CreatedAtUtc,
+    DateTime? StartedAtUtc,
+    DateTime? FinishedAtUtc);
+
 /// <summary>AP-261：本机 WorkBuddy 本地助理在线状态。</summary>
 public sealed record WorkBuddyStatusDto(bool Online, string? LastError);
 

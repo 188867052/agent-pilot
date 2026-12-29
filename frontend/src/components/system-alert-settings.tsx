@@ -1,0 +1,140 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "../api";
+import { formatDateTime } from "../lib/format";
+
+type SystemAlert = {
+  id: number;
+  type: string;
+  severity: string;
+  title: string;
+  message: string;
+  status: "open" | "acknowledged" | string;
+  createdAtUtc: string;
+  acknowledgedAtUtc: string | null;
+  acknowledgedBy: string | null;
+};
+
+type SystemAlertPage = {
+  items: SystemAlert[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  openCount: number;
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  slow_calls: "慢调用",
+  high_failure_rate: "失败率",
+  log_dropped: "日志丢弃",
+  service_restart: "服务重启",
+  database_growth: "数据库增长"
+};
+
+/** AP-296：系统告警面板——展示慢调用/失败率/日志丢弃/服务重启/数据库增长告警，支持单条与全部确认。 */
+export default function SystemAlertSettings() {
+  const queryClient = useQueryClient();
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["system-alerts", onlyOpen],
+    queryFn: () => apiRequest<SystemAlertPage>(`/alerts?status=${onlyOpen ? "open" : ""}&page=1&pageSize=50`),
+    refetchInterval: 30000
+  });
+
+  const alerts = data?.items ?? [];
+  const openCount = data?.openCount ?? 0;
+
+  async function acknowledge(id: number) {
+    setNotice("");
+    setActionError("");
+    try {
+      await apiRequest(`/alerts/${id}/ack`, { method: "POST" });
+      setNotice("已确认该告警。");
+      await queryClient.invalidateQueries({ queryKey: ["system-alerts"] });
+      await refetch();
+    } catch (err) {
+      setActionError((err as Error).message);
+    }
+  }
+
+  async function acknowledgeAll() {
+    setNotice("");
+    setActionError("");
+    try {
+      const res = await apiRequest<{ acknowledged: number }>("/alerts/ack-all", { method: "POST" });
+      setNotice(`已确认 ${res.acknowledged} 条未确认告警。`);
+      await queryClient.invalidateQueries({ queryKey: ["system-alerts"] });
+      await refetch();
+    } catch (err) {
+      setActionError((err as Error).message);
+    }
+  }
+
+  return (
+    <section className="panel nav-settings-panel" id="settings-system-alerts" aria-label="系统告警">
+      <div className="panel-header">
+        <div>
+          <h2>系统告警</h2>
+          <p className="muted">后台每分钟评估一次规则：慢调用数量、接口失败率、API 日志队列丢弃、服务重启、数据库事务日志占比。同类告警在冷却期内不重复产生，确认后保留记录。</p>
+        </div>
+        <div className="heading-actions">
+          <button type="button" className="button ghost small" onClick={() => void refetch()}>刷新</button>
+          <button type="button" className="button primary small" disabled={openCount === 0} onClick={() => void acknowledgeAll()}>全部确认</button>
+        </div>
+      </div>
+
+      <div className="api-performance-toolbar">
+        <label>
+          <input type="checkbox" checked={onlyOpen} onChange={(event) => setOnlyOpen(event.target.checked)} />
+          <span> 仅看未确认（{openCount}）</span>
+        </label>
+        <span className="muted">共 {data?.total ?? 0} 条告警</span>
+      </div>
+
+      {notice ? <p className="form-success" role="status">{notice}</p> : null}
+      {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
+      {error ? <p className="form-error" role="alert">{(error as Error).message}</p> : null}
+      {isLoading ? <p className="muted">正在加载系统告警…</p> : null}
+      {!isLoading && !error && alerts.length === 0 ? <p className="empty-state">暂无系统告警。</p> : null}
+
+      {alerts.length > 0 ? (
+        <div className="table-wrap">
+          <table className="all-issues-table" aria-label="系统告警列表">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>类型</th>
+                <th>级别</th>
+                <th>标题</th>
+                <th>详情</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {alerts.map((alert) => (
+                <tr key={alert.id}>
+                  <td>{formatDateTime(alert.createdAtUtc)}</td>
+                  <td>{TYPE_LABELS[alert.type] ?? alert.type}</td>
+                  <td>{alert.severity === "critical" ? "严重" : alert.severity === "info" ? "提示" : "警告"}</td>
+                  <td>{alert.title}</td>
+                  <td>{alert.message}</td>
+                  <td>{alert.status === "open" ? "未确认" : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`}</td>
+                  <td>
+                    {alert.status === "open" ? (
+                      <button type="button" className="button ghost small" onClick={() => void acknowledge(alert.id)}>确认</button>
+                    ) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </section>
+  );
+}
