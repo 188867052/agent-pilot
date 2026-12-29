@@ -200,7 +200,7 @@ public sealed class IssueService(
             ProjectId = project.Id,
             Number = number,
             Title = title,
-            Description = TextOrNull(request.Description),
+            Description = TextValue.OrNull(request.Description),
             Type = request.Type ?? IssueType.Task,
             Priority = request.Priority ?? IssuePriority.Medium,
             ColumnId = column.Id,
@@ -249,7 +249,7 @@ public sealed class IssueService(
 
         // AP-212：编辑弹窗可把工单移到另一个项目。先按目标项目鉴权，重取项目内序号并落到目标项目的列；
         // 原项目的迭代 / 负责人不属于新项目，按请求值归一化（在目标项目仍可用则保留，否则清空）。
-        var targetKey = TextOrNull(request.TargetProjectKey);
+        var targetKey = TextValue.OrNull(request.TargetProjectKey);
         var migrated = targetKey is not null && !string.Equals(targetKey, project.Key, StringComparison.OrdinalIgnoreCase);
         int? effectiveAssigneeId = request.AssigneeId;
         int? effectiveSprintId = request.SprintId;
@@ -290,7 +290,7 @@ public sealed class IssueService(
             issue.Title = RequireTitle(request.Title);
 
         if (request.Description is not null)
-            issue.Description = TextOrNull(request.Description);
+            issue.Description = TextValue.OrNull(request.Description);
         if (request.Type is IssueType type)
             issue.Type = type;
         if (request.Priority is IssuePriority priority)
@@ -703,9 +703,6 @@ public sealed class IssueService(
             .Where(issue => issue.Id == issueId)
             .Select(IssueProjection.Summary)
             .SingleAsync(cancellationToken);
-
-    private static string? TextOrNull(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>AP-143: 创建/编辑共用的标题与字段校验，避免两处规则漂移。</summary>
     private static string RequireTitle(string? value)

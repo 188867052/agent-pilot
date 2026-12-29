@@ -31,7 +31,6 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
 
         var columns = project.Columns.OrderBy(column => column.SortOrder).ToList();
         var total = issues.Count;
-        var done = issues.Count(issue => issue.Done);
 
         var members = await db.ProjectMembers
             .AsNoTracking()
@@ -40,37 +39,72 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
             .OrderBy(member => member.User!.DisplayName)
             .ToListAsync(cancellationToken);
 
-        var byAssignee = members
-            .Select(member => new AssigneeCountDto(
-                member.UserId,
-                member.User!.DisplayName,
-                member.User.Email,
-                member.User.AvatarColor,
-                issues.Count(issue => issue.AssigneeId == member.UserId)))
-            .OrderByDescending(item => item.Count)
-            .ToList();
-
-        var unassigned = issues.Count(issue => issue.AssigneeId == null);
-        if (unassigned > 0)
-            byAssignee.Add(new AssigneeCountDto(null, "未分配", null, "#94a3b8", unassigned));
-
         var activeSprint = await db.Sprints
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 sprint => sprint.ProjectId == project.Id && sprint.State == SprintState.Active,
                 cancellationToken);
 
+        // AP-309：一次遍历完成状态 / 类型 / 优先级 / 负责人 / 创建日 / 进行中迭代六类计数。
+        // 原先按列、类型、优先级、成员、14 天逐项调用 issues.Count(...)，每个维度都会把整份列表再扫一遍。
+        var statusCounts = new Dictionary<int, int>();
+        var typeCounts = new Dictionary<IssueType, int>();
+        var priorityCounts = new Dictionary<IssuePriority, int>();
+        var assigneeCounts = new Dictionary<int, int>();
+        var createdByDay = new Dictionary<DateTime, int>();
+        var done = 0;
+        var unassigned = 0;
+        var sprintTotal = 0;
+        var sprintDone = 0;
+        var sprintTotalPoints = 0;
+        var sprintDonePoints = 0;
+        foreach (var issue in issues)
+        {
+            if (issue.Done) done++;
+            statusCounts[issue.ColumnId] = statusCounts.GetValueOrDefault(issue.ColumnId) + 1;
+            typeCounts[issue.Type] = typeCounts.GetValueOrDefault(issue.Type) + 1;
+            priorityCounts[issue.Priority] = priorityCounts.GetValueOrDefault(issue.Priority) + 1;
+            if (issue.AssigneeId is int assigneeId)
+                assigneeCounts[assigneeId] = assigneeCounts.GetValueOrDefault(assigneeId) + 1;
+            else
+                unassigned++;
+            var createdDay = issue.CreatedAtUtc.Date;
+            createdByDay[createdDay] = createdByDay.GetValueOrDefault(createdDay) + 1;
+            if (activeSprint is not null && issue.SprintId == activeSprint.Id)
+            {
+                sprintTotal++;
+                sprintTotalPoints += issue.Points;
+                if (issue.Done)
+                {
+                    sprintDone++;
+                    sprintDonePoints += issue.Points;
+                }
+            }
+        }
+
+        // 成员顺序先按姓名（上面查询已排序），再按各自工单数降序；无负责人的「未分配」仍追加在末尾。
+        var byAssignee = members
+            .Select(member => new AssigneeCountDto(
+                member.UserId,
+                member.User!.DisplayName,
+                member.User.Email,
+                member.User.AvatarColor,
+                assigneeCounts.GetValueOrDefault(member.UserId)))
+            .OrderByDescending(item => item.Count)
+            .ToList();
+        if (unassigned > 0)
+            byAssignee.Add(new AssigneeCountDto(null, "未分配", null, "#94a3b8", unassigned));
+
         SprintProgressDto? activeSprintProgress = null;
         if (activeSprint is not null)
         {
-            var sprintIssues = issues.Where(issue => issue.SprintId == activeSprint.Id).ToList();
             activeSprintProgress = new SprintProgressDto(
                 activeSprint.Id,
                 activeSprint.Name,
-                sprintIssues.Count,
-                sprintIssues.Count(issue => issue.Done),
-                sprintIssues.Sum(issue => issue.Points),
-                sprintIssues.Where(issue => issue.Done).Sum(issue => issue.Points),
+                sprintTotal,
+                sprintDone,
+                sprintTotalPoints,
+                sprintDonePoints,
                 activeSprint.EndDate);
         }
 
@@ -81,7 +115,7 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
                 var day = today.AddDays(offset - 13);
                 return new DailyCountDto(
                     day.ToString("yyyy-MM-dd"),
-                    issues.Count(issue => issue.CreatedAtUtc.Date == day));
+                    createdByDay.GetValueOrDefault(day));
             })
             .ToList();
 
@@ -95,12 +129,12 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
                 column.Id,
                 column.Name,
                 column.Category,
-                issues.Count(issue => issue.ColumnId == column.Id))).ToList(),
+                statusCounts.GetValueOrDefault(column.Id))).ToList(),
             Enum.GetValues<IssueType>()
-                .Select(type => new TypeCountDto(type, issues.Count(issue => issue.Type == type)))
+                .Select(type => new TypeCountDto(type, typeCounts.GetValueOrDefault(type)))
                 .ToList(),
             Enum.GetValues<IssuePriority>()
-                .Select(priority => new PriorityCountDto(priority, issues.Count(issue => issue.Priority == priority)))
+                .Select(priority => new PriorityCountDto(priority, priorityCounts.GetValueOrDefault(priority)))
                 .ToList(),
             byAssignee,
             activeSprintProgress,
