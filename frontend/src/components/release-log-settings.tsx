@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { formatDateTime, parseServerDate } from "../lib/format";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 
@@ -11,6 +12,10 @@ type ReleaseLogItem = {
   createdAtUtc: string;
   /** AP-254：网站不可用时间（毫秒）；AP-254 之前的历史发布没有实测数据，为 null。 */
   unavailableMs?: number | null;
+  /** AP-266：发布环境（如「生产环境」）；AP-266 之前的历史记录为 null。 */
+  environment?: string | null;
+  /** AP-266：对应的 release 工单编号（如 AP-123），可在表格中点击跳转。 */
+  releaseTicketKey?: string | null;
 };
 
 type ReleaseLogPage = {
@@ -21,9 +26,11 @@ type ReleaseLogPage = {
   totalPages: number;
 };
 
-/** AP-219：Release 日志表格列，均可点击表头排序（AP-254 新增「网站不可用时间」列）。 */
+/** AP-219：Release 日志表格列，均可点击表头排序（AP-254 新增「网站不可用时间」列；AP-266 新增「环境」「Release 工单」列）。 */
 const COLUMNS: { key: string; label: string }[] = [
   { key: "project", label: "项目名称" },
+  { key: "environment", label: "环境" },
+  { key: "ticket", label: "Release 工单" },
   { key: "packageSize", label: "包大小" },
   { key: "duration", label: "耗时" },
   { key: "unavailable", label: "网站不可用时间" },
@@ -99,7 +106,7 @@ export default function ReleaseLogSettings() {
       <div className="api-performance-heading">
         <div>
           <h2>Release 日志</h2>
-          <p className="muted">记录各项目发布包的包大小、发布耗时与网站不可用时间（发布重启到健康检查通过的实测停机时长），可按项目名称或 Release 编号搜索，并点击表头排序。</p>
+          <p className="muted">记录各项目发布包的发布环境、对应 Release 工单、包大小、发布耗时与网站不可用时间（发布重启到健康检查通过的实测停机时长），可按项目名称、环境、Release 工单或 Release 编号搜索，并点击表头排序。</p>
         </div>
         <div className="api-log-actions">
           <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新日志</button>
@@ -112,7 +119,7 @@ export default function ReleaseLogSettings() {
             type="search"
             value={search}
             aria-label="搜索 Release 日志"
-            placeholder="搜索项目名称或 Release 编号"
+            placeholder="搜索项目名称 / 环境 / Release 工单 / Release 编号"
             onChange={(event) => setSearch(event.target.value)}
           />
           <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
@@ -154,6 +161,14 @@ export default function ReleaseLogSettings() {
                     <td>
                       {item.projectName}
                       {item.releaseId ? <code className="release-log-id" title={item.releaseId}>{item.releaseId}</code> : null}
+                    </td>
+                    <td className="release-log-environment" title={item.environment ?? "未记录（AP-266 之前的历史发布没有环境信息）"}>
+                      {item.environment ? <span className="release-log-env-badge">{item.environment}</span> : "—"}
+                    </td>
+                    <td className="release-log-ticket">
+                      {item.releaseTicketKey
+                        ? <Link className="release-log-ticket-link" to={`/issues/${item.releaseTicketKey}`}>{item.releaseTicketKey}</Link>
+                        : "—"}
                     </td>
                     <td title={`${item.packageSizeBytes} 字节`}>{formatPackageSize(item.packageSizeBytes)}</td>
                     <td title={`${item.startedAtUtc} → ${item.finishedAtUtc}`} className="release-log-duration">{formatReleaseDuration(item.startedAtUtc, item.finishedAtUtc)}</td>
