@@ -5261,3 +5261,5 @@ a.related-link:hover .related-title {
   flex-direction: row-reverse;
 }
 .app-header > .project-view-tabs { flex: none; }
+/* 项目页视图导航靠右贴近状态统计，避免与 .app-header-right 的 auto 边距平分空间导致重叠 */
+.app-header:has(> .project-view-tabs) .app-header-right { margin-left: 0; padding-left: 18px; }
