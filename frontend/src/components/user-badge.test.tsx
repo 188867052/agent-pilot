@@ -23,6 +23,9 @@ describe("UserBadge AP-275", () => {
     expect(menu.querySelectorAll("a[role=menuitem] svg, button[role=menuitem] svg")).toHaveLength(3);
     expect(screen.getByRole("menuitem", { name: "设置" })).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("menuitem", { name: "我的账号" })).toHaveAttribute("href", "/account");
+    // AP-287：「设置」排在「我的账号」下面
+    const labels = [...menu.querySelectorAll("[role=menuitem]")].map((item) => item.textContent?.trim());
+    expect(labels).toEqual(["我的账号", "设置", "退出"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "退出" }));
     expect(onSignOut).toHaveBeenCalledOnce();
   });
