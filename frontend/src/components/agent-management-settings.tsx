@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
-import { parseServerDate } from "../lib/format";
+import { formatListTime, parseServerDate } from "../lib/format";
 
 type AgentItem = {
   id: number;
@@ -140,7 +140,8 @@ export default function AgentManagementSettings() {
                       <td>{agent.currentIssueKey ? <Link className="agent-mgmt-issue-link" to={`/issues/${agent.currentIssueKey}`}>{agent.currentIssueKey}</Link> : "—"}</td>
                       <td>{agent.currentTask || "—"}</td>
                       <td className="agent-mgmt-mono">{agent.status === "working" ? formatDuration(liveSeconds) : "—"}</td>
-                      <td>{formatClock(agent.lastHeartbeatAtUtc)}</td>
+                      {/* AP-300：最后心跳短时间显示相对时间（刚刚 / xx 分钟前 / xx 小时前 / xx 天前），悬停 title 看完整时间 */}
+                      <td title={formatClock(agent.lastHeartbeatAtUtc)}>{formatListTime(agent.lastHeartbeatAtUtc)}</td>
                     </tr>
                   );
                 })}
