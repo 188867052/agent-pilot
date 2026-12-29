@@ -3,3 +3,6 @@ IF NOT EXISTS (SELECT 1 FROM [system].[SystemVariables] WHERE [Key] = N'stats.re
 INSERT INTO [system].[SystemVariables] ([Key], [Value], [UpdatedAtUtc]) VALUES (N'stats.refreshSeconds', N'3', SYSUTCDATETIME());
 IF NOT EXISTS (SELECT 1 FROM [system].[SystemVariables] WHERE [Key] = N'recent.maxItems')
 INSERT INTO [system].[SystemVariables] ([Key], [Value], [UpdatedAtUtc]) VALUES (N'recent.maxItems', N'5', SYSUTCDATETIME());
+-- AP-304：超时未更新工单自动回退的 Agent 活跃宽限窗口（分钟），窗口内仍有心跳（CurrentIssueKey 锁定该工单）或处理活动则跳过回退。
+IF NOT EXISTS (SELECT 1 FROM [system].[SystemVariables] WHERE [Key] = N'staleIssue.heartbeatGraceMinutes')
+INSERT INTO [system].[SystemVariables] ([Key], [Value], [UpdatedAtUtc]) VALUES (N'staleIssue.heartbeatGraceMinutes', N'10', SYSUTCDATETIME());

@@ -158,6 +158,160 @@ public sealed class StaleIssueAutomationServiceTests
         Assert.Empty(empty.Items);
     }
 
+    [Fact]
+    public async Task RunAsync_AP304_SkipsStaleIssueWithHeartbeatLock_AndRevertsAfterHeartbeatExpires()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var seeded = await SeedIssuesAsync(context);
+        var now = DateTime.UtcNow;
+        context.Agents.Add(new Agent
+        {
+            Name = "Work Buddy",
+            AgentType = "WorkBuddy",
+            Status = "working",
+            CurrentIssueKey = seeded.StaleIssueKey,
+            CurrentTask = "长构建 / 部署",
+            WorkStartedAtUtc = now.AddHours(-4),
+            LastHeartbeatAtUtc = now.AddMinutes(-1),
+            CreatedAtUtc = now.AddHours(-4),
+            UpdatedAtUtc = now.AddMinutes(-1)
+        });
+        await context.SaveChangesAsync();
+        var service = new StaleIssueAutomationService(context);
+        var inProgressColumnId = await TestSeed.ColumnIdAsync(context, "AP", "In Progress");
+        var todoColumnId = await TestSeed.ColumnIdAsync(context, "AP", "Todo");
+
+        // 心跳仍在宽限窗口内且 CurrentIssueKey 指向该工单（处理中锁定）：不计入待回退数量，执行时跳过。
+        var state = await service.GetStateAsync();
+        Assert.Equal(0, state.StaleCount);
+        var skipped = await service.RunAsync("manual");
+        Assert.True(skipped.Executed);
+        Assert.Equal(0, skipped.AffectedCount);
+        Assert.Empty(skipped.AffectedIssues);
+        Assert.Contains("已跳过", skipped.Message);
+        Assert.Contains("心跳活跃", skipped.Message);
+        Assert.Contains(seeded.StaleIssueKey, skipped.Message);
+        Assert.Contains("宽限 10 分钟", skipped.Message);
+        await using (var verify = database.CreateContext())
+        {
+            Assert.Equal(inProgressColumnId, await verify.Issues.Where(i => i.Id == seeded.StaleIssueId).Select(i => i.ColumnId).SingleAsync());
+            Assert.Equal(0, await verify.Comments.CountAsync(c => c.IssueId == seeded.StaleIssueId));
+        }
+
+        // 心跳超出宽限窗口（默认 10 分钟）：不再视为活跃，按阈值回退；评论写明原因与最近活动时间。
+        await context.Agents.ExecuteUpdateAsync(setters => setters.SetProperty(agent => agent.LastHeartbeatAtUtc, now.AddMinutes(-15)));
+        var reverted = await service.RunAsync("manual");
+        Assert.Equal(1, reverted.AffectedCount);
+        Assert.Equal([seeded.StaleIssueKey], reverted.AffectedIssues);
+        Assert.Contains("已将 1 个", reverted.Message);
+        await using var after = database.CreateContext();
+        Assert.Equal(todoColumnId, await after.Issues.Where(i => i.Id == seeded.StaleIssueId).Select(i => i.ColumnId).SingleAsync());
+        var comment = await after.Comments.SingleAsync(c => c.IssueId == seeded.StaleIssueId);
+        Assert.Contains("超过 3 小时未更新", comment.Body);
+        Assert.Contains("最近 10 分钟内无 Agent 心跳或处理活动", comment.Body);
+        Assert.Contains("最近活动时间", comment.Body);
+        var history = await after.IssueHistories.SingleAsync(h => h.IssueId == seeded.StaleIssueId);
+        Assert.Equal("In Progress", history.OldValue);
+        Assert.Equal("Todo", history.NewValue);
+    }
+
+    [Fact]
+    public async Task RunAsync_AP304_SkipsStaleIssueWithRecentActivityLog_AndRevertsWhenOutsideGrace()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var seeded = await SeedIssuesAsync(context);
+        var now = DateTime.UtcNow;
+        context.AgentActivityLogs.Add(new AgentActivityLog
+        {
+            ProjectName = "Agent Pilot",
+            AgentName = "Work Buddy",
+            IssueKey = seeded.StaleIssueKey,
+            StartedAtUtc = now.AddMinutes(-8),
+            FinishedAtUtc = now.AddMinutes(-2),
+            ProcessedAtUtc = now.AddMinutes(-2),
+            CreatedAtUtc = now.AddMinutes(-2),
+            Summary = "部署与线上校验"
+        });
+        await context.SaveChangesAsync();
+        var service = new StaleIssueAutomationService(context);
+
+        // 宽限窗口内有该工单的处理活动日志：跳过回退（无心跳信号也可保护）。
+        var state = await service.GetStateAsync();
+        Assert.Equal(0, state.StaleCount);
+        var skipped = await service.RunAsync("manual");
+        Assert.Equal(0, skipped.AffectedCount);
+        Assert.Contains("已跳过", skipped.Message);
+        Assert.Contains("处理活动", skipped.Message);
+        Assert.Contains(seeded.StaleIssueKey, skipped.Message);
+
+        // 活动日志全部落到宽限窗口之外：恢复回退。
+        await context.AgentActivityLogs.ExecuteUpdateAsync(setters => setters
+            .SetProperty(log => log.StartedAtUtc, now.AddMinutes(-35))
+            .SetProperty(log => log.FinishedAtUtc, now.AddMinutes(-30))
+            .SetProperty(log => log.ProcessedAtUtc, now.AddMinutes(-30))
+            .SetProperty(log => log.CreatedAtUtc, now.AddMinutes(-30)));
+        var reverted = await service.RunAsync("manual");
+        Assert.Equal(1, reverted.AffectedCount);
+        Assert.Equal([seeded.StaleIssueKey], reverted.AffectedIssues);
+    }
+
+    [Fact]
+    public async Task AP304_HeartbeatGraceMinutes_ReadsSystemVariable_WithDefaultAndClamp_AndControlsSkip()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var seeded = await SeedIssuesAsync(context);
+        var now = DateTime.UtcNow;
+        var service = new StaleIssueAutomationService(context);
+
+        // 未配置（种子默认行被删除）时回退默认 10 分钟；种子默认值本身也是 10。
+        await context.SystemVariables.Where(item => item.Key == StaleIssueAutomationService.HeartbeatGraceMinutesKey).ExecuteDeleteAsync();
+        Assert.Equal(StaleIssueAutomationService.DefaultHeartbeatGraceMinutes, await service.GetHeartbeatGraceMinutesAsync());
+
+        // 系统变量配置为 30 分钟，且工单 20 分钟前有处理活动：默认 10 分钟下本应回退，30 分钟窗口下算活跃 → 跳过。
+        var variable = new SystemVariable
+        {
+            Key = StaleIssueAutomationService.HeartbeatGraceMinutesKey,
+            Value = "30",
+            UpdatedAtUtc = now
+        };
+        context.SystemVariables.Add(variable);
+        context.AgentActivityLogs.Add(new AgentActivityLog
+        {
+            ProjectName = "Agent Pilot",
+            AgentName = "千问Go-3号",
+            IssueKey = seeded.StaleIssueKey,
+            StartedAtUtc = now.AddMinutes(-25),
+            FinishedAtUtc = now.AddMinutes(-20),
+            ProcessedAtUtc = now.AddMinutes(-20),
+            CreatedAtUtc = now.AddMinutes(-20),
+            Summary = "长时间调研"
+        });
+        await context.SaveChangesAsync();
+        Assert.Equal(30, await service.GetHeartbeatGraceMinutesAsync());
+        var skipped = await service.RunAsync("manual");
+        Assert.Equal(0, skipped.AffectedCount);
+        Assert.Contains("宽限 30 分钟", skipped.Message);
+        Assert.Contains("处理活动", skipped.Message);
+
+        // 把窗口收紧到 5 分钟：同一份活动记录落到窗口外，恢复回退。
+        await context.SystemVariables.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Value, "5"));
+        Assert.Equal(5, await service.GetHeartbeatGraceMinutesAsync());
+        var reverted = await service.RunAsync("manual");
+        Assert.Equal(1, reverted.AffectedCount);
+        Assert.Equal([seeded.StaleIssueKey], reverted.AffectedIssues);
+
+        // 非法值回退默认 10；越界值夹在 1~120。
+        await context.SystemVariables.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Value, "abc"));
+        Assert.Equal(StaleIssueAutomationService.DefaultHeartbeatGraceMinutes, await service.GetHeartbeatGraceMinutesAsync());
+        await context.SystemVariables.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Value, "999"));
+        Assert.Equal(StaleIssueAutomationService.MaxHeartbeatGraceMinutes, await service.GetHeartbeatGraceMinutesAsync());
+        await context.SystemVariables.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Value, "0"));
+        Assert.Equal(StaleIssueAutomationService.MinHeartbeatGraceMinutes, await service.GetHeartbeatGraceMinutesAsync());
+    }
+
     private sealed record SeededIssues(int StaleIssueId, string StaleIssueKey, int FreshIssueId, int DoneIssueId, int AgentUserId);
 
     private static async Task<SeededIssues> SeedIssuesAsync(AppDbContext context)

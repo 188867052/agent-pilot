@@ -40,7 +40,9 @@ public sealed class SystemVariableServiceTests
         var all = await verify.GetAllAsync();
         Assert.Equal("10", Assert.Single(all, row => row.Key == SystemVariableService.StatsRefreshSecondsKey).Value);
         Assert.Equal("on", Assert.Single(all, row => row.Key == "feature.someFlag").Value);
-        Assert.Equal(3, all.Count);
+        // AP-304：种子新增 staleIssue.heartbeatGraceMinutes 默认 10（三项种子 + 本次新增 1 项 = 4）。
+        Assert.Equal("10", Assert.Single(all, row => row.Key == "staleIssue.heartbeatGraceMinutes").Value);
+        Assert.Equal(4, all.Count);
     }
 
     [Theory]
