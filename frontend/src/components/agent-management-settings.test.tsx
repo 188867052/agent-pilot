@@ -116,6 +116,18 @@ describe("AgentManagementSettings AP-295", () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
   });
 
+  it("AP-300: 最后心跳短时间显示「刚刚 / xx 分钟前」，悬停 title 保留完整时间", async () => {
+    vi.stubGlobal("fetch", mockAgentsFetch());
+    renderSettings();
+    const workingRow = await screen.findByTestId("agent-row-Work Buddy");
+    const cells = within(workingRow).getAllByRole("cell");
+    const heartbeatCell = cells[cells.length - 1];
+    expect(heartbeatCell.textContent).toBe("刚刚");
+    expect(heartbeatCell.getAttribute("title")).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/);
+    const offlineCell = within(screen.getByTestId("agent-row-Cloud Agent")).getAllByRole("cell").slice(-1)[0];
+    expect(offlineCell.textContent).toBe("10 分钟前");
+  });
+
   it("接口失败时展示错误提示", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: false,
