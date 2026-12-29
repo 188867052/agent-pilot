@@ -32,6 +32,23 @@ public sealed class UiSettingsServiceTests
     }
 
     [Fact]
+    public async Task BoardColumns_IsGlobalSharedAndSavedToDatabase()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var service = new UiSettingsService(context);
+
+        await service.SetAsync(UiSettingsService.BoardColumnsKey, "{\"hidden\":[\"Closed\"]}", 1, "a@test");
+
+        await using var otherContext = database.CreateContext();
+        var forUser2 = await new UiSettingsService(otherContext).GetAllAsync(2);
+        Assert.Equal("{\"hidden\":[\"Closed\"]}", forUser2[UiSettingsService.BoardColumnsKey]);
+        var rows = await otherContext.UiSettings.AsNoTracking().Where(row => row.Key == UiSettingsService.BoardColumnsKey).ToListAsync();
+        var row = Assert.Single(rows);
+        Assert.Equal("global", row.ScopeKey);
+    }
+
+    [Fact]
     public async Task Set_UpdatesExistingRow_InsteadOfDuplicating()
     {
         await using var database = await TestDatabase.CreateAsync();

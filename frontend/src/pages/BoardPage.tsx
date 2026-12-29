@@ -8,6 +8,7 @@ import { useBoardPageSize } from "../hooks/use-board-page-size";
 import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import { isBoardColumnVisible, useBoardColumnsConfig } from "../lib/board-columns";
 import { paginate } from "../lib/pagination";
 import type { IssueSummary } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
@@ -42,6 +43,7 @@ export default function BoardPage() {
   /** JIRA-41: 每列每页固定 5 条。 */
   const boardPageSize = useBoardPageSize();
   const statusConfig = useStatusConfig();
+  const boardColumns = useBoardColumnsConfig();
 
   /** JIRA-52: 看板快捷搜索栏（参考列表页筛选栏），在前端按列实时过滤卡片。 */
   const [searchText, setSearchText] = useState("");
@@ -199,7 +201,7 @@ export default function BoardPage() {
 
       <div className="board">
         {board?.columns
-          .filter(({ column }) => statusConfig.enabled[column.category] !== false)
+          .filter(({ column }) => isBoardColumnVisible(boardColumns, column.category))
           .map(({ column, issues }) => {
           const visibleIssues = filterIssues(issues);
           const overLimit = column.wipLimit != null && issues.length > column.wipLimit;
