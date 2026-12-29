@@ -200,7 +200,7 @@ public sealed class IssueService(
             ProjectId = project.Id,
             Number = number,
             Title = title,
-            Description = TextValue.OrNull(request.Description),
+            Description = RichTextSanitizer.SanitizeDescription(request.Description),
             Type = request.Type ?? IssueType.Task,
             Priority = request.Priority ?? IssuePriority.Medium,
             ColumnId = column.Id,
@@ -290,7 +290,7 @@ public sealed class IssueService(
             issue.Title = RequireTitle(request.Title);
 
         if (request.Description is not null)
-            issue.Description = TextValue.OrNull(request.Description);
+            issue.Description = RichTextSanitizer.SanitizeDescription(request.Description);
         if (request.Type is IssueType type)
             issue.Type = type;
         if (request.Priority is IssuePriority priority)

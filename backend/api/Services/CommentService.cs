@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>评论与附件：都挂在问题上，权限跟随项目成员身份。</summary>
-public sealed class CommentService(AppDbContext db, ProjectAccessService access, IMapper mapper, IAppCache? cache = null)
+public sealed class CommentService(AppDbContext db, ProjectAccessService access, IMapper mapper, IAppCache? cache = null, AttachmentPolicy? attachmentPolicy = null)
 {
-    public const long MaxAttachmentBytes = 10 * 1024 * 1024;
+    public const long MaxAttachmentBytes = AttachmentPolicy.DefaultMaxBytesPerFile;
 
     public async Task<IReadOnlyList<CommentDto>> ListAsync(int issueId, int userId, CancellationToken cancellationToken)
     {
@@ -32,7 +32,8 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         // 附件内容与评论正文无关，Light 加载；随后要刷新工单更新时间，所以必须跟踪。
         var (issue, _) = await access.RequireIssueAsync(
             issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light, track: true);
-        var body = (request.Body ?? string.Empty).Trim();
+        // AP-305：写入侧服务端白名单清洗 + 长度上限（REST 与 MCP 共用；MCP 不走模型校验）。
+        var body = RichTextSanitizer.SanitizeComment(request.Body).Trim();
         if (body.Length == 0)
             throw new DomainException("请输入评论内容。");
 
@@ -71,7 +72,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
 
         await access.EnsureMemberAsync(comment.Issue!.ProjectId, userId, cancellationToken);
 
-        var body = (request.Body ?? string.Empty).Trim();
+        var body = RichTextSanitizer.SanitizeComment(request.Body).Trim();
         if (body.Length == 0)
             throw new DomainException("请输入评论内容。");
 
@@ -117,20 +118,23 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
 
         if (file is null || file.Length == 0)
             throw new DomainException("请选择要上传的文件。");
-        if (file.Length > MaxAttachmentBytes)
-            throw new DomainException("附件不能超过 10 MB。");
+        var policy = attachmentPolicy ?? new AttachmentPolicy();
+        // AP-305：单文件大小上限（413），随后按扩展名 / MIME 白名单与图片 magic number 校验（400）。
+        policy.ValidateSize(file.Length);
 
         await using var buffer = new MemoryStream();
         await file.CopyToAsync(buffer, cancellationToken);
+        var content = buffer.ToArray();
+        var normalizedContentType = policy.Validate(file.FileName, file.ContentType, content);
 
         var attachment = new Attachment
         {
             IssueId = issue.Id,
             UploaderId = userId,
             FileName = SanitizeFileName(file.FileName),
-            ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
-            SizeBytes = file.Length,
-            Content = buffer.ToArray(),
+            ContentType = normalizedContentType,
+            SizeBytes = content.Length,
+            Content = content,
             CreatedAtUtc = DateTime.UtcNow
         };
 

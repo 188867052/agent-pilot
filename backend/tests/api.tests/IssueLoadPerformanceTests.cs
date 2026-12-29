@@ -26,6 +26,8 @@ public class IssueLoadPerformanceTests
 
         var payload = new byte[4096];
         Random.Shared.NextBytes(payload);
+        // AP-305：PNG 附件校验 magic number，前 8 字节写真实 PNG 签名。
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(payload, 0);
         await comments.UploadAsync(issueId, adminId, CreateFile("shot.png", payload, "image/png"), CancellationToken.None);
 
         var light = await access.LoadIssueAsync(issueId, CancellationToken.None, IssueLoad.Light);
@@ -113,7 +115,7 @@ public class IssueLoadPerformanceTests
         var issueId = await TestSeed.IssueIdAsync(context, "DEMO", 6);
 
         await comments.AddAsync(issueId, adminId, new AddCommentRequest("待随工单删除。"), CancellationToken.None);
-        await comments.UploadAsync(issueId, adminId, CreateFile("x.bin", [1, 2, 3], "application/octet-stream"), CancellationToken.None);
+        await comments.UploadAsync(issueId, adminId, CreateFile("note.txt", [1, 2, 3], "text/plain"), CancellationToken.None);
 
         await issues.DeleteAsync(issueId, adminId, CancellationToken.None);
 

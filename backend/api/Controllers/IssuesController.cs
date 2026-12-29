@@ -213,7 +213,7 @@ public sealed class IssuesController(
 
     // ---------------- 附件 ----------------
     [HttpPost("api/issues/{issueId:int}/attachments")]
-    [RequestSizeLimit(CommentService.MaxAttachmentBytes + 1024 * 1024)]
+    [RequestSizeLimit(AttachmentPolicy.DefaultMaxRequestBytes)]
     public async Task<ActionResult<AttachmentDto>> UploadAttachment(
         int issueId,
         [FromForm] IFormFile? file,
@@ -233,6 +233,12 @@ public sealed class IssuesController(
         Response.Headers.LastModified = download.LastModifiedUtc.ToString("R");
 
         if (download.NotModified) return StatusCode(StatusCodes.Status304NotModified);
+
+        // AP-305：下载响应头加固——禁止浏览器 MIME 嗅探；非图片附件一律按附件下载，图片保持 inline 以便富文本 <img> 正常渲染。
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        var isInlineImage = download.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+        Response.Headers.ContentDisposition =
+            $"{(isInlineImage ? "inline" : "attachment")}; filename*=UTF-8''{Uri.EscapeDataString(download.FileName)}";
 
         return File(download.Content, download.ContentType, download.FileName);
     }
