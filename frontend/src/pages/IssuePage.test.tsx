@@ -138,11 +138,10 @@ describe("IssuePage 扁平 key 路由", () => {
   it("AP-157 / AP-178: 详情页顶部导航紧跟面包屑，状态统计为独立居中胶囊", async () => {
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
-    const header = document.querySelector(".app-header")!;
     const nav = screen.getByRole("navigation", { name: "项目导航" });
-    // 导航为顶部栏直接子元素，紧跟面包屑（左侧信息区），不再包在右侧容器里
-    expect(nav.parentElement).toBe(header);
-    expect(nav.previousElementSibling?.classList.contains("app-header-left")).toBe(true);
+    // AP-291：详情页视图导航与状态统计同处顶栏中部居中分组，导航紧邻状态统计左侧。
+    const center = document.querySelector(".app-header-center")!;
+    expect(nav.parentElement).toBe(center);
     expect(document.querySelector(".issue-header-right")).toBeNull();
     // 顺序：看板 / 列表 / Backlog / 仪表盘；AP-275 成员入口移入项目设置，设置与关于收进三点菜单。
     const order = [...nav.children].map((el) => (el as HTMLElement).textContent?.trim());
@@ -150,7 +149,7 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(nav.querySelector(".global-stats")).toBeNull();
     const stats = nav.nextElementSibling!;
     expect(stats.classList.contains("global-stats")).toBe(true);
-    expect(stats.parentElement).toBe(header);
+    expect(stats.parentElement).toBe(center);
     // AP-268 / AP-283: 待回复、待发布列上线后顶部胶囊为 待办 / 进行中 / 待回复 / 待发布 / 待验收 五项
     expect(stats.querySelectorAll("a")).toHaveLength(5);
   });

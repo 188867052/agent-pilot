@@ -74,9 +74,11 @@ describe("ProjectsPage 项目卡片", () => {
     await screen.findByText("JIRA");
     const stats = container.querySelector(".global-stats")!;
     expect(stats).not.toBeNull();
-    // AP-289：视图导航（看板~仪表盘）靠近状态统计、从右往左排列。
-    expect(stats.nextElementSibling?.classList.contains("global-view-tabs")).toBe(true);
-    expect(stats.nextElementSibling?.textContent?.trim()).toBe("看板列表仪表盘");
+    // AP-291：视图导航与状态统计同处顶栏中部居中分组，视图导航紧邻状态统计左侧（看板 → 列表 → 仪表盘）。
+    const center = container.querySelector(".app-header-center")!;
+    expect(stats.parentElement).toBe(center);
+    expect(stats.previousElementSibling?.classList.contains("global-view-tabs")).toBe(true);
+    expect(stats.previousElementSibling?.textContent?.trim()).toBe("看板列表仪表盘");
     expect(stats.textContent).toContain("1 待办");
     expect(stats.textContent).toContain("1 进行中");
     expect(stats.textContent).toContain("0 待回复");
