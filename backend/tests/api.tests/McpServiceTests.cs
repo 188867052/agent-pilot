@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Services;
+using AgentPilot.Api.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Tests;
 
@@ -641,6 +643,59 @@ public sealed class McpServiceTests
         }), adminId, CancellationToken.None))!)!;
         Assert.Equal("done", acked["status"]!.GetValue<string>());
         Assert.Equal("已汇报", acked["result"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AP303_Viewer_WriteTools_MoveIssueAndAddComment_AreRejected()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var (mcp, context, _) = await CreateAsync(database);
+        await using var _db = context;
+
+        var project = await context.Projects.SingleAsync(item => item.Key == "DEMO");
+        var viewer = new User
+        {
+            Email = "viewer-ap303@sso.com",
+            DisplayName = "AP303 Viewer",
+            PasswordHash = "x",
+            AvatarColor = "#64748b",
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        context.Users.Add(viewer);
+        await context.SaveChangesAsync();
+        context.ProjectMembers.Add(new ProjectMember
+        {
+            ProjectId = project.Id,
+            UserId = viewer.Id,
+            Role = ProjectRole.Viewer,
+            JoinedAtUtc = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+
+        var issue = await context.Issues.AsNoTracking().FirstAsync(item => item.ProjectId == project.Id);
+        var targetColumn = await context.BoardColumns.AsNoTracking()
+            .Where(item => item.ProjectId == project.Id && item.Id != issue.ColumnId)
+            .OrderBy(item => item.SortOrder)
+            .FirstAsync();
+        var issueKey = $"{project.Key}-{issue.Number}";
+        var commentCount = await context.Comments.AsNoTracking().CountAsync(item => item.IssueId == issue.Id);
+
+        // Viewer 调用 move_issue：被权限校验拒绝，工单列不变。
+        var move = await mcp.HandleAsync(
+            ToolRequest("move_issue", new { issueKey, columnId = targetColumn.Id }), viewer.Id, CancellationToken.None);
+        Assert.True(ToolPayload(move!).IsError());
+        Assert.Contains("只读成员无法执行该操作", ToolText(move!));
+
+        // Viewer 调用 add_comment：同样被拒绝，且不会写入评论。
+        var comment = await mcp.HandleAsync(
+            ToolRequest("add_comment", new { issueKey, body = "viewer 越权评论" }), viewer.Id, CancellationToken.None);
+        Assert.True(ToolPayload(comment!).IsError());
+        Assert.Contains("只读成员无法执行该操作", ToolText(comment!));
+
+        await using var verify = database.CreateContext();
+        var after = await verify.Issues.AsNoTracking().SingleAsync(item => item.Id == issue.Id);
+        Assert.Equal(issue.ColumnId, after.ColumnId);
+        Assert.Equal(commentCount, await verify.Comments.CountAsync(item => item.IssueId == issue.Id));
     }
 }
 

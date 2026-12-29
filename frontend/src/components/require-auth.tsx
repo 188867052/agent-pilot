@@ -4,6 +4,7 @@ import { useAuth } from "../app-context";
 import { redirectToSso } from "../lib/sso";
 import { isProjectPagePath } from "../lib/project-routes";
 import { loadUiSettings } from "../lib/ui-settings";
+import { loadStatusDictionary } from "../lib/status-config";
 
 /**
  * 受保护路由的登录守卫：未登录时直接跳转 SSO 登录（不再展示站内登录页），
@@ -26,6 +27,8 @@ export default function RequireAuth() {
     void loadUiSettings().finally(() => {
       if (active) setSettingsReady(true);
     });
+    // AP-303：登录后同步一次后端统一状态字典（默认状态名 / 列名 / 别名），失败静默回退本地默认值。
+    void loadStatusDictionary();
     return () => {
       active = false;
     };

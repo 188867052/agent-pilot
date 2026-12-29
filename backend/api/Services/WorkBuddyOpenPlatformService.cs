@@ -744,7 +744,7 @@ public sealed class WorkBuddyOpenPlatformService(
 
         var builder = new StringBuilder();
         builder.AppendLine($"工单 {prefix}-{issue.Number}：{issue.Title}");
-        builder.AppendLine($"- 当前状态：{issue.Column?.Name ?? "未知"}（类别 {issue.Column?.Category}，常用中文名：{StatusDisplayName(issue.Column?.Category)}）");
+        builder.AppendLine($"- 当前状态：{issue.Column?.Name ?? "未知"}（类别 {issue.Column?.Category}，常用中文名：{StatusDictionary.LabelOf(issue.Column?.Category)}）");
         builder.AppendLine($"- 项目：{issue.Project?.Name}（{issue.Project?.Key}）｜类型：{issue.Type}｜优先级：{issue.Priority}｜负责人：{issue.Assignee?.DisplayName ?? "未分配"}｜自动执行：{(issue.AutoExecute ? "是" : "否")}");
         var description = TruncateText(HtmlToPlainText(issue.Description), MaxDescriptionChars);
         builder.AppendLine("- 描述：" + (string.IsNullOrWhiteSpace(description) ? "（无描述）" : "\n" + description));
@@ -855,37 +855,13 @@ public sealed class WorkBuddyOpenPlatformService(
                 ?? throw new DomainException($"目标列 {columnId} 不存在，可用列：{string.Join("、", columns.Select(item => $"{item.Name}({item.Id})"))}。");
         var status = (request.Status ?? string.Empty).Trim();
         if (status.Length == 0) throw new DomainException("move 动作需要 status（如 进行中）或 columnId。");
-        var byName = columns.FirstOrDefault(item => string.Equals(item.Name, status, StringComparison.OrdinalIgnoreCase));
-        if (byName is not null) return byName;
-        if (StatusAliasToCategory(status) is ColumnCategory category)
-            return columns.FirstOrDefault(item => item.Category == category)
-                ?? throw new DomainException($"项目中没有类别为 {category} 的看板列，可用列：{string.Join("、", columns.Select(item => item.Name))}。");
+        // AP-303：列名 / 中文别名 / 旧列名统一走 StatusDictionary（与 MCP move_issue 同一套解析）。
+        var matched = StatusDictionary.MatchColumn(columns, status, item => item.Name, item => item.Category);
+        if (matched is not null) return matched;
+        if (StatusDictionary.ResolveCategory(status) is ColumnCategory category)
+            throw new DomainException($"项目中没有类别为 {category} 的看板列，可用列：{string.Join("、", columns.Select(item => item.Name))}。");
         throw new DomainException($"未知状态「{status}」，可用列：{string.Join("、", columns.Select(item => item.Name))}（也可直接传 columnId）。");
     }
-
-    private static ColumnCategory? StatusAliasToCategory(string status) => status.Trim().ToLowerInvariant() switch
-    {
-        "草稿" or "draft" => ColumnCategory.Draft,
-        "待办" or "待处理" or "todo" or "to do" or "to-do" => ColumnCategory.Todo,
-        "进行中" or "处理中" or "in progress" or "inprogress" or "doing" or "progress" => ColumnCategory.InProgress,
-        "待回复" or "等待回复" or "等待答复" or "waiting reply" or "waitingreply" => ColumnCategory.WaitingReply,
-        "待发布" or "pending release" or "pendingrelease" => ColumnCategory.PendingRelease,
-        "待验收" or "待验证" or "验收中" or "pending verification" or "pending review" or "pendingreview" or "pendingverification" => ColumnCategory.PendingReview,
-        "已关闭" or "已完成" or "关闭" or "closed" or "done" or "resolved" => ColumnCategory.Closed,
-        _ => null,
-    };
-
-    private static string StatusDisplayName(ColumnCategory? category) => category switch
-    {
-        ColumnCategory.Draft => "草稿",
-        ColumnCategory.Todo => "待办",
-        ColumnCategory.InProgress => "进行中",
-        ColumnCategory.WaitingReply => "待回复",
-        ColumnCategory.PendingRelease => "待发布",
-        ColumnCategory.PendingReview => "待验收",
-        ColumnCategory.Closed => "已关闭",
-        _ => "未知",
-    };
 
     private async Task<int> ResolveActionUserIdAsync(CancellationToken cancellationToken)
     {

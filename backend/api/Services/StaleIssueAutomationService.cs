@@ -34,25 +34,8 @@ public sealed class StaleIssueAutomationService(AppDbContext db, ILogger<StaleIs
     private const string AgentEmail = "agent@sso.com";
     private static readonly SemaphoreSlim RunLock = new(1, 1);
 
-    /// <summary>AP-204：默认英文状态名在面向用户的文案里统一显示为中文，自定义列名保持原样。</summary>
-    private static readonly Dictionary<string, string> StatusDisplayName = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Draft"] = "草稿",
-        ["Todo"] = "待办",
-        ["To Do"] = "待办",
-        ["In Progress"] = "进行中",
-        ["Pending Release"] = "待发布",
-        ["Pending Verification"] = "待验收",
-        ["Pending Review"] = "待验收",
-        ["Done"] = "待验收",
-        ["Closed"] = "已关闭"
-    };
-
-    private static string StatusName(string? columnName)
-    {
-        var name = (columnName ?? string.Empty).Trim();
-        return StatusDisplayName.TryGetValue(name, out var label) ? label : name;
-    }
+    /// <summary>AP-303：状态默认中文名统一取 StatusDictionary（列名 / 旧列名 / 别名均识别，自定义列名保持原样）。</summary>
+    private static string StatusName(string? columnName) => StatusDictionary.LabelForColumnName(columnName);
 
     /// <summary>AP-204：改动前落库的旧英文日志文案在读取展示时统一中文化（不改数据库原文）。</summary>
     private static string LocalizeLegacyMessage(string? message)

@@ -599,34 +599,12 @@ public sealed class McpService(
         => args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out _);
 
     /// <summary>
-    /// AP-268：把列名解析为项目状态列。除精确列名外，还兼容改名前的旧名
+    /// AP-268/AP-303：把列名解析为项目状态列。除精确列名外，还兼容改名前的旧名
     /// （Pending Review / Done → Pending Verification）与常用中文别名，
-    /// 避免列改名后存量 Agent 调用直接报「不存在状态列」。
+    /// 避免列改名后存量 Agent 调用直接报「不存在状态列」；别名统一由 <see cref="StatusDictionary"/> 提供。
     /// </summary>
     private static ColumnDto? MatchColumn(IReadOnlyList<ColumnDto> columns, string name)
-    {
-        var trimmed = name.Trim();
-        var direct = columns.FirstOrDefault(item =>
-            string.Equals(item.Name, trimmed, StringComparison.OrdinalIgnoreCase));
-        if (direct is not null)
-            return direct;
-        var category = ColumnAliasCategory(trimmed);
-        return category is null
-            ? null
-            : columns.FirstOrDefault(item => item.Category == category.Value);
-    }
-
-    private static ColumnCategory? ColumnAliasCategory(string name) => name switch
-    {
-        "Pending Review" or "Done" or "待验收" or "已完成" or "待检测" => ColumnCategory.PendingReview,
-        "待发布" or "等待发布" => ColumnCategory.PendingRelease,
-        "待办" or "待处理" => ColumnCategory.Todo,
-        "进行中" => ColumnCategory.InProgress,
-        "待回复" or "等待回复" or "等待答复" or "待答复" => ColumnCategory.WaitingReply,
-        "草稿" => ColumnCategory.Draft,
-        "已关闭" or "关闭" => ColumnCategory.Closed,
-        _ => null
-    };
+        => StatusDictionary.MatchColumn(columns, name, item => item.Name, item => item.Category);
 
     private static bool TryGet(JsonElement args, string name, out JsonElement value)
     {
