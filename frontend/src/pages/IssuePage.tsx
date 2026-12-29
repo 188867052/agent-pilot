@@ -625,13 +625,13 @@ export default function IssuePage() {
                   autoSave({ columnId: nextColumnId });
                 }}
               >
-                {project?.columns
-                  .filter((column) => statusConfig.enabled[column.category] !== false)
-                  .map((column) => (
-                    <option key={column.id} value={column.id}>
-                      {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
-                    </option>
-                  ))}
+                {/* AP-294：详情页状态下拉始终列出项目全部状态，不受看板「状态卡片显示设置」的隐藏开关影响，
+                    避免在隐藏过某些看板列后这里缺少「待发布」「已关闭」等选项。 */}
+                {project?.columns.map((column) => (
+                  <option key={column.id} value={column.id}>
+                    {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
+                  </option>
+                ))}
               </select>
               {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
               {showQuickClose && closedColumn ? (
