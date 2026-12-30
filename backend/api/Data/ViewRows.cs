@@ -2,7 +2,7 @@ using AgentPilot.Api.Models;
 
 namespace AgentPilot.Api.Data;
 
-/// <summary>AP-317：视图 [dbo].[vProjectIssueStats] 的只读投影（每个项目一行）。</summary>
+/// <summary>AP-317：视图 [dbo].[vwProjectIssueStats] 的只读投影（每个项目一行）。</summary>
 public sealed class ProjectIssueStatsRow
 {
     public int ProjectId { get; set; }
@@ -17,7 +17,7 @@ public sealed class ProjectIssueStatsRow
     public int MemberCount { get; set; }
 }
 
-/// <summary>AP-317：视图 [dbo].[vIssueDashboardFacts] 的只读投影（预连接列类别）。</summary>
+/// <summary>AP-317：视图 [dbo].[vwIssueDashboardFacts] 的只读投影（预连接列类别）。</summary>
 public sealed class IssueDashboardFactRow
 {
     public int IssueId { get; set; }

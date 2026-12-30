@@ -78,5 +78,11 @@ public partial class Program
                 ReleaseRef = releaseRef,
                 Contracts = [PerformanceOverviewContract, .. BusinessMetricsContracts],
             });
+
+        // AP-317：视图与存储过程一致，每次发布启动全量 CREATE OR ALTER 更新并写 __MigrationLogs。
+        await ViewRunner.ApplyAsync(
+            db.Database.GetDbConnection(),
+            Path.Combine(AppContext.BaseDirectory, "Migrations", "Views"),
+            new ViewRunner.ViewOptions(releaseRef));
     }
 }

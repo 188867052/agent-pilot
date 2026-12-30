@@ -380,13 +380,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
         modelBuilder.Entity<ProjectIssueStatsRow>(entity =>
         {
             entity.HasNoKey();
-            entity.ToView("vProjectIssueStats", "dbo");
+            entity.ToView("vwProjectIssueStats", "dbo");
         });
 
         modelBuilder.Entity<IssueDashboardFactRow>(entity =>
         {
             entity.HasNoKey();
-            entity.ToView("vIssueDashboardFacts", "dbo");
+            entity.ToView("vwIssueDashboardFacts", "dbo");
             entity.Property(x => x.Type).HasConversion<string>();
             entity.Property(x => x.Priority).HasConversion<string>();
             entity.Property(x => x.ColumnCategory).HasConversion<string>();

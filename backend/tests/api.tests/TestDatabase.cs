@@ -110,6 +110,11 @@ public sealed class TestDatabase : IAsyncDisposable
                         },
                     ],
                 });
+            // AP-317：与 Program.Startup 一致，迁移后全量创建/更新数据库视图。
+            await ViewRunner.ApplyAsync(
+                context.Database.GetDbConnection(),
+                Path.Combine(testMigrations, "Views"),
+                new ViewRunner.ViewOptions());
             return database;
         }
         catch
