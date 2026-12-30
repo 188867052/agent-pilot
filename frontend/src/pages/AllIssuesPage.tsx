@@ -420,6 +420,8 @@ export default function AllIssuesPage() {
                     </th>
                   );
                 })}
+                <th className="col-boolean">自动 Merge</th>
+                <th className="col-boolean">Hotfix</th>
               </tr>
             </thead>
             <tbody>
@@ -428,6 +430,12 @@ export default function AllIssuesPage() {
                   {activeColumns.map((key) => (
                     <td key={key} className={key === "key" ? "issue-key" : undefined}>{renderCell(key, issue)}</td>
                   ))}
+                  <td className="col-boolean">
+                    <span className={`boolean-chip ${issue.autoExecute ? "yes" : "no"}`}>{issue.autoExecute ? "是" : "否"}</span>
+                  </td>
+                  <td className="col-boolean">
+                    <span className={`boolean-chip ${issue.isHotfix ? "hotfix" : "no"}`}>{issue.isHotfix ? "是" : "否"}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>

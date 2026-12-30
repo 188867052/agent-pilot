@@ -68,6 +68,14 @@ describe("ListPage 列排序", () => {
     }));
   });
 
+  it("AP-329: 项目列表展示自动 Merge 与 Hotfix 列", async () => {
+    renderList();
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    expect(screen.getByRole("columnheader", { name: "自动 Merge" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Hotfix" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".issue-table .boolean-chip.yes")).toHaveLength(2);
+  });
+
   it("点击标题表头按标题升序排序，再点切换为降序", async () => {
     renderList();
     await waitFor(() => expect(rowTitles()).toHaveLength(2));

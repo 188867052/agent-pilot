@@ -47,6 +47,9 @@ export default function SystemAlertSettings() {
 
   const alerts = data?.items ?? [];
   const openCount = data?.openCount ?? 0;
+  const criticalCount = alerts.filter((alert) => alert.severity === "critical" && alert.status === "open").length;
+  const acknowledgedCount = alerts.filter((alert) => alert.status !== "open").length;
+  const severityLabel = (severity: string) => severity === "critical" ? "严重" : severity === "info" ? "提示" : "警告";
 
   async function acknowledge(id: number) {
     setNotice("");
@@ -87,12 +90,30 @@ export default function SystemAlertSettings() {
         </div>
       </div>
 
-      <div className="api-performance-toolbar">
-        <label>
+      <div className="system-alert-summary" aria-label="告警概览">
+        <div className={`system-alert-stat${openCount > 0 ? " attention" : ""}`}>
+          <span>待确认</span>
+          <strong data-testid="alert-open-count">{openCount}</strong>
+          <small>需要人工关注的告警</small>
+        </div>
+        <div className={`system-alert-stat${criticalCount > 0 ? " critical" : ""}`}>
+          <span>严重告警</span>
+          <strong data-testid="alert-critical-count">{criticalCount}</strong>
+          <small>当前页中未确认的严重级别</small>
+        </div>
+        <div className="system-alert-stat">
+          <span>本页已确认</span>
+          <strong>{acknowledgedCount}</strong>
+          <small>确认后保留记录供追溯</small>
+        </div>
+      </div>
+
+      <div className="api-performance-toolbar system-alert-toolbar">
+        <label className="system-alert-filter">
           <input type="checkbox" checked={onlyOpen} onChange={(event) => setOnlyOpen(event.target.checked)} />
-          <span> 仅看未确认（{openCount}）</span>
+          <span>仅看未确认（{openCount}）</span>
         </label>
-        <span className="muted">共 {data?.total ?? 0} 条告警</span>
+        <span className="muted">共 {data?.total ?? 0} 条告警 · 当前页显示 {alerts.length} 条</span>
       </div>
 
       {notice ? <p className="form-success" role="status">{notice}</p> : null}
@@ -103,7 +124,7 @@ export default function SystemAlertSettings() {
 
       {alerts.length > 0 ? (
         <div className="table-wrap">
-          <table className="all-issues-table" aria-label="系统告警列表">
+          <table className="all-issues-table system-alerts-table" aria-label="系统告警列表">
             <thead>
               <tr>
                 <th>时间</th>
@@ -117,13 +138,17 @@ export default function SystemAlertSettings() {
             </thead>
             <tbody>
               {alerts.map((alert) => (
-                <tr key={alert.id}>
-                  <td>{formatDateTime(alert.createdAtUtc)}</td>
-                  <td>{TYPE_LABELS[alert.type] ?? alert.type}</td>
-                  <td>{alert.severity === "critical" ? "严重" : alert.severity === "info" ? "提示" : "警告"}</td>
-                  <td>{alert.title}</td>
-                  <td>{alert.message}</td>
-                  <td>{alert.status === "open" ? "未确认" : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`}</td>
+                <tr key={alert.id} className={`${alert.status === "open" ? "is-open" : "is-acknowledged"}${alert.severity === "critical" ? " is-critical" : ""}`}>
+                  <td className="alert-time">{formatDateTime(alert.createdAtUtc)}</td>
+                  <td><span className="alert-type-chip">{TYPE_LABELS[alert.type] ?? alert.type}</span></td>
+                  <td><span className={`alert-severity severity-${alert.severity}`}>{severityLabel(alert.severity)}</span></td>
+                  <td><strong className="alert-title">{alert.title}</strong></td>
+                  <td><div className="alert-message" title={alert.message}>{alert.message}</div></td>
+                  <td>
+                    <span className={`alert-status-chip ${alert.status === "open" ? "open" : "acknowledged"}`}>
+                      {alert.status === "open" ? "未确认" : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`}
+                    </span>
+                  </td>
                   <td>
                     {alert.status === "open" ? (
                       <button type="button" className="button ghost small" onClick={() => void acknowledge(alert.id)}>确认</button>

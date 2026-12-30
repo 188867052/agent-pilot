@@ -4259,25 +4259,6 @@ a.trend-column:hover .trend-label {
   width: 100%;
 }
 
-/* AP-330：评论区默认折叠为占位条，点击后才加载富文本编辑器；加载中占位避免布局跳动。 */
-.comment-composer-placeholder {
-  width: 100%;
-  display: block;
-  text-align: left;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--muted);
-  font: inherit;
-  cursor: text;
-}
-
-.comment-composer-placeholder:hover,
-.comment-composer-placeholder:focus-visible {
-  border-color: var(--primary);
-}
-
 .rich-editor-loading {
   min-height: 96px;
 }
@@ -5936,3 +5917,41 @@ a.related-link:hover .related-title {
 .business-metrics .business-metrics-backlog-bar { height: 10px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; }
 .business-metrics .business-metrics-backlog-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
 .business-metrics .business-metrics-backlog-count { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* AP-329：筛选标签保持单行，列表执行标记与系统告警信息层级优化。 */
+.business-metrics .business-metrics-filter { flex: none; white-space: nowrap; }
+.business-metrics .business-metrics-filter > span { white-space: nowrap; }
+.col-boolean { width: 92px; text-align: center !important; white-space: nowrap; }
+.boolean-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.boolean-chip.yes { color: #166534; background: #dcfce7; }
+.boolean-chip.hotfix { color: #9a3412; background: #ffedd5; }
+.boolean-chip.no { color: var(--muted); background: var(--surface-muted); }
+.system-alert-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 8px; }
+.system-alert-stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.system-alert-stat > span { color: var(--text-soft); font-size: 12px; font-weight: 600; }
+.system-alert-stat strong { font-size: 26px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.system-alert-stat small { color: var(--muted); font-size: 11px; }
+.system-alert-stat.attention { border-color: #fdba74; background: #fff7ed; }
+.system-alert-stat.attention strong { color: #c2410c; }
+.system-alert-stat.critical { border-color: #fca5a5; background: #fef2f2; }
+.system-alert-stat.critical strong { color: #b91c1c; }
+.system-alert-toolbar { justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-sunken); }
+.system-alert-filter { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.system-alerts-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.system-alerts-table td { vertical-align: top; line-height: 1.45; }
+.system-alerts-table tr.is-open:hover { background: #fff7ed; }
+.system-alerts-table tr.is-critical { box-shadow: inset 3px 0 #dc2626; }
+.alert-time { width: 150px; color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.alert-type-chip, .alert-severity, .alert-status-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.alert-type-chip { color: var(--primary-dark); background: var(--primary-soft); }
+.severity-critical { color: #991b1b; background: #fee2e2; }
+.severity-warning { color: #9a3412; background: #ffedd5; }
+.severity-info { color: var(--primary-dark); background: var(--primary-soft); }
+.alert-title { display: block; min-width: 160px; color: var(--text); }
+.alert-message { min-width: 280px; max-width: 520px; max-height: 4.5em; overflow: auto; color: var(--text-soft); white-space: pre-wrap; word-break: break-word; }
+.alert-status-chip.open { color: #9a3412; background: #ffedd5; }
+.alert-status-chip.acknowledged { color: #166534; background: #dcfce7; }
+@media (max-width: 900px) {
+  .system-alert-summary { grid-template-columns: 1fr; }
+  .system-alert-toolbar { align-items: flex-start; }
+}

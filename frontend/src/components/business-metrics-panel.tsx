@@ -110,8 +110,8 @@ export default function BusinessMetricsPanel() {
       </div>
 
       <div className="api-performance-toolbar business-metrics-toolbar">
-        <label>
-          项目
+        <label className="business-metrics-filter">
+          <span>项目</span>
           <select aria-label="按项目筛选业务指标" value={projectKey} onChange={(event) => setProjectKey(event.target.value)}>
             <option value="">全部项目</option>
             {projects.map((project) => (
@@ -119,8 +119,8 @@ export default function BusinessMetricsPanel() {
             ))}
           </select>
         </label>
-        <label>
-          时间范围
+        <label className="business-metrics-filter">
+          <span>时间范围</span>
           <select aria-label="按时间范围筛选业务指标" value={days} onChange={(event) => setDays(Number(event.target.value))}>
             <option value={7}>最近 7 天</option>
             <option value={14}>最近 14 天</option>

@@ -76,6 +76,16 @@ describe("AllIssuesPage", () => {
     expect(screen.getByText("量化问题")).toBeInTheDocument();
   });
 
+  it("AP-329: 全局列表展示自动 Merge 与 Hotfix 列", async () => {
+    const { container } = renderPage();
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "自动 Merge" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Hotfix" })).toBeInTheDocument();
+    const apRow = [...container.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Agent Pilot 问题"))!;
+    expect(apRow.querySelector(".boolean-chip.yes")).toHaveTextContent("是");
+    expect(apRow.querySelector(".boolean-chip.hotfix")).toBeNull();
+  });
+
   it("AP-77: 点击表头按项目/标题排序并可切换升降序", async () => {
     const { container } = renderPage();
     expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
