@@ -224,6 +224,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 - 任何以「性能优化 / 提速 / 优化 API 性能」为目标的 bug 或需求，在写到 ticket 上的收尾 comment（或 `autoExecute=false` 时的 `[需要回复]` comment）中，**必须附优化前后性能对比报告**，否则不得置 `待发布` / `待验收`。
 - 报告须包含：相同数据集与相同查询口径下的优化前/后 avg、p95、max（或执行耗时）、CPU 时间与逻辑读/数据库往返对比；注明测量环境、样本量、测量方法与可复现步骤；线上 `/settings?tab=performance` 的历史基线可作为优化前依据，但代码改动需同时提供同口径实测对比，避免仅凭线上波动下结论。
+- **报告展示格式**：看板评论不会渲染原始 Markdown 表格语法，须使用成对的块级 HTML 标签（`<h3>` / `<table>` / `<thead>` / `<tbody>` / `<tr>` / `<th>` / `<td>` / `<p>` / `<strong>`）输出可正常显示的表格与标题，不得只贴带 `|` 的纯文本 Markdown 源码。
 - **禁止用 `WITH (INDEX(...))` 等强制索引提示掩盖回归**：参数化 `OR` 谓词引用未包含在覆盖索引中的 `NVARCHAR(MAX)` 列时，强制覆盖索引会触发逐行键查找，逻辑读可能成倍放大；应以 `SET STATISTICS TIME/IO ON` 实测验证，让优化器按实际谓词选择索引。
 
 ### 0.3 自动 UI 测试与 Test Evidence（强制）
