@@ -118,4 +118,13 @@ describe("rich-text", () => {
     const guarded = renderRichText('<p><code>#2871</code> <a href="?comment=2871">#2871</a></p>', undefined, { commentRefs: true });
     expect(guarded).not.toContain('<a href="?comment=2871" class="comment-ref"');
   });
+
+  it("AP-321: 服务端生成的 HTML 表格在前端渲染白名单中保留", () => {
+    const html = renderRichText(
+      '<p>报告：</p><table><thead><tr><th>项目</th><th>优化前</th></tr></thead><tbody><tr><td>SP 耗时</td><td>660 ms</td></tr></tbody></table>'
+    );
+    expect(html).toContain("<table>");
+    expect(html).toContain("<th>项目</th>");
+    expect(html).toContain("<td>SP 耗时</td>");
+  });
 });
