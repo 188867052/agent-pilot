@@ -119,6 +119,8 @@ export interface RelatedIssue {
   columnName: string;
   /** AP-227 返工：该工单在描述 / 评论中引用了当前工单，自动出现在相关列表（只读）。 */
   isReference?: boolean;
+  /** AP-321：关联类型（Related / Dependency「依赖」）。 */
+  linkType?: string | null;
 }
 
 export interface PagedResult<T> {

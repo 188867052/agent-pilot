@@ -4034,6 +4034,36 @@ a.trend-column:hover .trend-label {
   text-underline-offset: 2px;
 }
 
+/* AP-321：评论中的 Markdown 表格渲染样式 */
+.comment-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 13px;
+  table-layout: auto;
+}
+
+.comment-body th,
+.comment-body td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.comment-body th {
+  background: var(--surface-muted, #f8fafc);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.comment-body td code,
+.comment-body th code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
 .comment-edited {
   font-size: 12px;
 }
@@ -5142,6 +5172,28 @@ a.related-link:hover .related-title {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* AP-321：相关工单「依赖」类型徽标与添加弹窗类型选择器 */
+.related-ref-badge.dependency {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.related-link-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.related-link-type select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
 }
 
 /* AP-214 返工：系统监控面板（与 QuantHub /admin/system 内容一致） */

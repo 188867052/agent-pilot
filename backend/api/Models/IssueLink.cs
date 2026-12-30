@@ -14,6 +14,9 @@ public sealed class IssueLink
     public int RelatedIssueId { get; set; }
     public Issue? RelatedIssue { get; set; }
 
+    /// <summary>AP-321：关联类型（Related / Dependency「依赖」）。</summary>
+    public string LinkType { get; set; } = "Related";
+
     public int CreatedById { get; set; }
     public User? CreatedBy { get; set; }
 

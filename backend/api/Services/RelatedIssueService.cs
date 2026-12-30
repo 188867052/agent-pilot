@@ -79,13 +79,16 @@ public sealed class RelatedIssueService(
         var linkRows = await db.IssueLinks.AsNoTracking()
             .Where(link => link.IssueId == issueId || link.RelatedIssueId == issueId)
             .OrderBy(link => link.Id)
-            .Select(link => new { link.IssueId, link.RelatedIssueId })
+            .Select(link => new { link.IssueId, link.RelatedIssueId, link.LinkType })
             .ToListAsync(cancellationToken);
         var linkedIds = linkRows
             .Select(link => link.IssueId == issueId ? link.RelatedIssueId : link.IssueId)
             .Where(id => id != issueId)
             .Distinct()
             .ToList();
+        var linkTypes = linkRows
+            .Where(link => link.IssueId == issueId)
+            .ToDictionary(link => link.RelatedIssueId, link => link.LinkType);
 
         var linkedIssues = linkedIds.Count == 0
             ? new List<RelatedIssueDto>()
@@ -100,7 +103,10 @@ public sealed class RelatedIssueService(
                     item.Column.Name))
                 .ToListAsync(cancellationToken);
         var linkedById = linkedIssues.ToDictionary(item => item.Id);
-        var combined = linkedIds.Where(linkedById.ContainsKey).Select(id => linkedById[id]).ToList();
+        var combined = linkedIds.Where(linkedById.ContainsKey).Select(id =>
+            linkTypes.TryGetValue(id, out var type)
+                ? linkedById[id] with { LinkType = type }
+                : linkedById[id]).ToList();
 
         // 被其他工单引用（描述 / 评论 / 相关工单里出现本工单 key）也并入列表，只读展示。
         var key = $"{issue.Project!.Key}-{issue.Number}";
@@ -178,11 +184,21 @@ public sealed class RelatedIssueService(
         int issueId,
         int userId,
         int relatedIssueId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? linkType = null)
     {
         await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Auth);
         if (relatedIssueId == issueId)
             throw new DomainException("不能把问题关联到自己。", StatusCodes.Status400BadRequest);
+        // AP-321：关联类型归一化，仅允许 Related / Dependency（依赖）。
+        var normalizedType = (linkType ?? "Related").Trim();
+        if (normalizedType.Equals("依赖", StringComparison.OrdinalIgnoreCase) ||
+            normalizedType.Equals("dependency", StringComparison.OrdinalIgnoreCase))
+            normalizedType = "Dependency";
+        else if (!normalizedType.Equals("Related", StringComparison.OrdinalIgnoreCase) &&
+                 !normalizedType.Equals("相关", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("关联类型仅支持「相关」或「依赖」。", StatusCodes.Status400BadRequest);
+        if (normalizedType.Equals("相关", StringComparison.OrdinalIgnoreCase)) normalizedType = "Related";
 
         // 目标问题必须存在且当前用户至少是只读成员，防止跨项目越权建立关联。
         var (target, _) = await access.RequireIssueAsync(
@@ -200,6 +216,7 @@ public sealed class RelatedIssueService(
             {
                 IssueId = issueId,
                 RelatedIssueId = relatedIssueId,
+                LinkType = normalizedType,
                 CreatedById = userId,
                 CreatedAtUtc = now
             });
@@ -208,6 +225,7 @@ public sealed class RelatedIssueService(
             {
                 IssueId = relatedIssueId,
                 RelatedIssueId = issueId,
+                LinkType = normalizedType,
                 CreatedById = userId,
                 CreatedAtUtc = now
             });
@@ -222,7 +240,8 @@ public sealed class RelatedIssueService(
             target.Title,
             target.Project.Name,
             target.Column!.Category,
-            target.Column.Name);
+            target.Column.Name,
+            LinkType: normalizedType);
     }
 
     /// <summary>删除关联关系（双向成对移除）；两端都已不存在时按幂等成功处理。</summary>
