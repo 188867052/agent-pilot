@@ -83,6 +83,6 @@ public partial class Program
         await ViewRunner.ApplyAsync(
             db.Database.GetDbConnection(),
             Path.Combine(AppContext.BaseDirectory, "Migrations", "Views"),
-            new ViewRunner.ViewOptions(releaseRef));
+            new ViewOptions { ReleaseRef = releaseRef });
     }
 }
