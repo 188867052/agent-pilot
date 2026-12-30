@@ -30,6 +30,9 @@ public sealed record CreateReleaseLogRequest(
     [MaxLength(64)] string? Environment = null,
     [MaxLength(64)] string? ReleaseTicketKey = null);
 
+/// <summary>AP-319：回填/修改已登记 Release 日志对应的 Release 工单编号（支持传 null 清空）。</summary>
+public sealed record UpdateReleaseLogTicketRequest([MaxLength(64)] string? ReleaseTicketKey);
+
 /// <summary>AP-219：Release 日志分页查询结果。</summary>
 public sealed record ReleaseLogPageDto(
     IReadOnlyList<ReleaseLogDto> Items,

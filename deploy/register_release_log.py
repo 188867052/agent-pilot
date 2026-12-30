@@ -134,26 +134,48 @@ def post_release_log(base_url, token, payload, timeout=30, ssl_unverified=True):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def put_release_log_ticket(base_url, token, log_id, ticket_key, timeout=30, ssl_unverified=True):
+    """AP-319：回填已登记 Release 日志的 Release 工单编号（PUT /api/release-logs/{id}/ticket）。"""
+    payload = {"releaseTicketKey": (ticket_key or "").strip().upper() or None}
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/api/release-logs/%d/ticket" % int(log_id),
+        data=json.dumps(payload, ensure_ascii=True).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        method="PUT")
+    with _opener(ssl_unverified).open(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="AP-307 发布后自动登记 Release 日志")
+    parser = argparse.ArgumentParser(description="AP-307 发布后自动登记 Release 日志；AP-319 支持回填 Release 工单")
     parser.add_argument("--base-url", default=os.environ.get("RELEASE_LOG_BASE_URL", "https://117.62.207.234:8482"))
     parser.add_argument("--project", default=os.environ.get("RELEASE_LOG_PROJECT", "Agent Pilot"))
-    parser.add_argument("--release-id", required=True)
-    parser.add_argument("--package-size", type=int, required=True)
-    parser.add_argument("--started-at", required=True)
-    parser.add_argument("--finished-at", required=True)
+    parser.add_argument("--release-id", default=None)
+    parser.add_argument("--package-size", type=int, default=None)
+    parser.add_argument("--started-at", default=None)
+    parser.add_argument("--finished-at", default=None)
     parser.add_argument("--environment", default=os.environ.get("DEPLOY_ENV", "生产环境"))
     parser.add_argument("--unavailable-ms", type=int, default=None)
     parser.add_argument("--ticket-key", default=os.environ.get("RELEASE_TICKET_KEY", ""))
+    parser.add_argument("--update-log-id", type=int, default=None,
+                        help="AP-319：回填指定 Release 日志 id 的 Release 工单编号（与 --ticket-key 配合）")
     parser.add_argument("--insecure", action="store_true", help="跳过 TLS 证书校验（内网自签证书时使用）")
     args = parser.parse_args(argv)
 
     try:
+        token = resolve_token(ssl_unverified=True)
+        if args.update_log_id is not None:
+            updated = put_release_log_ticket(args.base_url, token, args.update_log_id,
+                                             args.ticket_key, ssl_unverified=True)
+            print("RELEASE_LOG_ID=%s" % updated.get("id"))
+            print("RELEASE_TICKET_KEY=%s" % updated.get("releaseTicketKey"))
+            return 0
+        if not all((args.release_id, args.package_size is not None, args.started_at, args.finished_at)):
+            parser.error("登记新日志需要 --release-id、--package-size、--started-at、--finished-at")
         payload = build_payload(args.project, args.release_id, args.package_size,
                                 args.started_at, args.finished_at, args.environment,
                                 args.unavailable_ms, args.ticket_key)
-        token = resolve_token(ssl_unverified=args.insecure or True)
-        created = post_release_log(args.base_url, token, payload, ssl_unverified=args.insecure or True)
+        created = post_release_log(args.base_url, token, payload, ssl_unverified=True)
     except Exception as exc:  # noqa: BLE001 - CLI 统一输出可读错误并以非零退出
         print("register_release_log failed: %s" % exc, file=sys.stderr)
         return 1

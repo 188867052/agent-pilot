@@ -13,6 +13,33 @@ public sealed class ReleaseLogService(AppDbContext db)
     // AP-266：release 工单编号格式（项目标识-数字，如 AP-123）。
     private static readonly Regex TicketKeyPattern = new("^[A-Z][A-Z0-9]{0,19}-\\d{1,9}$", RegexOptions.Compiled);
 
+    // AP-319：工单编号归一化与校验，新增与回填共用同一口径。
+    private static string? NormalizeTicketKey(string? value)
+    {
+        var key = TextValue.OrNull(value)?.ToUpperInvariant();
+        if (key is not null && (key.Length > 64 || !TicketKeyPattern.IsMatch(key)))
+            throw new DomainException("Release 工单编号格式不正确，应为 <项目标识>-<编号>（如 AP-123）。", StatusCodes.Status400BadRequest);
+        return key;
+    }
+
+    /// <summary>AP-319：回填已登记 Release 日志的 Release 工单编号；SaveChangesAsync 自动失效 Logs 读缓存。</summary>
+    public async Task<ReleaseLogDto> UpdateTicketKeyAsync(
+        int id,
+        string? ticketKey,
+        CancellationToken cancellationToken)
+    {
+        var entity = await db.ReleaseLogs.FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
+            ?? throw new DomainException("Release 日志不存在。", StatusCodes.Status404NotFound);
+        entity.ReleaseTicketKey = NormalizeTicketKey(ticketKey);
+        await db.SaveChangesAsync(cancellationToken);
+        return ToDto(entity);
+    }
+
+    private static ReleaseLogDto ToDto(ReleaseLog entity) => new(
+        entity.Id, entity.ProjectName, entity.ReleaseId, entity.PackageSizeBytes,
+        entity.StartedAtUtc, entity.FinishedAtUtc, entity.CreatedAtUtc, entity.UnavailableMs,
+        entity.Environment, entity.ReleaseTicketKey);
+
     public async Task<ReleaseLogPageDto> QueryAsync(
         string? search,
         string? sortBy,
@@ -108,10 +135,8 @@ public sealed class ReleaseLogService(AppDbContext db)
             environment = TextValue.OrNull(fallback);
         }
 
-        // AP-266：关联的 release 工单编号（可空），统一大写并校验格式。
-        var ticketKey = TextValue.OrNull(request.ReleaseTicketKey)?.ToUpperInvariant();
-        if (ticketKey is not null && !TicketKeyPattern.IsMatch(ticketKey))
-            throw new DomainException("Release 工单编号格式不正确，应为 <项目标识>-<编号>（如 AP-123）。", StatusCodes.Status400BadRequest);
+        // AP-266 / AP-319：关联的 release 工单编号（可空），统一大写并校验格式。
+        var ticketKey = NormalizeTicketKey(request.ReleaseTicketKey);
 
         var entity = new ReleaseLog
         {
@@ -128,9 +153,6 @@ public sealed class ReleaseLogService(AppDbContext db)
         };
         db.ReleaseLogs.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
-        return new ReleaseLogDto(
-            entity.Id, entity.ProjectName, entity.ReleaseId, entity.PackageSizeBytes,
-            entity.StartedAtUtc, entity.FinishedAtUtc, entity.CreatedAtUtc, entity.UnavailableMs,
-            entity.Environment, entity.ReleaseTicketKey);
+        return ToDto(entity);
     }
 }

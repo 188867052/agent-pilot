@@ -39,4 +39,12 @@ public sealed class ReleaseLogsController(ReleaseLogService logs, IAppCache cach
         CreateReleaseLogRequest request,
         CancellationToken cancellationToken)
         => Ok(await logs.AddAsync(request, User.RequireUserId(), cancellationToken));
+
+    /// <summary>AP-319：为已登记但未关联 Release 工单的历史发布回填工单编号。</summary>
+    [HttpPut("{id:int}/ticket")]
+    public async Task<ActionResult<ReleaseLogDto>> UpdateTicket(
+        int id,
+        UpdateReleaseLogTicketRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await logs.UpdateTicketKeyAsync(id, request.ReleaseTicketKey, cancellationToken));
 }
