@@ -50,9 +50,46 @@ public sealed class StoredProcedureTests
         var result = StoredProcedureValidator.ValidateDirectory(root);
 
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
-        var script = Assert.Single(result.Scripts);
-        Assert.Equal("spApiPerformance_GetOverview.sql", script.FileName);
-        Assert.Equal(ProcedureName, script.ProcedureName);
+        Assert.Equal(3, result.Scripts.Count);
+        Assert.Equal(
+            ["spApiPerformance_GetOverview.sql", "spBusinessMetrics_GetStatusDwell.sql", "spBusinessMetrics_GetAgentTrend.sql"],
+            result.Scripts.Select(s => s.FileName).ToArray());
+        Assert.Contains(result.Scripts, s => s.ProcedureName == ProcedureName);
+    }
+
+    [Fact]
+    public async Task BusinessMetricsProcedures_PassContractProbe()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var root = Path.Combine(TestDatabase.ResolveMigrationsPath(), "StoredProcedures");
+        var probe = new Dictionary<string, object?>
+        {
+            ["@FromUtc"] = new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            ["@ProjectKey"] = string.Empty,
+        };
+        await StoredProcedureRunner.ApplyAsync(
+            context.Database.GetDbConnection(),
+            root,
+            new StoredProcedureOptions
+            {
+                Contracts =
+                [
+                    OverviewContract(),
+                    new StoredProcedureContract
+                    {
+                        ProcedureName = "spBusinessMetrics_GetStatusDwell",
+                        ResultSets = [["Status", "SampleCount", "AverageHours", "P50Hours", "P90Hours"]],
+                        ProbeParameters = probe,
+                    },
+                    new StoredProcedureContract
+                    {
+                        ProcedureName = "spBusinessMetrics_GetAgentTrend",
+                        ResultSets = [["Date", "TotalRuns", "SuccessRuns", "AverageMinutes"]],
+                        ProbeParameters = probe,
+                    },
+                ],
+            });
     }
 
     [Fact]

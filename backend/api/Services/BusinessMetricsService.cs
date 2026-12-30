@@ -1,7 +1,6 @@
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
@@ -78,67 +77,23 @@ public sealed class BusinessMetricsService(AppDbContext db)
             .Where(bucket => !string.Equals(bucket.Category, "Closed", StringComparison.OrdinalIgnoreCase))
             .Sum(bucket => bucket.Count);
 
-        // 2) 状态停留时长：SQL 窗口函数 LEAD 计算每段停留，再按状态取 样本数/均值/中位/P90。
-        var dwellSql = """
-            WITH transitions AS (
-                SELECT h.[IssueId] AS IssueId,
-                       h.[NewValue] AS Status,
-                       h.[CreatedAtUtc] AS EnteredAt,
-                       LEAD(h.[CreatedAtUtc]) OVER (PARTITION BY h.[IssueId] ORDER BY h.[CreatedAtUtc], h.[Id]) AS NextAt
-                FROM [issues].[IssueHistories] h
-                INNER JOIN [issues].[Issues] i ON i.[Id] = h.[IssueId]
-                INNER JOIN [projects].[Projects] p ON p.[Id] = i.[ProjectId]
-                WHERE h.[Field] = N'columnId'
-                  AND h.[CreatedAtUtc] >= @fromUtc
-                  AND (@projectKey = N'' OR p.[Key] = @projectKey)
-                  AND h.[NewValue] IS NOT NULL
-            ),
-            dwell AS (
-                SELECT Status,
-                       CASE WHEN COALESCE(NextAt, SYSUTCDATETIME()) < EnteredAt THEN 0.0
-                            ELSE DATEDIFF_BIG(MILLISECOND, EnteredAt, COALESCE(NextAt, SYSUTCDATETIME())) END AS Ms
-                FROM transitions
-            )
-            SELECT DISTINCT
-                   Status,
-                   COUNT(*) OVER (PARTITION BY Status) AS SampleCount,
-                   AVG(CAST(Ms AS FLOAT)) OVER (PARTITION BY Status) / 3600000.0 AS AverageHours,
-                   PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CAST(Ms AS FLOAT)) OVER (PARTITION BY Status) / 3600000.0 AS P50Hours,
-                   PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY CAST(Ms AS FLOAT)) OVER (PARTITION BY Status) / 3600000.0 AS P90Hours
-            FROM dwell
-            ORDER BY Status
-            """;
-        var dwellRows = await db.Database.SqlQueryRaw<DwellRow>(
-            dwellSql,
-            new SqlParameter("@fromUtc", fromUtc),
-            new SqlParameter("@projectKey", key ?? string.Empty)).ToListAsync(cancellationToken);
+        // 2) 状态停留时长：AP-316 迁移至存储过程 [dbo].[spBusinessMetrics_GetStatusDwell]。
+        var dwellRows = await StoredProcedureQuery.QueryAsync<DwellRow>(
+            db,
+            "spBusinessMetrics_GetStatusDwell",
+            new { FromUtc = fromUtc, ProjectKey = key ?? string.Empty },
+            cancellationToken);
         var dwell = dwellRows
             .Select(row => new StatusDwellStat(row.Status, row.SampleCount,
                 Math.Round(row.AverageHours, 2), Math.Round(row.P50Hours, 2), Math.Round(row.P90Hours, 2)))
             .ToList();
 
-        // 3) Agent 处理成功率与耗时：按 UTC 日期分组；关联工单已交付（待发布/待验收/已关闭）记成功。
-        var agentSql = """
-            SELECT CONVERT(char(10), a.[FinishedAtUtc], 23) AS [Date],
-                   COUNT(*) AS TotalRuns,
-                   SUM(CASE WHEN c.[Category] IN (N'PendingRelease', N'PendingReview', N'Closed') THEN 1 ELSE 0 END) AS SuccessRuns,
-                   AVG(CASE WHEN a.[FinishedAtUtc] > a.[StartedAtUtc]
-                            THEN CAST(DATEDIFF_BIG(MILLISECOND, a.[StartedAtUtc], a.[FinishedAtUtc]) AS FLOAT) / 60000.0
-                            ELSE 0.0 END) AS AverageMinutes
-            FROM [automation].[AgentActivityLogs] a
-            INNER JOIN [projects].[Projects] p ON p.[Name] = a.[ProjectName]
-            LEFT JOIN [issues].[Issues] i ON i.[ProjectId] = p.[Id]
-                 AND a.[IssueKey] = p.[Key] + N'-' + CAST(i.[Number] AS NVARCHAR(20))
-            LEFT JOIN [projects].[BoardColumns] c ON c.[Id] = i.[ColumnId]
-            WHERE a.[FinishedAtUtc] >= @fromUtc
-              AND (@projectKey = N'' OR p.[Key] = @projectKey)
-            GROUP BY CONVERT(char(10), a.[FinishedAtUtc], 23)
-            ORDER BY [Date]
-            """;
-        var agentRows = await db.Database.SqlQueryRaw<AgentTrendRow>(
-            agentSql,
-            new SqlParameter("@fromUtc", fromUtc),
-            new SqlParameter("@projectKey", key ?? string.Empty)).ToListAsync(cancellationToken);
+        // 3) Agent 处理成功率与耗时：AP-316 迁移至存储过程 [dbo].[spBusinessMetrics_GetAgentTrend]。
+        var agentRows = await StoredProcedureQuery.QueryAsync<AgentTrendRow>(
+            db,
+            "spBusinessMetrics_GetAgentTrend",
+            new { FromUtc = fromUtc, ProjectKey = key ?? string.Empty },
+            cancellationToken);
         var agentTrend = agentRows
             .Select(row => new AgentDailyTrend(
                 row.Date, row.TotalRuns, row.SuccessRuns,

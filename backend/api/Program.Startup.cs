@@ -27,6 +27,31 @@ public partial class Program
         },
     };
 
+    /// <summary>AP-316：业务指标两个存储过程的结果集契约，空窗口参数探测列结构。</summary>
+    private static readonly StoredProcedureContract[] BusinessMetricsContracts =
+    [
+        new()
+        {
+            ProcedureName = "spBusinessMetrics_GetStatusDwell",
+            ResultSets = [["Status", "SampleCount", "AverageHours", "P50Hours", "P90Hours"]],
+            ProbeParameters = new Dictionary<string, object?>
+            {
+                ["@FromUtc"] = new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                ["@ProjectKey"] = string.Empty,
+            },
+        },
+        new()
+        {
+            ProcedureName = "spBusinessMetrics_GetAgentTrend",
+            ResultSets = [["Date", "TotalRuns", "SuccessRuns", "AverageMinutes"]],
+            ProbeParameters = new Dictionary<string, object?>
+            {
+                ["@FromUtc"] = new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                ["@ProjectKey"] = string.Empty,
+            },
+        },
+    ];
+
     /// <summary>启动前初始化：连接性检查 + 脚本式迁移（Tables / Schema 对齐 / Seeds / once）+ 存储过程更新与契约校验。</summary>
     private static async Task InitializeAsync(WebApplication app, IConfiguration configuration)
     {
@@ -51,7 +76,7 @@ public partial class Program
             new StoredProcedureOptions
             {
                 ReleaseRef = releaseRef,
-                Contracts = [PerformanceOverviewContract],
+                Contracts = [PerformanceOverviewContract, .. BusinessMetricsContracts],
             });
     }
 }
