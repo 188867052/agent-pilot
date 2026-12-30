@@ -52,32 +52,45 @@ BEGIN
             WHERE [RequestedAtUnixMs] >= @FromMs
         ) AS [Counts];
 
-        -- 结果集 3：按接口聚合（Method + RoutePath 分组，组内行号定位最近秩分位）。
+        -- 结果集 3（AP-334）：GROUP BY 聚合与 ROW_NUMBER 分两阶段，移除 COUNT_BIG OVER，消除双窗口函数溢出。
         WITH [Filtered] AS (
             SELECT [Method], [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs]
             FROM [system].[ApiLogs]
             WHERE [RequestedAtUnixMs] >= @FromMs
         ),
-        [Numbered] AS (
-            SELECT
-                [Method], [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs],
-                ROW_NUMBER() OVER (PARTITION BY [Method], [RoutePath] ORDER BY [DurationMs]) AS [Rn],
-                COUNT_BIG(*) OVER (PARTITION BY [Method], [RoutePath]) AS [N]
+        [Agg] AS (
+            SELECT [Method], [RoutePath],
+                COUNT_BIG(*) AS [Calls],
+                CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
+                CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
+                CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
+                CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
+            FROM [Filtered]
+            GROUP BY [Method], [RoutePath]
+        ),
+        [Ranked] AS (
+            SELECT [Method], [RoutePath], [DurationMs],
+                ROW_NUMBER() OVER (PARTITION BY [Method], [RoutePath] ORDER BY [DurationMs]) AS [Rn]
             FROM [Filtered]
         )
         SELECT
-            [Method] AS [Method],
-            [RoutePath] AS [Path],
-            CAST(COUNT_BIG(*) AS BIGINT) AS [Calls],
-            CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
-            CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
-            CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 50 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P50Ms],
-            CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 95 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P95Ms],
-            CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 99 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P99Ms],
-            CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
-            CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
-        FROM [Numbered]
-        GROUP BY [Method], [RoutePath];
+            a.[Method] AS [Method],
+            a.[RoutePath] AS [Path],
+            CAST(a.[Calls] AS BIGINT) AS [Calls],
+            a.[FailedCalls] AS [FailedCalls],
+            a.[AverageMs] AS [AverageMs],
+            CAST(ISNULL(MAX(CASE WHEN r.[Rn] = (a.[Calls] * 50 + 99) / 100 THEN r.[DurationMs] END), 0) AS BIGINT) AS [P50Ms],
+            CAST(ISNULL(MAX(CASE WHEN r.[Rn] = (a.[Calls] * 95 + 99) / 100 THEN r.[DurationMs] END), 0) AS BIGINT) AS [P95Ms],
+            CAST(ISNULL(MAX(CASE WHEN r.[Rn] = (a.[Calls] * 99 + 99) / 100 THEN r.[DurationMs] END), 0) AS BIGINT) AS [P99Ms],
+            a.[MaxMs] AS [MaxMs],
+            a.[LastSeenUnixMs] AS [LastSeenUnixMs]
+        FROM [Agg] AS a
+        LEFT JOIN [Ranked] AS r
+            ON r.[Method] = a.[Method]
+           AND r.[RoutePath] = a.[RoutePath]
+           AND r.[Rn] IN ((a.[Calls] * 50 + 99) / 100, (a.[Calls] * 95 + 99) / 100, (a.[Calls] * 99 + 99) / 100)
+        GROUP BY a.[Method], a.[RoutePath], a.[Calls], a.[FailedCalls], a.[AverageMs], a.[MaxMs], a.[LastSeenUnixMs]
+        ORDER BY a.[Method], a.[RoutePath];
 
         -- 结果集 4（AP-301）：慢请求 Top10（耗时降序，同耗时按 Id 降序）。
         SELECT TOP (10)
@@ -124,33 +137,46 @@ BEGIN
           AND ([Path] LIKE @Pattern OR [RouteTemplate] LIKE @Pattern)
     ) AS [Counts];
 
-    -- 结果集 3：按接口聚合。
+    -- 结果集 3（AP-334）：带搜索词分支使用相同两阶段聚合。
     WITH [Filtered] AS (
         SELECT [Method], [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs]
         FROM [system].[ApiLogs]
         WHERE [RequestedAtUnixMs] >= @FromMs
-          AND ([Path] LIKE @Pattern OR [RouteTemplate] LIKE @Pattern)
+              AND ([Path] LIKE @Pattern OR [RouteTemplate] LIKE @Pattern)
     ),
-    [Numbered] AS (
-        SELECT
-            [Method], [RoutePath], [DurationMs], [Succeeded], [RequestedAtUnixMs],
-            ROW_NUMBER() OVER (PARTITION BY [Method], [RoutePath] ORDER BY [DurationMs]) AS [Rn],
-            COUNT_BIG(*) OVER (PARTITION BY [Method], [RoutePath]) AS [N]
+    [Agg] AS (
+        SELECT [Method], [RoutePath],
+            COUNT_BIG(*) AS [Calls],
+            CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
+            CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
+            CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
+            CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
+        FROM [Filtered]
+        GROUP BY [Method], [RoutePath]
+    ),
+    [Ranked] AS (
+        SELECT [Method], [RoutePath], [DurationMs],
+            ROW_NUMBER() OVER (PARTITION BY [Method], [RoutePath] ORDER BY [DurationMs]) AS [Rn]
         FROM [Filtered]
     )
     SELECT
-        [Method] AS [Method],
-        [RoutePath] AS [Path],
-        CAST(COUNT_BIG(*) AS BIGINT) AS [Calls],
-        CAST(ISNULL(SUM(CASE WHEN [Succeeded] = 0 THEN 1 ELSE 0 END), 0) AS BIGINT) AS [FailedCalls],
-        CAST(ISNULL(AVG(CAST([DurationMs] AS FLOAT)), 0) AS FLOAT) AS [AverageMs],
-        CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 50 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P50Ms],
-        CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 95 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P95Ms],
-        CAST(ISNULL(MAX(CASE WHEN [Rn] = ([N] * 99 + 99) / 100 THEN [DurationMs] END), 0) AS BIGINT) AS [P99Ms],
-        CAST(ISNULL(MAX([DurationMs]), 0) AS BIGINT) AS [MaxMs],
-        CAST(MAX([RequestedAtUnixMs]) AS BIGINT) AS [LastSeenUnixMs]
-    FROM [Numbered]
-    GROUP BY [Method], [RoutePath];
+        a.[Method] AS [Method],
+        a.[RoutePath] AS [Path],
+        CAST(a.[Calls] AS BIGINT) AS [Calls],
+        a.[FailedCalls] AS [FailedCalls],
+        a.[AverageMs] AS [AverageMs],
+        CAST(ISNULL(MAX(CASE WHEN r.[Rn] = (a.[Calls] * 50 + 99) / 100 THEN r.[DurationMs] END), 0) AS BIGINT) AS [P50Ms],
+        CAST(ISNULL(MAX(CASE WHEN r.[Rn] = (a.[Calls] * 95 + 99) / 100 THEN r.[DurationMs] END), 0) AS BIGINT) AS [P95Ms],
+        CAST(ISNULL(MAX(CASE WHEN r.[Rn] = (a.[Calls] * 99 + 99) / 100 THEN r.[DurationMs] END), 0) AS BIGINT) AS [P99Ms],
+        a.[MaxMs] AS [MaxMs],
+        a.[LastSeenUnixMs] AS [LastSeenUnixMs]
+    FROM [Agg] AS a
+    LEFT JOIN [Ranked] AS r
+        ON r.[Method] = a.[Method]
+       AND r.[RoutePath] = a.[RoutePath]
+       AND r.[Rn] IN ((a.[Calls] * 50 + 99) / 100, (a.[Calls] * 95 + 99) / 100, (a.[Calls] * 99 + 99) / 100)
+    GROUP BY a.[Method], a.[RoutePath], a.[Calls], a.[FailedCalls], a.[AverageMs], a.[MaxMs], a.[LastSeenUnixMs]
+    ORDER BY a.[Method], a.[RoutePath];
 
     -- 结果集 4（AP-301）：慢请求 Top10。
     SELECT TOP (10)
