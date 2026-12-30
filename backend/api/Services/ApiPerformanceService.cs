@@ -1,8 +1,7 @@
-using System.Data;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
 using Dapper;
-using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
 
@@ -48,40 +47,32 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
         PerformancePercentileRow percentileRow;
         List<PerformanceEndpointRow> endpointRows;
         List<PerformanceSlowRequestRow> slowRows;
-        var connection = db.Database.GetDbConnection();
-        var closeConnection = connection.State != ConnectionState.Open;
-        if (closeConnection)
-            await connection.OpenAsync(cancellationToken);
-        try
-        {
-            using var results = await connection.QueryMultipleAsync(
-                OverviewProcedure,
-                new
-                {
-                    FromMs = fromMs,
-                    Term = term,
-                    Pattern = pattern,
-                    SlowThresholdMs
-                },
-                commandType: CommandType.StoredProcedure);
+        (summaryRow, percentileRow, endpointRows, slowRows) = await StoredProcedureQuery.ExecuteAsync(
+            db,
+            OverviewProcedure,
+            new
+            {
+                FromMs = fromMs,
+                Term = term,
+                Pattern = pattern,
+                SlowThresholdMs
+            },
+            async results =>
+            {
+                // 结果集 1：汇总（单行）
+                var summary = await results.ReadFirstOrDefaultAsync<PerformanceSummaryRow>() ?? new PerformanceSummaryRow();
 
-            // 结果集 1：汇总（单行）
-            summaryRow = await results.ReadFirstOrDefaultAsync<PerformanceSummaryRow>() ?? new PerformanceSummaryRow();
+                // 结果集 2：汇总分位数（单行；空窗口由 SQL 的 ISNULL 返回 0）
+                var percentile = await results.ReadFirstOrDefaultAsync<PerformancePercentileRow>() ?? new PerformancePercentileRow();
 
-            // 结果集 2：汇总分位数（单行；空窗口由 SQL 的 ISNULL 返回 0）
-            percentileRow = await results.ReadFirstOrDefaultAsync<PerformancePercentileRow>() ?? new PerformancePercentileRow();
+                // 结果集 3：按接口聚合（已按 Method + RoutePath 去重分组）
+                var endpoints = (await results.ReadAsync<PerformanceEndpointRow>()).AsList();
 
-            // 结果集 3：按接口聚合（已按 Method + RoutePath 去重分组）
-            endpointRows = (await results.ReadAsync<PerformanceEndpointRow>()).AsList();
-
-            // 结果集 4（AP-301）：慢请求 Top10（耗时降序，同耗时按 Id 降序）
-            slowRows = (await results.ReadAsync<PerformanceSlowRequestRow>()).AsList();
-        }
-        finally
-        {
-            if (closeConnection)
-                await connection.CloseAsync();
-        }
+                // 结果集 4（AP-301）：慢请求 Top10（耗时降序，同耗时按 Id 降序）
+                var slow = (await results.ReadAsync<PerformanceSlowRequestRow>()).AsList();
+                return (summary, percentile, endpoints, slow);
+            },
+            cancellationToken);
 
         var slowRequests = slowRows
             .Select(row => new ApiPerformanceSlowRequest(
