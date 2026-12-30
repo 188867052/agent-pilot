@@ -88,6 +88,8 @@ export interface CommentDto {
   author: UserDto;
   createdAtUtc: string;
   updatedAtUtc: string | null;
+  isPinned?: boolean;
+  pinnedAtUtc?: string | null;
 }
 
 export interface AttachmentDto {

@@ -102,4 +102,20 @@ describe("rich-text", () => {
     expect(html).toContain("a&lt;b");
     expect(html).toContain("<br>");
   });
+
+  it("AP-322: 评论正文里的裸评论 ID 转为可点击跳转链接", () => {
+    const html = renderRichText("管理员评论 2871 退回，另见 #2880 与 comment 1234。", undefined, { commentRefs: true });
+    expect(html).toContain('<a href="?comment=2871" class="comment-ref" data-comment-id="2871">管理员评论 2871</a>');
+    expect(html).toContain('data-comment-id="2880"');
+    expect(html).toContain('data-comment-id="1234"');
+
+    // 未开启 commentRefs 时描述正文仍保持原样。
+    const plain = renderRichText("管理员评论 2871 退回");
+    expect(plain).not.toContain("comment-ref");
+    expect(plain).toContain("2871");
+
+    // 代码块 / 已有链接里的数字不会被重复链接化。
+    const guarded = renderRichText('<p><code>#2871</code> <a href="?comment=2871">#2871</a></p>', undefined, { commentRefs: true });
+    expect(guarded).not.toContain('<a href="?comment=2871" class="comment-ref"');
+  });
 });

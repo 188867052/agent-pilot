@@ -196,10 +196,47 @@ function normalizeLooseText(
   }
 }
 
+// AP-322：评论正文里提到的裸数据库评论 ID（如「管理员评论 2871」「#2871」「comment 2871」）转为可点击跳转链接。
+const COMMENT_REF_PATTERN = /(?:管理员评论|评论|\bcomment)\s*#?(\d{1,9})\b|#(\d{1,9})\b/gi;
+
+/** 对已清洗的 HTML 文本节点做评论 ID 链接化，不改动标签与属性，避免引入 XSS。 */
+function linkifyCommentRefs(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  for (const node of nodes) {
+    const parent = node.parentElement;
+    if (!parent || ["A", "PRE", "CODE", "SCRIPT", "STYLE"].includes(parent.tagName)) continue;
+    const raw = node.textContent ?? "";
+    COMMENT_REF_PATTERN.lastIndex = 0;
+    if (!COMMENT_REF_PATTERN.test(raw)) continue;
+    COMMENT_REF_PATTERN.lastIndex = 0;
+    const fragment = doc.createDocumentFragment();
+    let last = 0;
+    for (const match of raw.matchAll(COMMENT_REF_PATTERN)) {
+      const index = match.index ?? 0;
+      const id = match[1] ?? match[2];
+      fragment.appendChild(doc.createTextNode(raw.slice(last, index)));
+      const anchor = doc.createElement("a");
+      anchor.setAttribute("href", `?comment=${id}`);
+      anchor.setAttribute("class", "comment-ref");
+      anchor.setAttribute("data-comment-id", id);
+      anchor.textContent = match[0];
+      fragment.appendChild(anchor);
+      last = index + match[0].length;
+    }
+    fragment.appendChild(doc.createTextNode(raw.slice(last)));
+    node.replaceWith(fragment);
+  }
+  return doc.body.innerHTML;
+}
+
 /** 把存储内容转成安全的展示 HTML（含 token 注入、链接化、标签白名单）。 */
 export function renderRichText(
   value: string | null | undefined,
-  projectKeys?: ReadonlySet<string> | readonly string[]
+  projectKeys?: ReadonlySet<string> | readonly string[],
+  options?: { commentRefs?: boolean }
 ): string {
   const raw = value ?? "";
   if (!raw.trim()) return "";
@@ -260,5 +297,6 @@ export function renderRichText(
     image.setAttribute("loading", "lazy");
   });
 
-  return normalizeWhitespace(doc.body.innerHTML);
+  const result = normalizeWhitespace(doc.body.innerHTML);
+  return options?.commentRefs ? linkifyCommentRefs(result) : result;
 }

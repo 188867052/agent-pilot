@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import LegacyIssueRedirect from "../components/legacy-issue-redirect";
 import { RelatedIssues } from "../components/related-issues";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -38,6 +38,7 @@ import AppHeaderCenter from "../components/app-header-center";
 import NavTabIcon from "../components/nav-tab-icon";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
+import { PinIcon } from "../components/pin-icon";
 import { CommentComposer } from "./issue/comment-composer";
 import type { FormState } from "./issue/issue-form";
 import { CollapsibleDescription } from "./issue/collapsible-description";
@@ -75,6 +76,7 @@ export default function IssuePage() {
   if (legacyMatch) return <LegacyIssueRedirect legacyNumber={legacyMatch[1]} />;
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user, accountEmail, signOut } = useAuth();
 
@@ -114,6 +116,10 @@ export default function IssuePage() {
   const [activeTab, setActiveTab] = useState<"comments" | "history">("comments");
   const [commentPage, setCommentPage] = useState(1);
   const [commentPageSize, setCommentPageSize] = useState<number>(DEFAULT_ACTIVITY_PAGE_SIZE);
+  // AP-322：评论 ID 定位 / 搜索 / 置顶高亮。
+  const [commentSearch, setCommentSearch] = useState("");
+  const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
+  const appliedCommentRef = useRef<string | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(DEFAULT_ACTIVITY_PAGE_SIZE);
   const [creatingIssue, setCreatingIssue] = useState(false);
@@ -272,6 +278,13 @@ export default function IssuePage() {
     onError: (mutationError: Error) => setFormError(mutationError.message)
   });
 
+  const pinComment = useMutation({
+    mutationFn: ({ id, isPinned }: { id: number; isPinned: boolean }) =>
+      apiRequest(`/comments/${id}/pin`, { method: "PUT", body: JSON.stringify({ isPinned }) }),
+    onSuccess: refreshIssue,
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
   const uploadAttachment = useMutation({
     mutationFn: (file: File) => {
       const data = new FormData();
@@ -323,16 +336,62 @@ export default function IssuePage() {
   const sortedComments = useMemo(() => {
     const list = [...(issue?.comments ?? [])];
     list.sort((a, b) => {
+      // AP-322：置顶评论始终排在前面，其余按时间正/倒序。
+      const byPinned = Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned));
+      if (byPinned !== 0) return byPinned;
       const byTime = a.createdAtUtc.localeCompare(b.createdAtUtc) || a.id - b.id;
       return commentOrder === "desc" ? -byTime : byTime;
     });
     return list;
   }, [issue?.comments, commentOrder]);
 
+  const filteredComments = useMemo(() => {
+    const query = commentSearch.trim().toLowerCase();
+    if (!query) return sortedComments;
+    return sortedComments.filter(
+      (item) => String(item.id).includes(query) || item.body.toLowerCase().includes(query)
+    );
+  }, [sortedComments, commentSearch]);
+
   const pagedComments = useMemo(
-    () => paginate(sortedComments, commentPage, commentPageSize),
-    [sortedComments, commentPage, commentPageSize]
+    () => paginate(filteredComments, commentPage, commentPageSize),
+    [filteredComments, commentPage, commentPageSize]
   );
+
+  /** AP-322：定位某条数据库评论 ID（自动切到评论页签、清空搜索、翻到所在页并滚动高亮）。 */
+  const jumpToComment = (commentId: number) => {
+    const index = sortedComments.findIndex((item) => item.id === commentId);
+    if (index < 0) return;
+    setActiveTab("comments");
+    setCommentSearch("");
+    setCommentPage(Math.floor(index / commentPageSize) + 1);
+    setHighlightedCommentId(commentId);
+    appliedCommentRef.current = `${issueId}:${commentId}`;
+    const next = new URLSearchParams(searchParams);
+    next.set("comment", String(commentId));
+    setSearchParams(next, { replace: true });
+  };
+
+  const urlCommentId = Number(searchParams.get("comment"));
+  useEffect(() => {
+    if (!issueId || !Number.isInteger(urlCommentId) || urlCommentId <= 0) return;
+    if (appliedCommentRef.current === `${issueId}:${urlCommentId}`) return;
+    if (!sortedComments.some((item) => item.id === urlCommentId)) return;
+    jumpToComment(urlCommentId);
+  }, [issueId, urlCommentId, sortedComments]);
+
+  useEffect(() => {
+    if (highlightedCommentId == null || activeTab !== "comments") return;
+    const timer = window.setTimeout(() => {
+      const element = document.querySelector(`[data-comment-anchor="${highlightedCommentId}"]`);
+      element?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+    const clear = window.setTimeout(() => setHighlightedCommentId(null), 3600);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(clear);
+    };
+  }, [highlightedCommentId, activeTab, commentPage]);
 
   // 变更历史走服务端分页；切到该页签才请求，分页参数变化时自动刷新。
   const historyQuery = useIssueHistory(issueId, historyPage, historyPageSize, activeTab === "history");
@@ -653,27 +712,100 @@ export default function IssuePage() {
                 </div>
 
                 {activeTab === "comments" ? (
-                <div className="activity-panel" role="tabpanel">
+                <div
+                  className="activity-panel"
+                  role="tabpanel"
+                  onClick={(event) => {
+                    // AP-322：点击正文里的评论 ID 引用或卡片上的 #ID 链接就跳转定位。
+                    const target = event.target as HTMLElement | null;
+                    const ref = target?.closest<HTMLAnchorElement>("a[data-comment-id]");
+                    if (!ref) return;
+                    const commentId = Number(ref.dataset.commentId);
+                    if (Number.isInteger(commentId) && commentId > 0) {
+                      event.preventDefault();
+                      jumpToComment(commentId);
+                    }
+                  }}
+                >
                 <div className="section-heading">
-                  <span className="muted">共 {issue.comments.length} 条</span>
-                  <button
-                    type="button"
-                    className="link-button"
-                    title="切换评论排序"
-                    onClick={() => setCommentOrder((current) => (current === "desc" ? "asc" : "desc"))}
-                  >
-                    {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
-                  </button>
+                  <span className="muted">
+                    共 {issue.comments.length} 条
+                    {commentSearch.trim() ? ` · 匹配 ${filteredComments.length} 条` : ""}
+                  </span>
+                  <div className="comment-tools">
+                    <input
+                      type="search"
+                      className="comment-search"
+                      aria-label="搜索评论 ID 或内容"
+                      placeholder="搜索评论 ID 或内容，如 2871"
+                      value={commentSearch}
+                      onChange={(event) => {
+                        setCommentSearch(event.target.value);
+                        setCommentPage(1);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="link-button"
+                      title="切换评论排序"
+                      onClick={() => setCommentOrder((current) => (current === "desc" ? "asc" : "desc"))}
+                    >
+                      {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
+                    </button>
+                  </div>
                 </div>
                 <div className="comment-list">
-                  {pagedComments.total === 0 ? <p className="muted">还没有评论，来补充一下上下文吧。</p> : null}
+                  {pagedComments.total === 0 ? <p className="muted">{commentSearch.trim() ? "没有匹配的评论。" : "还没有评论，来补充一下上下文吧。"}</p> : null}
                   {pagedComments.items.map((comment) => (
-                    <article key={comment.id} className="comment">
+                    <article
+                      key={comment.id}
+                      data-comment-anchor={comment.id}
+                      className={`comment${comment.isPinned ? " pinned" : ""}${highlightedCommentId === comment.id ? " highlighted" : ""}`}
+                    >
                       <Avatar user={comment.author} size={26} />
                       <div className="comment-body">
                         <header>
                           <strong>{comment.author.displayName}</strong>
                           <span className="muted">{formatRelative(comment.createdAtUtc)}</span>
+                          <a
+                            href={`?comment=${comment.id}`}
+                            data-comment-id={comment.id}
+                            className="comment-id-link"
+                            title="定位到此评论并复制可分享链接"
+                          >
+                            #{comment.id}
+                          </a>
+                          <button
+                            type="button"
+                            className="comment-icon-button"
+                            title="复制此评论链接"
+                            aria-label={`复制评论 ${comment.id} 链接`}
+                            onClick={async () => {
+                              const url = new URL(window.location.href);
+                              url.searchParams.set("comment", String(comment.id));
+                              await copyText(url.toString());
+                            }}
+                          >
+                            ⧉
+                          </button>
+                          {comment.isPinned ? (
+                            <span className="pinned-badge" title="已置顶">
+                              <PinIcon size={12} filled />
+                              置顶
+                            </span>
+                          ) : null}
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              className={`comment-icon-button${comment.isPinned ? " active" : ""}`}
+                              title={comment.isPinned ? "取消置顶" : "置顶评论"}
+                              aria-label={comment.isPinned ? `取消置顶评论 ${comment.id}` : `置顶评论 ${comment.id}`}
+                              disabled={pinComment.isPending}
+                              onClick={() => pinComment.mutate({ id: comment.id, isPinned: !comment.isPinned })}
+                            >
+                              <PinIcon size={13} filled={Boolean(comment.isPinned)} />
+                            </button>
+                          ) : null}
                           {comment.author.id === user?.id && editingCommentId !== comment.id ? (
                             <button
                               type="button"
@@ -740,7 +872,7 @@ export default function IssuePage() {
                           </div>
                         ) : (
                           <>
-                            <RichText value={comment.body} />
+                            <RichText value={comment.body} commentRefs />
                             {comment.updatedAtUtc ? <span className="muted comment-edited">已编辑</span> : null}
                           </>
                         )}
