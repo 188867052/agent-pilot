@@ -4,6 +4,8 @@ using System.Collections.Immutable;
 using System.Data;
 using System.Diagnostics;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AgentPilot.Api.Models;
@@ -12,7 +14,7 @@ using Microsoft.Data.SqlClient;
 namespace AgentPilot.Api.Services;
 
 /// <summary>
-/// AP-346：监听 SqlClient 诊断事件，采集存储过程与视图的执行耗时和参数。
+/// AP-346：监听 SqlClient 诊断事件，采集所有 SQL 执行（存储过程、视图、函数与直接 SQL 语句）的耗时和参数。
 /// 采集与落库均不阻塞业务请求；页面不展示这些样本。
 /// </summary>
 public sealed class DatabaseObjectExecutionCollector(
@@ -25,6 +27,14 @@ public sealed class DatabaseObjectExecutionCollector(
     private const string ErrorEvent = "Microsoft.Data.SqlClient.WriteCommandError";
     private const string MetadataRefreshInterval = "00:05:00";
 
+    /// <summary>AP-346：直接 SQL 语句在统计里的类型标识。</summary>
+    internal const string SqlObjectType = "Sql";
+
+    /// <summary>AP-346：直接 SQL 语句指纹的最大长度（列宽 256）。</summary>
+    internal const int SqlFingerprintMaxLength = 180;
+
+    private const string SelfLogTable = "system.databaseobjectexecutionlogs";
+
     private static readonly Regex ExecPattern = new(
         @"\bEXEC(?:UTE)?\s+(?<object>(?:(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+)\s*\.\s*){0,2}(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -33,9 +43,28 @@ public sealed class DatabaseObjectExecutionCollector(
         @"\b(?:FROM|JOIN)\s+(?<object>(?:(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+)\s*\.\s*){0,2}(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly Regex NonReadPattern = new(
-        @"^\s*(?:CREATE|ALTER|DROP|TRUNCATE|INSERT|UPDATE|DELETE|MERGE|GRANT|DENY|BACKUP|RESTORE)\b",
+    private static readonly Regex DmlTargetPattern = new(
+        @"^\s*(?:INSERT\s+(?:TOP\s*\([^)]*\)\s*)?(?:INTO\s+)?|UPDATE\s+(?:TOP\s*\([^)]*\)\s*)?|DELETE\s+(?:TOP\s*\([^)]*\)\s*)?(?:FROM\s+)?|MERGE\s+(?:TOP\s*\([^)]*\)\s*)?(?:INTO\s+)?)(?<object>(?:(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+)\s*\.\s*){0,2}(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex FunctionCallPattern = new(
+        @"(?<![\w.\]@#])(?<object>(?:(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+)\s*\.\s*){0,2}(?:\[[^\]]+\]|""[^""]+""|[\w$@#]+))\s*\(",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>DDL 与管理工作语句（建表、授权、备份等）不属于业务 SQL，不采集。</summary>
+    private static readonly Regex AdministrativePattern = new(
+        @"^\s*(?:CREATE|ALTER|DROP|TRUNCATE|GRANT|DENY|REVOKE|BACKUP|RESTORE|DBCC|USE)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex DmlPattern = new(
+        @"^\s*(?:INSERT|UPDATE|DELETE|MERGE)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex BlockCommentPattern = new(@"/\*[\s\S]*?\*/", RegexOptions.Compiled);
+    private static readonly Regex LineCommentPattern = new(@"--[^\r\n]*", RegexOptions.Compiled);
+    private static readonly Regex StringLiteralPattern = new(@"N?'(?:[^']|'')*'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex NumberLiteralPattern = new(@"(?<![\w@#$])\d+(?:\.\d+)?(?![\w@#$])", RegexOptions.Compiled);
+    private static readonly Regex WhitespacePattern = new(@"\s+", RegexOptions.Compiled);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -69,7 +98,7 @@ public sealed class DatabaseObjectExecutionCollector(
             command.CommandText = """
                 SELECT [type], QUOTENAME(SCHEMA_NAME([schema_id])) + N'.' + QUOTENAME([name])
                 FROM [sys].[objects]
-                WHERE [type] IN (N'P', N'PC', N'V');
+                WHERE [type] IN (N'P', N'PC', N'V', N'FN', N'IF', N'TF', N'TR', N'TA');
                 """;
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             var builder = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -77,7 +106,13 @@ public sealed class DatabaseObjectExecutionCollector(
             {
                 var type = reader.GetString(0).Trim();
                 var name = reader.GetString(1);
-                builder[NormalizeObjectName(name)] = type == "V" ? "View" : "StoredProcedure";
+                builder[NormalizeObjectName(name)] = type switch
+                {
+                    "V" => "View",
+                    "FN" or "IF" or "TF" => "Function",
+                    "TR" or "TA" => "Trigger",
+                    _ => "StoredProcedure"
+                };
             }
             _objects = builder.ToImmutable();
         }
@@ -170,23 +205,69 @@ public sealed class DatabaseObjectExecutionCollector(
         }
 
         var sql = command.CommandText;
-        if (string.IsNullOrWhiteSpace(sql) || NonReadPattern.IsMatch(sql)) return result;
+        if (string.IsNullOrWhiteSpace(sql) || AdministrativePattern.IsMatch(sql)) return result;
 
-        foreach (Match match in ExecPattern.Matches(sql))
+        if (!DmlPattern.IsMatch(sql))
         {
-            var name = NormalizeObjectName(match.Groups["object"].Value);
-            if (IsSystemObject(name)) continue;
-            if (objects.TryGetValue(name, out var type)) Add(name, type);
-            else if (!name.Contains('.')) Add("dbo." + name, "StoredProcedure");
+            foreach (Match match in ExecPattern.Matches(sql))
+            {
+                var name = NormalizeObjectName(match.Groups["object"].Value);
+                if (IsSystemObject(name)) continue;
+                if (objects.TryGetValue(name, out var type)) Add(name, type);
+                else if (!name.Contains('.')) Add("dbo." + name, "StoredProcedure");
+            }
+
+            foreach (Match match in FromJoinPattern.Matches(sql))
+            {
+                var name = NormalizeObjectName(match.Groups["object"].Value);
+                if (objects.TryGetValue(name, out var type) && type is "View" or "Function") Add(name, type);
+            }
+
+            foreach (Match match in FunctionCallPattern.Matches(sql))
+            {
+                var name = NormalizeObjectName(match.Groups["object"].Value);
+                if (objects.TryGetValue(name, out var type) && type is "Function" or "Trigger") Add(name, type);
+            }
         }
 
-        foreach (Match match in FromJoinPattern.Matches(sql))
-        {
-            var name = NormalizeObjectName(match.Groups["object"].Value);
-            if (objects.TryGetValue(name, out var type) && type == "View") Add(name, "View");
-        }
+        // AP-346：存储过程之外的业务 SQL（内联查询、EF 查询、增删改）统一归入「SQL 语句」类型，
+        // 让统计覆盖应用发出的全部 SQL，而不只是存储过程和视图。
+        if (!result.Any(item => item.ObjectType == "StoredProcedure") && ReferencesUserObject(sql))
+            Add(FingerprintSql(sql), SqlObjectType);
 
         return result;
+    }
+
+    /// <summary>判断语句是否引用了用户数据对象（排除 sys / INFORMATION_SCHEMA 与统计自身落库表）。</summary>
+    internal static bool ReferencesUserObject(string sql)
+    {
+        var names = new List<string>();
+        foreach (Match match in FromJoinPattern.Matches(sql)) names.Add(match.Groups["object"].Value);
+        foreach (Match match in DmlTargetPattern.Matches(sql)) names.Add(match.Groups["object"].Value);
+
+        foreach (var raw in names)
+        {
+            var name = NormalizeObjectName(raw);
+            if (name.Length == 0) continue;
+            if (name.StartsWith("sys.", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("information_schema.", StringComparison.OrdinalIgnoreCase)) continue;
+            if (name.Equals(SelfLogTable, StringComparison.OrdinalIgnoreCase)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>把 SQL 文本归一化为稳定的统计名称：去注释、字面量替换为占位符、压缩空白，超长时附哈希。</summary>
+    internal static string FingerprintSql(string sql)
+    {
+        var text = BlockCommentPattern.Replace(sql, " ");
+        text = LineCommentPattern.Replace(text, " ");
+        text = StringLiteralPattern.Replace(text, "'?'");
+        text = NumberLiteralPattern.Replace(text, "?");
+        text = WhitespacePattern.Replace(text, " ").Trim();
+        if (text.Length <= SqlFingerprintMaxLength) return text;
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..8].ToLowerInvariant();
+        return text[..(SqlFingerprintMaxLength - 12)].TrimEnd() + " … #" + hash;
     }
 
     internal static string SerializeParameters(SqlCommand command)
