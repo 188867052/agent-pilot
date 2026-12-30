@@ -28,3 +28,5 @@ AddPendingReleaseColumn_once.sql
 AddWaitingReplyColumn_once.sql
 AddDefaultReleaseEnvironmentColumn_once.sql
 FixReleaseLogTimezoneOffset_once.sql
+CreateProjectIssueStatsView_once.sql
+CreateIssueDashboardFactsView_once.sql

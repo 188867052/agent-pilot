@@ -195,21 +195,19 @@ public sealed class SprintService(AppDbContext db, ProjectAccessService access)
     /// EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，这里用可翻译的枚举比较。
     /// </summary>
     private async Task<List<SprintStatRow>> LoadStatsAsync(int projectId, CancellationToken cancellationToken) =>
-        await db.Issues
+        await db.IssueDashboardFacts
             .AsNoTracking()
             .Where(issue => issue.ProjectId == projectId)
             .GroupBy(issue => issue.SprintId)
             .Select(group => new SprintStatRow(
                 group.Key,
                 group.Count(),
-                group.Count(issue => issue.Column != null &&
-                                    (issue.Column.Category == ColumnCategory.PendingReview ||
-                                     issue.Column.Category == ColumnCategory.Closed)),
-                group.Sum(issue => issue.StoryPoints ?? 0),
-                group.Sum(issue => issue.Column != null &&
-                                  (issue.Column.Category == ColumnCategory.PendingReview ||
-                                   issue.Column.Category == ColumnCategory.Closed)
-                    ? issue.StoryPoints ?? 0
+                group.Count(issue => issue.ColumnCategory == ColumnCategory.PendingReview ||
+                                    issue.ColumnCategory == ColumnCategory.Closed),
+                group.Sum(issue => issue.StoryPoints),
+                group.Sum(issue => issue.ColumnCategory == ColumnCategory.PendingReview ||
+                                  issue.ColumnCategory == ColumnCategory.Closed
+                    ? issue.StoryPoints
                     : 0)))
             .ToListAsync(cancellationToken);
 

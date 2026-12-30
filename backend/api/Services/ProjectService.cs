@@ -29,11 +29,14 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
 
     public async Task<IReadOnlyList<ProjectSummaryDto>> ListAsync(int userId, CancellationToken cancellationToken)
     {
-        var rows = await db.ProjectMembers
+        // AP-317：原来每个项目由 EF Core 生成 9 个相关子查询（Issues × BoardColumns / ProjectMembers），
+        // 首页项目卡片每 3 秒轮询一次时开销随项目数和工单数放大。改为读取一次预聚合数据库视图。
+        var projects = await db.ProjectMembers
             .AsNoTracking()
             .Where(member => member.UserId == userId)
             .Select(member => new
             {
+                member.ProjectId,
                 member.Project!.Id,
                 member.Project.Key,
                 member.Project.Name,
@@ -45,52 +48,44 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                         member.Project.Lead.Email,
                         member.Project.Lead.DisplayName,
                         member.Project.Lead.AvatarColor),
-                IssueCount = member.Project.Issues.Count,
-                // EF Core 无法把自定义扩展方法 IsDone() 翻译成 SQL，改成可翻译的枚举比较。
-                OpenIssueCount = member.Project.Issues.Count(issue =>
-                    issue.Column == null ||
-                    (issue.Column.Category != ColumnCategory.PendingReview && issue.Column.Category != ColumnCategory.Closed)),
-                // JIRA-51: 卡片按列精确统计 TODO / In Progress / Done / Close，不合并 Done 与 Close。
-                TodoCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.Todo),
-                InProgressCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.InProgress),
-                WaitingReplyCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.WaitingReply),
-                PendingReleaseCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.PendingRelease),
-                DoneCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.PendingReview),
-                CloseCount = member.Project.Issues.Count(issue =>
-                    issue.Column != null && issue.Column.Category == ColumnCategory.Closed),
-                MemberCount = member.Project.Members.Count,
                 member.Project.AutoMergeAndDeploy,
                 member.Project.SortOrder,
                 member.Project.DefaultReleaseEnvironment,
                 member.Role
             })
             .ToListAsync(cancellationToken);
+        if (projects.Count == 0) return [];
 
-        return rows
-            .Select(row => new ProjectSummaryDto(
-                row.Id,
-                row.Key,
-                row.Name,
-                row.Description,
-                row.Lead,
-                row.IssueCount,
-                row.OpenIssueCount,
-                row.TodoCount,
-                row.InProgressCount,
-                row.WaitingReplyCount,
-                row.PendingReleaseCount,
-                row.DoneCount,
-                row.CloseCount,
-                row.MemberCount,
-                row.Role,
-                row.AutoMergeAndDeploy,
-                row.SortOrder,
-                row.DefaultReleaseEnvironment))
+        var projectIds = projects.Select(row => row.ProjectId).Distinct().ToList();
+        var stats = await db.ProjectIssueStats
+            .AsNoTracking()
+            .Where(row => projectIds.Contains(row.ProjectId))
+            .ToDictionaryAsync(row => row.ProjectId, cancellationToken);
+
+        return projects
+            .Select(row =>
+            {
+                var stat = stats.GetValueOrDefault(row.ProjectId);
+                return new ProjectSummaryDto(
+                    row.Id,
+                    row.Key,
+                    row.Name,
+                    row.Description,
+                    row.Lead,
+                    stat?.IssueCount ?? 0,
+                    stat?.OpenIssueCount ?? 0,
+                    stat?.TodoCount ?? 0,
+                    stat?.InProgressCount ?? 0,
+                    stat?.WaitingReplyCount ?? 0,
+                    stat?.PendingReleaseCount ?? 0,
+                    stat?.DoneCount ?? 0,
+                    stat?.CloseCount ?? 0,
+                    stat?.MemberCount ?? 0,
+                    row.Role,
+                    row.AutoMergeAndDeploy,
+                    row.SortOrder,
+                    row.DefaultReleaseEnvironment);
+            })
             .OrderBy(row => row.SortOrder)
             .ThenBy(row => row.Name)
             .ToList();
