@@ -16,9 +16,9 @@
 
 - `Migrations/Views/vwProjectIssueStats.sql` → `[dbo].[vwProjectIssueStats]`（`ProjectId` + 9 个计数列，每个项目一行，含无工单项目；`OpenIssueCount` = 非 `PendingReview`/`Closed` 工单数，与工作流口径一致）。
 - `Migrations/Views/vwIssueDashboardFacts.sql` → `[dbo].[vwIssueDashboardFacts]`（`IssueId` / `ProjectId` / `ColumnId` / `ColumnCategory` / `Type` / `Priority` / `AssigneeId` / `SprintId` / `StoryPoints` / `CreatedAtUtc`，`StoryPoints` 空值归一为 0）。
-- `backend/api/Data/ViewRunner.cs`：启动时全量 `CREATE OR ALTER VIEW`（天然幂等），执行记录写入 `__MigrationLogs`（`ScriptType='View'`、`Name='Views/<文件名>'`、`BatchId=releaseRef`），失败阻止启动；同时提供 `ValidateDirectory`（`vw` 命名、UTF-8 无 BOM + LF、禁止 `GO` / `DROP VIEW` / `SELECT *`、校验 `CREATE OR ALTER VIEW [dbo].[vw...] AS`）。
+- `SharedKit 1.3.0` 的 `SharedKit.Data.ViewRunner` / `ViewValidator`（`188867052/share-kit` PR #11）：启动时全量 `CREATE OR ALTER VIEW`（天然幂等），执行记录写入 `__MigrationLogs`（`ScriptType='View'`、`Name='Views/<文件名>'`、`BatchId=releaseRef`），失败阻止启动；`ValidateDirectory` 校验 `vw` 命名、UTF-8 无 BOM + LF、禁止 `GO` / `DROP VIEW` / `SELECT *`、首个语句 `CREATE OR ALTER VIEW [dbo].[vw...] AS`。
 - `Program.Startup.InitializeAsync` 在 `MigrationRunner` 与 `StoredProcedureRunner` 之后调用 `ViewRunner.ApplyAsync`。
-- `backend/tools/ViewLint` + `deploy/deploy.sh` 发布前静态 lint，与启动时规则一致，失败即中止发布。
+- `backend/tools/ViewLint` + `deploy/deploy.sh` 发布前静态 lint，与启动时共用 `SharedKit.Data.ViewValidator`，失败即中止发布。
 - EF 侧用 `HasNoKey().ToView("vw...", "dbo")` 映射为只读实体，不写库。
 
 ## 口径与验证

@@ -2,6 +2,7 @@ using AgentPilot.Api.Data;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using ViewValidator = SharedKit.Data.ViewValidator;
 
 namespace AgentPilot.Api.Tests;
 
@@ -128,9 +129,10 @@ public sealed class Ap317ViewPerformanceTests
     public void ViewRunner_ValidatesViewsDirectory()
     {
         var dir = Path.Combine(TestDatabase.ResolveMigrationsPath(), "Views");
-        var result = ViewRunner.ValidateDirectory(dir);
+        var result = ViewValidator.ValidateDirectory(dir);
         Assert.True(result.IsValid, string.Join("; ", result.Errors));
-        Assert.Contains("vwProjectIssueStats", result.ViewNames);
-        Assert.Contains("vwIssueDashboardFacts", result.ViewNames);
+        var names = result.Scripts.Select(script => script.ViewName).ToList();
+        Assert.Contains("vwProjectIssueStats", names);
+        Assert.Contains("vwIssueDashboardFacts", names);
     }
 }

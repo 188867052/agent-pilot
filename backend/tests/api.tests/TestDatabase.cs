@@ -4,6 +4,8 @@ using AgentPilot.Api.Mapping;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ViewRunner = SharedKit.Data.ViewRunner;
+using ViewOptions = SharedKit.Data.ViewOptions;
 
 namespace AgentPilot.Api.Tests;
 
@@ -114,7 +116,7 @@ public sealed class TestDatabase : IAsyncDisposable
             await ViewRunner.ApplyAsync(
                 context.Database.GetDbConnection(),
                 Path.Combine(testMigrations, "Views"),
-                new ViewRunner.ViewOptions());
+                new ViewOptions());
             return database;
         }
         catch
