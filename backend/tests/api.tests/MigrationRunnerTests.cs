@@ -34,8 +34,8 @@ public sealed class MigrationRunnerTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
 
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
+        await DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
+        await DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
 
         Assert.Equal(5, await context.Users.CountAsync());
         Assert.Equal(29, await context.Issues.CountAsync());
@@ -67,7 +67,7 @@ public sealed class MigrationRunnerTests
 
         await using (var context = database.CreateContext())
         {
-            await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), migrations);
+            await DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), migrations);
             var tables = await context.Database
                 .SqlQueryRaw<string>("SELECT [name] AS [Value] FROM sys.tables WHERE [type] = 'U'")
                 .ToListAsync();
@@ -78,7 +78,7 @@ public sealed class MigrationRunnerTests
         await using (var context = database.CreateContext())
         {
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), migrations));
+                () => DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), migrations));
             Assert.Contains("has changed after execution", exception.Message);
         }
     }
@@ -123,7 +123,7 @@ public sealed class MigrationRunnerTests
         // 重启路径：必须成功，并自动补齐缺失列。
         await using (var context = database.CreateContext())
         {
-            await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
+            await DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), database.MigrationsRoot);
         }
 
         await using var verified = database.CreateContext();
@@ -147,10 +147,10 @@ public sealed class MigrationRunnerTests
         Assert.Equal(1, await context.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')")
             .SingleAsync());
-        // AP-296：automation 新增 WorkBuddySendJobs；AP-348：新增 AgentCommentReads（9→10）。
+        // AP-296：automation 新增 WorkBuddySendJobs（8→9）；system 新增 ApiLogPayloads、SystemAlerts（4→6）。
         foreach (var (schema, count) in new (string, int)[]
         {
-            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 10), ("release", 1), ("system", 8)
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 8)
         })
         {
             Assert.Equal(count, await context.Database
