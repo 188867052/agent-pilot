@@ -67,6 +67,11 @@ public partial class Program
         builder.Services.AddScoped<SsoSessionValidator>();
         builder.Services.AddSingleton<ApiLogWriter>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<ApiLogWriter>());
+        // AP-346：存储过程 / 视图耗时采集，独立异步落库，不影响现有 API 性能页。
+        builder.Services.AddSingleton<DatabaseObjectExecutionLogWriter>();
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<DatabaseObjectExecutionLogWriter>());
+        builder.Services.AddSingleton<DatabaseObjectExecutionCollector>();
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<DatabaseObjectExecutionCollector>());
         // AP-296：API 日志保留期清理（默认 7 天，启动后清理一次，之后每小时一次）。
         builder.Services.AddHostedService<ApiLogRetentionWorker>();
         // AP-214 返工：系统监控每 2 秒采样主机 CPU / 内存 / 网络 / Top 进程并保留历史曲线。

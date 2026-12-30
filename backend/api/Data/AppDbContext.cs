@@ -124,6 +124,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
     // AP-296：MCP 请求/响应正文拆表存储。
     public DbSet<ApiLogPayload> ApiLogPayloads => Set<ApiLogPayload>();
+    // AP-346：存储过程 / 视图执行样本独立存储，不进入 API 性能页。
+    public DbSet<DatabaseObjectExecutionLog> DatabaseObjectExecutionLogs => Set<DatabaseObjectExecutionLog>();
     public DbSet<AutomationSetting> AutomationSettings => Set<AutomationSetting>();
     public DbSet<AutomationRunLog> AutomationRunLogs => Set<AutomationRunLog>();
     public DbSet<ReleaseLog> ReleaseLogs => Set<ReleaseLog>();
@@ -173,6 +175,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             ["ReleaseLogs"] = "release",
             ["ClientErrorLogs"] = "system",
             ["ApiLogs"] = "system",
+            ["DatabaseObjectExecutionLogs"] = "system",
             ["SystemVariables"] = "system",
             ["SystemMetricSamples"] = "system",
             ["UiSettings"] = "system",
@@ -331,6 +334,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.ResponseBytes).HasDefaultValue(0L);
             // AP-192：不为 [McpTool] 建索引——表脚本逐字执行早于补列，老库上该列尚不存在。
             entity.HasIndex(x => x.RequestedAtUnixMs);
+            entity.HasIndex(x => x.DurationMs);
+        });
+
+        modelBuilder.Entity<DatabaseObjectExecutionLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ObjectType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ObjectName).HasMaxLength(256).IsRequired();
+            entity.Property(x => x.Operation).HasMaxLength(64);
+            entity.Property(x => x.ErrorMessage).HasMaxLength(1000);
+            entity.Property(x => x.ParametersJson).HasColumnType("nvarchar(max)");
+            entity.HasIndex(x => x.ExecutedAtUnixMs);
+            entity.HasIndex(x => new { x.ObjectName, x.ExecutedAtUnixMs });
             entity.HasIndex(x => x.DurationMs);
         });
 
