@@ -567,6 +567,12 @@ export default function IssuePage() {
 
           <div className="issue-layout">
             <div className="issue-main">
+              {project?.documentationUrl ? (
+                <div className="issue-documentation-link">
+                  <span>项目文档</span>
+                  <a href={project.documentationUrl} target="_blank" rel="noreferrer">{project.documentationUrl}</a>
+                </div>
+              ) : null}
               <section>
                 <div className="section-heading">
                   <h3>描述</h3>

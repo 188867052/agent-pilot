@@ -201,6 +201,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Key).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.DocumentationUrl).HasMaxLength(2000);
             entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(1000);
             entity.HasIndex(x => x.Key).IsUnique();

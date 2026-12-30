@@ -30,6 +30,8 @@ export interface ProjectSummary {
   autoMergeAndDeploy?: boolean;
   /** AP-264：项目默认 release 环境（NULL/空表示未设置）。 */
   defaultReleaseEnvironment?: string | null;
+  /** AP-345：项目文档链接。 */
+  documentationUrl?: string | null;
   sortOrder?: number;
 }
 
@@ -59,6 +61,8 @@ export interface ProjectDetail {
   autoMergeAndDeploy?: boolean;
   /** AP-264：项目默认 release 环境（NULL/空表示未设置）。 */
   defaultReleaseEnvironment?: string | null;
+  /** AP-345：项目文档链接。 */
+  documentationUrl?: string | null;
 }
 
 export interface IssueSummary {

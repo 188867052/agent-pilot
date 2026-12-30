@@ -3,6 +3,7 @@ CREATE TABLE [projects].[Projects] (
     [Key] NVARCHAR(64) NOT NULL,
     [Name] NVARCHAR(120) NOT NULL,
     [Description] NVARCHAR(MAX) NULL,
+    [DocumentationUrl] NVARCHAR(2000) NULL,
     [LeadUserId] INT NULL,
     [AutoMergeAndDeploy] BIT NOT NULL DEFAULT (1),
     -- AP-264：项目默认 release 环境（如「生产环境」「测试环境」），供 release 工单与发布默认使用；NULL 表示未设置。

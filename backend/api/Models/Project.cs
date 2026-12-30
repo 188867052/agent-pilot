@@ -10,6 +10,9 @@ public sealed class Project
     public required string Name { get; set; }
     public string? Description { get; set; }
 
+    /// <summary>AP-345：项目文档链接，issue 描述上方展示。</summary>
+    public string? DocumentationUrl { get; set; }
+
     public int? LeadUserId { get; set; }
     public User? Lead { get; set; }
 

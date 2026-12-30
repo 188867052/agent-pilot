@@ -39,6 +39,8 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
   const [notice, setNotice] = useState("");
   const [releaseEnvironment, setReleaseEnvironment] = useState("");
   const [environmentNotice, setEnvironmentNotice] = useState("");
+  const [documentationUrl, setDocumentationUrl] = useState("");
+  const [documentationNotice, setDocumentationNotice] = useState("");
 
   const [newColumn, setNewColumn] = useState("");
   const [newCategory, setNewCategory] = useState<ColumnCategory>("Todo");
@@ -52,6 +54,7 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
     setLeadId(project.lead?.id ?? "");
     setAutoMergeAndDeploy(project.autoMergeAndDeploy ?? true);
     setReleaseEnvironment(project.defaultReleaseEnvironment ?? "");
+    setDocumentationUrl(project.documentationUrl ?? "");
   }, [
     project?.id,
     project?.key,
@@ -59,7 +62,8 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
     project?.description,
     project?.lead?.id,
     project?.autoMergeAndDeploy,
-    project?.defaultReleaseEnvironment
+    project?.defaultReleaseEnvironment,
+    project?.documentationUrl
   ]);
 
   const nextKey = keyDraft.trim().toUpperCase();
@@ -162,6 +166,27 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
       apiRequest(`/projects/${projectKey}/columns/reorder`, { method: "POST", body: JSON.stringify({ orderedIds }) }),
     onSuccess: refreshProject
   });
+
+  const saveDocumentationUrl = useMutation({
+    mutationFn: () => apiRequest<{ documentationUrl?: string | null }>(`/projects/${projectKey}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        name: project?.name,
+        description: project?.description ?? null,
+        leadUserId: project?.lead?.id ?? null,
+        autoMergeAndDeploy: project?.autoMergeAndDeploy ?? true,
+        defaultReleaseEnvironment: project?.defaultReleaseEnvironment ?? "",
+        documentationUrl: documentationUrl.trim()
+      })
+    }),
+    onSuccess: (saved) => {
+      setDocumentationUrl(saved?.documentationUrl ?? documentationUrl.trim());
+      setDocumentationNotice("项目文档链接已保存");
+      refreshProject();
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+    }
+  });
+  const documentationDirty = documentationUrl.trim() !== (project?.documentationUrl ?? "");
 
   const columns = [...(project?.columns ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
   const savedEnvironment = project?.defaultReleaseEnvironment ?? "";
@@ -271,6 +296,24 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
           {saveAutoExecute.isPending ? <p className="muted tiny">保存中…</p> : null}
           {saveAutoExecute.isError ? <p className="form-error">{(saveAutoExecute.error as Error).message}</p> : null}
           {autoNotice ? <p className="form-success">{autoNotice}</p> : null}
+        </div>
+      </section>
+
+      <section className="panel" id="project-documentation" aria-label="项目文档链接">
+        <header className="panel-header"><h2>项目文档</h2></header>
+        <div className="form-stack">
+          <label className="field">
+            <span>文档链接</span>
+            <input type="url" value={documentationUrl} readOnly={!isAdmin} maxLength={2000}
+              placeholder="https://docs.example.com/project"
+              onChange={(event) => setDocumentationUrl(event.target.value)} />
+            <span className="muted tiny">显示在本项目所有工单的描述上方，Agent 输出的设计文档可统一链接到这里。</span>
+          </label>
+          {saveDocumentationUrl.isError ? <p className="form-error">{(saveDocumentationUrl.error as Error).message}</p> : null}
+          {documentationNotice ? <p className="form-success">{documentationNotice}</p> : null}
+          {isAdmin ? <div className="form-actions"><button type="button" className="button primary"
+            disabled={saveDocumentationUrl.isPending || !documentationDirty}
+            onClick={() => saveDocumentationUrl.mutate()}>{saveDocumentationUrl.isPending ? "保存中…" : "保存文档链接"}</button></div> : null}
         </div>
       </section>
 
