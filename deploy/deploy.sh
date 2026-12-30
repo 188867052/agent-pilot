@@ -134,6 +134,10 @@ fi
 echo "==> Lint stored procedures"
 (cd "$ROOT" && dotnet run --project backend/tools/SpLint/SpLint.csproj -c Release -- backend/api/Migrations/StoredProcedures)
 
+# AP-317：发布前视图脚本 lint（与启动时 ViewRunner 共用规则），失败即中止发布。
+echo "==> Lint views"
+(cd "$ROOT" && dotnet run --project backend/tools/ViewLint/ViewLint.csproj -c Release -- backend/api/Migrations/Views)
+
 echo "==> Build frontend"
 (cd "$ROOT/frontend" && npm install --no-audit --no-fund && npm run build)
 

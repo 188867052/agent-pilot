@@ -98,7 +98,7 @@ public sealed class Ap317ViewPerformanceTests
         var sql = context.IssueDashboardFacts.AsNoTracking()
             .Where(x => x.ProjectId == demoId)
             .ToQueryString();
-        Assert.Contains("vIssueDashboardFacts", sql);
+        Assert.Contains("vwIssueDashboardFacts", sql);
         Assert.DoesNotContain("SELECT (", sql, StringComparison.OrdinalIgnoreCase);
 
         var facts = await context.IssueDashboardFacts.AsNoTracking()
@@ -122,5 +122,15 @@ public sealed class Ap317ViewPerformanceTests
         Assert.Equal(rawIssues.Count(x => x.Category == ColumnCategory.PendingReview || x.Category == ColumnCategory.Closed),
             dashboard.DoneIssues);
         Assert.Equal(rawIssues.Count, dashboard.ByStatus.Sum(x => x.Count));
+    }
+
+    [Fact]
+    public void ViewRunner_ValidatesViewsDirectory()
+    {
+        var dir = Path.Combine(TestDatabase.ResolveMigrationsPath(), "Views");
+        var result = ViewRunner.ValidateDirectory(dir);
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
+        Assert.Contains("vwProjectIssueStats", result.ViewNames);
+        Assert.Contains("vwIssueDashboardFacts", result.ViewNames);
     }
 }
