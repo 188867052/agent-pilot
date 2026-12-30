@@ -23,6 +23,26 @@ describe("AP-346 SQL 性能统计", () => {
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/sql-performance?"), expect.anything());
   });
 
+  it("展示 SQL 语句与函数等全部 SQL 类型", async () => {
+    const allSql = {
+      ...payload,
+      summary: { ...payload.summary, totalExecutions: 9, objectCount: 3 },
+      objects: [
+        ...payload.objects,
+        { objectType: "Sql", objectName: "SELECT [i].[Id] FROM [dbo].[Issues] AS [i] WHERE [i].[Id] = @p0", executions: 4, failedExecutions: 0, averageMs: 3, p50Ms: 2, p95Ms: 8, p99Ms: 9, maxMs: 9, lastExecutedAtUtc: "2026-12-30T08:00:00Z" },
+        { objectType: "Function", objectName: "dbo.fnAp346Probe", executions: 1, failedExecutions: 0, averageMs: 1, p50Ms: 1, p95Ms: 1, p99Ms: 1, maxMs: 1, lastExecutedAtUtc: "2026-12-30T08:00:00Z" }
+      ],
+      total: 3
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => allSql })));
+    render(<SqlPerformanceSettings />);
+    expect(await screen.findByText("SQL 语句")).toBeInTheDocument();
+    expect(screen.getByText("函数")).toBeInTheDocument();
+    expect(screen.getByText(/全部 SQL 执行情况/)).toBeInTheDocument();
+    expect(screen.getByText("SELECT [i].[Id] FROM [dbo].[Issues] AS [i] WHERE [i].[Id] = @p0")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("搜索存储过程、视图、函数或 SQL 语句")).toBeInTheDocument();
+  });
+
   it("时间范围、搜索、排序与分页参数可重新查询", async () => {
     render(<SqlPerformanceSettings />);
     await screen.findAllByText("dbo.spAp346Probe");
