@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import IssueEditDialog from "./issue-edit-dialog";
 
-vi.mock("./rich-text-editor", () => ({
+vi.mock("./rich-text-editor-loader", () => ({
   RichTextEditor: ({ value, onChange, ariaLabel }: any) => (
     <textarea aria-label={ariaLabel} value={value} onChange={(event) => onChange(event.target.value)} />
   )

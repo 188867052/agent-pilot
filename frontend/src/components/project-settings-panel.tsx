@@ -5,7 +5,7 @@ import { apiRequest } from "../api";
 import { projectQueryKey, useProject, useRefreshProject } from "../hooks/use-project-data";
 import { defaultStatusDisplayName, STATUS_CATEGORIES } from "../lib/status-config";
 import { useConfirm } from "../components/confirm-provider";
-import { RichTextEditor } from "../components/rich-text-editor";
+import { RichTextEditor } from "../components/rich-text-editor-loader";
 import { MembersPanel } from "../pages/MembersPage";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
 

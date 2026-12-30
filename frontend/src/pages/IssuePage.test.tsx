@@ -643,10 +643,13 @@ describe("IssuePage 评论操作区", () => {
     expect(screen.getAllByRole("button", { name: "发布评论" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "+ 需求" })).toBeNull();
 
-    // 唯一一个富文本编辑器，且发布按钮在没有内容时也可点击（默认显示）。
+    // 唯一一个评论输入区（AP-330 起默认折叠为占位条），发布按钮在没有内容时也可点击（默认显示）。
     expect(screen.getAllByLabelText("评论编辑器")).toHaveLength(1);
-    expect(screen.getAllByTitle("代码块")).toHaveLength(1);
+    expect(screen.queryAllByTitle("代码块")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "发布评论" })).toBeEnabled();
+    // 点击占位条后才按需加载富文本编辑器（代码块工具按钮出现）。
+    fireEvent.click(screen.getByLabelText("评论编辑器"));
+    expect(await screen.findByTitle("代码块")).toBeInTheDocument();
   });
 
   it("AP-166: 标题下方状态显示中文并可直接下拉修改，右侧栏不再有状态下拉", async () => {

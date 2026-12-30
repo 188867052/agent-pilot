@@ -7,7 +7,7 @@ import { copyTitle } from "../lib/issue-title";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
 import Modal from "./modal";
-import { RichTextEditor, type RichTextEditorApi } from "./rich-text-editor";
+import { RichTextEditor, type RichTextEditorApi } from "./rich-text-editor-loader";
 
 interface Props {
   projectKey: string;
