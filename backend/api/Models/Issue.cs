@@ -36,6 +36,9 @@ public sealed class Issue
     /// <summary>是否自动部署并合并代码；默认开启。</summary>
     public bool AutoExecute { get; set; } = true;
 
+    /// <summary>AP-326：hotfix 工单合并后直接单发部署，不等待批次发布队列。</summary>
+    public bool IsHotfix { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 

@@ -21,7 +21,8 @@ public sealed record IssueSummaryDto(
     DateTime? DueDate,
     double Rank,
     bool AutoExecute,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    bool IsHotfix = false);
 
 public sealed record IssueDetailDto(
     int Id,
@@ -46,7 +47,11 @@ public sealed record IssueDetailDto(
     double Rank,
     bool AutoExecute,
     IReadOnlyList<CommentDto> Comments,
-    IReadOnlyList<AttachmentDto> Attachments);
+    IReadOnlyList<AttachmentDto> Attachments,
+    bool IsHotfix = false);
+
+/// <summary>AP-326：详情页 hotfix 开关（仅项目管理员可设置）。</summary>
+public sealed record SetHotfixRequest(bool IsHotfix);
 
 public sealed record CreateIssueRequest(
     [Required, MaxLength(255)] string Title,

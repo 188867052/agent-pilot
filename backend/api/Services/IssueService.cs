@@ -340,6 +340,31 @@ public sealed class IssueService(
         return await GetAsync(issue.Id, userId, cancellationToken);
     }
 
+    /// <summary>AP-326：设置 / 取消 hotfix 标记（仅项目管理员），并记入字段变更历史。</summary>
+    public async Task<IssueDetailDto> SetHotfixAsync(
+        int issueId,
+        int userId,
+        bool isHotfix,
+        CancellationToken cancellationToken)
+    {
+        var (issue, _) = await access.RequireIssueAsync(
+            issueId, userId, ProjectRole.Admin, cancellationToken, IssueLoad.Light, track: true);
+        var project = issue.Project!;
+
+        var before = SnapshotForHistory(issue, project.Name, issue.Assignee?.DisplayName, issue.Sprint?.Name, issue.Column?.Name);
+        var now = DateTime.UtcNow;
+        if (issue.IsHotfix != isHotfix)
+        {
+            issue.IsHotfix = isHotfix;
+            issue.UpdatedAtUtc = now;
+            var after = SnapshotForHistory(issue, project.Name, issue.Assignee?.DisplayName, issue.Sprint?.Name, issue.Column?.Name);
+            RecordHistory(issue, userId, before, after, now);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return await GetAsync(issue.Id, userId, cancellationToken);
+    }
+
     /// <summary>分页查询指定问题的字段变更历史（最新在前）。</summary>
     public async Task<PagedResult<IssueHistoryDto>> ListHistoryAsync(
         int issueId,
@@ -426,7 +451,8 @@ public sealed class IssueService(
         ["assigneeId"] = assigneeName ?? "未分配",
         ["storyPoints"] = issue.StoryPoints?.ToString() ?? "—",
         ["dueDate"] = issue.DueDate?.ToString("yyyy-MM-dd") ?? "—",
-        ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭"
+        ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭",
+        ["isHotfix"] = issue.IsHotfix ? "是" : "否"
     };
 
     /// <summary>对比改动前后的显示值，只把真正变化的字段写成历史。</summary>
@@ -465,7 +491,8 @@ public sealed class IssueService(
         ("assigneeId", "负责人"),
         ("storyPoints", "故事点"),
         ("dueDate", "截止日期"),
-        ("autoExecute", "自动执行")
+        ("autoExecute", "自动执行"),
+        ("isHotfix", "Hotfix")
     ];
 
     private string? Truncate(string? value)

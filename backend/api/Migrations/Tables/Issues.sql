@@ -40,3 +40,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].
 CREATE INDEX [IX_Issues_SprintId] ON [issues].[Issues] ([SprintId]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_AssigneeId')
 CREATE INDEX [IX_Issues_AssigneeId] ON [issues].[Issues] ([AssigneeId]);
+
+-- AP-326：hotfix 标记列（表脚本幂等补列，兼容既有库）。
+IF COL_LENGTH(N'[issues].[Issues]', N'IsHotfix') IS NULL
+    ALTER TABLE [issues].[Issues] ADD [IsHotfix] BIT NOT NULL CONSTRAINT [DF_Issues_IsHotfix] DEFAULT (0);

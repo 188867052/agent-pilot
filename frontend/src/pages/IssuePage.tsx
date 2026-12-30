@@ -272,6 +272,14 @@ export default function IssuePage() {
     onError: (mutationError: Error) => setFormError(mutationError.message)
   });
 
+  // AP-326：详情页 hotfix 开关（仅项目管理员可切换）。
+  const toggleHotfix = useMutation({
+    mutationFn: (isHotfix: boolean) =>
+      apiRequest(`/issues/${issueId}/hotfix`, { method: "PUT", body: JSON.stringify({ isHotfix }) }),
+    onSuccess: refreshIssue,
+    onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
   const uploadAttachment = useMutation({
     mutationFn: (file: File) => {
       const data = new FormData();
@@ -506,6 +514,22 @@ export default function IssuePage() {
                   </option>
                 ))}
               </select>
+              {/* AP-326: hotfix 标记——管理员可在详情页直接切换，hotfix 工单合并后单发部署不等批次 */}
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className={`hotfix-toggle${issue.isHotfix ? " active" : ""}`}
+                  aria-pressed={Boolean(issue.isHotfix)}
+                  aria-label={issue.isHotfix ? "取消 hotfix 标记" : "设为 hotfix"}
+                  title={issue.isHotfix ? "当前为 hotfix：合并后立即单发部署；点击取消" : "设为 hotfix：合并后立即单发部署，不等批次发布"}
+                  disabled={toggleHotfix.isPending}
+                  onClick={() => toggleHotfix.mutate(!issue.isHotfix)}
+                >
+                  <span aria-hidden="true">🔥</span> hotfix{issue.isHotfix ? "" : "?"}
+                </button>
+              ) : issue.isHotfix ? (
+                <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">🔥 hotfix</span>
+              ) : null}
               {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
               {showQuickClose && closedColumn ? (
                 <button
