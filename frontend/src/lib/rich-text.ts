@@ -5,7 +5,9 @@ import { isProjectIssueKey } from "./project-keys";
 const ATTACHMENT_URL = /\/api\/attachments\/(\d+)\/download(?:\?[^"'\s<>]*)?/g;
 const ALLOWED_TAGS = new Set([
   "P", "BR", "STRONG", "B", "EM", "I", "U", "S", "H1", "H2", "H3",
-  "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "A", "IMG", "HR"
+  "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "A", "IMG", "HR",
+  // AP-321 返工：与后端 RichTextSanitizer 白名单保持一致，保留服务端生成的表格结构。
+  "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
 ]);
 // 裸链接只匹配 URL 合法字符，遇到中文/全角标点立即停止，避免把后面的说明文字吞进 href。
 const LINK_PATTERN = /(https?:\/\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%()[\]]+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
