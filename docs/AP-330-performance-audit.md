@@ -109,3 +109,25 @@ WHERE [RequestedAtUnixMs] >= @FromMs
 2. 沙箱：`setup.sql` 建 `tempdb.dbo.ApiLogs330`（最近 24h 行 + 改造前/后两套索引），分别 `CREATE OR ALTER` 旧/新 SP 后 `EXEC`，读 `SET STATISTICS TIME/IO ON` 输出；
 3. 前端：`cd frontend && npm run build`，对比 `dist/assets/rich-text-editor-*.js` 与 `IssuePage-*.js` 的 import 关系（改造前 `IssuePage` 直接静态引用编辑器分块，改造后只引用 loader）；
 4. 自动化验证：`dotnet test backend/tests/api.tests/api.tests.csproj -c Release`（334 通过）、`cd frontend && npm run typecheck && npm test`（403 通过）。
+
+## 7. 第二轮优化（2026-12-30，管理员 2921「还有别的什么地方可以优化的」+ 后续「或者其它页面和API」）
+
+在 §5 建议基础上，第二轮在分支 `AP-330` 追加落地以下 4 项（仍 `autoExecute=false`，不 merge、不部署）：
+
+| 项 | 改动 | 文件 | 说明 / 预期 |
+|---|---|---|---|
+| P1 RS3 两阶段聚合 | 结果集 3 去掉 `COUNT_BIG(*) OVER` 计数窗口，改为先 `GROUP BY` 聚合基础指标（`Calls/FailedCalls/AverageMs/MaxMs/LastSeenUnixMs`），再对 `ROW_NUMBER` 名次行 `LEFT JOIN` 取 P50/P95/P99；无搜索词 / 带搜索词两个分支同写法 | `backend/api/Migrations/StoredProcedures/spApiPerformance_GetOverview.sql` | 分位口径不变（第 ceil(p*n) 个样本，最近秩）；拆掉计数窗口后消除 Worktable 溢出，沙箱试跑 RS3 CPU 1,223 → 645 ms（-47%） |
+| P1 缓存单飞合并 | 新增进程内 `SingleFlight<TKey,TValue>`；`/api/performance` 未命中并发只放行 1 个请求查 SP，其余等待共享结果（任务不随首个调用方取消；完成后立即移出在途表，只合并不缓存） | `backend/api/Infrastructure/SingleFlight.cs`、`backend/api/Controllers/ApiPerformanceController.cs` | 缓存过期瞬间 N 个并发请求只打 1 次 SP，消除击穿；多个 key 互不阻塞 |
+| P2 业务指标短缓存 | `GET /api/business-metrics` 加 15 s 读缓存（有 projectKey 用项目作用域、全局用 Projects 作用域，写操作自动失效）+ 单飞合并；入参归一化到 `Clamp(1..90)` | `backend/api/Controllers/BusinessMetricsController.cs` | 该接口 14 次调用 avg 182 ms / p95 258 ms，面板轮询命中缓存后免聚合 |
+| P2 设置页轮询可见性 | MCP 设置页「活跃 Agent」5 s 轮询、「Agent 状态」5 s 轮询接入 `useActiveTab()`，页面隐藏 / 失焦暂停，恢复可见立即刷新 | `frontend/src/components/mcp-settings.tsx`、`frontend/src/components/agent-management-settings.tsx` | 后台标签页不再持续请求 `/api/agents/active`、`/api/agents` |
+
+**对 §5 第 6 项的复核更正**：主业务页面（项目列表 3 s、看板 / 详情 5 s）自 AP-155 起已通过 `hooks/use-project-data.ts`、`AllIssuesPage`、`GlobalBacklogPage` 等接入 `useActiveTab()`（页面隐藏或失焦时 `refetchInterval=false`），原 §5 该行「不区分页面可见性」表述有误；真实遗漏是上面两处设置页轮询，本轮已补齐。§5 第 5 项 `/api/issues/{id}/related` 已有 8 s 读缓存（`IssueReadTtl`），后续建议并查「被引用」查询或提高缓存命中率。
+
+**测试补充**（`Ap330PerformanceTests`）：
+- `GetAsync_AP330_TwoPhaseAggregationKeepsNearestRankPercentiles`：N=4 样本验证两阶段写法在无搜索词 / 带搜索词两分支的 P50=200、P95=400、P99=400、Max=400、Average=250 与失败数。
+- `SingleFlight_AP330_CoalescesConcurrentCallsAndReleasesKeyAfterwards`：8 个并发同 key 调用只执行 1 次工厂；完成后再次调用会重新执行（不缓存结果）；不同 key 互不影响。
+
+**验证结果**：后端 `dotnet test ... -c Release` 全量 336 通过（新增 2 例）；`dotnet test --filter Ap330|Ap308` 6 通过；前端 `npm run typecheck` 通过、`npm test` 99 文件 403 用例通过；`npm run build` 通过。
+
+**已单独建单跟踪的 §5 发现**（管理员要求逐项提交 perf 工单）：AP-334（P1 RS3 两阶段聚合）、AP-335（P1 /api/performance 单飞）、AP-336（P2 DELETE /api/logs 复核）、AP-337（P2 business-metrics 缓存）、AP-338（P2 related 慢查询）、AP-339（P2 前端轮询可见性）、AP-340（P3 旧索引下线评估）。
+

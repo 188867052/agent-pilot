@@ -1,3 +1,4 @@
+using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -80,6 +81,68 @@ public sealed class Ap330PerformanceTests
         Assert.Equal(3, filtered.Summary.TotalCalls);
         Assert.Equal(2, filtered.Total);
         Assert.Equal(1200, filtered.SlowRequests[0].DurationMs);
+    }
+
+    [Fact]
+    public async Task GetAsync_AP330_TwoPhaseAggregationKeepsNearestRankPercentiles()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        context.ApiLogs.AddRange(
+            Log(now.AddMinutes(-5), "GET", "/api/x/1", "/api/x/{id:int}", 100, 200),
+            Log(now.AddMinutes(-4), "GET", "/api/x/2", "/api/x/{id:int}", 200, 200),
+            Log(now.AddMinutes(-3), "GET", "/api/x/3", "/api/x/{id:int}", 300, 500),
+            Log(now.AddMinutes(-2), "GET", "/api/x/4", "/api/x/{id:int}", 400, 200));
+        await context.SaveChangesAsync();
+        var service = new ApiPerformanceService(context);
+
+        foreach (var search in new string?[] { null, "x" })
+        {
+            var result = await service.GetAsync("24h", search, "p95", null, 1, 10, CancellationToken.None);
+            var endpoint = Assert.Single(result.Endpoints, item => item.Path == "/api/x/{id:int}");
+            Assert.Equal(4, endpoint.Calls);
+            Assert.Equal(1, endpoint.FailedCalls);
+            Assert.Equal(250, endpoint.AverageMs);
+            // 最近秩：第 ceil(p*n) 个样本 → N=4 时 P50=第 2 个(200)、P95=第 4 个(400)、P99=第 4 个(400)。
+            Assert.Equal(200, endpoint.P50Ms);
+            Assert.Equal(400, endpoint.P95Ms);
+            Assert.Equal(400, endpoint.P99Ms);
+            Assert.Equal(400, endpoint.MaxMs);
+        }
+    }
+
+    [Fact]
+    public async Task SingleFlight_AP330_CoalescesConcurrentCallsAndReleasesKeyAfterwards()
+    {
+        var flight = new SingleFlight<string, int>();
+        var calls = 0;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task<int> Factory(CancellationToken token)
+        {
+            Interlocked.Increment(ref calls);
+            await gate.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            return 42;
+        }
+
+        var waiters = Enumerable.Range(0, 8)
+            .Select(_ => flight.RunAsync("same-key", Factory, CancellationToken.None))
+            .ToArray();
+        gate.SetResult();
+        var results = await Task.WhenAll(waiters);
+
+        Assert.All(results, value => Assert.Equal(42, value));
+        Assert.Equal(1, Volatile.Read(ref calls));
+
+        // 完成后不缓存：再次调用会重新执行（缓存仍由 IAppCache 负责）。
+        var again = await flight.RunAsync("same-key", Factory, CancellationToken.None);
+        Assert.Equal(42, again);
+        Assert.Equal(2, Volatile.Read(ref calls));
+
+        // 不同 key 互不阻塞。
+        var other = await flight.RunAsync("other-key", _ => Task.FromResult(7), CancellationToken.None);
+        Assert.Equal(7, other);
     }
 
     private static ApiLog Log(

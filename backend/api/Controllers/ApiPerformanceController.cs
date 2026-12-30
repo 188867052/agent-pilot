@@ -14,6 +14,9 @@ public sealed class ApiPerformanceController(ApiPerformanceService performance, 
     // 缓存键包含全部查询参数（含排序与分页），10 秒后自然过期，不影响实时性判断。
     private static readonly TimeSpan OverviewTtl = TimeSpan.FromSeconds(10);
 
+    // AP-330（第二轮）：同一缓存键的并发未命中只放行一个请求去查 SP，其余等待共享结果（单飞合并，防缓存击穿）。
+    private static readonly SingleFlight<string, ApiPerformanceResponse> Inflight = new();
+
     [HttpGet("api/performance")]
     public async Task<ActionResult<ApiPerformanceResponse>> Get(
         [FromQuery] string? range,
@@ -25,11 +28,14 @@ public sealed class ApiPerformanceController(ApiPerformanceService performance, 
         CancellationToken cancellationToken = default)
     {
         var key = $"perf:{range}:{search}:{sortBy}:{sortDir}:{page}:{pageSize}";
-        var result = await cache.GetOrCreateAsync(
-            CacheScopes.Logs,
+        var result = await Inflight.RunAsync(
             key,
-            OverviewTtl,
-            token => performance.GetAsync(range, search, sortBy, sortDir, page, pageSize, token),
+            token => cache.GetOrCreateAsync(
+                CacheScopes.Logs,
+                key,
+                OverviewTtl,
+                innerToken => performance.GetAsync(range, search, sortBy, sortDir, page, pageSize, innerToken),
+                token),
             cancellationToken);
         return Ok(result);
     }
