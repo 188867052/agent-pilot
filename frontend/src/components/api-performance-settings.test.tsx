@@ -60,16 +60,14 @@ describe("ApiPerformanceSettings", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
   });
 
-  it("AP-342: 确认后按选定时间清理历史日志并刷新统计", async () => {
-    vi.stubGlobal("confirm", vi.fn(() => true));
+  it("AP-342 追修: 性能统计页不再展示数据清理入口，也不调用删除接口", async () => {
     render(<ApiPerformanceSettings />);
     await screen.findByText("/api/issues/{issueId:int}");
 
-    fireEvent.change(screen.getByRole("combobox", { name: "清理时间范围" }), { target: { value: "7d" } });
-    fireEvent.click(screen.getByRole("button", { name: "清理历史日志" }));
-
-    await screen.findByRole("status");
-    expect(fetch).toHaveBeenCalledWith("/api/logs?range=7d", expect.objectContaining({ method: "DELETE" }));
+    expect(screen.queryByText("清理历史数据")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "清理时间范围" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "清理历史日志" })).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some((call) => call[1]?.method === "DELETE")).toBe(false);
   });
 
   it("AP-169: 点击表头列可切换升/降序排序并带上 sortBy/sortDir 重新查询", async () => {
