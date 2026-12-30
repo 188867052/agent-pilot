@@ -5,6 +5,9 @@
 -- 分位数口径保持「第 ceil(p*n) 个样本」最近秩（与 RowNumber 原实现一致），空窗口返回 0。
 -- RoutePath 显式 CAST 到 NVARCHAR(400)：线上最长路由 54 字符，避免 nvarchar(max) 作为分区/排序键时 Worktable 膨胀。
 -- 注：实测（24h 约 10 万行）用 #Filtered 临时表复用扫描反而比 3 条直查慢约 100ms（写 tempdb + 回读开销大于 2 次索引扫描），故保持直查。
+-- AP-318：新增 IX_ApiLogs_Perf_RequestedAt_Cover / IX_ApiLogs_Perf_DurationDesc_IdDesc 两个索引，由优化器按实际谓词自行选择，
+-- 不使用 WITH (INDEX(...)) 强制提示：@Term 参数化 OR 谓词会引用 Path/RouteTemplate（NVARCHAR(MAX) 不在覆盖索引中），
+-- 强制覆盖索引提示会触发逐行键查找（实测逻辑读 300,336 → 811,929，+170%），取消强制提示后由优化器选择最优扫描路径。
 CREATE OR ALTER PROCEDURE [dbo].[spApiPerformance_GetOverview]
     @FromMs          BIGINT,
     @Term            NVARCHAR(400) = N'',

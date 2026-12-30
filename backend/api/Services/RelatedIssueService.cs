@@ -108,10 +108,18 @@ public sealed class RelatedIssueService(
                 ? linkedById[id] with { LinkType = type }
                 : linkedById[id]).ToList();
 
+        // AP-318：一次取出当前用户可见项目集合，替代描述/评论查询中逐行的 ProjectMembers 相关子查询。
+        var visibleProjectIds = await db.ProjectMembers.AsNoTracking()
+            .Where(member => member.UserId == userId)
+            .Select(member => member.ProjectId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
         // 被其他工单引用（描述 / 评论 / 相关工单里出现本工单 key）也并入列表，只读展示。
         var key = $"{issue.Project!.Key}-{issue.Number}";
         var excludeIds = combined.Select(item => item.Id).ToHashSet();
-        combined.AddRange(await ResolveReferencesAsync(issueId, key, userId, excludeIds, cancellationToken));
+        combined.AddRange(await ResolveReferencesAsync(
+            issueId, key, visibleProjectIds, excludeIds, cancellationToken));
 
         var total = combined.Count;
         var totalPages = Paging.TotalPages(total, size);
@@ -125,7 +133,7 @@ public sealed class RelatedIssueService(
     private async Task<List<RelatedIssueDto>> ResolveReferencesAsync(
         int issueId,
         string key,
-        int userId,
+        List<int> visibleProjectIds,
         HashSet<int> excludeIds,
         CancellationToken cancellationToken)
     {
@@ -136,7 +144,7 @@ public sealed class RelatedIssueService(
         var descriptionRows = await db.Issues.AsNoTracking()
             .Where(item => item.Id != issueId
                 && !excludeIds.Contains(item.Id)
-                && db.ProjectMembers.Any(member => member.ProjectId == item.ProjectId && member.UserId == userId)
+                && visibleProjectIds.Contains(item.ProjectId)
                 && item.Description != null
                 && item.Description.Contains(key))
             .OrderByDescending(item => item.UpdatedAtUtc)
@@ -154,7 +162,7 @@ public sealed class RelatedIssueService(
         var commentRows = await db.Comments.AsNoTracking()
             .Where(comment => comment.IssueId != issueId
                 && !excludeIds.Contains(comment.IssueId)
-                && db.ProjectMembers.Any(member => member.ProjectId == comment.Issue!.ProjectId && member.UserId == userId)
+                && visibleProjectIds.Contains(comment.Issue!.ProjectId)
                 && comment.Body.Contains(key))
             .Select(comment => new { comment.IssueId, comment.Body })
             .ToListAsync(cancellationToken);
