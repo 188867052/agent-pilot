@@ -14,6 +14,9 @@ namespace AgentPilot.Api.Services;
 /// </summary>
 public enum IssueLoad
 {
+    /// <summary>仅鉴权：项目 / 列 / 迭代 / 上报人 / 经办人，不加载评论与附件（AP-315）。</summary>
+    Auth,
+
     /// <summary>项目 / 列 / 迭代 / 上报人 / 经办人 / 评论，不含附件。</summary>
     Light,
 
@@ -105,14 +108,18 @@ public sealed class ProjectAccessService(AppDbContext db)
     {
         var baseQuery = track ? db.Issues : db.Issues.AsNoTracking();
 
-        var issue = await baseQuery
+        var query = baseQuery
             .Include(item => item.Project)
             .Include(item => item.Column)
             .Include(item => item.Sprint)
             .Include(item => item.Assignee)
-            .Include(item => item.Reporter)
-            .Include(item => item.Comments).ThenInclude(comment => comment.Author)
-            .FirstOrDefaultAsync(predicate, cancellationToken);
+            .Include(item => item.Reporter);
+
+        // AP-315：仅用于鉴权的路径不需要评论及作者，跳过该 Include 可减少一次 JOIN 与大量行物化。
+        if (load != IssueLoad.Auth)
+            query = query.Include(item => item.Comments).ThenInclude(comment => comment.Author);
+
+        var issue = await query.FirstOrDefaultAsync(predicate, cancellationToken);
 
         // 附件元数据只补挂在只读快照上：写路径一律传 Light，
         // 既不需要附件，也不能把补挂出来的对象带进变更跟踪（否则会被当成新增记录写入）。

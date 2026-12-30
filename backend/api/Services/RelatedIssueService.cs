@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Text.RegularExpressions;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
@@ -20,6 +22,47 @@ public sealed class RelatedIssueService(
     public const int DefaultPageSize = 5;
     public const int MaxPageSize = 50;
     public const int DefaultCandidatePageSize = 10;
+    private const int MaxCachedKeyPatterns = 64;
+
+    /// <summary>AP-315：缓存按工单 key 编译的正则，避免每次查询相关工单都重新编译。</summary>
+    private static readonly ConcurrentDictionary<string, Regex> ReferencePatterns = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class RelatedIssueProjectionRow
+    {
+        public int Id { get; set; }
+        public string Key { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string ProjectName { get; set; } = string.Empty;
+        public ColumnCategory Category { get; set; }
+        public string ColumnName { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public DateTime UpdatedAtUtc { get; set; }
+    }
+
+    /// <summary>AP-315：描述与评论两类引用查询共用同一份 DTO 投影，避免重复维护映射表达式。</summary>
+    private static readonly Expression<Func<Issue, RelatedIssueProjectionRow>> IssueProjection = item => new RelatedIssueProjectionRow
+    {
+        Id = item.Id,
+        Key = item.Project!.Key + "-" + item.Number.ToString(),
+        Title = item.Title,
+        ProjectName = item.Project.Name,
+        Category = item.Column!.Category,
+        ColumnName = item.Column.Name,
+        Description = item.Description,
+        UpdatedAtUtc = item.UpdatedAtUtc
+    };
+
+    private static Regex GetReferencePattern(string key)
+    {
+        var pattern = ReferencePatterns.GetOrAdd(key, static k => new Regex(
+            $@"(?<![A-Za-z0-9]){Regex.Escape(k)}(?![0-9])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled));
+        if (ReferencePatterns.Count > MaxCachedKeyPatterns) ReferencePatterns.Clear();
+        return pattern;
+    }
+
+    private static RelatedIssueDto ToReferenceDto(RelatedIssueProjectionRow row) => new(
+        row.Id, row.Key, row.Title, row.ProjectName, row.Category, row.ColumnName, IsReference: true);
 
     public async Task<PagedResult<RelatedIssueDto>> ListAsync(
         int issueId,
@@ -28,7 +71,7 @@ public sealed class RelatedIssueService(
         int pageSize,
         CancellationToken cancellationToken)
     {
-        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
+        var (issue, _) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Auth);
 
         var size = NormalizePageSize(pageSize, DefaultPageSize);
 
@@ -80,9 +123,7 @@ public sealed class RelatedIssueService(
         HashSet<int> excludeIds,
         CancellationToken cancellationToken)
     {
-        var pattern = new Regex(
-            $@"(?<![A-Za-z0-9]){Regex.Escape(key)}(?![0-9])",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var pattern = GetReferencePattern(key);
         var results = new Dictionary<int, RelatedIssueDto>();
 
         // 1) 描述中提及：先用 LIKE 缩小范围，再用正则校验完整 key，避免 AP-22 误匹配 AP-220。
@@ -94,32 +135,13 @@ public sealed class RelatedIssueService(
                 && item.Description.Contains(key))
             .OrderByDescending(item => item.UpdatedAtUtc)
             .ThenByDescending(item => item.Id)
-            .Select(item => new
-            {
-                item.Id,
-                item.Number,
-                item.Title,
-                item.Description,
-                ProjectKey = item.Project!.Key,
-                ProjectName = item.Project.Name,
-                Category = item.Column!.Category,
-                ColumnName = item.Column.Name
-            })
+            .Select(IssueProjection)
             .ToListAsync(cancellationToken);
 
         foreach (var row in descriptionRows)
         {
             if (pattern.IsMatch(row.Description ?? string.Empty))
-            {
-                results[row.Id] = new RelatedIssueDto(
-                    row.Id,
-                    row.ProjectKey + "-" + row.Number.ToString(),
-                    row.Title,
-                    row.ProjectName,
-                    row.Category,
-                    row.ColumnName,
-                    IsReference: true);
-            }
+                results[row.Id] = ToReferenceDto(row);
         }
 
         // 2) 评论中提及：按评论正文过滤出命中的工单。
@@ -144,16 +166,9 @@ public sealed class RelatedIssueService(
                 .Where(item => commentIssueIds.Contains(item.Id))
                 .OrderByDescending(item => item.UpdatedAtUtc)
                 .ThenByDescending(item => item.Id)
-                .Select(item => new RelatedIssueDto(
-                    item.Id,
-                    item.Project!.Key + "-" + item.Number.ToString(),
-                    item.Title,
-                    item.Project.Name,
-                    item.Column!.Category,
-                    item.Column.Name,
-                    true))
+                .Select(IssueProjection)
                 .ToListAsync(cancellationToken);
-            foreach (var dto in commentIssues) results[dto.Id] = dto;
+            foreach (var row in commentIssues) results[row.Id] = ToReferenceDto(row);
         }
 
         return results.Values.ToList();
@@ -165,13 +180,13 @@ public sealed class RelatedIssueService(
         int relatedIssueId,
         CancellationToken cancellationToken)
     {
-        await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light);
+        await access.RequireIssueAsync(issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Auth);
         if (relatedIssueId == issueId)
             throw new DomainException("不能把问题关联到自己。", StatusCodes.Status400BadRequest);
 
         // 目标问题必须存在且当前用户至少是只读成员，防止跨项目越权建立关联。
         var (target, _) = await access.RequireIssueAsync(
-            relatedIssueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
+            relatedIssueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Auth);
 
         var existing = await db.IssueLinks
             .Where(link => (link.IssueId == issueId && link.RelatedIssueId == relatedIssueId)
@@ -231,7 +246,7 @@ public sealed class RelatedIssueService(
         int pageSize,
         CancellationToken cancellationToken)
     {
-        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
+        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Auth);
 
         var size = NormalizePageSize(pageSize, DefaultCandidatePageSize);
         var query = db.Issues.AsNoTracking()
