@@ -3,7 +3,7 @@ import { ISSUE_TYPE_GLYPH, ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnCategory, IssuePriority, IssueType } from "../lib/types";
 
-const PRIORITY_GLYPH: Record<IssuePriority, string> = {
+export const PRIORITY_GLYPH: Record<IssuePriority, string> = {
   Lowest: "▼▼",
   Low: "▼",
   Medium: "■",
