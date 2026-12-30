@@ -119,3 +119,23 @@
 - WorkBuddy 自动化任务与定时执行（官方文档摘要）：触发频率/生效区间、模型与技能、积分消耗提示、任务模板与运行记录、先手动跑通再加自动化。
 - WorkBuddy 自动化与定时任务实践手册：定时规则多天合并、任务数量套餐上限、积分月成本估算方法、无人值守安全边界。
 - 本仓库：`runtime/poll_active_ap.py`、`runtime/cy.py`、`reports/run-*-live.md`、`config.json`。
+
+## 8. 实施记录（2026-12-30，按管理员「按你给的调研结论 帮我优化」落地）
+
+落地范围：本机 WorkBuddy 自动化「定时-处理AP」+ 自动化工作区运行脚本（不涉及 agent-pilot 应用运行时代码，无 UI/接口影响，无需部署）。改动只在工作区生效，故本 PR 仅补充记录以备后续复盘。
+
+| 项 | 改造前 | 改造后 |
+|---|---|---|
+| 空轮等待 | 模型循环调用 `get_board(projectKey=AP)`（实测 159,214 B / 695 ms，含 329 条工单摘要），轮询与心跳全部占用模型 turn | `runtime/autopilot_wait.py` 单脚本后台运行：`list_issues(projectKey=AP, columnId=14)`（实测空列 52 B / 75 ms），内部按 40 s 发心跳，无待办只输出一行 `NO_TODO ...` 后退出 |
+| 命中唤醒 | 靠模型轮询发现待办 | 脚本输出一行 `TODO_FOUND [...]` 并以退出码 2 结束；模型仅此时继续处理，否则本轮模型侧业务工具调用为 0 |
+| 心跳 | 模型每 ~55 s 调一次 `heartbeat`，往返进入上下文 | 脚本读 `runtime/hb_state_1252.json` 按 40 s 发送；模型只在开工/收尾报语义状态 |
+| automation prompt | 355 B，无入口/结束条件，触发后自行拉规则、巡看板 | 精简为 4 条（脚本入口 + 仅命中继续 + `instruction.md` 按 sha 读取 + 单工单处理 + 10 行内回复），约 640 B，模板保存在工作区 `runtime/automation_prompt_optimized.md` |
+| 触发频率 | 每小时 1 次（7×24） | 保持 `FREQ=HOURLY;INTERVAL=1`：脚本化等待后空轮成本可忽略，暂不收敛时段；如需进一步降频可在自动化配置改为 08:00–22:00 的日规则（一条规则多时段） |
+
+效果对照（对应 §5 指标）：
+
+- 单次空轮模型侧工具调用：40 次 `get_board` + ~10 次 `heartbeat` → **0 次**（仅 1 次脚本启动 + 1 行输出通知）。
+- 空轮进入上下文的外发数据：40 × ~159 KB（约 6.4 MB）→ **1 行**（`NO_TODO duration=... polls=... hb=...`，约 40 B）。
+- 单次轮询 payload：`get_board` 159,214 B → `list_issues(columnId=14)` 空列 52 B；耗时 695 ms → 75 ms。
+- 代价：automation prompt 355 B → 约 640 B（固定输入 +285 B/次），换空轮工具往返清零，净收益为正。
+- 实际 Token 下降以客户端运行记录连续 3 天对比为准（§6 第 6 条）。
