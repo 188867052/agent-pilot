@@ -99,8 +99,8 @@ public sealed class MigrationRunnerTests
     }
 
     /// <summary>
-    /// AP-192 / AP-270 回归：线上老库的 ApiLogs 没有 MCP 列。表脚本会被逐字执行，
-    /// 一旦脚本在新增列上建索引或依赖自动补列，老库启动就会抛 "no such column" 并让服务崩溃循环。
+    /// AP-192 / AP-341 回归：线上老库的 ApiLogs 没有 MCP 列。Tables 保持纯 CREATE，
+    /// 存量库由 once 兼容脚本补列，避免重复建表或启动崩溃循环。
     /// </summary>
     [Fact]
     public async Task ApplyAsync_UpgradesLegacyApiLogsWithoutMcpColumns()
@@ -115,6 +115,9 @@ public sealed class MigrationRunnerTests
             await setupContext.Database.ExecuteSqlRawAsync(
                 "INSERT INTO [ApiLogs] ([RequestedAtUtc],[RequestedAtUnixMs],[Method],[Path],[StatusCode],[DurationMs],[Succeeded]) "
                 + "VALUES ('2026-01-01T00:00:00Z',1,'GET','/api/x',200,1,1);");
+            // 模拟尚未执行过 AP-341 兼容补列脚本的老库。
+            await setupContext.Database.ExecuteSqlRawAsync(
+                "DELETE FROM [__MigrationLogs] WHERE [ScriptType] = 'Once' AND [Name] = 'once/UpgradeApiLogsLegacyColumns_once.sql';");
         }
 
         // 重启路径：必须成功，并自动补齐缺失列。
@@ -147,7 +150,7 @@ public sealed class MigrationRunnerTests
         // AP-296：automation 新增 WorkBuddySendJobs（8→9）；system 新增 ApiLogPayloads、SystemAlerts（4→6）。
         foreach (var (schema, count) in new (string, int)[]
         {
-            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 7)
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 8)
         })
         {
             Assert.Equal(count, await context.Database

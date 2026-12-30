@@ -30,3 +30,4 @@ AddDefaultReleaseEnvironmentColumn_once.sql
 FixReleaseLogTimezoneOffset_once.sql
 CreateProjectIssueStatsView_once.sql
 CreateIssueDashboardFactsView_once.sql
+UpgradeApiLogsLegacyColumns_once.sql
