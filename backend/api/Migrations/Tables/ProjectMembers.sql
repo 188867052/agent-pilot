@@ -1,4 +1,3 @@
-IF OBJECT_ID(N'[projects].[ProjectMembers]', N'U') IS NULL
 CREATE TABLE [projects].[ProjectMembers] (
     [ProjectId] INT NOT NULL,
     [UserId] INT NOT NULL,
@@ -11,5 +10,4 @@ CREATE TABLE [projects].[ProjectMembers] (
         FOREIGN KEY ([UserId]) REFERENCES [auth].[Users] ([Id]) ON DELETE CASCADE
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[projects].[ProjectMembers]') AND name = N'IX_ProjectMembers_UserId')
 CREATE INDEX [IX_ProjectMembers_UserId] ON [projects].[ProjectMembers] ([UserId]);

@@ -1,4 +1,3 @@
-IF OBJECT_ID(N'[projects].[Sprints]', N'U') IS NULL
 CREATE TABLE [projects].[Sprints] (
     [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Sprints] PRIMARY KEY,
     [ProjectId] INT NOT NULL,
@@ -12,5 +11,4 @@ CREATE TABLE [projects].[Sprints] (
         FOREIGN KEY ([ProjectId]) REFERENCES [projects].[Projects] ([Id]) ON DELETE CASCADE
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[projects].[Sprints]') AND name = N'IX_Sprints_ProjectId_State')
 CREATE INDEX [IX_Sprints_ProjectId_State] ON [projects].[Sprints] ([ProjectId], [State]);

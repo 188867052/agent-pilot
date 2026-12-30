@@ -1,5 +1,4 @@
 -- AP-296：WorkBuddy 任务下发异步作业表（POST /api/workbuddy/send 立即返回 jobId，后台执行并回写结果）。
-IF OBJECT_ID(N'[automation].[WorkBuddySendJobs]', N'U') IS NULL
 CREATE TABLE [automation].[WorkBuddySendJobs] (
     [Id] BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT [PK_WorkBuddySendJobs] PRIMARY KEY,
     [AgentName] NVARCHAR(120) NOT NULL,
@@ -19,5 +18,4 @@ CREATE TABLE [automation].[WorkBuddySendJobs] (
     [StartedAtUtc] DATETIME2(7) NULL,
     [FinishedAtUtc] DATETIME2(7) NULL
 );
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[automation].[WorkBuddySendJobs]') AND name = N'IX_WorkBuddySendJobs_Status')
 CREATE INDEX [IX_WorkBuddySendJobs_Status] ON [automation].[WorkBuddySendJobs] ([Status], [Id]);

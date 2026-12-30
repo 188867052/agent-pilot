@@ -1,4 +1,3 @@
-IF OBJECT_ID(N'[issues].[Comments]', N'U') IS NULL
 CREATE TABLE [issues].[Comments] (
     [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Comments] PRIMARY KEY,
     [IssueId] INT NOT NULL,
@@ -14,16 +13,10 @@ CREATE TABLE [issues].[Comments] (
         FOREIGN KEY ([AuthorId]) REFERENCES [auth].[Users] ([Id]) ON DELETE NO ACTION
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Comments]') AND name = N'IX_Comments_IssueId_Id')
 CREATE INDEX [IX_Comments_IssueId_Id] ON [issues].[Comments] ([IssueId], [Id]);
 
--- AP-322：置顶字段（表脚本按启动顺序先于 once 迁移执行，必须在此幂等补列）。
-IF COL_LENGTH(N'[issues].[Comments]', N'IsPinned') IS NULL
-    ALTER TABLE [issues].[Comments] ADD [IsPinned] BIT NOT NULL CONSTRAINT [DF_Comments_IsPinned] DEFAULT (0);
+-- AP-322：置顶字段包含在建表 DDL 中。
 
-IF COL_LENGTH(N'[issues].[Comments]', N'PinnedAtUtc') IS NULL
-    ALTER TABLE [issues].[Comments] ADD [PinnedAtUtc] DATETIME2(7) NULL;
 
 -- AP-322：置顶评论排序索引（置顶优先 + 时间）。
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Comments]') AND name = N'IX_Comments_IssueId_Pinned_CreatedAt')
 CREATE INDEX [IX_Comments_IssueId_Pinned_CreatedAt] ON [issues].[Comments] ([IssueId], [IsPinned] DESC, [CreatedAtUtc], [Id]);
