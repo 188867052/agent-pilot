@@ -117,7 +117,11 @@ public sealed class ProjectAccessService(AppDbContext db)
 
         // AP-315：仅用于鉴权的路径不需要评论及作者，跳过该 Include 可减少一次 JOIN 与大量行物化。
         if (load != IssueLoad.Auth)
-            query = query.Include(item => item.Comments).ThenInclude(comment => comment.Author);
+            query = query.Include(item => item.Comments)
+                .ThenInclude(comment => comment.Author)
+                .Include(item => item.Comments)
+                .ThenInclude(comment => comment.AgentReads)
+                .Include(item => item.Reporter);
 
         var issue = await query.FirstOrDefaultAsync(predicate, cancellationToken);
 

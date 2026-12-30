@@ -90,8 +90,11 @@ public sealed record CommentDto(
     UserDto Author,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
+    IReadOnlyList<AgentCommentReadDto> AgentReads,
     bool IsPinned = false,
     DateTime? PinnedAtUtc = null);
+
+public sealed record AgentCommentReadDto(string AgentName, DateTime ReadAtUtc);
 
 public sealed record AddCommentRequest([Required, MaxLength(4000)] string Body);
 

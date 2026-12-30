@@ -4090,6 +4090,23 @@ a.trend-column:hover .trend-label {
   font-size: 13px;
 }
 
+/* AP-348：轻量 AI 已读回执，默认只显示小勾与简短文案，详情悬停查看。 */
+.agent-read-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: help;
+  white-space: nowrap;
+}
+
+.agent-read-receipt svg {
+  flex: 0 0 auto;
+  color: var(--success, #16a34a);
+}
+
 .comment-body p {
   white-space: pre-wrap;
   word-break: break-word;

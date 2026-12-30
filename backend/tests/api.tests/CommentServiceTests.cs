@@ -11,6 +11,33 @@ namespace AgentPilot.Api.Tests;
 public sealed class CommentServiceTests
 {
     [Fact]
+    public async Task MarkAgentRead_IsIdempotent_AndExcludesOwnComments()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var comments = new CommentService(context, new ProjectAccessService(context), TestDatabase.CreateMapper());
+        var authorId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var agentUserId = await TestSeed.UserIdAsync(context, TestSeed.MayaEmail);
+        var issueId = await context.Issues.Select(issue => issue.Id).FirstAsync();
+        var now = DateTime.UtcNow;
+        context.Comments.AddRange(
+            new Comment { IssueId = issueId, AuthorId = authorId, Body = "管理员评论", CreatedAtUtc = now },
+            new Comment { IssueId = issueId, AuthorId = agentUserId, Body = "Agent 自己的评论", CreatedAtUtc = now });
+        await context.SaveChangesAsync();
+
+        await comments.MarkAgentReadAsync(issueId, agentUserId, "WorkBuddy-1252", CancellationToken.None);
+        var firstReadAt = (await context.AgentCommentReads.SingleAsync()).ReadAtUtc;
+        await comments.MarkAgentReadAsync(issueId, agentUserId, "WorkBuddy-1252", CancellationToken.None);
+
+        var receipt = Assert.Single(await context.AgentCommentReads.ToListAsync());
+        Assert.Equal("WorkBuddy-1252", receipt.AgentName);
+        Assert.Equal(firstReadAt, receipt.ReadAtUtc);
+        var list = await comments.ListAsync(issueId, agentUserId, CancellationToken.None);
+        Assert.Contains(list, comment => comment.Author.Id == authorId && comment.AgentReads.Count == 1);
+        Assert.Contains(list, comment => comment.Author.Id == agentUserId && comment.AgentReads.Count == 0);
+    }
+
+    [Fact]
     public async Task Delete_AllowsAuthor_AndForbidsAdminOnOthersComment()
     {
         await using var database = await TestDatabase.CreateAsync();

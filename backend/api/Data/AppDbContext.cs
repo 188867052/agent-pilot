@@ -118,6 +118,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<Sprint> Sprints => Set<Sprint>();
     public DbSet<Issue> Issues => Set<Issue>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<AgentCommentRead> AgentCommentReads => Set<AgentCommentRead>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<IssueHistory> IssueHistories => Set<IssueHistory>();
     public DbSet<IssueLink> IssueLinks => Set<IssueLink>();
@@ -172,6 +173,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             ["Agents"] = "automation",
             ["AgentCommands"] = "automation",
             ["AgentHeartbeats"] = "automation",
+            ["AgentCommentReads"] = "automation",
             ["ReleaseLogs"] = "release",
             ["ClientErrorLogs"] = "system",
             ["ApiLogs"] = "system",
@@ -286,6 +288,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(x => x.AgentReads).WithOne(x => x.Comment).HasForeignKey(x => x.CommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AgentCommentRead>(entity =>
+        {
+            entity.HasKey(x => new { x.CommentId, x.AgentName });
+            entity.Property(x => x.AgentName).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => x.AgentName);
         });
 
         modelBuilder.Entity<Attachment>(entity =>
