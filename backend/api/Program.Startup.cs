@@ -81,7 +81,7 @@ public partial class Program
         await db.Database.CloseConnectionAsync();
 
         var releaseRef = configuration["Release:Ref"];
-        await AgentPilot.Api.Data.MigrationRunner.ApplyAsync(
+        await DatabaseMigrations.ApplyAsync(
             db.Database.GetDbConnection(),
             Path.Combine(AppContext.BaseDirectory, "Migrations"),
             releaseRef);

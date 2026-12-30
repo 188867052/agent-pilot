@@ -83,7 +83,7 @@ public sealed class TestDatabase : IAsyncDisposable
         try
         {
             await using var context = database.CreateContext();
-            await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), testMigrations);
+            await DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), testMigrations);
             // AP-296：与 Program.Startup 一致，迁移之后更新存储过程并校验结果集契约。
             await SharedKit.Data.StoredProcedureRunner.ApplyAsync(
                 context.Database.GetDbConnection(),
@@ -141,7 +141,7 @@ public sealed class TestDatabase : IAsyncDisposable
         await context.Database.ExecuteSqlRawAsync(
             "DELETE FROM [__MigrationLogs] WHERE [ScriptType] = 'Once' AND [Name] = {0}",
             "once/" + seedFileName);
-        await MigrationRunner.ApplyAsync(context.Database.GetDbConnection(), MigrationsRoot);
+        await DatabaseMigrations.ApplyAsync(context.Database.GetDbConnection(), MigrationsRoot);
     }
 
     public AppDbContext CreateContext(SharedKit.AspNetCore.Caching.IAppCache? cache = null)
