@@ -5955,3 +5955,18 @@ a.related-link:hover .related-title {
   .system-alert-summary { grid-template-columns: 1fr; }
   .system-alert-toolbar { align-items: flex-start; }
 }
+
+.issue-documentation-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.issue-documentation-link span { font-weight: 600; }
+.issue-documentation-link a { overflow-wrap: anywhere; }

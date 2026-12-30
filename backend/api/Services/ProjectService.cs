@@ -51,6 +51,7 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                 member.Project.AutoMergeAndDeploy,
                 member.Project.SortOrder,
                 member.Project.DefaultReleaseEnvironment,
+                member.Project.DocumentationUrl,
                 member.Role
             })
             .ToListAsync(cancellationToken);
@@ -84,7 +85,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                     row.Role,
                     row.AutoMergeAndDeploy,
                     row.SortOrder,
-                    row.DefaultReleaseEnvironment);
+                    row.DefaultReleaseEnvironment,
+                    row.DocumentationUrl);
             })
             .OrderBy(row => row.SortOrder)
             .ThenBy(row => row.Name)
@@ -214,6 +216,14 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             project.DefaultReleaseEnvironment = environment;
         }
 
+        if (request.DocumentationUrl is not null)
+        {
+            var url = TextValue.OrNull(request.DocumentationUrl);
+            if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
+                throw new DomainException("项目文档链接必须是有效的 HTTP/HTTPS 地址。");
+            project.DocumentationUrl = url;
+        }
+
         if (request.LeadUserId is int leadUserId)
         {
             await access.EnsureMemberAsync(project.Id, leadUserId, cancellationToken);
@@ -339,7 +349,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
             project.Columns.OrderBy(column => column.SortOrder).Select(column => mapper.Map<ColumnDto>(column)).ToList(),
             members.Select(item => new MemberDto(mapper.Map<UserDto>(item.User!), item.Role, item.JoinedAtUtc)).ToList(),
             project.AutoMergeAndDeploy,
-            project.DefaultReleaseEnvironment);
+            project.DefaultReleaseEnvironment,
+            project.DocumentationUrl);
     }
 
     /// <summary>
