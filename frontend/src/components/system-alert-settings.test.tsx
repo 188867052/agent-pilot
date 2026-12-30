@@ -38,6 +38,8 @@ describe("SystemAlertSettings (AP-296)", () => {
     expect(await screen.findByText("慢调用数量超过阈值")).toBeInTheDocument();
     expect(screen.getByText("慢调用")).toBeInTheDocument();
     expect(screen.getByText("未确认")).toBeInTheDocument();
+    expect(screen.getByTestId("alert-open-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("alert-critical-count")).toHaveTextContent("0");
 
     fireEvent.click(screen.getByRole("button", { name: "确认" }));
 

@@ -396,6 +396,8 @@ export default function ListPage() {
                   优先级 <span aria-hidden="true">{sortIndicator("priority")}</span>
                 </button>
               </th>
+              <th className="col-boolean">自动 Merge</th>
+              <th className="col-boolean">Hotfix</th>
               <th className="col-assignee" aria-sort={ariaSort("assignee")}>
                 <button type="button" className={`th-sort ${sortBy === "assignee" ? "active" : ""}`} onClick={() => toggleSort("assignee")}>
                   负责人 <span aria-hidden="true">{sortIndicator("assignee")}</span>
@@ -436,6 +438,12 @@ export default function ListPage() {
                 </td>
                 <td>
                   <PriorityBadge priority={issue.priority} />
+                </td>
+                <td className="col-boolean">
+                  <span className={`boolean-chip ${issue.autoExecute ? "yes" : "no"}`}>{issue.autoExecute ? "是" : "否"}</span>
+                </td>
+                <td className="col-boolean">
+                  <span className={`boolean-chip ${issue.isHotfix ? "hotfix" : "no"}`}>{issue.isHotfix ? "是" : "否"}</span>
                 </td>
                 <td>
                   <span className="current-user">

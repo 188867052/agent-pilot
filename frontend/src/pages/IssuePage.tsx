@@ -92,6 +92,17 @@ export default function IssuePage() {
   const statusConfig = useStatusConfig();
   const visibility = useNavVisibility();
 
+  // AP-329：浏览器 Tab 标题随当前项目与工单更新，便于多 Tab 切换时快速定位。
+  useEffect(() => {
+    const issueTitle = issue ? stripTitlePrefix(issue.title, issue.key) : "";
+    document.title = issue
+      ? `${project?.name ?? projectKey} · ${issue.key} · ${issueTitle}`
+      : project
+        ? `${project.name} · 项目管理`
+        : "Agent Pilot · 项目管理";
+    return () => { document.title = "Agent Pilot · 项目管理"; };
+  }, [issue, project, projectKey]);
+
   // 表单值从服务端数据派生：用户没改过时直接跟随最新详情，
   // 这样首帧就带标题，保存后 invalidate 也会自动回到服务端真实值。
   const [draft, setDraft] = useState<FormState | null>(null);
