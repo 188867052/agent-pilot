@@ -165,7 +165,7 @@ public sealed class IssuesController(
         int issueId,
         AddRelatedIssueRequest request,
         CancellationToken cancellationToken)
-        => Ok(await relatedIssues.AddAsync(issueId, User.RequireUserId(), request.RelatedIssueId, cancellationToken));
+        => Ok(await relatedIssues.AddAsync(issueId, User.RequireUserId(), request.RelatedIssueId, cancellationToken, request.LinkType));
 
     /// <summary>删除相关工单关系（双向一起移除）。</summary>
     [HttpDelete("api/issues/{issueId:int}/related/{relatedIssueId:int}")]

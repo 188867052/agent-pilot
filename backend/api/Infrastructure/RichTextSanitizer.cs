@@ -6,7 +6,7 @@ namespace AgentPilot.Api.Infrastructure;
 
 /// <summary>
 /// AP-305：服务端富文本白名单清洗（写入侧），规则与前端 <c>lib/rich-text.ts</c> 的渲染白名单保持一致：
-/// 允许 P / BR / STRONG / B / EM / I / U / S / H1 / H2 / H3 / UL / OL / LI / BLOCKQUOTE / PRE / CODE / A / IMG / HR；
+/// 允许 P / BR / STRONG / B / EM / I / U / S / H1 / H2 / H3 / UL / OL / LI / BLOCKQUOTE / PRE / CODE / A / IMG / HR / TABLE / THEAD / TBODY / TR / TH / TD（AP-321）；
 /// 其余标签（含 script / style / iframe / svg 等）一律剥离或整块删除；A 只保留安全 href，IMG 只保留站内附件下载地址与 alt。
 /// 纯文本（不含成对/结构标签）原样保留，不转义、不改写，保证既有纯文本评论与 Agent 三行格式不受影响。
 /// </summary>
@@ -18,10 +18,16 @@ public static class RichTextSanitizer
     private static readonly HashSet<string> AllowedTags = new(StringComparer.OrdinalIgnoreCase)
     {
         "p", "br", "strong", "b", "em", "i", "u", "s", "h1", "h2", "h3",
-        "ul", "ol", "li", "blockquote", "pre", "code", "a", "img", "hr"
+        "ul", "ol", "li", "blockquote", "pre", "code", "a", "img", "hr",
+        "table", "thead", "tbody", "tr", "th", "td"
     };
 
     private static readonly HashSet<string> VoidTags = new(StringComparer.OrdinalIgnoreCase) { "br", "hr", "img" };
+
+    /// <summary>AP-321：Markdown 表格分隔行（如 |---|---:|）。</summary>
+    private static readonly Regex MarkdownTableDivider = new(
+        @"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$",
+        RegexOptions.Compiled);
 
     /// <summary>整块删除（连同内部文本）的危险标签。</summary>
     private static readonly Regex DangerousBlock = new(
@@ -51,7 +57,8 @@ public static class RichTextSanitizer
     /// <summary>与前端 lib/rich-text.ts 的 looksLikeHtmlMarkup 一致：结构化标签出现，或非结构标签成对出现，才按富文本清洗。</summary>
     private static readonly HashSet<string> StructuralTags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "p", "br", "ul", "ol", "li", "blockquote", "pre", "code", "h1", "h2", "h3", "img", "hr"
+        "p", "br", "ul", "ol", "li", "blockquote", "pre", "code", "h1", "h2", "h3", "img", "hr",
+        "table", "thead", "tbody", "tr", "th", "td"
     };
 
     private static bool LooksLikeMarkup(string raw)
@@ -199,12 +206,62 @@ public static class RichTextSanitizer
         return sanitized;
     }
 
-    /// <summary>清洗并校验评论长度（超长抛出 400）。</summary>
+    /// <summary>清洗并校验评论长度（超长抛出 400）；AP-321：先把 Markdown 表格转成白名单 HTML 表格。</summary>
     public static string SanitizeComment(string? value)
     {
-        var sanitized = Sanitize(value) ?? string.Empty;
+        var sanitized = Sanitize(RenderMarkdownTables(value)) ?? string.Empty;
         if (sanitized.Length > MaxCommentLength)
             throw new DomainException($"评论内容不能超过 {MaxCommentLength} 个字符。", 400);
         return sanitized;
+    }
+
+    /// <summary>AP-321：把纯文本中的 Markdown 管道表格转成 HTML 表格，其余内容保持不变。单元格先 HTML 转义，再转换 **加粗** / `行内代码`。</summary>
+    public static string RenderMarkdownTables(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || !value.Contains('|')) return value ?? string.Empty;
+        var lines = value.Replace("\r\n", "\n").Split('\n');
+        var result = new StringBuilder(value.Length);
+        var i = 0;
+        while (i < lines.Length)
+        {
+            if (i + 1 < lines.Length && IsTableRow(lines[i]) && MarkdownTableDivider.IsMatch(lines[i + 1]))
+            {
+                var headers = ParseCells(lines[i]);
+                result.Append("<table><thead><tr>");
+                foreach (var cell in headers) result.Append("<th>").Append(FormatCell(cell)).Append("</th>");
+                result.Append("</tr></thead><tbody>");
+                i += 2;
+                while (i < lines.Length && IsTableRow(lines[i]))
+                {
+                    var cells = ParseCells(lines[i]);
+                    result.Append("<tr>");
+                    for (var c = 0; c < headers.Count; c++)
+                        result.Append("<td>").Append(FormatCell(c < cells.Count ? cells[c] : string.Empty)).Append("</td>");
+                    result.Append("</tr>");
+                    i++;
+                }
+                result.Append("</tbody></table>");
+                continue;
+            }
+            if (result.Length > 0 && result[result.Length - 1] != '\n') result.Append('\n');
+            result.Append(lines[i]);
+            i++;
+        }
+        return result.ToString();
+    }
+
+    private static bool IsTableRow(string line) => line.Contains('|') && line.Trim().Trim('|').Contains('|');
+
+    private static List<string> ParseCells(string line)
+    {
+        var trimmed = line.Trim().Trim('|');
+        return trimmed.Split('|').Select(cell => cell.Trim()).ToList();
+    }
+
+    private static string FormatCell(string cell)
+    {
+        var encoded = WebUtility.HtmlEncode(cell);
+        encoded = Regex.Replace(encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+        return Regex.Replace(encoded, @"`([^`]+)`", "<code>$1</code>");
     }
 }

@@ -19,3 +19,7 @@ CREATE UNIQUE INDEX [IX_IssueLinks_IssueId_RelatedIssueId] ON [issues].[IssueLin
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[IssueLinks]') AND name = N'IX_IssueLinks_RelatedIssueId')
 CREATE INDEX [IX_IssueLinks_RelatedIssueId] ON [issues].[IssueLinks] ([RelatedIssueId]);
+
+-- AP-321：相关工单关联类型（Related / Dependency「依赖」）。
+IF COL_LENGTH(N'[issues].[IssueLinks]', N'LinkType') IS NULL
+    ALTER TABLE [issues].[IssueLinks] ADD [LinkType] NVARCHAR(32) NOT NULL DEFAULT (N'Related');

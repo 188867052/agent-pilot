@@ -111,9 +111,11 @@ public sealed record RelatedIssueDto(
     string ProjectName,
     ColumnCategory ColumnCategory,
     string ColumnName,
-    bool IsReference = false);
+    bool IsReference = false,
+    // AP-321：关联类型（Related / Dependency「依赖」）。
+    string? LinkType = null);
 
-public sealed record AddRelatedIssueRequest(int RelatedIssueId);
+public sealed record AddRelatedIssueRequest(int RelatedIssueId, string? LinkType = null);
 
 /// <summary>服务端分页结果，供评论 / 变更历史等列表使用。</summary>
 public sealed record PagedResult<T>(

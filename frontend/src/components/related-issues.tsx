@@ -21,6 +21,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [linkType, setLinkType] = useState<"Related" | "Dependency">("Related");
   const [candidatePage, setCandidatePage] = useState(1);
   const [error, setError] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 200);
@@ -70,7 +71,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
     mutationFn: (relatedIssueId: number) =>
       apiRequest<RelatedIssue>(`/issues/${issueId}/related`, {
         method: "POST",
-        body: JSON.stringify({ relatedIssueId })
+        body: JSON.stringify({ relatedIssueId, linkType })
       }),
     onSuccess: () => {
       setError("");
@@ -139,7 +140,11 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
               </Link>
               {item.isReference ? (
                 <span className="related-ref-badge" title="在描述或评论中引用了当前工单">引用</span>
-              ) : canWrite ? (
+              ) : null}
+              {item.linkType === "Dependency" ? (
+                <span className="related-ref-badge dependency" title="依赖工单">依赖</span>
+              ) : null}
+              {!item.isReference && canWrite ? (
                 <button
                   type="button"
                   className="link-button danger"
@@ -196,6 +201,18 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
           }
         >
           <div className="related-dialog">
+            <label className="related-link-type" htmlFor="related-link-type-select">
+              关联类型
+              <select
+                id="related-link-type-select"
+                aria-label="关联类型"
+                value={linkType}
+                onChange={(event) => setLinkType(event.target.value as "Related" | "Dependency")}
+              >
+                <option value="Related">相关</option>
+                <option value="Dependency">依赖</option>
+              </select>
+            </label>
             <input
               type="search"
               className="related-search"
