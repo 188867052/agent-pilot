@@ -211,6 +211,14 @@ public sealed class IssuesController(
         return NoContent();
     }
 
+    /// <summary>AP-322：置顶 / 取消置顶评论（仅项目管理员）。</summary>
+    [HttpPut("api/comments/{commentId:int}/pin")]
+    public async Task<ActionResult<CommentDto>> SetCommentPinned(
+        int commentId,
+        UpdateCommentPinRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await comments.SetPinnedAsync(commentId, User.RequireUserId(), request.IsPinned, cancellationToken));
+
     // ---------------- 附件 ----------------
     [HttpPost("api/issues/{issueId:int}/attachments")]
     [RequestSizeLimit(AttachmentPolicy.DefaultMaxRequestBytes)]

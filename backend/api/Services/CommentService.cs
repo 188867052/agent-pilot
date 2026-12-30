@@ -18,7 +18,9 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         var (issue, _) = await access.RequireIssueAsync(
             issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
         return issue.Comments
-            .OrderBy(comment => comment.CreatedAtUtc)
+            .OrderByDescending(comment => comment.IsPinned)
+            .ThenBy(comment => comment.CreatedAtUtc)
+            .ThenBy(comment => comment.Id)
             .Select(comment => mapper.Map<CommentDto>(comment))
             .ToList();
     }
@@ -86,7 +88,35 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             .FirstAsync(user => user.Id == userId, cancellationToken);
 
         return new CommentDto(
-            comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, comment.UpdatedAtUtc);
+            comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, comment.UpdatedAtUtc,
+            comment.IsPinned, comment.PinnedAtUtc);
+    }
+
+    /// <summary>AP-322：置顶/取消置顶评论，仅项目管理员可操作；不改动正文与编辑归属。</summary>
+    public async Task<CommentDto> SetPinnedAsync(
+        int commentId,
+        int userId,
+        bool isPinned,
+        CancellationToken cancellationToken)
+    {
+        var comment = await db.Comments
+            .Include(item => item.Issue)
+            .Include(item => item.Author)
+            .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
+            ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
+
+        var (_, membership) = await access.RequireIssueAsync(
+            comment.IssueId, userId, ProjectRole.Admin, cancellationToken, IssueLoad.Light);
+        if (membership.Role < ProjectRole.Admin)
+            throw new DomainException("只有项目管理员可以置顶评论。", StatusCodes.Status403Forbidden);
+
+        comment.IsPinned = isPinned;
+        comment.PinnedAtUtc = isPinned ? DateTime.UtcNow : null;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new CommentDto(
+            comment.Id, comment.Body, mapper.Map<UserDto>(comment.Author),
+            comment.CreatedAtUtc, comment.UpdatedAtUtc, comment.IsPinned, comment.PinnedAtUtc);
     }
 
     /// <summary>删除评论：严格限定作者本人，管理员也不能删除他人的评论。</summary>

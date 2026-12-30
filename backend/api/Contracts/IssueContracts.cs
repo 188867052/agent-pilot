@@ -79,11 +79,21 @@ public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId, int? Exp
 
 public sealed record AssignSprintRequest(int? SprintId);
 
-public sealed record CommentDto(int Id, string Body, UserDto Author, DateTime CreatedAtUtc, DateTime? UpdatedAtUtc);
+public sealed record CommentDto(
+    int Id,
+    string Body,
+    UserDto Author,
+    DateTime CreatedAtUtc,
+    DateTime? UpdatedAtUtc,
+    bool IsPinned = false,
+    DateTime? PinnedAtUtc = null);
 
 public sealed record AddCommentRequest([Required, MaxLength(4000)] string Body);
 
 public sealed record UpdateCommentRequest([Required, MaxLength(4000)] string Body);
+
+/// <summary>AP-322：评论置顶/取消置顶（仅项目管理员）。</summary>
+public sealed record UpdateCommentPinRequest(bool IsPinned);
 
 public sealed record AttachmentDto(
     int Id,
