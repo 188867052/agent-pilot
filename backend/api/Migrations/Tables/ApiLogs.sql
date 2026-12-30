@@ -26,6 +26,14 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[system].
 CREATE INDEX [IX_ApiLogs_RequestedAtUnixMs] ON [system].[ApiLogs] ([RequestedAtUnixMs]);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[system].[ApiLogs]') AND name = N'IX_ApiLogs_DurationMs')
 CREATE INDEX [IX_ApiLogs_DurationMs] ON [system].[ApiLogs] ([DurationMs]);
+-- AP-318：/api/performance 概览、分位数与按接口统计只读取时间窗口 + 指标列，覆盖索引避免每行回表键查找。
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[system].[ApiLogs]') AND name = N'IX_ApiLogs_Perf_RequestedAt_Cover')
+CREATE INDEX [IX_ApiLogs_Perf_RequestedAt_Cover] ON [system].[ApiLogs] ([RequestedAtUnixMs])
+    INCLUDE ([Id], [Method], [DurationMs], [Succeeded], [StatusCode], [RequestedAtUtc]);
+-- AP-318：慢请求 Top10 按耗时降序驱动扫描，顺序读取前若干条即可凑齐 10 条，避免对 24h 全量行排序并回读大字段。
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[system].[ApiLogs]') AND name = N'IX_ApiLogs_Perf_DurationDesc_IdDesc')
+CREATE INDEX [IX_ApiLogs_Perf_DurationDesc_IdDesc] ON [system].[ApiLogs] ([DurationMs] DESC, [Id] DESC)
+    INCLUDE ([RequestedAtUnixMs], [Method], [StatusCode], [RequestedAtUtc]);
 -- AP-192：不在新增列 [McpTool] 上建索引，避免老库升级时因列尚不存在而启动失败。
 -- AP-270：表已按功能模块拆分 schema，SchemaSynchronizer 不再自动对齐，改由幂等 DDL 补齐老库缺失列。
 IF COL_LENGTH(N'[system].[ApiLogs]', N'ResponseBytes') IS NULL

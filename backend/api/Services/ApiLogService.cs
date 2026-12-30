@@ -1,6 +1,7 @@
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
@@ -8,6 +9,9 @@ namespace AgentPilot.Api.Services;
 /// <summary>全局设置页 API 日志列表查询：按时间范围、方法、结果与关键字检索单条请求记录。</summary>
 public sealed class ApiLogService(AppDbContext db)
 {
+    // AP-318：单批删除上限，控制事务日志与锁升级，避免一次性删除十万级日志行阻塞其他请求。
+    private const int DeleteBatchSize = 5000;
+
     public async Task<ApiLogPageResponse> GetAsync(
         string? range,
         string? method,
@@ -71,18 +75,25 @@ public sealed class ApiLogService(AppDbContext db)
                 // AP-287：按调用者身份搜索。
                 (log.CallerIdentity != null && log.CallerIdentity.Contains(term)));
 
-        // 单次往返拿到筛选后的聚合统计，避免为列表额外再查 4 次库。
+        // AP-318：24h/7d/30d 窗口已包含今日全部记录，直接把 callsToday 合并进同一次聚合查询，
+        // 省去一次全表 COUNT 往返；1h 窗口则仍按全日独立统计，保持口径不变。
+        var todayStartMs = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, TimeSpan.Zero)
+            .ToUnixTimeMilliseconds();
+        var canMergeCallsToday = normalizedRange != "1h";
         var stats = await query.GroupBy(_ => 1).Select(group => new
         {
             Total = group.LongCount(),
             Failed = group.LongCount(log => !log.Succeeded),
-            Average = group.Average(log => (double?)log.DurationMs) ?? 0
+            Average = group.Average(log => (double?)log.DurationMs) ?? 0,
+            CallsToday = canMergeCallsToday
+                ? group.LongCount(log => log.RequestedAtUnixMs >= todayStartMs)
+                : 0L
         }).FirstOrDefaultAsync(cancellationToken);
 
-        var todayStartMs = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, TimeSpan.Zero)
-            .ToUnixTimeMilliseconds();
-        var callsToday = await db.ApiLogs.AsNoTracking()
-            .CountAsync(log => log.RequestedAtUnixMs >= todayStartMs, cancellationToken);
+        var callsToday = canMergeCallsToday
+            ? stats?.CallsToday ?? 0
+            : await db.ApiLogs.AsNoTracking()
+                .CountAsync(log => log.RequestedAtUnixMs >= todayStartMs, cancellationToken);
 
         // AP-277：分页归一化走公共 Paging。
         (page, pageSize) = Paging.Normalize(page, pageSize);
@@ -167,14 +178,8 @@ public sealed class ApiLogService(AppDbContext db)
     {
         if (retentionDays <= 0) return new ApiLogCleanupResult("retention", 0, "all");
         var cutoff = DateTimeOffset.UtcNow.AddDays(-retentionDays).ToUnixTimeMilliseconds();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DELETE p FROM [system].[ApiLogPayloads] AS p
-            INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId]
-            WHERE l.[RequestedAtUnixMs] < {cutoff}
-            """, cancellationToken);
-        var deleted = await db.ApiLogs
-            .Where(log => log.RequestedAtUnixMs < cutoff)
-            .ExecuteDeleteAsync(cancellationToken);
+        await DeletePayloadsBatchedAsync("WHERE l.[RequestedAtUnixMs] < @Cutoff", cutoff, cancellationToken);
+        var deleted = await DeleteLogsBatchedAsync("WHERE [RequestedAtUnixMs] < @Cutoff", cutoff, cancellationToken);
         return new ApiLogCleanupResult("retention", deleted, "api");
     }
 
@@ -195,20 +200,37 @@ public sealed class ApiLogService(AppDbContext db)
         var mcpOnly = normalizedMcp is "true" or "mcp";
         var scope = mcpOnly ? "mcp" : "api";
 
-        IQueryable<ApiLog> target = db.ApiLogs;
-        if (mcpOnly)
-            target = target.Where(log => log.McpMethod != null);
+        if (normalizedRange == "all" && !mcpOnly)
+        {
+            // AP-318：清空全部时两表均无外键引用，TRUNCATE 最小日志、秒级完成，
+            // 替代线上单次删除十万级主表 + 正文表（avg 5634ms / p95 6060ms）。
+            var deletedAll = await db.Database
+                .SqlQueryRaw<long>("SELECT COUNT_BIG(*) AS [Value] FROM [system].[ApiLogs]")
+                .FirstOrDefaultAsync(cancellationToken);
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "TRUNCATE TABLE [system].[ApiLogPayloads]; TRUNCATE TABLE [system].[ApiLogs];",
+                    cancellationToken);
+                return new ApiLogCleanupResult("all", deletedAll, scope);
+            }
+            catch (SqlException)
+            {
+                // 权限不足或存在架构级引用导致 TRUNCATE 不可用时，回退到分批 DELETE。
+            }
+        }
 
         if (normalizedRange == "all")
         {
-            // AP-296：先清理正文表，避免留下孤儿行。
-            if (mcpOnly)
-                await db.Database.ExecuteSqlRawAsync(
-                    "DELETE p FROM [system].[ApiLogPayloads] AS p INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId] WHERE l.[McpMethod] IS NOT NULL",
-                    cancellationToken);
-            else
-                await db.ApiLogPayloads.ExecuteDeleteAsync(cancellationToken);
-            var deletedAll = await target.ExecuteDeleteAsync(cancellationToken);
+            // AP-296：先清理正文表，避免留下孤儿行；AP-318：按批删除控制事务日志与锁竞争。
+            await DeletePayloadsBatchedAsync(
+                mcpOnly ? "WHERE l.[McpMethod] IS NOT NULL" : string.Empty,
+                0,
+                cancellationToken);
+            var deletedAll = await DeleteLogsBatchedAsync(
+                mcpOnly ? "WHERE [McpMethod] IS NOT NULL" : string.Empty,
+                0,
+                cancellationToken);
             return new ApiLogCleanupResult("all", deletedAll, scope);
         }
 
@@ -221,21 +243,54 @@ public sealed class ApiLogService(AppDbContext db)
             _ => now.AddHours(-24)
         };
         var cutoff = from.ToUnixTimeMilliseconds();
-        if (mcpOnly)
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                DELETE p FROM [system].[ApiLogPayloads] AS p
-                INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId]
-                WHERE l.[McpMethod] IS NOT NULL AND l.[RequestedAtUnixMs] < {cutoff}
-                """, cancellationToken);
-        else
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                DELETE p FROM [system].[ApiLogPayloads] AS p
-                INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId]
-                WHERE l.[RequestedAtUnixMs] < {cutoff}
-                """, cancellationToken);
-        var deleted = await target
-            .Where(log => log.RequestedAtUnixMs < cutoff)
-            .ExecuteDeleteAsync(cancellationToken);
+        await DeletePayloadsBatchedAsync(
+            mcpOnly
+                ? "WHERE l.[McpMethod] IS NOT NULL AND l.[RequestedAtUnixMs] < @Cutoff"
+                : "WHERE l.[RequestedAtUnixMs] < @Cutoff",
+            cutoff,
+            cancellationToken);
+        var deleted = await DeleteLogsBatchedAsync(
+            mcpOnly
+                ? "WHERE [McpMethod] IS NOT NULL AND [RequestedAtUnixMs] < @Cutoff"
+                : "WHERE [RequestedAtUnixMs] < @Cutoff",
+            cutoff,
+            cancellationToken);
         return new ApiLogCleanupResult(normalizedRange, deleted, scope);
+    }
+
+    private async Task<long> DeletePayloadsBatchedAsync(
+        string whereClause,
+        long cutoff,
+        CancellationToken cancellationToken)
+    {
+        var sql = $"DELETE TOP ({DeleteBatchSize}) p FROM [system].[ApiLogPayloads] AS p "
+            + "INNER JOIN [system].[ApiLogs] AS l ON l.[Id] = p.[ApiLogId] "
+            + whereClause;
+        return await DeleteBatchedAsync(sql, cutoff, cancellationToken);
+    }
+
+    private async Task<long> DeleteLogsBatchedAsync(
+        string whereClause,
+        long cutoff,
+        CancellationToken cancellationToken)
+    {
+        var sql = $"DELETE TOP ({DeleteBatchSize}) FROM [system].[ApiLogs] " + whereClause;
+        return await DeleteBatchedAsync(sql, cutoff, cancellationToken);
+    }
+
+    private async Task<long> DeleteBatchedAsync(
+        string sql,
+        long cutoff,
+        CancellationToken cancellationToken)
+    {
+        long total = 0;
+        while (true)
+        {
+            var affected = await db.Database.ExecuteSqlRawAsync(
+                sql, new object[] { new SqlParameter("@Cutoff", cutoff) }, cancellationToken);
+            if (affected <= 0) return total;
+            total += affected;
+            if (affected < DeleteBatchSize) return total;
+        }
     }
 }
