@@ -4259,6 +4259,29 @@ a.trend-column:hover .trend-label {
   width: 100%;
 }
 
+/* AP-330：评论区默认折叠为占位条，点击后才加载富文本编辑器；加载中占位避免布局跳动。 */
+.comment-composer-placeholder {
+  width: 100%;
+  display: block;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  cursor: text;
+}
+
+.comment-composer-placeholder:hover,
+.comment-composer-placeholder:focus-visible {
+  border-color: var(--primary);
+}
+
+.rich-editor-loading {
+  min-height: 96px;
+}
+
 .comment-form-actions {
   display: flex;
   align-items: center;

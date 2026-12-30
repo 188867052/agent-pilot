@@ -30,7 +30,7 @@ import IssueCreateDialog from "../components/issue-create-dialog";
 import IssueEditDialog from "../components/issue-edit-dialog";
 import ImagePreview from "../components/image-preview";
 import { RichText } from "../components/rich-text";
-import { RichTextEditor } from "../components/rich-text-editor";
+import { RichTextEditor } from "../components/rich-text-editor-loader";
 import { SiteSwitcher } from "../components/site-switcher";
 import UserBadge from "../components/user-badge";
 import ScrollControls from "../components/scroll-controls";

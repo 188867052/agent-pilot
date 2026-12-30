@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useActiveTab } from "../lib/active-tab";
 import { apiRequest, authStorage } from "../api";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { useConfirm } from "./confirm-provider";
@@ -244,6 +245,7 @@ function formatHeartbeatAgo(seconds: number): string {
  * AP-287：按管理员要求去掉「待领取指令」列。
  */
 export function ActiveAgentsPanel() {
+  const active = useActiveTab();
   const [data, setData] = useState<ActiveAgentList | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -265,9 +267,11 @@ export function ActiveAgentsPanel() {
 
   useEffect(() => {
     void load();
+    // AP-330：页面不可见（隐藏/失焦）时暂停 5 秒轮询，恢复可见时重新立即加载。
+    if (!active) return undefined;
     const timer = window.setInterval(() => { void load(); }, ACTIVE_AGENT_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, active]);
 
   const agents = data?.agents ?? [];
   const intervalMinutes = Math.max(1, Math.round((data?.heartbeatIntervalSeconds ?? 300) / 60));

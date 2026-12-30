@@ -8,7 +8,7 @@ import { stripTitlePrefix } from "../lib/issue-title";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { IssueDetail, IssuePriority, IssueType } from "../lib/types";
 import Modal from "./modal";
-import { RichTextEditor } from "./rich-text-editor";
+import { RichTextEditor } from "./rich-text-editor-loader";
 
 interface Props {
   issue: IssueDetail;

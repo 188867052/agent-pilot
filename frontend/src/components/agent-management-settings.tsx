@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
 import { formatListTime, parseServerDate } from "../lib/format";
+import { useActiveTab } from "../lib/active-tab";
 
 type AgentItem = {
   id: number;
@@ -45,6 +46,7 @@ function formatClock(iso: string | null): string {
  * 登记 Agent、发送指令、WorkBuddy 本机任务、Agent 指令记录等区块以及「待处理指令」「操作」列已下线（AP-295）。
  */
 export default function AgentManagementSettings() {
+  const tabActive = useActiveTab();
   const [agents, setAgents] = useState<AgentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,6 +75,13 @@ export default function AgentManagementSettings() {
       }
     };
     void load();
+    // AP-330：页面不可见（隐藏/失焦）时暂停 5 秒轮询，恢复可见时重新立即加载。
+    if (!tabActive) {
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
     const timer = window.setInterval(() => {
       void load();
     }, 5000);
@@ -81,7 +90,7 @@ export default function AgentManagementSettings() {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [reloadTick]);
+  }, [reloadTick, tabActive]);
 
   const count = (status: string) => agents.filter((agent) => agent.status === status).length;
 

@@ -59,7 +59,8 @@ describe("AP-72 项目描述富文本", () => {
 
   it("设置页项目描述使用富文本编辑器并保存 HTML", async () => {
     renderSettings();
-    expect(await screen.findByLabelText("项目描述编辑器")).toBeInTheDocument();
+    // AP-330：富文本编辑器改为按需加载（React.lazy），首次渲染异步完成，放宽等待时间。
+    expect(await screen.findByLabelText("项目描述编辑器", {}, { timeout: 5000 })).toBeInTheDocument();
     const basicPanel = (await screen.findByRole("heading", { name: "基本信息" })).closest("section")!;
     expect(await within(basicPanel).findByRole("button", { name: "保存" })).toBeInTheDocument();
     expect(document.querySelector(".settings-page .rich-editor")).not.toBeNull();
