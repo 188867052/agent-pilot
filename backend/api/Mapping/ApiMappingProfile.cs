@@ -12,6 +12,7 @@ public sealed class ApiMappingProfile : Profile
         CreateMap<User, UserDto>();
         CreateMap<BoardColumn, ColumnDto>();
         CreateMap<Comment, CommentDto>();
+        CreateMap<AgentCommentRead, AgentCommentReadDto>();
         CreateMap<Attachment, AttachmentDto>();
 
         // 详情只在 Include 之后的内存对象上映射，Key 等派生字段可以自由取值。

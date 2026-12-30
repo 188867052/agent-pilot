@@ -31,3 +31,4 @@ FixReleaseLogTimezoneOffset_once.sql
 CreateProjectIssueStatsView_once.sql
 CreateIssueDashboardFactsView_once.sql
 UpgradeApiLogsLegacyColumns_once.sql
+AddAgentCommentReads_AP348_once.sql

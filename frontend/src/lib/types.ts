@@ -87,6 +87,11 @@ export interface IssueSummary {
   createdAtUtc: string;
 }
 
+export interface AgentCommentReadDto {
+  agentName: string;
+  readAtUtc: string;
+}
+
 export interface CommentDto {
   id: number;
   body: string;
@@ -95,6 +100,7 @@ export interface CommentDto {
   updatedAtUtc: string | null;
   isPinned?: boolean;
   pinnedAtUtc?: string | null;
+  agentReads?: AgentCommentReadDto[];
 }
 
 export interface AttachmentDto {

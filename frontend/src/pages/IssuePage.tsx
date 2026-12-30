@@ -39,6 +39,7 @@ import NavTabIcon from "../components/nav-tab-icon";
 import { issueDetailPath } from "../hooks/use-open-issue";
 import Modal from "../components/modal";
 import { CommentComposer } from "./issue/comment-composer";
+import { AgentReadReceipt } from "./issue/agent-read-receipt";
 import type { FormState } from "./issue/issue-form";
 import { CollapsibleDescription } from "./issue/collapsible-description";
 export { DESCRIPTION_COLLAPSE_HEIGHT } from "./issue/collapsible-description";
@@ -729,6 +730,7 @@ export default function IssuePage() {
                         <header>
                           <strong>{comment.author.displayName}</strong>
                           <span className="muted">{formatRelative(comment.createdAtUtc)}</span>
+                          {comment.author.id !== user?.id ? <AgentReadReceipt reads={comment.agentReads} /> : null}
                           {comment.author.id === user?.id && editingCommentId !== comment.id ? (
                             <button
                               type="button"

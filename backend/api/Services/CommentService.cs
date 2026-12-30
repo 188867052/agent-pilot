@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AutoMapper;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
@@ -23,6 +24,65 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             .ThenBy(comment => comment.Id)
             .Select(comment => mapper.Map<CommentDto>(comment))
             .ToList();
+    }
+
+    /// <summary>
+    /// AP-348：MCP 读取评论时由服务端批量登记已读。只登记读取前已存在、且不是当前账号自己写的评论；
+    /// MERGE + HOLDLOCK 保证并发轮询不会重复插入，也不刷新首次已读时间。
+    /// </summary>
+    public async Task MarkAgentReadAsync(
+        int issueId,
+        int userId,
+        string agentName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(agentName)) return;
+        var normalizedName = agentName.Trim();
+        if (normalizedName.Length > 120) normalizedName = normalizedName[..120];
+        var readAt = DateTime.UtcNow;
+        var commentIds = await db.Comments.AsNoTracking()
+            .Where(comment => comment.IssueId == issueId && comment.AuthorId != userId && comment.CreatedAtUtc <= readAt)
+            .OrderBy(comment => comment.Id)
+            .Select(comment => comment.Id)
+            .ToListAsync(cancellationToken);
+        if (commentIds.Count == 0) return;
+        var existing = await db.AgentCommentReads.AsNoTracking()
+            .Where(read => read.AgentName == normalizedName && commentIds.Contains(read.CommentId))
+            .Select(read => read.CommentId).ToListAsync(cancellationToken);
+        var missing = commentIds.Except(existing).ToList();
+        if (missing.Count == 0) return;
+
+        if (db.Database.IsSqlServer())
+        {
+            var payload = JsonSerializer.Serialize(missing.Select(id => new { Id = id, ReadAtUtc = readAt }));
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                MERGE [automation].[AgentCommentReads] WITH (HOLDLOCK) AS target
+                USING (
+                    SELECT CAST(item.[Id] AS INT) AS [CommentId],
+                           CAST(item.[ReadAtUtc] AS DATETIME2(7)) AS [ReadAtUtc]
+                    FROM OPENJSON({payload}) WITH ([Id] INT, [ReadAtUtc] DATETIME2(7)) AS item
+                ) AS source
+                ON target.[CommentId] = source.[CommentId] AND target.[AgentName] = {normalizedName}
+                WHEN NOT MATCHED THEN
+                    INSERT ([CommentId], [AgentName], [ReadAtUtc])
+                    VALUES (source.[CommentId], {normalizedName}, source.[ReadAtUtc]);
+                """, cancellationToken);
+        }
+        else
+        {
+            // SQLite 等测试提供程序不支持 OPENJSON/MERGE，用等价的事务批量插入保留可测试性。
+            db.AgentCommentReads.AddRange(missing.Select(id => new AgentCommentRead
+            {
+                CommentId = id, AgentName = normalizedName, ReadAtUtc = readAt
+            }));
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var projectKey = await db.Issues.AsNoTracking()
+            .Where(issue => issue.Id == issueId)
+            .Select(issue => issue.Project!.Key)
+            .FirstAsync(cancellationToken);
+        if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Project(projectKey), CacheScopes.Projects]);
     }
 
     public async Task<CommentDto> AddAsync(
@@ -54,7 +114,8 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         var author = await db.Users.AsNoTracking()
             .FirstAsync(user => user.Id == userId, cancellationToken);
 
-        return new CommentDto(comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, null);
+        return new CommentDto(comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, null,
+            AgentReads: []);
     }
 
     /// <summary>编辑评论：严格限定作者本人，管理员也不能改他人的评论。</summary>
@@ -66,6 +127,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
     {
         var comment = await db.Comments
             .Include(item => item.Issue)
+            .Include(item => item.AgentReads)
             .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
             ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
 
@@ -89,6 +151,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
 
         return new CommentDto(
             comment.Id, comment.Body, mapper.Map<UserDto>(author), comment.CreatedAtUtc, comment.UpdatedAtUtc,
+            comment.AgentReads.Select(read => new AgentCommentReadDto(read.AgentName, read.ReadAtUtc)).ToList(),
             comment.IsPinned, comment.PinnedAtUtc);
     }
 
@@ -102,6 +165,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
         var comment = await db.Comments
             .Include(item => item.Issue)
             .Include(item => item.Author)
+            .Include(item => item.AgentReads)
             .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
             ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
 
@@ -116,7 +180,9 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
 
         return new CommentDto(
             comment.Id, comment.Body, mapper.Map<UserDto>(comment.Author),
-            comment.CreatedAtUtc, comment.UpdatedAtUtc, comment.IsPinned, comment.PinnedAtUtc);
+            comment.CreatedAtUtc, comment.UpdatedAtUtc,
+            comment.AgentReads.Select(read => new AgentCommentReadDto(read.AgentName, read.ReadAtUtc)).ToList(),
+            comment.IsPinned, comment.PinnedAtUtc);
     }
 
     /// <summary>删除评论：严格限定作者本人，管理员也不能删除他人的评论。</summary>
@@ -124,6 +190,7 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
     {
         var comment = await db.Comments
             .Include(item => item.Issue)
+            .Include(item => item.AgentReads)
             .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
             ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
 

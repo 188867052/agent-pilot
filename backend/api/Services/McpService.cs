@@ -244,11 +244,15 @@ public sealed class McpService(
                     cancellationToken);
             }
             case "get_issue":
+            {
+                var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                await MarkAgentReadAsync(args, target.IssueId, userId, cancellationToken);
                 return await CachedAsync(
                     CacheScopes.Projects,
                     $"mcp:get_issue:{userId}:{ArgsKey(args)}",
                     token => ResolveIssueAsync(args, userId, token),
                     cancellationToken);
+            }
             case "create_issue":
                 return await CreateIssueAsync(args, userId, cancellationToken);
             case "update_issue":
@@ -260,6 +264,7 @@ public sealed class McpService(
             case "list_comments":
             {
                 var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                await MarkAgentReadAsync(args, target.IssueId, userId, cancellationToken);
                 return await CachedAsync(
                     CacheScopes.Project(target.ProjectKey),
                     $"mcp:list_comments:{target.IssueId}:{userId}",
@@ -482,6 +487,20 @@ public sealed class McpService(
         var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Member, cancellationToken);
         var body = RequireString(args, "body");
         return await comments.AddAsync(target.IssueId, userId, new AddCommentRequest(body), cancellationToken);
+    }
+
+    private async Task MarkAgentReadAsync(
+        JsonElement args,
+        int issueId,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        // 多 Agent 共用 agent@sso.com 时，调用方应传入唯一 agentName；旧客户端回退到账号显示名。
+        var agentName = GetString(args, "agentName");
+        if (string.IsNullOrWhiteSpace(agentName))
+            agentName = await db.Users.AsNoTracking().Where(user => user.Id == userId)
+                .Select(user => user.DisplayName).FirstAsync(cancellationToken);
+        await comments.MarkAgentReadAsync(issueId, userId, agentName, cancellationToken);
     }
 
     private async Task<IReadOnlyList<CommentDto>> ListCommentsCoreAsync(int issueId, int userId, CancellationToken cancellationToken)
@@ -767,8 +786,11 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "get_issue",
-            "按 issueKey 或 issueId 查看问题详情（含描述、状态列、负责人、评论与附件）。",
-            IssueRefProperties(new JsonObject())));
+            "按 issueKey 或 issueId 查看问题详情（含描述、状态列、负责人、评论与附件）。Agent 调用时建议传 agentName，服务端会登记评论已读。",
+            IssueRefProperties(new JsonObject
+            {
+                ["agentName"] = Prop("string", "可选，当前 Agent 唯一名称；传入后登记评论已读，缺省使用账号显示名。")
+            })));
 
         tools.Add(Tool(
             "create_issue",
@@ -829,8 +851,11 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "list_comments",
-            "查看 issue 的全部评论（按时间升序）。",
-            IssueRefProperties(new JsonObject())));
+            "查看 issue 的全部评论（按时间升序）。Agent 调用时建议传 agentName，服务端会登记评论已读。",
+            IssueRefProperties(new JsonObject
+            {
+                ["agentName"] = Prop("string", "可选，当前 Agent 唯一名称；传入后登记评论已读，缺省使用账号显示名。")
+            })));
 
         tools.Add(Tool(
             "list_sprints",
