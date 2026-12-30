@@ -79,6 +79,7 @@ export interface IssueSummary {
   dueDate: string | null;
   rank: number;
   autoExecute: boolean;
+  isHotfix?: boolean;
   createdAtUtc: string;
 }
 
@@ -155,6 +156,7 @@ export interface IssueDetail {
   completedAtUtc: string | null;
   rank: number;
   autoExecute: boolean;
+  isHotfix?: boolean;
   comments: CommentDto[];
   attachments: AttachmentDto[];
 }

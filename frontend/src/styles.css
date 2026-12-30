@@ -1843,6 +1843,39 @@ textarea {
   outline-offset: 1px;
 }
 
+/* AP-326：详情页 hotfix 开关，激活时红色高亮提示合并后单发部署 */
+.hotfix-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hotfix-toggle:hover:not(:disabled) {
+  border-color: #ef4444;
+  color: #b91c1c;
+}
+.hotfix-toggle.active {
+  border-color: #fca5a5;
+  background: var(--danger-soft);
+  color: #b91c1c;
+  cursor: default;
+}
+button.hotfix-toggle.active {
+  cursor: pointer;
+}
+.hotfix-toggle:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .state-chip {
   padding: 2px 8px;
   border-radius: 999px;

@@ -82,6 +82,14 @@ public sealed class IssuesController(
         CancellationToken cancellationToken)
         => Ok(await issues.UpdateAsync(issueId, User.RequireUserId(), request, cancellationToken));
 
+    /// <summary>AP-326：设置 / 取消 hotfix 标记（仅项目管理员），hotfix 工单合并后单发部署。</summary>
+    [HttpPut("api/issues/{issueId:int}/hotfix")]
+    public async Task<ActionResult<IssueDetailDto>> SetHotfix(
+        int issueId,
+        SetHotfixRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await issues.SetHotfixAsync(issueId, User.RequireUserId(), request.IsHotfix, cancellationToken));
+
     [HttpDelete("api/issues/{issueId:int}")]
     public async Task<IActionResult> Delete(int issueId, CancellationToken cancellationToken)
     {

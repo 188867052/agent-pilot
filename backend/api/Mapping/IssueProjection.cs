@@ -34,5 +34,6 @@ public static class IssueProjection
         issue.DueDate,
         issue.Rank,
         issue.AutoExecute,
-        issue.CreatedAtUtc);
+        issue.CreatedAtUtc,
+        issue.IsHotfix);
 }
