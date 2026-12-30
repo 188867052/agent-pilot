@@ -348,8 +348,8 @@ public sealed class IssueService(
         int pageSize,
         CancellationToken cancellationToken)
     {
-        // 这里只用于鉴权，变更历史本身另有查询，Light 足够。
-        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Light);
+        // 这里只用于鉴权，变更历史本身另有查询，Auth 足够（AP-315：不再加载评论及作者）。
+        await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Auth);
 
         var current = page < 1 ? 1 : page;
         var maxSize = Math.Max(1, _runtime.MaxHistoryPageSize);
@@ -615,9 +615,9 @@ public sealed class IssueService(
 
     public async Task DeleteAsync(int issueId, int userId, CancellationToken cancellationToken)
     {
-        // 只需要项目归属来鉴权，Light + 不跟踪；随后按主键级联删除子表，避免把附件 BLOB 读进内存。
+        // 只需要项目归属来鉴权，Auth + 不跟踪；随后按主键级联删除子表，避免把评论与附件 BLOB 读进内存。
         var (issue, _) = await access.RequireIssueAsync(
-            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Light);
+            issueId, userId, ProjectRole.Member, cancellationToken, IssueLoad.Auth);
         var issueKey = $"{issue.Project!.Key}-{issue.Number}";
 
         await access.DeleteIssueCascadeAsync(issueId, cancellationToken);

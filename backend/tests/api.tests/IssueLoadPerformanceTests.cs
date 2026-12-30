@@ -231,6 +231,29 @@ public class IssueLoadPerformanceTests
         Assert.DoesNotContain(firstPage.Items, item => secondPage.Items.Any(other => other.Id == item.Id));
     }
 
+    [Fact]
+    public async Task AuthLoad_SkipsCommentsAndAttachments_LightLoadStillIncludesComments()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var access = new ProjectAccessService(context);
+        var comments = new CommentService(context, access, TestDatabase.CreateMapper());
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var issueId = await TestSeed.IssueIdAsync(context, "DEMO", 6);
+
+        await comments.AddAsync(issueId, adminId, new AddCommentRequest("AP-315 鉴权加载优化验证"), CancellationToken.None);
+
+        var auth = await access.LoadIssueAsync(issueId, CancellationToken.None, IssueLoad.Auth);
+        Assert.NotNull(auth);
+        Assert.Empty(auth.Comments);
+        Assert.Empty(auth.Attachments);
+
+        var light = await access.LoadIssueAsync(issueId, CancellationToken.None, IssueLoad.Light);
+        Assert.NotNull(light);
+        Assert.Contains(light.Comments, item => item.Body.Contains("AP-315"));
+        Assert.Empty(light.Attachments);
+    }
+
     private static IFormFile CreateFile(string name, byte[] content, string contentType)
     {
         var stream = new MemoryStream(content);
