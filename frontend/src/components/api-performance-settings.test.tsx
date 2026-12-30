@@ -22,10 +22,10 @@ const payload = {
 
 describe("ApiPerformanceSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => ({
       ok: true,
       status: 200,
-      json: async () => payload
+      json: async () => init?.method === "DELETE" ? { range: "7d", deleted: 12, scope: "api" } : payload
     })));
   });
 
@@ -58,6 +58,18 @@ describe("ApiPerformanceSettings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "刷新统计" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+  });
+
+  it("AP-342: 确认后按选定时间清理历史日志并刷新统计", async () => {
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    render(<ApiPerformanceSettings />);
+    await screen.findByText("/api/issues/{issueId:int}");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "清理时间范围" }), { target: { value: "7d" } });
+    fireEvent.click(screen.getByRole("button", { name: "清理历史日志" }));
+
+    await screen.findByRole("status");
+    expect(fetch).toHaveBeenCalledWith("/api/logs?range=7d", expect.objectContaining({ method: "DELETE" }));
   });
 
   it("AP-169: 点击表头列可切换升/降序排序并带上 sortBy/sortDir 重新查询", async () => {

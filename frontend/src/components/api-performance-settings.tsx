@@ -99,6 +99,30 @@ function Duration({ value }: { value: number }) {
 /** AP-149：全局设置中的 API 响应速度统计。 */
 export default function ApiPerformanceSettings() {
   const [range, setRange] = useState("24h");
+  const [cleanupRange, setCleanupRange] = useState("30d");
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupMessage, setCleanupMessage] = useState("");
+
+  async function cleanupLogs() {
+    const label = RANGES.find((item) => item.value === cleanupRange)?.label ?? cleanupRange;
+    if (!window.confirm(`确定删除 ${label} 之前的 API 日志吗？此操作不可撤销。`)) return;
+    setCleaning(true);
+    setCleanupMessage("");
+    try {
+      const response = await fetch(`/api/logs?range=${encodeURIComponent(cleanupRange)}`, {
+        method: "DELETE",
+        credentials: "include"
+      });
+      if (!response.ok) throw new Error(`清理失败（${response.status}）`);
+      const result = await response.json() as { deleted: number };
+      setCleanupMessage(`已清理 ${result.deleted.toLocaleString()} 条历史 API 日志。`);
+      await reload();
+    } catch (error) {
+      setCleanupMessage(error instanceof Error ? error.message : "清理失败，请重试。");
+    } finally {
+      setCleaning(false);
+    }
+  }
   // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery；range 作为固定筛选参数。
   const {
     data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
@@ -167,6 +191,19 @@ export default function ApiPerformanceSettings() {
         </label>
       </div>
 
+      <div className="api-performance-cleanup" aria-label="API 日志数据清理">
+        <label>
+          <span>清理历史数据</span>
+          <select aria-label="清理时间范围" value={cleanupRange} onChange={(event) => setCleanupRange(event.target.value)} disabled={cleaning}>
+            {RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}之前</option>)}
+          </select>
+        </label>
+        <button type="button" className="button ghost small danger" disabled={cleaning || loading} onClick={cleanupLogs}>
+          {cleaning ? "正在清理…" : "清理历史日志"}
+        </button>
+        <span className="muted">仅删除选定时间之前的记录，不影响当前统计窗口。</span>
+      </div>
+      {cleanupMessage ? <p className="muted" role="status">{cleanupMessage}</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {loading ? <p className="muted api-performance-loading">正在加载 API 响应速度统计…</p> : null}
       {!loading && data?.truncated ? <p className="muted">样本已达 20 万条上限，当前结果基于最近 20 万条请求。</p> : null}
