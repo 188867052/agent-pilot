@@ -50,9 +50,9 @@ public sealed class StoredProcedureTests
         var result = StoredProcedureValidator.ValidateDirectory(root);
 
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
-        Assert.Equal(3, result.Scripts.Count);
+        Assert.Equal(4, result.Scripts.Count);
         Assert.Equal(
-            ["spApiPerformance_GetOverview.sql", "spBusinessMetrics_GetStatusDwell.sql", "spBusinessMetrics_GetAgentTrend.sql"],
+            ["spApiPerformance_GetOverview.sql", "spBusinessMetrics_GetStatusDwell.sql", "spBusinessMetrics_GetAgentTrend.sql", "spSqlPerformance_GetOverview.sql"],
             result.Scripts.Select(s => s.FileName).ToArray());
         Assert.Contains(result.Scripts, s => s.ProcedureName == ProcedureName);
     }

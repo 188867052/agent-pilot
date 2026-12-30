@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { usePagedLogQuery } from "../hooks/use-paged-log-query";
+import { formatDateTime } from "../lib/format";
+import { formatDuration } from "./api-performance-settings";
+
+const RANGES = [
+  { value: "1h", label: "最近 1 小时" },
+  { value: "24h", label: "最近 24 小时" },
+  { value: "7d", label: "最近 7 天" },
+  { value: "30d", label: "最近 30 天" }
+];
+const COLUMNS = [
+  { key: "objectName", label: "数据库对象" }, { key: "objectType", label: "类型" },
+  { key: "executions", label: "执行次数" }, { key: "failed", label: "失败" },
+  { key: "avg", label: "平均" }, { key: "p50", label: "P50" }, { key: "p95", label: "P95" },
+  { key: "p99", label: "P99" }, { key: "max", label: "最大" }, { key: "lastseen", label: "最近执行" }
+];
+const defaultSortDir = (key: string): "asc" | "desc" => key === "objectName" || key === "objectType" ? "asc" : "desc";
+
+type Summary = { totalExecutions: number; failedExecutions: number; averageMs: number; p50Ms: number; p95Ms: number; p99Ms: number; maxMs: number; slowExecutions: number; objectCount: number };
+type SqlObject = { objectType: string; objectName: string; executions: number; failedExecutions: number; averageMs: number; p50Ms: number; p95Ms: number; p99Ms: number; maxMs: number; lastExecutedAtUtc: string };
+type Execution = { executedAtUtc: string; objectType: string; objectName: string; durationMs: number; succeeded: boolean; operation: string | null; errorMessage: string | null };
+type Response = { summary: Summary; objects: SqlObject[]; slowExecutions: Execution[]; total: number; page: number; pageSize: number; totalPages: number };
+
+export default function SqlPerformanceSettings() {
+  const [range, setRange] = useState("24h");
+  const { data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize, sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload } =
+    usePagedLogQuery<Response>("/sql-performance", { defaultSortDir, initialSortBy: "p95", initialPageSize: 10, filters: { range } });
+  const summary = data?.summary;
+  const metrics = [
+    ["执行总数", String(summary?.totalExecutions ?? 0)], ["数据库对象", String(summary?.objectCount ?? 0)],
+    ["失败次数", String(summary?.failedExecutions ?? 0)], ["平均耗时", formatDuration(summary?.averageMs)],
+    ["P95 耗时", formatDuration(summary?.p95Ms)], ["P99 耗时", formatDuration(summary?.p99Ms)],
+    ["最大耗时", formatDuration(summary?.maxMs)], ["慢执行（≥1 秒）", String(summary?.slowExecutions ?? 0)]
+  ];
+  return (
+    <section className="panel nav-settings-panel api-performance" id="settings-sql-performance" aria-label="SQL 性能统计">
+      <div className="api-performance-heading">
+        <div><h2>SQL 性能统计</h2><p className="muted">统计整个项目的存储过程与视图执行情况；为保护敏感信息，页面不展示执行参数。</p></div>
+        <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新统计</button>
+      </div>
+      <div className="api-performance-summary" aria-label="SQL 性能摘要">
+        {metrics.map(([label, value]) => <div className="api-performance-metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+      </div>
+      <div className="api-performance-toolbar">
+        <form className="api-performance-search" onSubmit={submitSearch}>
+          <input type="search" value={search} aria-label="搜索数据库对象" placeholder="搜索存储过程或视图名称" onChange={(event) => setSearch(event.target.value)} />
+          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+        </form>
+        <label><span className="sr-only">SQL 统计时间范围</span><select aria-label="SQL 统计时间范围" value={range} onChange={(event) => { setRange(event.target.value); setPage(1); }}>{RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+      </div>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {loading ? <p className="muted">正在加载 SQL 性能统计…</p> : null}
+      {!loading && !error && !data?.objects.length ? <p className="empty-state api-performance-empty">当前时间范围内暂无 SQL 执行记录。</p> : null}
+      {data?.objects.length ? <div className="api-performance-table-section">
+        <div className="api-performance-table-heading"><h3>按数据库对象统计</h3><span className="muted">共 {data.total} 个对象</span></div>
+        <div className="table-wrap"><table className="all-issues-table api-performance-table" aria-label="SQL 对象性能统计"><thead><tr>
+          {COLUMNS.map((column) => <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}><button type="button" className={`th-sort${sortBy === column.key ? " active" : ""}`} aria-label={`按${column.label}排序`} onClick={() => toggleSort(column.key)}>{column.label}<span aria-hidden="true">{sortIndicator(column.key)}</span></button></th>)}
+        </tr></thead><tbody>{data.objects.map((item) => <tr key={`${item.objectType}:${item.objectName}`}>
+          <td><code title={item.objectName}>{item.objectName}</code></td><td>{item.objectType === "View" ? "视图" : "存储过程"}</td>
+          <td>{item.executions}</td><td>{item.failedExecutions}</td><td>{formatDuration(item.averageMs)}</td><td>{formatDuration(item.p50Ms)}</td>
+          <td>{formatDuration(item.p95Ms)}</td><td>{formatDuration(item.p99Ms)}</td><td>{formatDuration(item.maxMs)}</td><td>{formatDateTime(item.lastExecutedAtUtc)}</td>
+        </tr>)}</tbody></table></div>
+        <div className="api-performance-pagination"><span>第 {data.page} / {data.totalPages} 页</span><label>每页<select aria-label="每页对象数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></label>
+          <button type="button" className="button ghost small" disabled={loading || data.page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>上一页</button>
+          <button type="button" className="button ghost small" disabled={loading || data.page >= data.totalPages} onClick={() => setPage((current) => current + 1)}>下一页</button></div>
+      </div> : null}
+      {data?.slowExecutions.length ? <div className="api-performance-table-section"><div className="api-performance-table-heading"><h3>最慢执行（Top {data.slowExecutions.length}）</h3><span className="muted">当前时间范围内耗时最高的单次执行</span></div>
+        <div className="table-wrap"><table className="all-issues-table api-performance-table" aria-label="最慢 SQL 执行"><thead><tr><th>时间</th><th>数据库对象</th><th>类型</th><th>操作</th><th>耗时</th><th>结果</th><th>错误</th></tr></thead><tbody>
+          {data.slowExecutions.map((item, index) => <tr key={`${item.executedAtUtc}-${item.objectName}-${index}`}><td>{formatDateTime(item.executedAtUtc)}</td><td><code>{item.objectName}</code></td><td>{item.objectType === "View" ? "视图" : "存储过程"}</td><td>{item.operation || "—"}</td><td>{formatDuration(item.durationMs)}</td><td>{item.succeeded ? "成功" : "失败"}</td><td title={item.errorMessage ?? ""}>{item.errorMessage || "—"}</td></tr>)}
+        </tbody></table></div></div> : null}
+    </section>
+  );
+}
