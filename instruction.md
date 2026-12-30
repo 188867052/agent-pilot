@@ -88,7 +88,7 @@ git branch -d AP-<编号> && git fetch --prune
 ```
 
 - 验证：PR 页面显示 `Merged`；本地 `git log` 能看到 merge commit；工作区干净；**该 PR 分支已不存在**（`GET /repos/{repo}/git/ref/heads/AP-<编号>` 返回 404）。
-- 配套：merge 后给相关 issue 补 comment，带 PR 链接与 merge commit 链接。
+- 配套：merge 后给相关 issue 补 comment，带 PR 链接即可（**不再展示 merge commit 链接**，AP-328）。
 
 **是否自动 merge / 部署，由 issue 的「自动执行」（`autoExecute`）字段决定**（给 AI agent 用的开关，默认 `true`）：
 
@@ -115,7 +115,7 @@ git branch -d AP-<编号> && git fetch --prune
 **agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
 
 - **一开始处理这个 issue（动手改代码）就立刻把状态改成 `In Progress`（进行中）**。
-- **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接与 merge commit；随后按 §0.1.3 批次发布规则等待并入批次（不再「合并即发布」，hotfix / 管理员要求立即发版除外）。
+- **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接（不展示 merge commit，AP-328）；随后按 §0.1.3 批次发布规则等待并入批次（不再「合并即发布」，hotfix / 管理员要求立即发版除外）。
 - **部署完成、health ok 且线上校验通过后把状态改成 `Pending Verification`（待验收）**，并按 0.2 三行格式补 comment（批次发布时由批次统一推进，见 §0.1.3）。
 - **不要自己改成 `Closed`（已关闭）**；关闭只能由人工验收通过后操作。
 - **等待人工回复用 `Waiting Reply`（待回复，AP-283）**：处理中需要人工答复 / 补充信息 / 方案确认而无法继续时，把工单移到 `待回复`，并在评论首行以 `[需要回复]` 写明问题、为什么需要人确认、需要谁回复、回复后下一步；人工回复后移回 `进行中` 继续处理。**不允许**用 `待验收` / `待发布` 代替提问；`待回复` 不算完成，也不会被超期自动回退。
@@ -145,7 +145,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 调研与基线见 `docs/AP-298-release-batching-research.md`。除 hotfix 外，不再「一个 issue 合并即发布一次」，改为按队列批量发布，减少频繁重启造成的不可用窗口与发布噪声。`autoExecute=true` 且 PR 已合并的改动走以下规则（`autoExecute=false` 仍只留分支，不 merge、不入队）：
 
-- **入队**：PR squash merge 并删除分支后，issue 置 `Pending Release`（待发布），评论首行写 `状态：进行中 → 待发布`，并附 PR 链接、merge commit 与「已并入待发布队列，等待随批次发布」；此时**不部署、不登记 Release 日志**。看板「待发布」列即发布队列。
+- **入队**：PR squash merge 并删除分支后，issue 置 `Pending Release`（待发布），评论首行写 `状态：进行中 → 待发布`，并附 PR 链接与「已并入待发布队列，等待随批次发布」（**不展示 merge commit**，AP-328）；此时**不部署、不登记 Release 日志**。看板「待发布」列即发布队列。
 - **触发条件（任一满足即发布，先到先发）**：
   - 数量阈值：`待发布` 队列 ≥ **3** 个 issue；
   - 时间阈值：队列中最早一条已等待 ≥ **30 分钟**（自合并/置待发布起算）；
@@ -153,11 +153,22 @@ git branch -d AP-<编号> && git fetch --prune
   - 管理员评论明确要求立即发布 / 单发，或工单在详情页被管理员打开 **hotfix 开关**（`IsHotfix=true`，详见下方「紧急单发」）、P0 阻断缺陷：允许单发插队，不等待阈值。
 - **单批上限 8 个 issue**：队列超过 8 条时按入队先后拆成多批。
 - **批次执行**：对当前 `main` HEAD 执行一次 `deploy/deploy.sh` 增量发布（构建、上传、重启、健康检查流程不变）；成功后登记 **1 条** Release 日志（releaseId、包大小、起止时间、不可用时长），并在该 issue 的收尾评论中写明本批包含的全部 issue 与 PR；随后把批次内每个 issue 由 `待发布` → `待验收`，逐条按 0.2 三行格式评论同一个 releaseId、批次号、归档大小与不可用时长，并补 `Test Evidence`、`已删除分支`。
+- **Release 工单（AP-328）**：发布成功（批次或 hotfix 单发）登记 Release 日志后，必须创建 **1 张 Release 工单**追踪本批工单与 Release 日志的关联，并**创建后立即置为 `Closed`（已关闭）**——发布已完成，Release 工单只做归档追踪，**不得停留在 `Draft`（草稿）列等待人工确认**（历史上遗留在草稿列的 AP-320 / AP-327 / AP-332 / AP-328 均为已发布完成的 Release 工单，直接关闭）。规范：
+  - 标题：`Release <releaseId> — Agent Pilot 批次发布（AP-xxx / AP-xxx）`，hotfix 单发在标题标注 `(hotfix)`；description 只写一句「追踪 <工单列表> 的合并发布与 Release 日志关联」；
+  - 发布完成评论：写 Release ID、Release 日志编号、发布时间与耗时、归档大小、网站不可用时长、发布环境；
+  - **本批工单清单必须用表格展示**（Markdown 表格，AP-321 起看板评论已支持渲染；表头 `工单 | 标题 | PR`，PR 列给完整 PR 链接），**不展示 merge commit**；多个工单每行一个：
+
+    | 工单 | 标题 | PR |
+    | --- | --- | --- |
+    | [AP-321](/p/issues/AP-321) | 评论 Markdown 表格渲染与依赖类型 | https://github.com/188867052/agent-pilot/pull/482 |
+    | [AP-325](/p/issues/AP-325) | 标题行优先级可编辑 | https://github.com/188867052/agent-pilot/pull/486 |
+
+  - 创建后直接 `move_issue` 到 `Closed`（已关闭），不再等人工确认；关联的 Release 日志通过「Release 工单编号」字段指向该工单。
 - **失败处理**：构建失败、健康检查不通过或线上校验失败时，保留/切回上一 release（`previous`），批次内 issue 保持 `Pending Release` 并在各自评论说明失败原因与下一步；不得置 `Pending Verification`。
 - **并发控制**：同一时刻只允许一个批次处于发布中；发布进行期间不合并新的 PR 到 `main`（若有新合并，归入下一批）。
 - **兼容既有规则**：一个 issue 一个 PR、merge 后立即删分支、开工置 `进行中`、收尾三行格式、`Test Evidence` 等规则不变；0.1「逐个处理」中的「部署 → 线上校验 → 收尾」在批次场景下以批次为单位统一执行。
 - **紧急单发（hotfix，AP-326）**：工单详情页提供 hotfix 开关（`IsHotfix`，仅项目管理员可开关，接口 `PUT /api/issues/{id}/hotfix`，变更记入字段历史）。处理流程：
-  1. 领取工单时读取 `isHotfix`（MCP `get_issue` 返回同名字段）；若 `isHotfix=true` 或管理员评论明确要求立即发布 / P0 阻断，则 **PR squash merge 并删除分支后不走 `待发布` 批次队列**，直接执行单发：`heartbeat(working, currentTask="hotfix 部署 …")` → `list_agents` 确认发布互斥 → 对 `main` HEAD 部署 → `/api/health` 返回 ok → 线上校验 → 登记 1 条 Release 日志与 Release 工单（标题标注 `(hotfix)`）→ 将工单由 `进行中` 直接置 `待验收`。
+  1. 领取工单时读取 `isHotfix`（MCP `get_issue` 返回同名字段）；若 `isHotfix=true` 或管理员评论明确要求立即发布 / P0 阻断，则 **PR squash merge 并删除分支后不走 `待发布` 批次队列**，直接执行单发：`heartbeat(working, currentTask="hotfix 部署 …")` → `list_agents` 确认发布互斥 → 对 `main` HEAD 部署 → `/api/health` 返回 ok → 线上校验 → 登记 1 条 Release 日志与 Release 工单（标题标注 `(hotfix)`，创建后按上方「Release 工单」规则直接置 `Closed`）→ 将工单由 `进行中` 直接置 `待验收`。
   2. 收尾评论首行写 `状态：进行中 → 待验收（hotfix 单发）`，并注明「hotfix 单发」及原因（详情页 hotfix 开关 / 管理员评论要求 / P0 阻断），其余仍按 §0.2 多行格式附 PR、部署、线上校验、Test Evidence、已删除分支。
   3. hotfix 开关保持开启作为历史标记，不自动清除；非 hotfix 工单仍严格走 §0.1.3 批次队列，不得滥用 hotfix 插队。
 - **效果度量**：采集每日发布次数、累计不可用时长、合并到待验收等待时间（P95），对照调研文档 §7 目标（每日发布 30 → 8–12 次、累计不可用 ≤ 30 s、等待 P95 ≤ 30–45 分钟）复盘。
@@ -189,7 +200,7 @@ git branch -d AP-<编号> && git fetch --prune
 - **同一需求的后续调整（样式优化、bug 修复、补充验证等）不要再新建 issue**，直接在该需求原 issue 下追加 comment；只有全新的独立需求才创建新 issue。
 - 看板地址：<https://117.62.207.234:8482>
 - **description 只写需求**：一句话说清要做什么即可，不要写变更时间、影响范围、验证结果、线上地址等过程信息。
-- **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、merge commit、部署结果、后续决策等，**一律追加 comment**，禁止反复覆盖 description。
+- **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、部署结果、后续决策等（**不再写 merge commit**，AP-328），**一律追加 comment**，禁止反复覆盖 description。
 - **最高优先级：禁止改动用户已在 issue 中添加的描述（description）**：无论用户填写的是纯文本、HTML、含附件引用的内容，任何 agent、脚本、seed 或批量数据修复都**不得覆盖、精简、清空或改写**已有 issue 的 description；「先备份到 comment 再精简」同样禁止。上线任何会写 `Issues.Description` 的 seed / 数据修复前必须确认不会碰用户填写的描述；发现被误改时须立即从 comment 备份或历史记录恢复原描述，并停用导致覆盖的脚本/seed。所有补充一律以 comment 追加。
 - **「影响范围」只写功能层面的影响**：说明哪些页面、功能或操作会受影响（如「所有 issue 详情页的操作区」「列表页的分页控件」），**不要写改了哪些代码文件、组件或接口**；文件级改动只写在 PR body 里，不写进 issue 记录。
 - **自动追加的 comment 统一使用以下四行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；AP-233 起如删除过 PR 分支，追加 `- **已删除分支**：…` 一行；不要写多余段落或标题）：
@@ -213,7 +224,7 @@ git branch -d AP-<编号> && git fetch --prune
 - **写 comment / description 时，裸 URL 后面必须留空格或换行，不要紧接着写中文/全角标点**（如 `http://x/y）：说明`）；需要紧贴中文时用显式 `<a href="...">...</a>`。富文本自动链接只识别 URL 合法字符，紧贴中文会让后文被吞进 href、链接打不开。
 - **【禁止假 PR / 假 issue 链接】**（AP-136）：评论里提到 PR、commit 或 ticket 时，必须给出真实可点击的链接（如 `https://github.com/188867052/agent-pilot/pull/204` 或 `<a href="/p/issues/AP-130">AP-130</a>`），**禁止**只写裸编号（如 `PR #200`）或伪造 `/p/issues/<KEY>-<数字>` 链接；前端自动链接 issue key 时必须对照后端真实项目标识白名单，**不能只用正则匹配**，避免 `UTF-8` 这类编码/版本号被误链为 `/p/issues/UTF-8`（UTF 不是项目标识）。
 - **【comment 里提到 git 分支必须写分支的 git 链接，不要写裸编号】**（AP-197）：评论正文里提到某条 git 分支时，**禁止**只写裸编号（如 `AP-196`）——它与 issue key 同形，会被前端按项目标识白名单自动链接成工单地址 `/p/issues/AP-196`，点进去是工单而不是分支，极易被误读成 ticket 链接。正确写法是直接给出该分支的 git 链接 `https://github.com/188867052/agent-pilot/tree/<分支名>`，或用富文本 `<a href="https://github.com/188867052/agent-pilot/tree/AP-196">AP-196</a>`；指向分支的 commit 时同理写成 `.../commit/<sha>` 链接。
-  - **分支已删除也要写链接（AP-204）**：收尾评论提到分支时，即使分支已随合并删除，也必须写 squash commit 链接 `https://github.com/188867052/agent-pilot/commit/<sha>` 或 PR 链接，禁止写「分支 AP-xxx 已删除」这类裸分支名。
+  - **分支已删除也要写链接（AP-204 / AP-328）**：收尾评论提到分支时，即使分支已随合并删除，也必须写 PR 链接（**不再展示 merge commit / squash commit 链接**，AP-328），禁止写「分支 AP-xxx 已删除」这类裸分支名。
   - **反引号包裹无效**：`` `AP-196` `` 只是行内代码样式，前端自动链接仍会把里面的裸 key 链接成工单地址，不能用来规避本条。
   - **自查方法**：写完 comment 后用 `list_comments` 读回或直接看页面——若分支名变成了指向 `/p/issues/...` 的链接，说明写成了裸编号，须改成分支 git 链接重发。
 - **【强制 UTF-8 编码，防止中文变 `?` 乱码】**（AP-130）：在 Windows 上（Git Bash / PowerShell 默认代码页常为 GBK/936），**禁止**把含中文的评论正文直接通过 `python -c "..."`、`python - <<'PY'`、`curl -d '中文'` 或 PowerShell 内联字符串传给看板接口——非 UTF-8 管道会把中文逐字替换成 `?`（AP-123 / AP-125 / AP-131 曾出现整段 `????` 评论，2026-12-24 已重写修复）。正确做法：
@@ -233,7 +244,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 - 任何以「性能优化 / 提速 / 优化 API 性能」为目标的 bug 或需求，在写到 ticket 上的收尾 comment（或 `autoExecute=false` 时的 `[需要回复]` comment）中，**必须附优化前后性能对比报告**，否则不得置 `待发布` / `待验收`。
 - 报告须包含：相同数据集与相同查询口径下的优化前/后 avg、p95、max（或执行耗时）、CPU 时间与逻辑读/数据库往返对比；注明测量环境、样本量、测量方法与可复现步骤；线上 `/settings?tab=performance` 的历史基线可作为优化前依据，但代码改动需同时提供同口径实测对比，避免仅凭线上波动下结论。
-- **报告展示格式**：看板评论不会渲染原始 Markdown 表格语法，须使用成对的块级 HTML 标签（`<h3>` / `<table>` / `<thead>` / `<tbody>` / `<tr>` / `<th>` / `<td>` / `<p>` / `<strong>`）输出可正常显示的表格与标题，不得只贴带 `|` 的纯文本 Markdown 源码。
+- **报告展示格式**：可使用成对的块级 HTML 标签（`<h3>` / `<table>` / `<thead>` / `<tbody>` / `<tr>` / `<th>` / `<td>` / `<p>` / `<strong>`）输出表格与标题，也可使用 Markdown 表格（AP-321 起看板评论已支持渲染，需含表头行与 `| --- |` 分隔行）；不得只贴未渲染的纯文本源码。
 - **禁止用 `WITH (INDEX(...))` 等强制索引提示掩盖回归**：参数化 `OR` 谓词引用未包含在覆盖索引中的 `NVARCHAR(MAX)` 列时，强制覆盖索引会触发逐行键查找，逻辑读可能成倍放大；应以 `SET STATISTICS TIME/IO ON` 实测验证，让优化器按实际谓词选择索引。
 
 ### 0.3 自动 UI 测试与 Test Evidence（强制）
