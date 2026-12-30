@@ -1,4 +1,3 @@
-IF OBJECT_ID(N'[issues].[Issues]', N'U') IS NULL
 CREATE TABLE [issues].[Issues] (
     [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Issues] PRIMARY KEY,
     [ProjectId] INT NOT NULL,
@@ -15,6 +14,7 @@ CREATE TABLE [issues].[Issues] (
     [StoryPoints] INT NULL,
     [DueDate] DATETIME2(7) NULL,
     [AutoExecute] BIT NOT NULL DEFAULT (1),
+    [IsHotfix] BIT NOT NULL CONSTRAINT [DF_Issues_IsHotfix] DEFAULT (0),
     [CreatedAtUtc] DATETIME2(7) NOT NULL,
     [UpdatedAtUtc] DATETIME2(7) NOT NULL,
     [CompletedAtUtc] DATETIME2(7) NULL,
@@ -32,15 +32,9 @@ CREATE TABLE [issues].[Issues] (
         FOREIGN KEY ([ReporterId]) REFERENCES [auth].[Users] ([Id]) ON DELETE NO ACTION
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_ProjectId_Number')
 CREATE UNIQUE INDEX [IX_Issues_ProjectId_Number] ON [issues].[Issues] ([ProjectId], [Number]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_ColumnId_Rank')
 CREATE INDEX [IX_Issues_ColumnId_Rank] ON [issues].[Issues] ([ColumnId], [Rank]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_SprintId')
 CREATE INDEX [IX_Issues_SprintId] ON [issues].[Issues] ([SprintId]);
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Issues]') AND name = N'IX_Issues_AssigneeId')
 CREATE INDEX [IX_Issues_AssigneeId] ON [issues].[Issues] ([AssigneeId]);
 
--- AP-326：hotfix 标记列（表脚本幂等补列，兼容既有库）。
-IF COL_LENGTH(N'[issues].[Issues]', N'IsHotfix') IS NULL
-    ALTER TABLE [issues].[Issues] ADD [IsHotfix] BIT NOT NULL CONSTRAINT [DF_Issues_IsHotfix] DEFAULT (0);
+-- AP-326：hotfix 标记列包含在建表 DDL 中。

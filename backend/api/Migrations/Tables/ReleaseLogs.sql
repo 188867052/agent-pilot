@@ -1,5 +1,4 @@
 -- AP-219：Release 发布日志（包大小、开始时间、结束时间、项目名称）。
-IF OBJECT_ID(N'[release].[ReleaseLogs]', N'U') IS NULL
 CREATE TABLE [release].[ReleaseLogs] (
     [Id] BIGINT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_ReleaseLogs] PRIMARY KEY,
     [ProjectName] NVARCHAR(120) NOT NULL,
@@ -16,5 +15,4 @@ CREATE TABLE [release].[ReleaseLogs] (
     [CreatedAtUtc] DATETIME2(7) NOT NULL
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[release].[ReleaseLogs]') AND name = N'IX_ReleaseLogs_StartedAtUtc')
 CREATE INDEX [IX_ReleaseLogs_StartedAtUtc] ON [release].[ReleaseLogs] ([StartedAtUtc]);

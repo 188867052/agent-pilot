@@ -1,4 +1,3 @@
-IF OBJECT_ID(N'[issues].[Attachments]', N'U') IS NULL
 CREATE TABLE [issues].[Attachments] (
     [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Attachments] PRIMARY KEY,
     [IssueId] INT NOT NULL,
@@ -14,5 +13,4 @@ CREATE TABLE [issues].[Attachments] (
         FOREIGN KEY ([UploaderId]) REFERENCES [auth].[Users] ([Id]) ON DELETE NO ACTION
 );
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'[issues].[Attachments]') AND name = N'IX_Attachments_IssueId_Id')
 CREATE INDEX [IX_Attachments_IssueId_Id] ON [issues].[Attachments] ([IssueId], [Id]);
