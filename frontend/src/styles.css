@@ -1808,6 +1808,41 @@ textarea {
   outline-offset: 1px;
 }
 
+/* AP-325: 标题行优先级下拉，与状态框同尺寸、同箭头，仅保留文字颜色区分优先级 */
+.priority-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  max-width: 100%;
+  border: 0;
+  background-color: var(--surface-muted);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 6px 30px 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%2364748b' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 11px 11px;
+}
+.priority-select option {
+  padding: 8px 12px;
+  font-size: 14px;
+  background-color: #ffffff;
+  color: #1f2937;
+}
+.priority-select:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.priority-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
 .state-chip {
   padding: 2px 8px;
   border-radius: 999px;
@@ -4066,90 +4101,6 @@ a.trend-column:hover .trend-label {
 
 .comment-edited {
   font-size: 12px;
-}
-
-/* AP-322：评论 ID 定位、正文引用链接、搜索与置顶。 */
-.comment-tools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.comment-search {
-  width: 220px;
-  max-width: 100%;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 12px;
-}
-
-.comment-id-link,
-.comment-body .comment-ref {
-  color: var(--primary);
-  font-size: 12px;
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.comment-id-link:hover,
-.comment-body .comment-ref:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.comment-icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 5px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-soft);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.comment-icon-button:hover:not(:disabled) {
-  border-color: var(--border);
-  color: var(--primary);
-}
-
-.comment-icon-button.active {
-  color: var(--primary);
-}
-
-.pinned-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--primary-soft, rgba(37, 99, 235, 0.12));
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.comment.pinned {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--primary);
-  border-radius: 8px;
-  background: var(--primary-soft, rgba(37, 99, 235, 0.05));
-}
-
-.comment.highlighted {
-  outline: 2px solid var(--primary);
-  outline-offset: 4px;
-  border-radius: 6px;
-  transition: outline-color 0.4s ease;
 }
 
 .comment-edit textarea {
