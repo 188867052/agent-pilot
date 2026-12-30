@@ -145,6 +145,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<UiSetting> UiSettings => Set<UiSetting>();
     public DbSet<SystemMetricSample> SystemMetricSamples => Set<SystemMetricSample>();
 
+    // AP-317：只读视图投影（无主键，映射到数据库 VIEW，避免 EF Core 生成多层相关子查询）。
+    public DbSet<ProjectIssueStatsRow> ProjectIssueStats => Set<ProjectIssueStatsRow>();
+    public DbSet<IssueDashboardFactRow> IssueDashboardFacts => Set<IssueDashboardFactRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // AP-270：业务表按功能模块拆分 schema；dbo 仅保留迁移框架元数据表 __MigrationLogs。
@@ -370,6 +374,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).ValueGeneratedOnAdd();
             entity.HasIndex(x => x.CollectedAtUtc);
+        });
+
+        // AP-317：数据库视图只读映射；列类别按字符串枚举转换，与 BoardColumns.Category 一致。
+        modelBuilder.Entity<ProjectIssueStatsRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vProjectIssueStats", "dbo");
+        });
+
+        modelBuilder.Entity<IssueDashboardFactRow>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vIssueDashboardFacts", "dbo");
+            entity.Property(x => x.Type).HasConversion<string>();
+            entity.Property(x => x.Priority).HasConversion<string>();
+            entity.Property(x => x.ColumnCategory).HasConversion<string>();
         });
 
         modelBuilder.Entity<AutomationRunLog>(entity =>

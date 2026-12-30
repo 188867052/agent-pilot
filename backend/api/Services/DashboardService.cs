@@ -11,7 +11,8 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
     {
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
 
-        var issues = await db.Issues
+        // AP-317：改用预连接列类别的数据库视图，避免 EF Core 在投影中生成列类别关联子查询。
+        var issues = await db.IssueDashboardFacts
             .AsNoTracking()
             .Where(issue => issue.ProjectId == project.Id)
             .Select(issue => new
@@ -21,11 +22,10 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
                 issue.Priority,
                 issue.AssigneeId,
                 issue.SprintId,
-                Points = issue.StoryPoints ?? 0,
+                issue.StoryPoints,
                 issue.CreatedAtUtc,
                 // EF Core 无法翻译自定义扩展方法，改用可翻译的枚举比较。
-                Done = issue.Column != null &&
-                       (issue.Column.Category == ColumnCategory.PendingReview || issue.Column.Category == ColumnCategory.Closed)
+                Done = issue.ColumnCategory == ColumnCategory.PendingReview || issue.ColumnCategory == ColumnCategory.Closed
             })
             .ToListAsync(cancellationToken);
 
@@ -73,11 +73,11 @@ public sealed class DashboardService(AppDbContext db, ProjectAccessService acces
             if (activeSprint is not null && issue.SprintId == activeSprint.Id)
             {
                 sprintTotal++;
-                sprintTotalPoints += issue.Points;
+                sprintTotalPoints += issue.StoryPoints;
                 if (issue.Done)
                 {
                     sprintDone++;
-                    sprintDonePoints += issue.Points;
+                    sprintDonePoints += issue.StoryPoints;
                 }
             }
         }
