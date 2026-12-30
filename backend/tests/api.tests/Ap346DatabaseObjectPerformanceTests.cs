@@ -62,6 +62,41 @@ public sealed class Ap346DatabaseObjectPerformanceTests
     }
 
     [Fact]
+    public async Task SqlPerformanceService_AggregatesObjectsWithoutExposingParameters()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var setup = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        foreach (var duration in new long[] { 100, 200, 300, 400 })
+        {
+            setup.DatabaseObjectExecutionLogs.Add(new AgentPilot.Api.Models.DatabaseObjectExecutionLog
+            {
+                ExecutedAtUtc = now, ExecutedAtUnixMs = now.ToUnixTimeMilliseconds(),
+                ObjectType = "StoredProcedure", ObjectName = "dbo.spAp346StatsProbe",
+                DurationMs = duration, Succeeded = duration != 400, Operation = "SELECT",
+                ParametersJson = "{\"Password\":\"do-not-expose\"}"
+            });
+        }
+        await setup.SaveChangesAsync();
+
+        await using var context = database.CreateContext();
+        var service = new SqlPerformanceService(context);
+        var result = await service.GetAsync("24h", "spAp346StatsProbe", "p95", "desc", 1, 10, CancellationToken.None);
+
+        Assert.Equal(4, result.Summary.TotalExecutions);
+        Assert.Equal(1, result.Summary.FailedExecutions);
+        Assert.Equal(250, result.Summary.AverageMs);
+        Assert.Equal(200, result.Summary.P50Ms);
+        Assert.Equal(400, result.Summary.P95Ms);
+        Assert.Equal(400, result.Summary.MaxMs);
+        var item = Assert.Single(result.Objects);
+        Assert.Equal("dbo.spAp346StatsProbe", item.ObjectName);
+        Assert.Equal(4, Assert.Single(result.Objects).Executions);
+        Assert.DoesNotContain("do-not-expose", System.Text.Json.JsonSerializer.Serialize(result));
+        Assert.DoesNotContain("ParametersJson", System.Text.Json.JsonSerializer.Serialize(result));
+    }
+
+    [Fact]
     public async Task Collector_WritesProcedureAndViewSamplesToDedicatedTable()
     {
         await using var database = await TestDatabase.CreateAsync();

@@ -27,6 +27,24 @@ public partial class Program
         },
     };
 
+    /// <summary>AP-346：全项目 SQL 性能统计结果集契约。</summary>
+    private static readonly StoredProcedureContract SqlPerformanceOverviewContract = new()
+    {
+        ProcedureName = "spSqlPerformance_GetOverview",
+        ResultSets =
+        [
+            ["TotalExecutions", "FailedExecutions", "AverageMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "SlowExecutions", "ObjectCount"],
+            ["ObjectType", "ObjectName", "Executions", "FailedExecutions", "AverageMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "LastExecutedUnixMs"],
+            ["ExecutedAtUnixMs", "ObjectType", "ObjectName", "DurationMs", "Succeeded", "Operation", "ErrorMessage"],
+        ],
+        ProbeParameters = new Dictionary<string, object?>
+        {
+            ["@FromMs"] = 4102444800000L, ["@Term"] = string.Empty, ["@Pattern"] = "%%",
+            ["@SortBy"] = "p95", ["@SortDir"] = "desc", ["@Page"] = 1, ["@PageSize"] = 10,
+            ["@SlowThresholdMs"] = 1000L,
+        },
+    };
+
     /// <summary>AP-316：业务指标两个存储过程的结果集契约，空窗口参数探测列结构。</summary>
     private static readonly StoredProcedureContract[] BusinessMetricsContracts =
     [
@@ -76,7 +94,7 @@ public partial class Program
             new StoredProcedureOptions
             {
                 ReleaseRef = releaseRef,
-                Contracts = [PerformanceOverviewContract, .. BusinessMetricsContracts],
+                Contracts = [PerformanceOverviewContract, SqlPerformanceOverviewContract, .. BusinessMetricsContracts],
             });
 
         // AP-317：视图与存储过程一致，每次发布启动全量 CREATE OR ALTER 更新并写 __MigrationLogs。

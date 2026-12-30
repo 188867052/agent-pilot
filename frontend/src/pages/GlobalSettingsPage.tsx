@@ -28,6 +28,7 @@ import {
 } from "../lib/status-config";
 import { isBoardColumnVisible, saveBoardColumnsConfig, useBoardColumnsConfig } from "../lib/board-columns";
 import ApiPerformanceSettings from "../components/api-performance-settings";
+import SqlPerformanceSettings from "../components/sql-performance-settings";
 import ApiLogSettings from "../components/api-log-settings";
 import ServiceManagementSettings from "../components/service-management-settings";
 import McpSettings, { McpCallLogs } from "../components/mcp-settings";
@@ -39,7 +40,7 @@ import AgentManagementSettings from "../components/agent-management-settings";
 import BusinessMetricsPanel from "../components/business-metrics-panel";
 import { ProjectSettingsPanel } from "../components/project-settings-panel";
 
-type SettingsTab = "display" | "status" | "projects" | "logs" | "performance" | "businessMetrics" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system" | "alerts";
+type SettingsTab = "display" | "status" | "projects" | "logs" | "performance" | "sqlPerformance" | "businessMetrics" | "services" | "mcp" | "mcpLogs" | "releases" | "agents" | "agentManage" | "system" | "alerts";
 type SidebarIconKind = "display" | "status" | "projects" | "logs" | "performance" | "services" | "mcp" | "release" | "agent" | "system";
 
 interface SettingsTabItem {
@@ -75,6 +76,8 @@ const SETTINGS_MENU: SettingsTabGroup[] = [
   // AP-159: 「API 日志」与「API 响应统计」分别独立展示接口日志与响应速度统计。
   { key: "logs", label: "API 日志", icon: "logs", tabs: [{ key: "logs", label: "API 日志", icon: "logs" }] },
   { key: "performance", label: "API 响应统计", icon: "performance", tabs: [{ key: "performance", label: "API 响应统计", icon: "performance" }] },
+  // AP-346：全项目 SQL（存储过程 / 视图）性能统计独立入口。
+  { key: "sqlPerformance", label: "SQL 性能统计", icon: "performance", tabs: [{ key: "sqlPerformance", label: "SQL 性能统计", icon: "performance" }] },
   // AP-308：业务指标面板（状态停留时长 / 当前积压 / Agent 成功率与耗时趋势）。
   { key: "businessMetrics", label: "业务指标", icon: "performance", tabs: [{ key: "businessMetrics", label: "业务指标", icon: "performance" }] },
   // AP-161: 独立的「服务管理」入口，支持定时任务开关、小时数与手动触发。
@@ -370,7 +373,7 @@ export default function GlobalSettingsPage() {
             ) : null}
 
             <div className="nav-settings-body">
-              {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "businessMetrics" ? <BusinessMetricsPanel /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : activeTab === "alerts" ? <SystemAlertSettings /> : (
+              {activeTab === "logs" ? <ApiLogSettings /> : activeTab === "performance" ? <ApiPerformanceSettings /> : activeTab === "sqlPerformance" ? <SqlPerformanceSettings /> : activeTab === "businessMetrics" ? <BusinessMetricsPanel /> : activeTab === "services" ? <ServiceManagementSettings /> : activeTab === "mcp" ? <McpSettings /> : activeTab === "mcpLogs" ? <McpCallLogs /> : activeTab === "releases" ? <ReleaseLogSettings /> : activeTab === "agents" ? <AgentActivityLogSettings /> : activeTab === "agentManage" ? <AgentManagementSettings /> : activeTab === "system" ? <SystemMonitorSettings /> : activeTab === "alerts" ? <SystemAlertSettings /> : (
               <>
             <div className="nav-settings-toolbar">
               <input
