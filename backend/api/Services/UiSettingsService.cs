@@ -20,6 +20,8 @@ public sealed class UiSettingsService(AppDbContext db)
     public const string StatusConfigKey = "status-config";
     public const string NavVisibilityKey = "nav-visibility";
     public const string BoardColumnsKey = "board-columns";
+    /// <summary>AP-363：看板状态栏每页显示的状态数量（全局共享，默认 5）。</summary>
+    public const string BoardColumnPaginationKey = "board-column-pagination";
     public const string TableColumnsKey = "table-columns";
     public const string ListFiltersKey = "list-filters";
     /// <summary>AP-354：设置页（SQL 性能统计 / Agent 状态 / 系统告警）的分页设置（每页条数），按登录用户各存一份。</summary>
@@ -35,6 +37,7 @@ public sealed class UiSettingsService(AppDbContext db)
         StatusConfigKey,
         NavVisibilityKey,
         BoardColumnsKey,
+        BoardColumnPaginationKey,
         AgentRolesKey,
     };
 

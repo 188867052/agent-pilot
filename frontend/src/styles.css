@@ -5528,6 +5528,18 @@ a.related-link:hover .related-title {
 .board-column-settings-list .checkbox { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .board-column-settings-list .checkbox input { margin: 0; }
 .board-column-settings-list .checkbox:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.board-column-page-size-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.board-column-page-size-field select { min-width: 72px; }
+/* AP-363：看板状态栏左右翻页箭头条 */
+.board-column-pagination {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  margin: 0 0 10px;
+}
+.board-column-pagination .button.small { min-width: auto; }
 
 /* AP-289: 「看板 → 列表 → Backlog → 仪表盘」靠近居中状态统计，从右往左排列 */
 .app-header-left:has(.global-tabs) { flex: 1; min-width: 0; }

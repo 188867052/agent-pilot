@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
@@ -11,6 +11,7 @@ import { paginate } from "../lib/pagination";
 import { projectAccentStyle } from "../lib/project-color";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { isBoardColumnVisible, useBoardColumnsConfig } from "../lib/board-columns";
+import { useBoardColumnPageSize } from "../lib/board-column-pagination";
 import { PriorityBadge, TypeBadge } from "../components/badges";
 import { Avatar } from "../components/avatar";
 import MultiSelect from "../components/multi-select";
@@ -52,8 +53,20 @@ export default function GlobalBoardPage() {
   const pageSize = useBoardPageSize();
   const statusConfig = useStatusConfig();
   const boardColumns = useBoardColumnsConfig();
+  /** AP-363：与项目看板共享每页状态数与左右翻页。 */
+  const columnPageSize = useBoardColumnPageSize();
+  const [statusPage, setStatusPage] = useState(1);
   const canWrite = Boolean(user);
   const visibleStatusColumns = STATUS_COLUMNS.filter((col) => isBoardColumnVisible(boardColumns, col.category));
+  const statusTotalPages = Math.max(1, Math.ceil(visibleStatusColumns.length / columnPageSize));
+  const currentStatusPage = Math.min(statusPage, statusTotalPages);
+  useEffect(() => {
+    if (statusPage > statusTotalPages) setStatusPage(statusTotalPages);
+  }, [statusPage, statusTotalPages]);
+  const pagedStatusColumns = visibleStatusColumns.slice(
+    (currentStatusPage - 1) * columnPageSize,
+    currentStatusPage * columnPageSize
+  );
 
   const issueResults = useQueries({
     queries: (projects ?? []).map((project) => ({
@@ -249,8 +262,34 @@ export default function GlobalBoardPage() {
         {error ? <p className="form-error">{(error as Error).message}</p> : null}
         {moveIssue.isError ? <p className="form-error">{(moveIssue.error as Error).message}</p> : null}
 
+        {statusTotalPages > 1 ? (
+          <nav className="board-column-pagination" aria-label="状态栏翻页">
+            <button
+              type="button"
+              className="button ghost small"
+              aria-label="上一组状态"
+              disabled={currentStatusPage <= 1}
+              onClick={() => setStatusPage(currentStatusPage - 1)}
+            >
+              ‹ 上一页
+            </button>
+            <span className="muted tiny">
+              状态 {currentStatusPage} / {statusTotalPages} · 每页 {columnPageSize} 个状态
+            </span>
+            <button
+              type="button"
+              className="button ghost small"
+              aria-label="下一组状态"
+              disabled={currentStatusPage >= statusTotalPages}
+              onClick={() => setStatusPage(currentStatusPage + 1)}
+            >
+              下一页 ›
+            </button>
+          </nav>
+        ) : null}
+
         <div className="board" aria-label="全部项目状态看板">
-          {visibleStatusColumns.map((column) => {
+          {pagedStatusColumns.map((column) => {
             const items = grouped.get(column.category) ?? [];
             const paged = paginate(items, columnPages[column.category] ?? 1, pageSize);
             const isDropTarget = dropTarget === `col-${column.category}`;

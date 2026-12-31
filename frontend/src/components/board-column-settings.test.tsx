@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import BoardColumnSettings from "./board-column-settings";
 import { getBoardColumnsConfig, isBoardColumnVisible, saveBoardColumnsConfig } from "../lib/board-columns";
 import { DEFAULT_STATUS_CONFIG, getStatusConfig, saveStatusConfig } from "../lib/status-config";
+import { getBoardColumnPageSize } from "../lib/board-column-pagination";
 
 const categories = [
   { category: "Todo" as const, name: "Todo" },
@@ -47,6 +48,16 @@ describe("AP-284 看板状态卡片显示设置", () => {
     expect(closed.disabled).toBe(true);
     fireEvent.click(closed);
     expect(isBoardColumnVisible(getBoardColumnsConfig(), "Closed")).toBe(true);
+  });
+
+  it("AP-363：设置弹窗可配置每页显示状态数并持久化", () => {
+    render(<BoardColumnSettings categories={categories} />);
+    fireEvent.click(screen.getByRole("button", { name: "状态卡片显示设置" }));
+    const select = screen.getByRole("combobox", { name: "每页显示状态数" }) as HTMLSelectElement;
+    expect(select.value).toBe("5");
+    fireEvent.change(select, { target: { value: "3" } });
+    expect(getBoardColumnPageSize()).toBe(3);
+    expect(localStorage.getItem("jl:board-column-pagination")).toBe('{"pageSize":3}');
   });
 
   it("AP-284 迁移：首次读取时继承旧版 status-config.enabled 中的隐藏列", () => {

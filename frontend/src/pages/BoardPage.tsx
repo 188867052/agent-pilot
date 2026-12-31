@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
@@ -9,6 +9,7 @@ import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../li
 import { formatMonthDay, formatRelative } from "../lib/format";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import { isBoardColumnVisible, useBoardColumnsConfig } from "../lib/board-columns";
+import { useBoardColumnPageSize } from "../lib/board-column-pagination";
 import { paginate } from "../lib/pagination";
 import type { IssueSummary } from "../lib/types";
 import IssueCreateDialog from "../components/issue-create-dialog";
@@ -45,6 +46,23 @@ export default function BoardPage() {
   const boardPageSize = useBoardPageSize();
   const statusConfig = useStatusConfig();
   const boardColumns = useBoardColumnsConfig();
+  /** AP-363：状态栏水平翻页（每页状态数默认 5，可在右上角设置按钮调整）。 */
+  const columnPageSize = useBoardColumnPageSize();
+  const [statusPage, setStatusPage] = useState(1);
+
+  const visibleColumns = useMemo(
+    () => (board?.columns ?? []).filter(({ column }) => isBoardColumnVisible(boardColumns, column.category)),
+    [board, boardColumns]
+  );
+  const statusTotalPages = Math.max(1, Math.ceil(visibleColumns.length / columnPageSize));
+  const currentStatusPage = Math.min(statusPage, statusTotalPages);
+  useEffect(() => {
+    if (statusPage > statusTotalPages) setStatusPage(statusTotalPages);
+  }, [statusPage, statusTotalPages]);
+  const pagedColumns = visibleColumns.slice(
+    (currentStatusPage - 1) * columnPageSize,
+    currentStatusPage * columnPageSize
+  );
 
   /** JIRA-52: 看板快捷搜索栏（参考列表页筛选栏），在前端按列实时过滤卡片。 */
   const [searchText, setSearchText] = useState("");
@@ -200,9 +218,35 @@ export default function BoardPage() {
         ) : null}
       </section>
 
+      {/* AP-363：状态栏翻页箭头（每页默认 5 个状态，可在设置按钮配置）。 */}
+      {statusTotalPages > 1 ? (
+        <nav className="board-column-pagination" aria-label="状态栏翻页">
+          <button
+            type="button"
+            className="button ghost small"
+            aria-label="上一组状态"
+            disabled={currentStatusPage <= 1}
+            onClick={() => setStatusPage(currentStatusPage - 1)}
+          >
+            ‹ 上一页
+          </button>
+          <span className="muted tiny">
+            状态 {currentStatusPage} / {statusTotalPages} · 每页 {columnPageSize} 个状态
+          </span>
+          <button
+            type="button"
+            className="button ghost small"
+            aria-label="下一组状态"
+            disabled={currentStatusPage >= statusTotalPages}
+            onClick={() => setStatusPage(currentStatusPage + 1)}
+          >
+            下一页 ›
+          </button>
+        </nav>
+      ) : null}
+
       <div className="board">
-        {board?.columns
-          .filter(({ column }) => isBoardColumnVisible(boardColumns, column.category))
+        {pagedColumns
           .map(({ column, issues }) => {
           const visibleIssues = filterIssues(issues);
           const overLimit = column.wipLimit != null && issues.length > column.wipLimit;
