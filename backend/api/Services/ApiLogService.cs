@@ -1,13 +1,17 @@
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
 
 /// <summary>全局设置页 API 日志列表查询：按时间范围、方法、结果与关键字检索单条请求记录。</summary>
-public sealed class ApiLogService(AppDbContext db)
+public sealed class ApiLogService(
+    AppDbContext db,
+    ILogger<ApiLogService>? logger = null,
+    IAppCache? cache = null)
 {
     // AP-318：单批删除上限，控制事务日志与锁升级，避免一次性删除十万级日志行阻塞其他请求。
     private const int DeleteBatchSize = 5000;
@@ -204,19 +208,27 @@ public sealed class ApiLogService(AppDbContext db)
         {
             // AP-318：清空全部时两表均无外键引用，TRUNCATE 最小日志、秒级完成，
             // 替代线上单次删除十万级主表 + 正文表（avg 5634ms / p95 6060ms）。
+            // AP-359：两条 TRUNCATE 放进同一个显式事务（第二条失败时第一条一起回滚，不会留下
+            // 「正文表已清空、主表还在」的半成品）；TRUNCATE 不可用时降级分批 DELETE 并记录降级原因。
             var deletedAll = await db.Database
                 .SqlQueryRaw<long>("SELECT COUNT_BIG(*) AS [Value] FROM [system].[ApiLogs]")
                 .FirstOrDefaultAsync(cancellationToken);
             try
             {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
                 await db.Database.ExecuteSqlRawAsync(
                     "TRUNCATE TABLE [system].[ApiLogPayloads]; TRUNCATE TABLE [system].[ApiLogs];",
                     cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                await InvalidateLogsCacheAsync();
                 return new ApiLogCleanupResult("all", deletedAll, scope);
             }
-            catch (SqlException)
+            catch (SqlException exception)
             {
-                // 权限不足或存在架构级引用导致 TRUNCATE 不可用时，回退到分批 DELETE。
+                // 权限不足或存在架构级引用导致 TRUNCATE 不可用时，回退到分批 DELETE（未提交的事务已在释放时回滚）。
+                logger?.LogWarning(
+                    exception,
+                    "API log TRUNCATE failed; falling back to batched DELETE.");
             }
         }
 
@@ -231,6 +243,7 @@ public sealed class ApiLogService(AppDbContext db)
                 mcpOnly ? "WHERE [McpMethod] IS NOT NULL" : string.Empty,
                 0,
                 cancellationToken);
+            await InvalidateLogsCacheAsync();
             return new ApiLogCleanupResult("all", deletedAll, scope);
         }
 
@@ -255,7 +268,17 @@ public sealed class ApiLogService(AppDbContext db)
                 : "WHERE [RequestedAtUnixMs] < @Cutoff",
             cutoff,
             cancellationToken);
+        await InvalidateLogsCacheAsync();
         return new ApiLogCleanupResult(normalizedRange, deleted, scope);
+    }
+
+    /// <summary>
+    /// AP-359：ClearAsync 走 ExecuteSqlRaw 直接改表，不经过 SaveChangesAsync 的缓存失效钩子，
+    /// 这里手动递增 logs 作用域版本号（性能页等日志读缓存立即失效）。
+    /// </summary>
+    private async Task InvalidateLogsCacheAsync()
+    {
+        if (cache is not null) await cache.BumpScopesAsync([CacheScopes.Logs]);
     }
 
     private async Task<long> DeletePayloadsBatchedAsync(
