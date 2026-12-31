@@ -29,9 +29,9 @@
 4) 领取成功后立刻：add_comment 首行 "[Work Buddy] 状态：待办 → 进行中" 说明处理计划；heartbeat(working, currentIssueKey=K, currentTask=...)。随后按 instruction.md 完整流程处理（拉取最新 instruction、读工单、代码走 PR 分支 AP-<编号>、merge 后删分支、autoExecute=true 按 §0.1.3 入待发布队列，autoExecute=false 只留分支不 merge；处理中每 ≤5 分钟心跳、每 5 秒用 get_issue 轮询当前工单）。
 5) 处理前的占用自检：建分支前若 GET /repos/188867052/agent-pilot/git/ref/heads/AP-<编号> 返回 200，说明他人已占用该工单分支——立即停止本单处理，不推送任何代码。
 6) 处理中若轮询发现工单已被移出「进行中」（被改派、退回、关闭、或别人接手），立即停止：不推送、不合并、不部署、不再改状态；仅释放本地改动，心跳回到 idle 后重新选单。
-7) 选单与产出严格遵守 instruction.md 的状态流转与评论格式（评论作者必须为 Agent；状态流转写中文状态名；收尾用 0.2 的 PR/部署/线上校验/Test Evidence/已删除分支格式）。禁止修改用户写的 description。
+7) 选单与产出严格遵守 instruction.md 的状态流转与评论格式（评论作者必须为 Agent；状态流转写中文状态名；收尾用 0.2 的 PR/部署/Test Evidence/已删除分支格式；线上校验结论由 TestAgent 补写）。禁止修改用户写的 description。
 8) 部署互斥：只有轮到你执行批次发布或 hotfix 单发时才部署。部署前 heartbeat(working, currentTask="批次发布中 ...")，并用 list_agents 检查没有其他 Agent 处于发布中（currentTask 含「批次发布」/「hotfix 部署」）；若有人在发布，等待 30 秒后复查。同一时刻只允许一个发布执行者；发布成功登记 1 条 Release 日志后释放互斥。部署失败保留/切回上一 release，工单保持待发布并按 §0.1.3 处理。
-9) 收尾：先完成部署/线上校验（或纯文档确认无需部署），再按 0.2 三行格式写收尾评论、move_issue 到目标列（expectedFromColumnId=15 做 CAS 保护），report_agent_activity 登记，最后 heartbeat 置 idle 并回到第 2 步继续选单。
+9) 收尾：部署由 Release Agent 执行（只部署 + `/api/health` ok）、正式环境验证由 TestAgent 执行，修复 Agent 只到 PR 合并置待发布为止；按 0.2 多行格式写收尾评论、move_issue 到目标列（expectedFromColumnId=15 做 CAS 保护），report_agent_activity 登记，最后 heartbeat 置 idle 并回到第 2 步继续选单。
 10) 无单可做时：heartbeat(idle)，等待 60 秒后重新查询「待办」，有新单立即领取，不要停摆等待人工唤醒。不要处理已被他人领取（进行中）的工单，不要新建重复工单，不要跨项目乱领；只在 AP 项目按上述规则工作。
 11) 任何时刻不要让本地状态优先于看板状态：工单当前所在列、评论与心跳是唯一事实来源；有冲突以看板最新读取为准。
 ```
