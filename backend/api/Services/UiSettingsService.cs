@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
@@ -23,6 +24,8 @@ public sealed class UiSettingsService(AppDbContext db)
     public const string ListFiltersKey = "list-filters";
     /// <summary>AP-354：设置页（SQL 性能统计 / Agent 状态 / 系统告警）的分页设置（每页条数），按登录用户各存一份。</summary>
     public const string SettingsPaginationKey = "settings-pagination";
+    /// <summary>AP-364：Agent 项目角色字典（全局共享，Agent 状态页「项目角色」配置入口读写；值为 JSON 字符串数组，如 ["开发 Agent","测试 Agent"]）。</summary>
+    public const string AgentRolesKey = "agent-roles";
 
     private const string GlobalScope = "global";
 
@@ -32,6 +35,7 @@ public sealed class UiSettingsService(AppDbContext db)
         StatusConfigKey,
         NavVisibilityKey,
         BoardColumnsKey,
+        AgentRolesKey,
     };
 
     /// <summary>个人配置：按登录用户隔离。</summary>
@@ -43,6 +47,38 @@ public sealed class UiSettingsService(AppDbContext db)
     };
 
     private static string UserScope(int userId) => "user:" + userId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// AP-364：校验并规范化 agent-roles 配置值：必须是项目角色白名单（<see cref="Models.AgentProjectRoles.All"/>）内的非空字符串数组，
+    /// 去重并保持输入顺序；非法值抛出 <see cref="DomainException"/> 拒绝。返回规范 JSON 文本。
+    /// </summary>
+    private static string NormalizeAgentRolesJson(string raw)
+    {
+        List<string>? roles;
+        try
+        {
+            roles = JsonSerializer.Deserialize<List<string>>(raw);
+        }
+        catch (JsonException)
+        {
+            throw new DomainException("Agent 项目角色配置必须是字符串数组（JSON），如 [\"开发 Agent\",\"测试 Agent\"]。");
+        }
+        if (roles is null || roles.Count == 0)
+            throw new DomainException("Agent 项目角色配置至少保留一个角色。");
+        var normalized = new List<string>();
+        foreach (var role in roles)
+        {
+            if (string.IsNullOrWhiteSpace(role)) continue;
+            var trimmed = role.Trim();
+            if (!Models.AgentProjectRoles.All.Contains(trimmed, StringComparer.Ordinal))
+                throw new DomainException($"Agent 项目角色无效：{trimmed}。可选值：{string.Join(" / ", Models.AgentProjectRoles.All)}。");
+            if (!normalized.Contains(trimmed, StringComparer.Ordinal)) normalized.Add(trimmed);
+        }
+        if (normalized.Count == 0)
+            throw new DomainException("Agent 项目角色配置至少保留一个角色。");
+        // 角色名为中文：不转义为 \uXXXX，便于接口返回与直接回显。
+        return JsonSerializer.Serialize(normalized, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
 
     /// <summary>返回 null 表示不支持的配置项；否则返回 "global" 或 "user"。</summary>
     public static string? ResolveScope(string? key)
@@ -102,6 +138,8 @@ public sealed class UiSettingsService(AppDbContext db)
         {
             throw new DomainException("配置值必须是合法的 JSON 文本。");
         }
+
+        if (normalizedKey == AgentRolesKey) normalizedValue = NormalizeAgentRolesJson(normalizedValue);
 
         var scopeKey = scope == GlobalScope ? GlobalScope : UserScope(userId);
         var now = DateTime.UtcNow;
