@@ -65,6 +65,26 @@ public sealed class UiSettingsServiceTests
         Assert.Equal("global", row.ScopeKey);
     }
 
+    [Fact]
+    public async Task SettingsPagination_IsUserScopedAndSavedToDatabase()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var service = new UiSettingsService(context);
+
+        await service.SetAsync(UiSettingsService.SettingsPaginationKey, "{\"sqlPerformance\":50,\"agentManagement\":20,\"systemAlerts\":10}", 1, "a@test");
+
+        var forUser1 = await new UiSettingsService(database.CreateContext()).GetAllAsync(1);
+        Assert.Equal("{\"sqlPerformance\":50,\"agentManagement\":20,\"systemAlerts\":10}", forUser1[UiSettingsService.SettingsPaginationKey]);
+        var rows = await context.UiSettings.AsNoTracking().Where(row => row.Key == UiSettingsService.SettingsPaginationKey).ToListAsync();
+        var row = Assert.Single(rows);
+        Assert.Equal("user:1", row.ScopeKey);
+
+        // 分页设置属于个人配置：其他用户看不到，也互不影响。
+        var forUser2 = await new UiSettingsService(database.CreateContext()).GetAllAsync(2);
+        Assert.False(forUser2.ContainsKey(UiSettingsService.SettingsPaginationKey));
+    }
+
     [Theory]
     [InlineData("unknown-key", "{}")]
     [InlineData("status-config", "")]

@@ -25,6 +25,8 @@ export interface PagedLogQueryOptions {
   initialPageSize?: number;
   /** 每页条数固定（不提供切换控件）时传入，如 MCP 调用日志。 */
   fixedPageSize?: number;
+  /** AP-354：用户切换每页条数时回调（调用方用于把分页设置保存到数据库）。 */
+  onPageSizeChange?: (value: number) => void;
   /** 其他固定筛选参数（时间范围、方法、结果、mcp 标记等），按传入顺序拼进查询串。 */
   filters?: Record<string, string>;
 }
@@ -65,6 +67,7 @@ export function usePagedLogQuery<TPage extends PagedMeta>(
     initialSortDir = "desc",
     initialPageSize = 20,
     fixedPageSize,
+    onPageSizeChange,
     filters
   } = options;
 
@@ -72,6 +75,10 @@ export function usePagedLogQuery<TPage extends PagedMeta>(
   const [appliedSearch, setAppliedSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSizeState, setPageSizeState] = useState(initialPageSize);
+  // AP-354：已保存的每页条数异步加载（或外部修改）后同步到当前查询。
+  useEffect(() => {
+    setPageSizeState(initialPageSize);
+  }, [initialPageSize]);
   const [sortBy, setSortBy] = useState(initialSortBy);
   const [sortDir, setSortDir] = useState<SortDirection>(initialSortDir);
   const [reloadTick, setReloadTick] = useState(0);
@@ -131,6 +138,7 @@ export function usePagedLogQuery<TPage extends PagedMeta>(
   const changePageSize = (value: number) => {
     setPageSizeState(value);
     setPage(1);
+    onPageSizeChange?.(value);
   };
 
   // AP-279：保持 reload 引用稳定，便于调用方把它放进轮询 / 事件订阅的依赖数组。

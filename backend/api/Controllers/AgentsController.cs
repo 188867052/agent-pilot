@@ -97,4 +97,9 @@ public sealed class AgentsController(AgentManagementService agents, IServiceScop
         AckAgentCommandRequest request,
         CancellationToken cancellationToken)
         => Ok(await agents.AckCommandAsync(id, request, User.RequireUserId(), cancellationToken));
+
+    /// <summary>AP-354：清理离线 Agent（删除心跳超时的离线 Agent 及其心跳历史记录）。</summary>
+    [HttpPost("purge-offline")]
+    public async Task<ActionResult<PurgeOfflineAgentsResultDto>> PurgeOffline(CancellationToken cancellationToken)
+        => Ok(await agents.PurgeOfflineAsync(cancellationToken));
 }

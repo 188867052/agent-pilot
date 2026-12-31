@@ -57,4 +57,15 @@ describe("AP-346 SQL 性能统计", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
     expect(String(vi.mocked(fetch).mock.calls[3][0])).toContain("sortBy=executions");
   });
+
+  it("AP-354: 每页条数切换后按新条数查询并保存到分页设置", async () => {
+    window.localStorage.clear();
+    render(<SqlPerformanceSettings />);
+    await screen.findAllByText("dbo.spAp346Probe");
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("pageSize=10");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "每页对象数" }), { target: { value: "50" } });
+    await waitFor(() => expect(String(vi.mocked(fetch).mock.calls.at(-1)![0])).toContain("pageSize=50"));
+    expect(JSON.parse(window.localStorage.getItem("jl:settings-pagination")!).sqlPerformance).toBe(50);
+  });
 });

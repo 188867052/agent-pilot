@@ -62,6 +62,11 @@ public sealed record AgentCommandPageDto(
     int PageSize,
     int TotalPages);
 
+/// <summary>AP-354：清理离线 Agent 的结果（清理数量与被清理的 Agent 名称）。</summary>
+public sealed record PurgeOfflineAgentsResultDto(
+    int Removed,
+    IReadOnlyList<string> AgentNames);
+
 /// <summary>AP-281：单个 Agent 的心跳检测结果（是否按每 5 分钟一次上报工作状态）。</summary>
 public sealed record AgentHeartbeatCheckItemDto(
     long Id,

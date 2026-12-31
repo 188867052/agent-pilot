@@ -21,6 +21,8 @@ public sealed class UiSettingsService(AppDbContext db)
     public const string BoardColumnsKey = "board-columns";
     public const string TableColumnsKey = "table-columns";
     public const string ListFiltersKey = "list-filters";
+    /// <summary>AP-354：设置页（SQL 性能统计 / Agent 状态 / 系统告警）的分页设置（每页条数），按登录用户各存一份。</summary>
+    public const string SettingsPaginationKey = "settings-pagination";
 
     private const string GlobalScope = "global";
 
@@ -37,6 +39,7 @@ public sealed class UiSettingsService(AppDbContext db)
     {
         TableColumnsKey,
         ListFiltersKey,
+        SettingsPaginationKey,
     };
 
     private static string UserScope(int userId) => "user:" + userId.ToString(System.Globalization.CultureInfo.InvariantCulture);

@@ -5,14 +5,14 @@ import { apiRequest, authStorage } from "../api";
  *
  * 原来只存 localStorage 的配置现在都以数据库为准（GET/PUT /api/ui-settings）：
  * - 全局配置（status-config 状态显示名与启用开关、nav-visibility 导航显示/隐藏、board-columns 看板状态列显隐）：所有用户共享一份；
- * - 个人配置（table-columns 全局列表列配置、list-filters 列表筛选偏好）：按登录用户各存一份。
+ * - 个人配置（table-columns 全局列表列配置、list-filters 列表筛选偏好、settings-pagination 设置页分页设置）：按登录用户各存一份。
  *
  * localStorage 降级为「首屏缓存」：登录后 loadUiSettings() 从后端拉取覆盖；保存时先写本地并立即生效，
  * 再 PUT 回服务端。loadUiSettings 完成前的保存调用会被忽略（页面挂载时用默认值回写不会覆盖服务端）。
  */
-export type UiSettingKey = "status-config" | "nav-visibility" | "board-columns" | "table-columns" | "list-filters";
+export type UiSettingKey = "status-config" | "nav-visibility" | "board-columns" | "table-columns" | "list-filters" | "settings-pagination";
 
-export const UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility", "board-columns", "table-columns", "list-filters"];
+export const UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility", "board-columns", "table-columns", "list-filters", "settings-pagination"];
 
 /** 站点级共享配置：后端存 ScopeKey='global'，另一个客户端也能读到。 */
 export const GLOBAL_UI_SETTING_KEYS: UiSettingKey[] = ["status-config", "nav-visibility", "board-columns"];
@@ -22,7 +22,8 @@ const LOCAL_KEYS: Record<UiSettingKey, string> = {
   "nav-visibility": "jl:nav-visibility",
   "board-columns": "jl:board-columns",
   "table-columns": "jl:global-list-columns",
-  "list-filters": "jl:list-filters-map"
+  "list-filters": "jl:list-filters-map",
+  "settings-pagination": "jl:settings-pagination"
 };
 
 /** 后端数据到达后需要通知各页面/模块刷新的事件名（沿用各模块已有的变更事件）。 */
@@ -31,7 +32,8 @@ const EVENTS: Record<UiSettingKey, string> = {
   "nav-visibility": "jl:nav-visibility-change",
   "board-columns": "jl:board-columns-change",
   "table-columns": "jl:ui-settings-loaded",
-  "list-filters": "jl:ui-settings-loaded"
+  "list-filters": "jl:ui-settings-loaded",
+  "settings-pagination": "jl:settings-pagination-change"
 };
 
 /** 全局列表（未选项目）的筛选偏好桶名。 */

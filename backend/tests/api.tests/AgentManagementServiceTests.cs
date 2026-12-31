@@ -302,4 +302,37 @@ public sealed class AgentManagementServiceTests
         Assert.Null(stopped.CurrentIssueKey);
         Assert.Null(stopped.CurrentIssueTitle);
     }
+
+    [Fact]
+    public async Task PurgeOffline_RemovesOnlyOfflineAgents_AndKeepsActiveAndStopped()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = new AgentManagementService(context);
+
+        // 工作中（有心跳）、空闲（有心跳）、已停止、离线（心跳超时）四类 Agent。
+        await service.HeartbeatAsync(new HeartbeatRequest("Working Agent", "WorkBuddy", "working", "AP-1", "处理中", null), adminId, CancellationToken.None);
+        await service.HeartbeatAsync(new HeartbeatRequest("Idle Agent", "WorkBuddy", "idle", null, null, null), adminId, CancellationToken.None);
+        await service.HeartbeatAsync(new HeartbeatRequest("Stopped Agent", "千问Go", "stopped", null, null, null), adminId, CancellationToken.None);
+        await service.HeartbeatAsync(new HeartbeatRequest("Offline Agent", "Cloud", "working", "AP-2", "长任务", null), adminId, CancellationToken.None);
+
+        var offlineEntity = await context.Agents.SingleAsync(item => item.Name == "Offline Agent");
+        offlineEntity.LastHeartbeatAtUtc = DateTime.UtcNow.AddMinutes(-10);
+        await context.SaveChangesAsync();
+
+        var result = await service.PurgeOfflineAsync(CancellationToken.None);
+        Assert.Equal(1, result.Removed);
+        Assert.Equal(["Offline Agent"], result.AgentNames);
+
+        var remaining = (await service.ListAsync(null, CancellationToken.None)).Select(item => item.Name).OrderBy(name => name).ToArray();
+        Assert.Equal(["Idle Agent", "Stopped Agent", "Working Agent"], remaining);
+        Assert.False(await context.Agents.AnyAsync(item => item.Name == "Offline Agent"));
+        Assert.False(await context.AgentHeartbeats.AnyAsync(item => item.AgentId == offlineEntity.Id));
+
+        // 再次清理没有离线 Agent，返回 0。
+        var second = await service.PurgeOfflineAsync(CancellationToken.None);
+        Assert.Equal(0, second.Removed);
+        Assert.Empty(second.AgentNames);
+    }
 }

@@ -68,6 +68,26 @@ public sealed class AgentManagementService(AppDbContext db)
             .ToList();
     }
 
+    /// <summary>
+    /// AP-354：清理离线 Agent。删除所有「实时状态为 offline」的 Agent（非 stopped 且超过心跳周期未上报），
+    /// 同时清理它们的心跳历史记录；Agent 指令记录按名称留存，不受影响。返回清理的 Agent 数量与名称。
+    /// </summary>
+    public async Task<PurgeOfflineAgentsResultDto> PurgeOfflineAsync(CancellationToken cancellationToken)
+    {
+        var agents = await db.Agents.ToListAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var offline = agents.Where(agent => ComputeStatus(agent, now) == StatusOffline).ToList();
+        if (offline.Count == 0)
+            return new PurgeOfflineAgentsResultDto(0, Array.Empty<string>());
+
+        var ids = offline.Select(agent => agent.Id).ToList();
+        var heartbeats = await db.AgentHeartbeats.Where(item => ids.Contains(item.AgentId)).ToListAsync(cancellationToken);
+        db.AgentHeartbeats.RemoveRange(heartbeats);
+        db.Agents.RemoveRange(offline);
+        await db.SaveChangesAsync(cancellationToken);
+        return new PurgeOfflineAgentsResultDto(offline.Count, offline.Select(agent => agent.Name).OrderBy(name => name, StringComparer.Ordinal).ToList());
+    }
+
     public async Task<AgentDto> RegisterAsync(RegisterAgentRequest request, int userId, CancellationToken cancellationToken)
     {
         var name = (request.Name ?? string.Empty).Trim();

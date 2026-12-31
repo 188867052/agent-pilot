@@ -537,10 +537,10 @@ export default function IssuePage() {
                   disabled={toggleHotfix.isPending}
                   onClick={() => toggleHotfix.mutate(!issue.isHotfix)}
                 >
-                  <span aria-hidden="true">🔥</span> hotfix{issue.isHotfix ? "" : "?"}
+                  <span aria-hidden="true">🔥</span>
                 </button>
               ) : issue.isHotfix ? (
-                <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">🔥 hotfix</span>
+                <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">🔥</span>
               ) : null}
               {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
               {showQuickClose && closedColumn ? (
