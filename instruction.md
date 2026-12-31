@@ -95,10 +95,28 @@ git branch -d AP-<编号> && git fetch --prune
 - 处理某个 issue 前先读取它的 `autoExecute`（MCP `get_issue` 返回的 `autoExecute` 字段，调用方式见 0.4）。
 - `autoExecute = true`：改完代码走完整流程——建分支 → PR → squash merge → 按 0.2 多行格式补 comment → 置 `待发布`（**不部署**，部署由 Release Agent 接手，见 §0.1.5）。
 - `autoExecute = false`：只建分支 + PR 把代码留在分支上，**不要 merge、不要部署、不要入队 `待发布`**；comment 注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」。
+- **`autoExecute = false` 的状态处理**：把工单由 `进行中` 移到 `待回复`（`Waiting Reply`），评论首行写 `[需要回复]` 并注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」；人工答复后按决定继续（同意则恢复 `进行中` 完成合并并入队 `待发布`，否决则按答复收尾）。`待回复` 不算完成，也不参与超期自动回退。
 
 **issue 工作流状态（看板列）与 agent 的职责边界**：
 
 工作流共 8 个状态，顺序固定为 `Draft`（草稿）→ `Todo`（待办）→ `In Progress`（进行中）→ `Waiting Reply`（待回复）→ `Pending Release`（待发布）→ `Testing`（待测试）→ `Pending Verification`（待验收）→ `Closed`（已关闭）。
+
+> **状态流转速览（按角色）**：下图仅作速览，执行以本节的文字条款与 §0.1.3 / §0.1.5 / §0.1.6 为准（CAS 领单、5 秒轮询、发布互斥、统计口径等细则均以文字为准）。
+
+```mermaid
+flowchart LR
+    D["草稿 Draft"] -->|"Admin 排期"| T["待办 Todo"]
+    T -->|"开发 Agent（开发1号 / 开发2号）：CAS 原子领单"| P["进行中 In Progress"]
+    P -->|"开发 Agent：PR squash merge + 删分支"| R["待发布 Pending Release"]
+    P -->|"开发 Agent：autoExecute=false 或需人工决策，评论首行写 [需要回复]"| W["待回复 Waiting Reply"]
+    W -->|"Admin 答复 / 修复 Agent 接手"| P
+    R -->|"Release Agent：批次发布或 hotfix 单发，部署 + /api/health ok（不做功能测试 / 线上校验）"| G["待测试 Testing"]
+    G -->|"测试 Agent：正式环境验证通过，补线上校验 / Test Evidence，结尾待人工验收"| V["待验收 Pending Verification"]
+    G -->|"测试 Agent：验证不通过，写 [测试Agent] 状态：待测试 → 待回复（验证未通过）+ [需要回复]，@修复 Agent"| W
+    V -->|"Admin 人工验收"| C["已关闭 Closed"]
+    A["架构评审 Agent（旁路）"] -.->|"每日评审近 24h commit / PR + 静态门禁，出 P0–P3 报告；试运行阶段不改工单状态"| P
+    A -.-> R
+```
 
 | 顺序 | 英文列名（`BoardColumns.Name`） | 中文显示名 | 语义 / 进入条件 | 下一步由谁推进 |
 |---|---|---|---|---|
