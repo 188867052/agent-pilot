@@ -5367,6 +5367,18 @@ a.related-link:hover .related-title {
   color: #c2410c;
 }
 
+/* AP-360：依赖方向区分——「本工单依赖」（出向，橙色）与「依赖本工单」（入向，紫色） */
+.related-ref-badge.dependency.incoming {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.related-link-type-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .related-link-type {
   display: flex;
   align-items: center;
