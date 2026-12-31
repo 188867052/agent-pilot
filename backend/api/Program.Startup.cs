@@ -39,8 +39,13 @@ public partial class Program
         ],
         ProbeParameters = new Dictionary<string, object?>
         {
-            ["@FromMs"] = 4102444800000L, ["@Term"] = string.Empty, ["@Pattern"] = "%%",
-            ["@SortBy"] = "p95", ["@SortDir"] = "desc", ["@Page"] = 1, ["@PageSize"] = 10,
+            ["@FromMs"] = 4102444800000L,
+            ["@Term"] = string.Empty,
+            ["@Pattern"] = "%%",
+            ["@SortBy"] = "p95",
+            ["@SortDir"] = "desc",
+            ["@Page"] = 1,
+            ["@PageSize"] = 10,
             ["@SlowThresholdMs"] = 1000L,
         },
     };
