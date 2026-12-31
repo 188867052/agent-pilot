@@ -168,7 +168,7 @@ public sealed class StaleIssueAutomationServiceTests
         context.Agents.Add(new Agent
         {
             Name = "Work Buddy",
-            AgentType = "WorkBuddy",
+            AgentType = "开发 Agent",
             Status = "working",
             CurrentIssueKey = seeded.StaleIssueKey,
             CurrentTask = "长构建 / 部署",

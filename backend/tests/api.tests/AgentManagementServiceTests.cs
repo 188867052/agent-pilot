@@ -22,7 +22,7 @@ public sealed class AgentManagementServiceTests
         var registered = await service.RegisterAsync(new RegisterAgentRequest("Work Buddy", "WorkBuddy"), adminId, CancellationToken.None);
         Assert.True(registered.Id > 0);
         Assert.Equal("idle", registered.Status);
-        Assert.Equal("WorkBuddy", registered.AgentType);
+        Assert.Equal("开发 Agent", registered.AgentType);
         Assert.Equal(0, registered.DurationSeconds);
 
         var startedAt = DateTime.UtcNow.AddMinutes(-3);
@@ -284,7 +284,7 @@ public sealed class AgentManagementServiceTests
 
         var working = list.Agents[0];
         Assert.True(working.Id > 0);
-        Assert.Equal("WorkBuddy", working.AgentType);
+        Assert.Equal("开发 Agent", working.AgentType);
         Assert.Equal("working", working.Status);
         Assert.Equal(issueKey, working.CurrentIssueKey);
         Assert.Equal(issue.Title, working.CurrentIssueTitle);

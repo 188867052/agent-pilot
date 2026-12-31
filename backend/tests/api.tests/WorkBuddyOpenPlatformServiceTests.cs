@@ -407,7 +407,7 @@ public sealed class WorkBuddyOpenPlatformServiceTests
             context.Agents.Add(new Agent
             {
                 Name = "Work Buddy",
-                AgentType = "WorkBuddy",
+                AgentType = "开发 Agent",
                 Status = "idle",
                 LastHeartbeatAtUtc = DateTime.UtcNow,
                 CreatedAtUtc = DateTime.UtcNow,
@@ -456,7 +456,7 @@ public sealed class WorkBuddyOpenPlatformServiceTests
             context.Agents.Add(new Agent
             {
                 Name = "Work Buddy",
-                AgentType = "WorkBuddy",
+                AgentType = "开发 Agent",
                 Status = "idle",
                 LastHeartbeatAtUtc = DateTime.UtcNow,
                 CreatedAtUtc = DateTime.UtcNow,
@@ -501,7 +501,7 @@ public sealed class WorkBuddyOpenPlatformServiceTests
         context.Agents.Add(new Agent
         {
             Name = "Other Agent",
-            AgentType = "General",
+            AgentType = "开发 Agent",
             Status = "idle",
             LastHeartbeatAtUtc = DateTime.UtcNow,
             CreatedAtUtc = DateTime.UtcNow,

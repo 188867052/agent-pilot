@@ -5,7 +5,7 @@ public sealed class UiSetting
 {
     public string ScopeKey { get; set; } = string.Empty;
 
-    /// <summary>配置项标识：status-config / nav-visibility / board-columns / table-columns / list-filters / settings-pagination。</summary>
+    /// <summary>配置项标识：status-config / nav-visibility / board-columns / agent-roles / table-columns / list-filters / settings-pagination。</summary>
     public string Key { get; set; } = string.Empty;
 
     /// <summary>配置值（JSON 文本）。</summary>

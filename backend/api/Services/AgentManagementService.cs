@@ -50,6 +50,17 @@ public sealed class AgentManagementService(AppDbContext db)
         }
 
         var agents = await query.OrderBy(item => item.Name).ToListAsync(cancellationToken);
+        // AP-364：搜索词命中项目角色（或其旧类型别名）时，按归一后的项目角色精确收窄结果。
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var roleTerm = AgentProjectRoles.TryNormalize(search.Trim());
+            if (roleTerm is not null)
+            {
+                agents = agents
+                    .Where(item => string.Equals(AgentProjectRoles.TryNormalize(item.AgentType), roleTerm, StringComparison.Ordinal))
+                    .ToList();
+            }
+        }
         var names = agents.Select(item => item.Name).ToList();
         var pending = names.Count == 0
             ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
@@ -95,6 +106,7 @@ public sealed class AgentManagementService(AppDbContext db)
             throw new DomainException("Agent 名称不能为空。");
         if (name.Length > 120)
             throw new DomainException("Agent 名称最多 120 个字符。");
+        // AP-364：agentType 收敛为项目角色白名单（非法值拒绝，旧运行端类型与别名归一为对应项目角色）；未传取默认角色。
         var agentType = NormalizeAgentType(request.AgentType);
 
         var now = DateTime.UtcNow;
@@ -104,7 +116,7 @@ public sealed class AgentManagementService(AppDbContext db)
             agent = new Agent
             {
                 Name = name,
-                AgentType = agentType ?? "General",
+                AgentType = agentType ?? AgentProjectRoles.Default,
                 Status = StatusIdle,
                 LastHeartbeatAtUtc = now,
                 RegisteredByUserId = userId,
@@ -115,7 +127,8 @@ public sealed class AgentManagementService(AppDbContext db)
         }
         else
         {
-            if (agentType is not null) agent.AgentType = agentType;
+            // AP-364：未显式传角色时也把存量旧类型（WorkBuddy / General 等）兜底归一为项目角色。
+            agent.AgentType = agentType ?? AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default;
             if (agent.Status == StatusStopped) agent.Status = StatusIdle;
             agent.LastHeartbeatAtUtc = now;
             agent.UpdatedAtUtc = now;
@@ -143,7 +156,7 @@ public sealed class AgentManagementService(AppDbContext db)
             agent = new Agent
             {
                 Name = name,
-                AgentType = NormalizeAgentType(request.AgentType) ?? "General",
+                AgentType = NormalizeAgentType(request.AgentType) ?? AgentProjectRoles.Default,
                 Status = StatusIdle,
                 LastHeartbeatAtUtc = now,
                 RegisteredByUserId = userId,
@@ -154,8 +167,9 @@ public sealed class AgentManagementService(AppDbContext db)
         }
         else
         {
+            // AP-364：传了 agentType 则按项目角色白名单校验 / 归一；未传则把存量旧类型兜底归一为项目角色。
             var agentType = NormalizeAgentType(request.AgentType);
-            if (agentType is not null) agent.AgentType = agentType;
+            agent.AgentType = agentType ?? AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default;
         }
 
         var requestedStatus = NormalizeStatus(request.Status);
@@ -241,7 +255,7 @@ public sealed class AgentManagementService(AppDbContext db)
             return new AgentHeartbeatCheckItemDto(
                 agent.Id,
                 agent.Name,
-                agent.AgentType,
+                AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default,
                 status,
                 agent.CurrentIssueKey,
                 agent.CurrentTask,
@@ -299,7 +313,7 @@ public sealed class AgentManagementService(AppDbContext db)
             return new ActiveAgentDto(
                 agent.Id,
                 agent.Name,
-                agent.AgentType,
+                AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default,
                 status,
                 agent.CurrentIssueKey,
                 issueTitle,
@@ -554,7 +568,7 @@ public sealed class AgentManagementService(AppDbContext db)
         return new AgentDto(
             agent.Id,
             agent.Name,
-            agent.AgentType,
+            AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default,
             computedStatus,
             agent.CurrentIssueKey,
             agent.CurrentTask,
@@ -578,12 +592,14 @@ public sealed class AgentManagementService(AppDbContext db)
             command.CompletedAtUtc,
             command.Result);
 
+    /// <summary>
+    /// AP-364：agentType 校验与归一。空值返回 null（由调用方取默认项目角色）；合法项目角色 / 旧类型别名归一为
+    /// 白名单写法；其余非法值抛 <see cref="DomainException"/> 拒绝。
+    /// </summary>
     private static string? NormalizeAgentType(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        var trimmed = value.Trim();
-        if (trimmed.Length > 40) throw new DomainException("Agent 类型最多 40 个字符。");
-        return trimmed;
+        return AgentProjectRoles.Normalize(value);
     }
 
     private static string? NormalizeStatus(string? value)

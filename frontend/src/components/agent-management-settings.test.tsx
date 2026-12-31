@@ -18,7 +18,7 @@ const agentsPayload = [
   {
     id: 1,
     name: "Work Buddy",
-    agentType: "WorkBuddy",
+    agentType: "开发 Agent",
     status: "working",
     currentIssueKey: "AP-211",
     currentTask: "实现 Agent 管理模块",
@@ -31,7 +31,7 @@ const agentsPayload = [
   {
     id: 2,
     name: "千问Go-3号",
-    agentType: "千问Go",
+    agentType: "测试 Agent",
     status: "idle",
     currentIssueKey: null,
     currentTask: null,
@@ -44,7 +44,7 @@ const agentsPayload = [
   {
     id: 3,
     name: "Cloud Agent",
-    agentType: "Cloud",
+    agentType: "Release Agent",
     status: "offline",
     currentIssueKey: null,
     currentTask: null,
@@ -79,19 +79,22 @@ describe("AgentManagementSettings AP-295", () => {
 
     const workingRow = await screen.findByTestId("agent-row-Work Buddy");
     expect(within(workingRow).getByText("Work Buddy")).toBeTruthy();
-    expect(within(workingRow).getByText("WorkBuddy")).toBeTruthy();
+    expect(within(workingRow).getByText("开发 Agent")).toBeTruthy();
     expect(within(workingRow).getByText("工作中")).toBeTruthy();
     expect(within(workingRow).getByRole("link", { name: "AP-211" })).toHaveAttribute("href", "/issues/AP-211");
     expect(within(workingRow).getByText("实现 Agent 管理模块")).toBeTruthy();
     expect(workingRow.textContent).toMatch(/00:03:\d{2}/);
 
     const idleRow = screen.getByTestId("agent-row-千问Go-3号");
+    expect(within(idleRow).getByText("测试 Agent")).toBeTruthy();
     expect(within(idleRow).getByText("空闲")).toBeTruthy();
+    expect(within(screen.getByTestId("agent-row-Cloud Agent")).getByText("Release Agent")).toBeTruthy();
     expect(within(screen.getByTestId("agent-row-Cloud Agent")).getByText("离线")).toBeTruthy();
 
     const table = screen.getByRole("table", { name: "Agent 状态列表" });
     const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual(["Agent", "类型", "状态", "当前工单", "当前任务", "已处理时长", "最后心跳"]);
+    expect(headers).toEqual(["Agent", "项目角色", "状态", "当前工单", "当前任务", "已处理时长", "最后心跳"]);
+    expect(table.textContent).not.toContain("类型");
     expect(table.textContent).not.toContain("待处理指令");
     expect(table.textContent).not.toContain("操作");
 
@@ -100,6 +103,13 @@ describe("AgentManagementSettings AP-295", () => {
     expect(summary).toContain("工作中 1");
     expect(summary).toContain("空闲 1");
     expect(summary).toContain("离线 / 已停止 1");
+
+    // AP-364：按项目角色统计 chips（开发 Agent / 测试 Agent / Release Agent 各 1）。
+    const roleStats = section.querySelector(".agent-mgmt-roles")?.textContent ?? "";
+    expect(roleStats).toContain("开发 Agent 1");
+    expect(roleStats).toContain("测试 Agent 1");
+    expect(roleStats).toContain("Release Agent 1");
+    expect(roleStats).toContain("架构评审 Agent 0");
 
     // AP-295：登记、指令记录、WorkBuddy 本机任务等区块均已下线。
     expect(screen.queryByRole("table", { name: "Agent 指令列表" })).toBeNull();
@@ -191,5 +201,28 @@ describe("AgentManagementSettings AP-295", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes("/agents/purge-offline") && init?.method === "POST")).toBe(true));
     expect(await screen.findByText("已清理 1 个离线 Agent：Cloud Agent")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("agent-row-Cloud Agent")).toBeNull());
+  });
+
+  it("AP-364: 按项目角色筛选与配置项目角色（写入全局配置 agent-roles）", async () => {
+    vi.stubGlobal("fetch", mockAgentsFetch());
+    renderSettings();
+    await screen.findByTestId("agent-row-Work Buddy");
+
+    // 点击角色 chip 筛选：只剩测试 Agent 的 idle 行。
+    fireEvent.click(screen.getByRole("button", { name: /测试 Agent/ }));
+    expect(screen.getByTestId("agent-row-千问Go-3号")).toBeTruthy();
+    expect(screen.queryByTestId("agent-row-Work Buddy")).toBeNull();
+    expect(screen.queryByTestId("agent-row-Cloud Agent")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /全部/ }));
+    expect(screen.getByTestId("agent-row-Work Buddy")).toBeTruthy();
+
+    // 打开「配置项目角色」：取消勾选「架构评审 Agent」后保存，写入 localStorage 全局配置键。
+    fireEvent.click(screen.getByRole("button", { name: "配置项目角色" }));
+    const editor = screen.getByRole("group", { name: "配置项目角色" });
+    fireEvent.click(within(editor).getByRole("checkbox", { name: "架构评审 Agent" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "保存角色" }));
+    expect(JSON.parse(window.localStorage.getItem("jl:agent-roles")!)).toEqual(["Release Agent", "开发 Agent", "测试 Agent"]);
+    expect(screen.queryByRole("group", { name: "配置项目角色" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /架构评审 Agent/ })).toBeNull();
   });
 });

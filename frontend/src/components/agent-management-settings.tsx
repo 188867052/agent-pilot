@@ -5,6 +5,7 @@ import { formatListTime, parseServerDate } from "../lib/format";
 import { paginate } from "../lib/pagination";
 import { useSettingsPageSize } from "../lib/settings-pagination";
 import { useActiveTab } from "../lib/active-tab";
+import { ALL_AGENT_PROJECT_ROLES, normalizeAgentRole, useAgentRoles } from "../lib/agent-roles";
 import { useConfirm } from "./confirm-provider";
 
 type AgentItem = {
@@ -47,9 +48,11 @@ function formatClock(iso: string | null): string {
 
 /**
  * AP-211 / AP-295：全局设置「Agent 状态」。
- * 仅保留 Agent 实时状态列表（Agent、类型、状态、当前工单、当前任务、已处理时长、最后心跳），
+ * 仅保留 Agent 实时状态列表（Agent、项目角色、状态、当前工单、当前任务、已处理时长、最后心跳），
  * 登记 Agent、发送指令、WorkBuddy 本机任务、Agent 指令记录等区块以及「待处理指令」「操作」列已下线（AP-295）。
  * AP-354：列表加分页（每页条数存入数据库界面配置 settings-pagination），并支持清理心跳超时的离线 Agent。
+ * AP-364：「类型」列收敛为「项目角色」（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent），
+ * 角色标签 + 角色统计 chips + 角色筛选，并提供「配置项目角色」入口（全局共享配置项 agent-roles）。
  */
 export default function AgentManagementSettings() {
   const tabActive = useActiveTab();
@@ -64,6 +67,11 @@ export default function AgentManagementSettings() {
   const [purging, setPurging] = useState(false);
   const [purgeNotice, setPurgeNotice] = useState("");
   const [purgeError, setPurgeError] = useState("");
+  // AP-364：项目角色字典（UI 可配置）与角色筛选。
+  const [enabledRoles, saveEnabledRoles] = useAgentRoles();
+  const [roleFilter, setRoleFilter] = useState("");
+  const [roleEditorOpen, setRoleEditorOpen] = useState(false);
+  const [roleDraft, setRoleDraft] = useState<string[]>([]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -106,7 +114,31 @@ export default function AgentManagementSettings() {
 
   const count = (status: string) => agents.filter((agent) => agent.status === status).length;
   const offlineCount = count("offline");
-  const paged = paginate(agents, page, pageSize);
+  // AP-364：每条 Agent 的角色按项目角色归一（旧类型若仍出现在响应里也展示为项目角色）。
+  const roleOf = (agent: AgentItem) => normalizeAgentRole(agent.agentType);
+  const roleCount = (role: string) => agents.filter((agent) => roleOf(agent) === role).length;
+  const filteredAgents = roleFilter ? agents.filter((agent) => roleOf(agent) === roleFilter) : agents;
+  const paged = paginate(filteredAgents, page, pageSize);
+
+  // AP-364：角色筛选变化后回到第 1 页。
+  useEffect(() => {
+    setPage(1);
+  }, [roleFilter]);
+
+  const openRoleEditor = () => {
+    setRoleDraft(ALL_AGENT_PROJECT_ROLES.filter((role) => enabledRoles.includes(role)));
+    setRoleEditorOpen((open) => !open);
+  };
+
+  const toggleRoleDraft = (role: string) => {
+    setRoleDraft((draft) => (draft.includes(role) ? draft.filter((item) => item !== role) : [...draft, role]));
+  };
+
+  const saveRoleDraft = () => {
+    if (roleDraft.length === 0) return;
+    saveEnabledRoles(ALL_AGENT_PROJECT_ROLES.filter((role) => roleDraft.includes(role)));
+    setRoleEditorOpen(false);
+  };
 
   useEffect(() => {
     // 数据减少（如清理离线 Agent）导致当前页越界时回到最后一页。
@@ -172,19 +204,68 @@ export default function AgentManagementSettings() {
         <span className="agent-mgmt-chip agent-mgmt-chip-offline">离线 / 已停止 <b>{offlineCount + count("stopped")}</b></span>
       </div>
 
+      <div className="agent-mgmt-roles" aria-label="按项目角色统计">
+        <span className="agent-mgmt-roles-title">项目角色</span>
+        <button
+          type="button"
+          className={`agent-mgmt-chip agent-mgmt-role-chip${roleFilter === "" ? " active" : ""}`}
+          aria-pressed={roleFilter === ""}
+          onClick={() => setRoleFilter("")}
+        >
+          全部 <b>{agents.length}</b>
+        </button>
+        {enabledRoles.map((role) => (
+          <button
+            key={role}
+            type="button"
+            className={`agent-mgmt-chip agent-mgmt-role-chip${roleFilter === role ? " active" : ""}`}
+            aria-pressed={roleFilter === role}
+            onClick={() => setRoleFilter(roleFilter === role ? "" : role)}
+          >
+            {role} <b>{roleCount(role)}</b>
+          </button>
+        ))}
+        <button type="button" className="button ghost small agent-mgmt-roles-config" onClick={openRoleEditor}>
+          {roleEditorOpen ? "收起配置" : "配置项目角色"}
+        </button>
+      </div>
+
+      {roleEditorOpen ? (
+        <div className="agent-mgmt-role-editor" role="group" aria-label="配置项目角色">
+          <p className="muted tiny">勾选要在「项目角色」中启用的角色（全局共享，保存后同步到数据库界面配置 agent-roles）。</p>
+          <div className="agent-mgmt-role-options">
+            {ALL_AGENT_PROJECT_ROLES.map((role) => (
+              <label key={role} className="agent-mgmt-role-option">
+                <input
+                  type="checkbox"
+                  checked={roleDraft.includes(role)}
+                  onChange={() => toggleRoleDraft(role)}
+                />
+                {role}
+              </label>
+            ))}
+          </div>
+          <div className="agent-mgmt-role-actions">
+            <button type="button" className="button small" disabled={roleDraft.length === 0} onClick={saveRoleDraft}>保存角色</button>
+            <button type="button" className="button ghost small" onClick={() => setRoleEditorOpen(false)}>取消</button>
+            {roleDraft.length === 0 ? <span className="muted tiny">至少保留一个项目角色</span> : null}
+          </div>
+        </div>
+      ) : null}
+
       <div className="api-performance-table-section">
         <div className="api-performance-table-heading">
           <h3>Agent 状态</h3>
-          <span className="muted tiny">共 {agents.length} 个 Agent</span>
+          <span className="muted tiny">共 {filteredAgents.length} 个 Agent{roleFilter ? `（项目角色：${roleFilter}）` : ""}</span>
         </div>
         {loading && agents.length === 0 ? <p className="muted api-performance-loading">正在加载 Agent 状态…</p> : null}
-        {!loading && agents.length === 0 ? <p className="empty-state">暂无 Agent 状态数据。</p> : (
+        {!loading && agents.length === 0 ? <p className="empty-state">暂无 Agent 状态数据。</p> : !loading && filteredAgents.length === 0 ? <p className="empty-state">当前项目角色下暂无 Agent。</p> : (
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="Agent 状态列表">
               <thead>
                 <tr>
                   <th>Agent</th>
-                  <th>类型</th>
+                  <th>项目角色</th>
                   <th>状态</th>
                   <th>当前工单</th>
                   <th>当前任务</th>
@@ -201,7 +282,7 @@ export default function AgentManagementSettings() {
                   return (
                     <tr key={agent.id} data-testid={`agent-row-${agent.name}`} className="agent-mgmt-row">
                       <td><strong>{agent.name}</strong></td>
-                      <td>{agent.agentType}</td>
+                      <td><span className={`agent-role-tag agent-role-${roleOf(agent)}`}>{roleOf(agent)}</span></td>
                       <td><span className={`agent-status agent-status-${agent.status}`}>{AGENT_STATUS_LABEL[agent.status] ?? agent.status}</span></td>
                       <td>{agent.currentIssueKey ? <Link className="agent-mgmt-issue-link" to={`/issues/${agent.currentIssueKey}`}>{agent.currentIssueKey}</Link> : "—"}</td>
                       <td>{agent.currentTask || "—"}</td>
@@ -215,7 +296,7 @@ export default function AgentManagementSettings() {
             </table>
           </div>
         )}
-        {agents.length > 0 ? (
+        {filteredAgents.length > 0 ? (
           <div className="api-performance-pagination">
             <span>第 {paged.page} / {paged.totalPages} 页</span>
             <label>每页

@@ -5382,6 +5382,22 @@ a.related-link:hover .related-title {
 .agent-mgmt-chip-working b { color: var(--success); }
 .agent-mgmt-chip-idle b { color: var(--primary); }
 .agent-mgmt-chip-offline b { color: var(--danger); }
+
+/* AP-364：Agent 项目角色（角色标签 / 角色统计 chips / 角色配置入口）。 */
+.agent-mgmt-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.agent-mgmt-roles-title { font-size: 12px; color: var(--muted); margin-right: 2px; }
+.agent-mgmt-role-chip { cursor: pointer; }
+.agent-mgmt-role-chip.active { border-color: var(--primary); color: var(--primary-dark); background: var(--primary-soft); }
+.agent-mgmt-roles-config { margin-left: auto; }
+.agent-mgmt-role-editor { margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.agent-mgmt-role-options { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.agent-mgmt-role-option { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
+.agent-mgmt-role-actions { display: flex; align-items: center; gap: 8px; }
+.agent-role-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--border); color: #475569; white-space: nowrap; }
+.agent-role-开发 Agent { background: var(--primary-soft); color: var(--primary-dark); }
+.agent-role-Release Agent { background: var(--success-soft); color: #166534; }
+.agent-role-架构评审 Agent { background: #fef3c7; color: #92400e; }
+.agent-role-测试 Agent { background: #ede9fe; color: #5b21b6; }
 .agent-mgmt-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .agent-mgmt-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .agent-mgmt-field input, .agent-mgmt-field select { min-width: 150px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; }

@@ -33,3 +33,4 @@ CreateIssueDashboardFactsView_once.sql
 UpgradeApiLogsLegacyColumns_once.sql
 AddAgentCommentReads_AP348_once.sql
 AddTestingColumn_once.sql
+NormalizeAgentProjectRoles_AP364_once.sql
