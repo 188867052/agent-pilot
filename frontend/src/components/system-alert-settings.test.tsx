@@ -52,4 +52,34 @@ describe("SystemAlertSettings (AP-296)", () => {
     renderPanel();
     expect(await screen.findByRole("alert")).toHaveTextContent("加载失败");
   });
+
+  it("AP-354: 系统告警列表分页，切换每页条数会按新参数查询并保存分页设置", async () => {
+    window.localStorage.clear();
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      urls.push(String(input));
+      const page = Number(new URL(String(input), "http://localhost").searchParams.get("page") ?? "1");
+      const pageSize = Number(new URL(String(input), "http://localhost").searchParams.get("pageSize") ?? "20");
+      return new Response(JSON.stringify({
+        items: [
+          { id: page, type: "slow_calls", severity: "warning", title: `告警 ${page}`, message: "m", status: "open", createdAtUtc: "2026-12-29T05:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null }
+        ],
+        total: 45, page, pageSize, totalPages: Math.ceil(45 / pageSize), openCount: 45, lastEvaluatedAtUtc: null
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+
+    renderPanel();
+    expect(await screen.findByText("告警 1")).toBeInTheDocument();
+    expect(urls[0]).toContain("/api/alerts?status=&page=1&pageSize=20");
+    expect(screen.getByText("第 1 / 3 页")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    expect(await screen.findByText("告警 2")).toBeInTheDocument();
+    expect(urls.some((url) => url.includes("page=2&pageSize=20"))).toBe(true);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "每页告警数" }), { target: { value: "50" } });
+    expect(await screen.findByText("第 1 / 1 页")).toBeInTheDocument();
+    expect(urls.some((url) => url.includes("page=1&pageSize=50"))).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem("jl:settings-pagination")!).systemAlerts).toBe(50);
+  });
 });
