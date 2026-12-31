@@ -354,5 +354,6 @@ Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、c
 
 - **Agent 在运行期间必须每 5 分钟通过 MCP 工具 `heartbeat` 上报一次工作状态**（`name` 必填，填当前 Agent 名称；`status` 取 `working` / `idle` / `stopped`；处理工单时同时带 `currentIssueKey` 与 `currentTask`，首次进入 `working` 可带 `startedAt`）。`report_agent_status` 语义相同。每次上报都会刷新 `Agents` 表的当前状态，并在 `AgentHeartbeats` 表追加一条状态上报记录。
 - 开始处理工单时立即上报一次 `working` + 工单编号；长任务期间每完成一个步骤、或距上次上报接近 5 分钟时补报一次，**不得连续超过 5 分钟没有心跳**；处理完成且空闲时上报 `idle`；被叫停或下线时上报 `stopped`。
+- **项目角色（AP-364）**：`register_agent` / `heartbeat` / `report_agent_status` 的 `agentType` 为项目角色，取值 `架构评审 Agent` / `Release Agent` / `开发 Agent` / `测试 Agent`（如 WorkBuddy-1252 用 `开发 Agent`，Release Agent 用 `Release Agent`，定时-架构评审用 `架构评审 Agent`，测试任务用 `测试 Agent`）；旧值 `WorkBuddy` / `General` / `AI` / `千问Go` / `Cloud` 会归一为 `开发 Agent`，其余非法值被拒绝。Agent 状态页「项目角色」列只展示项目角色，角色字典可在页面「配置项目角色」中维护（全局共享界面配置 `agent-roles`）。
 - 超过 5 分钟未上报视为心跳超时（离线）。需要检测时调用 MCP 工具 `check_agent_heartbeat`（`name` 可选，不传检测全部 Agent），返回每个 Agent 的最后心跳时间、距上次心跳秒数、下次应上报时间、是否心跳超时与已超时秒数。
 - 相同的上报与检测也可走 REST：上报 `POST /api/agents/heartbeat`，检测 `GET /api/agents/heartbeat-check?name=<Agent 名称>`。
