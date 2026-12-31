@@ -9,6 +9,7 @@ BoardColumns.sql
 Sprints.sql
 Issues.sql
 Comments.sql
+AgentCommentReads.sql
 Attachments.sql
 IssueHistories.sql
 IssueLinks.sql
@@ -21,9 +22,12 @@ AgentCommands.sql
 AgentHeartbeats.sql
 UiSettings.sql
 SystemMetricSamples.sql
+SystemVariables.sql
+DatabaseObjectExecutionLogs.sql
 WorkBuddyIntegrations.sql
 LocalTasks.sql
 ApiLogPayloads.sql
+ApiLogs.sql
 WorkBuddySendJobs.sql
 SystemAlerts.sql
 ClientErrorLogs.sql
