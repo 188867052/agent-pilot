@@ -281,6 +281,79 @@ describe("IssuePage 评论排序", () => {
   });
 });
 
+describe("IssuePage AP-322 评论置顶 / 搜索 / 定位（回归）", () => {
+  let comments: Array<typeof detailWithComments.comments[number] & { isPinned?: boolean }>;
+  let pinCalls: Array<{ url: string; body: { isPinned: boolean } }>;
+
+  beforeEach(() => {
+    comments = detailWithComments.comments.map((comment) => ({ ...comment }));
+    pinCalls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "PUT" && /\/comments\/\d+\/pin$/.test(url)) {
+        const id = Number(url.match(/\/comments\/(\d+)\/pin$/)![1]);
+        const body = JSON.parse(String(options.body));
+        pinCalls.push({ url, body });
+        comments = comments.map((comment) => (comment.id === id ? { ...comment, isPinned: body.isPinned } : comment));
+        return { ok: true, status: 200, json: async () => comments.find((comment) => comment.id === id) };
+      }
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => ({ ...detail, comments }) };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+  });
+
+  const commentBodies = () =>
+    Array.from(document.querySelectorAll(".comment-body p")).map((node) => node.textContent);
+
+  it("管理员可点击图钉置顶评论，置顶后始终排在最前并显示置顶徽标", async () => {
+    renderIssue("/issues/WORKSPACE-38", commentAuthor);
+    await screen.findByText("第二条评论（较新）");
+    const pinButton = screen.getByRole("button", { name: "置顶评论 101" });
+    fireEvent.click(pinButton);
+    await waitFor(() => expect(pinCalls).toHaveLength(1));
+    expect(pinCalls[0].body).toEqual({ isPinned: true });
+    await waitFor(() => expect(commentBodies()).toEqual(["第一条评论（较早）", "第二条评论（较新）"]));
+    expect(screen.getByTitle("已置顶")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "取消置顶评论 101" })).toBeInTheDocument();
+  });
+
+  it("评论搜索框按 ID 或内容过滤，并显示匹配条数", async () => {
+    renderIssue();
+    await screen.findByText("第二条评论（较新）");
+    const search = screen.getByRole("searchbox", { name: "搜索评论 ID 或内容" });
+    fireEvent.change(search, { target: { value: "101" } });
+    expect(commentBodies()).toEqual(["第一条评论（较早）"]);
+    expect(screen.getByText(/匹配 1 条/)).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "不存在的关键词" } });
+    expect(screen.getByText("没有匹配的评论。")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(commentBodies()).toHaveLength(2);
+  });
+
+  it("评论卡片显示 #ID 锚点，点击正文里引用的评论 ID 会高亮对应评论", async () => {
+    comments = [
+      { ...comments[0], body: "见管理员评论 102 的说明" },
+      comments[1]
+    ];
+    renderIssue();
+    await screen.findByText(/管理员评论 102/);
+    const ref = document.querySelector('.comment-body a.comment-ref[data-comment-id="102"]');
+    expect(ref).not.toBeNull();
+    fireEvent.click(ref!);
+    await waitFor(() => {
+      const anchor = document.querySelector('[data-comment-anchor="102"]');
+      expect(anchor?.classList.contains("highlighted")).toBe(true);
+    });
+  });
+});
+
 describe("IssuePage 评论编辑", () => {
   let comments: typeof detailWithComments.comments;
 
