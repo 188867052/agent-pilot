@@ -313,7 +313,7 @@ export function ActiveAgentsPanel() {
               <tr>
                 <th>ID</th>
                 <th>名称</th>
-                <th>类型</th>
+                <th>项目角色</th>
                 <th>状态</th>
                 <th>上报时间</th>
                 <th>当前工单</th>
