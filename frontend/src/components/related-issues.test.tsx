@@ -51,4 +51,27 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
     expect(rows[1].querySelector(".status-chip")!.className).toContain("status-inprogress");
     expect(rows[0].querySelector(".related-key")!.textContent).toBe("SHAREDKIT-2");
   });
+
+  it("AP-360：依赖项按方向分别显示「本工单依赖」「依赖本工单」", async () => {
+    const dependencyPayload = {
+      items: [
+        { id: 7, key: "AP-100", title: "本工单依赖的工单", projectName: "Agent Pilot", columnCategory: "Todo", columnName: "Todo", linkType: "Dependency", linkDirection: "Outgoing" },
+        { id: 8, key: "AP-200", title: "依赖本工单的工单", projectName: "Agent Pilot", columnCategory: "InProgress", columnName: "In Progress", linkType: "Dependency", linkDirection: "Incoming" },
+        { id: 9, key: "AP-300", title: "普通相关工单", projectName: "Agent Pilot", columnCategory: "Todo", columnName: "Todo", linkType: "Related" }
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 5,
+      totalPages: 1
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => dependencyPayload })));
+    renderRelated(false);
+
+    await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(3));
+    const rows = Array.from(document.querySelectorAll(".related-item"));
+    const badges = rows.map((row) => row.querySelector(".related-ref-badge")?.textContent ?? null);
+    expect(badges).toEqual(["本工单依赖", "依赖本工单", null]);
+    expect(rows[0].querySelector(".related-ref-badge.dependency.incoming")).toBeNull();
+    expect(rows[1].querySelector(".related-ref-badge.dependency.incoming")).toBeTruthy();
+  });
 });
