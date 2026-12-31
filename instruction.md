@@ -15,7 +15,7 @@
 - **逐个处理（AP-101）**：一次只处理一个 ticket，完整走完「代码 → 单测 → 单 PR squash merge → 置 `待发布` → issue 评论」后才开始下一个（部署由 Release Agent 接手，见 §0.1.5、§0.1.3）；PR 分支名必须与正在处理的 ticket 编号匹配（如 `AP-95`，返工/补充可用 `AP-95-doc`），严禁把多个 ticket 的代码、测试或 e2e 断言混入同一个分支或 PR。
 - **优先级排序（AP-101）**：每次从看板选取下一个待处理 ticket 时，优先处理优先级高的任务（`Highest` > `High` > `Medium` > `Low`），同优先级按编号顺序。
 
-- **PR merge 到主干后立即删除该 PR 的分支（AP-203，所有项目通用）**：任何项目（AP / QH / CLOUD / SSO / WS 等）的 PR 只要确认 `merged: true`，**紧接着就必须删掉它的 head 分支（远端 + 本地）**，不允许留下已合并的僵尸分支。固定顺序：`GET /repos/{repo}/pulls/<PR号>` 确认 `merged: true` → `DELETE /repos/{repo}/git/refs/heads/<分支名>` 删远端 → 本地 `git branch -d <分支名>` + `git fetch --prune` → 复查 `GET /repos/{repo}/git/ref/heads/<分支名>` 返回 404 视为完成。**只删本工单自己创建、且已确认合并的那个分支**；禁止批量清理分支、禁止删除未合并或他人正在使用的分支。删除动作在部署与工单收尾之前完成即可，不必等工单置 `Done`；若删除失败（分支保护、无权限等），不影响本工单收尾，但须在收尾 comment 注明未删除的分支名与原因。
+- **PR merge 到主干后立即删除该 PR 的分支（AP-203，所有项目通用）**：任何项目（AP / QH / CLOUD / SSO / WS 等）的 PR 只要确认 `merged: true`，**紧接着就必须删掉它的 head 分支（远端 + 本地）**，不允许留下已合并的僵尸分支。固定顺序：`GET /repos/{repo}/pulls/<PR号>` 确认 `merged: true` → `DELETE /repos/{repo}/git/refs/heads/<分支名>` 删远端 → 本地 `git branch -d <分支名>` + `git fetch --prune` → 复查 `GET /repos/{repo}/git/ref/heads/<分支名>` 返回 404 视为完成。**只删本工单自己创建、且已确认合并的那个分支**；禁止批量清理分支、禁止删除未合并或他人正在使用的分支。删除动作在部署与工单收尾之前完成即可，不必等工单置 `待测试` / `待验收`；若删除失败（分支保护、无权限等），不影响本工单收尾，但须在收尾 comment 注明未删除的分支名与原因。
 - **AP-233：收尾 comment 必须逐条列出本次合并后删除的分支**：每条已删除分支单独一行 `- **已删除分支**：<分支名或 PR 链接>`，多个分支逐行列出；没有删除则写 `- **已删除分支**：无`。分支名按 AP-197 写成行内代码或 git 链接，避免被自动识别为工单。
 
 - **commit title 必须带 issue 编号**，统一格式：`<type>: AP-<编号> <简短描述>`（例如 `fix: AP-21 收尾 comment 作者改回 Agent + 幂等 seed`）。`<type>` 取 `feat` / `fix` / `chore` / `docs` / `refactor` 等；编号必须来自本仓库 issue 所对应项目的看板 issue；描述跟在编号后、简明扼要。没有对应 issue 的改动先在看板建 issue 再提交。squash merge 的 `commit_title` 同样遵守此格式。
@@ -112,6 +112,8 @@ git branch -d AP-<编号> && git fetch --prune
 | 8 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
 
 列的内部类别值（`Category`）为 `Draft` / `Todo` / `InProgress` / `WaitingReply` / `PendingRelease` / `Testing` / `PendingReview` / `Closed`；待验收的类别值沿用历史名 `PendingReview`（数据库只存类别值，改显示名不影响存量数据）。旧列名 `To Do` / `Done` / `Pending Review` 在 MCP 与前端仍按对应新列兼容解析。
+
+> **列配置要求（Release / Test 交棒前置）**：每个项目都必须具备 `Testing`（待测试）列，且排布在 `Pending Release` 与 `Pending Verification` 之间。新项目初始化或列被删改时，按 REST 列管理接口 `POST /api/projects/{key}/columns`（body `{"name":"Testing","category":"Testing"}`）+ `POST /api/projects/{key}/columns/reorder` 补齐并排序（当前该账号对 FOLIO / PR 为 Member，需项目 Admin 补建）。未建列的项目无法承接 `待发布 → 待测试` 交棒。
 
 **agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
 
@@ -230,7 +232,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 **顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：修复 Agent 负责「提交代码 → 建 PR 并 merge → 置 `Pending Release` 待发布（并入队列交棒）」；Release Agent 负责「部署成功 → `/api/health` 返回 ok → 线上校验通过 → 更新 issue 记录（补部署/线上校验 comment + 把状态置为 `Testing` 待测试）」；TestAgent 负责「在正式环境验证 issue 是否完成 → 通过则置 `Pending Verification` 待验收，不通过则退回 `进行中`」。三段顺序都不能颠倒，修复 Agent 不得越过交棒点做部署或写「已上线」，Release Agent 不得越过 TestAgent 直接置 `待验收`。**
 
-- **禁止**先补 comment 或先置 `Done`、之后再部署/改代码。 issue 记录必须与当时线上真实状态一致，否则会被打回（历史上曾因此返工）。
+- **禁止**先补 comment 或先置状态、之后再部署/改代码。 issue 记录必须与当时线上真实状态一致，否则会被打回（历史上曾因此返工）。
 - comment「部署」行填写的时间，必须是已经完成部署、health ok 且功能已在线上校验通过之后的真实时间；此刻才允许写 comment、改状态。
 - 若因任何原因部署/校验尚未完成，宁可暂时不动 issue 记录，也不要提前写「已部署 / 已上线」。
 
@@ -299,7 +301,7 @@ git branch -d AP-<编号> && git fetch --prune
 1. **截图（必选）**：自动 UI 测试在关键步骤生成 PNG 截图，保存到 `artifacts/ui-evidence/<ISSUE-KEY>/`（如 `artifacts/ui-evidence/AP-44/board.png`）；**必须将本次线上版本的真实渲染截图通过 `POST /api/issues/<IssueId>/attachments` 上传为 issue 附件，并在收尾 comment 中用 `<img src="/api/attachments/<附件ID>/download" alt="...">` 直接嵌图展示**（仅写本地路径不算完成 evidence）。截图不提交 git（必要时加入 `.gitignore`），本地留存用于上传。
 2. **测试流程**：可复现的步骤化记录，至少包含测试地址、测试账号、逐步操作、每步预期与实际结果、执行命令、通过 / 失败结论。
 
-**与顺序铁律的衔接**：自动 UI 测试未通过、或 issue comment 未附 Test Evidence 时，**禁止**将 issue 置为 `Done`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
+**与顺序铁律的衔接**：自动 UI 测试未通过、或 issue comment 未附 Test Evidence 时，**禁止**将 issue 置为 `待测试` / `待验收`，也禁止在「线上校验」行写「已上线 / 校验通过」；修复后必须重跑并补充证据。
 
 ### 0.4 与 Agent Pilot 平台交互必须走 MCP（AP-189 起强制）
 
@@ -328,7 +330,7 @@ curl -s -X POST https://117.62.207.234:8482/api/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":{"issueId":2848,"issueKey":"AP-189","body":"- PR：…\n- 部署：…\n- 线上校验：…"}}}'
 ```
 
-- **收尾要求不变**：置 `Done` 前必须完成 0.2 顺序铁律；`move_issue` 到 Done 后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。**修复 Agent 的收尾目标是 `move_issue` 到 `待发布`；Release Agent 的收尾是 `待发布` → `待测试`，并在 RELEASE 项目（<https://117.62.207.234:8482/RELEASE/board>）建 Release 工单；TestAgent 的收尾是 `待测试` → `待验收`（验证不通过则退回 `进行中` 并评论失败证据）。**
+- **收尾要求不变**：收尾置列前必须完成 0.2 顺序铁律；`move_issue` 到目标列后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。**修复 Agent 的收尾目标是 `move_issue` 到 `待发布`；Release Agent 的收尾是 `待发布` → `待测试`，并在 RELEASE 项目（<https://117.62.207.234:8482/RELEASE/board>）建 Release 工单；TestAgent 的收尾是 `待测试` → `待验收`（验证不通过则退回 `进行中` 并评论失败证据）。**
 - **例外**：测试证据截图上传暂无 MCP 工具，仍用 `POST /api/issues/<IssueId>/attachments`（multipart）；上传得到的附件 id 在 comment 中用 `<img src="/api/attachments/<id>/download">` 内嵌。
 
 ## 1. 项目概览
