@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "note": "AP-355：历史遗留 once 脚本（含新增字段/索引 SQL）。仅当文件名命中且文件 sha256 与基线完全一致时豁免；任何修改都会重新触发 pre-commit 校验失败。",
+  "allow": {
+    "AddAgentCommentReads_AP348_once.sql": {
+      "sha256": "bd13c1f13861da015e55030cac1e1512f074e7e6c7d7b7d1fc5c1644960c5d0c",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "AddCommentPin_AP322_once.sql": {
+      "sha256": "5d8f1a0f116c316410169e67e3a4f91d348bbf5140e7a8f7e3bd6b5719c62d35",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "AddDefaultReleaseEnvironmentColumn_once.sql": {
+      "sha256": "de6596ba4a476fbb1871f748ec44f0aee8b4bccb7b17cb20b60686998c7f2af7",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "AddIssueHotfix_AP326_once.sql": {
+      "sha256": "7febb9220d19870de338f67a7f37bbe8933bfcffaaae5376f9f515f27bb1b6ff",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "AddIssueLinkType_AP318_once.sql": {
+      "sha256": "01ae9f449d3f00964f24e034db944ebc4b4e2cfcb364bceed0dae954e92b22c3",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "AddProjectDocumentationUrl_once.sql": {
+      "sha256": "f9c7029b430e0599ab00a2fa71ef14842f8cd90c8d40c65b5575bf5fdea9ce28",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "AddReleaseLogEnvironmentAndTicket_once.sql": {
+      "sha256": "2b03f0ca9e9ba034bfb1fa9f2d8e3f85f2b7266c1fd3b3e229cc11f113a88295",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
+    "UpgradeApiLogsLegacyColumns_once.sql": {
+      "sha256": "39b686e7aa42b71884cf6334c78162dbc01d018fabfa0688c3fd2d045af25022",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    }
+  }
+}
