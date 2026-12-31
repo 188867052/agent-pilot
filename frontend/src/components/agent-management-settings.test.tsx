@@ -2,11 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AgentManagementSettings from "./agent-management-settings";
+import { ConfirmProvider } from "./confirm-provider";
 
 function renderSettings() {
   return render(
     <MemoryRouter>
-      <AgentManagementSettings />
+      <ConfirmProvider>
+        <AgentManagementSettings />
+      </ConfirmProvider>
     </MemoryRouter>
   );
 }
@@ -62,7 +65,10 @@ function mockAgentsFetch() {
 }
 
 describe("AgentManagementSettings AP-295", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
 
   it("只展示 Agent 状态表：7 列，无「待处理指令」与「操作」列", async () => {
     const fetchMock = mockAgentsFetch();
@@ -136,5 +142,54 @@ describe("AgentManagementSettings AP-295", () => {
     })));
     renderSettings();
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("AP-354: Agent 状态列表支持分页，每页条数保存到分页设置", async () => {
+    const manyAgents = Array.from({ length: 25 }, (_, index) => ({
+      ...agentsPayload[1],
+      id: 100 + index,
+      name: `Agent-${String(index + 1).padStart(2, "0")}`,
+      status: index === 0 ? "offline" : "idle"
+    }));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => manyAgents })));
+    renderSettings();
+    await screen.findByTestId("agent-row-Agent-01");
+
+    // 默认每页 20 条：第 1 页显示前 20 个，第 2 页显示剩余 5 个。
+    expect(screen.getAllByTestId(/^agent-row-/)).toHaveLength(20);
+    expect(screen.queryByTestId("agent-row-Agent-21")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    expect(screen.getAllByTestId(/^agent-row-/)).toHaveLength(5);
+    expect(screen.getByTestId("agent-row-Agent-21")).toBeTruthy();
+
+    // 每页切到 10 条：回到第 1 页并写入分页设置（settings-pagination）。
+    fireEvent.change(screen.getByRole("combobox", { name: "每页 Agent 数" }), { target: { value: "10" } });
+    expect(screen.getAllByTestId(/^agent-row-/)).toHaveLength(10);
+    expect(screen.getByText("第 1 / 3 页")).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem("jl:settings-pagination")!).agentManagement).toBe(10);
+  });
+
+  it("AP-354: 清理离线 Agent 需二次确认，调用接口并刷新列表", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/agents/purge-offline") && init?.method === "POST") {
+        return { ok: true, status: 200, json: async () => ({ removed: 1, agentNames: ["Cloud Agent"] }) };
+      }
+      const purged = fetchMock.mock.calls.some(([callInput, callInit]) => String(callInput).includes("/agents/purge-offline") && callInit?.method === "POST");
+      return { ok: true, status: 200, json: async () => purged ? agentsPayload.filter((agent) => agent.name !== "Cloud Agent") : agentsPayload };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSettings();
+    await screen.findByTestId("agent-row-Cloud Agent");
+
+    fireEvent.click(screen.getByRole("button", { name: "清理离线 Agent" }));
+    // 先弹确认框，确认后才调用接口。
+    expect(await screen.findByText(/确定清理 1 个离线 Agent/)).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/agents/purge-offline"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "确认清理" }));
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes("/agents/purge-offline") && init?.method === "POST")).toBe(true));
+    expect(await screen.findByText("已清理 1 个离线 Agent：Cloud Agent")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("agent-row-Cloud Agent")).toBeNull());
   });
 });
