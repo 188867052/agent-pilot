@@ -6113,3 +6113,21 @@ a.related-link:hover .related-title {
 }
 .issue-documentation-link span { font-weight: 600; }
 .issue-documentation-link a { overflow-wrap: anywhere; }
+/* AP-345：工单级需求/总结文档链接编辑器 */
+.issue-doc-section { margin-bottom: 16px; }
+.issue-doc-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.issue-doc-editor input {
+  flex: 1 1 280px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
