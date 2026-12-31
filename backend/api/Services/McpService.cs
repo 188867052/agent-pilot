@@ -66,7 +66,7 @@ public sealed class McpService(
     private const string Instructions =
         "Agent Pilot MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
         "处理工单时可用 report_agent_activity 登记 Agent 处理日志（项目名称、Agent 名称、起止时间、关联工单与说明），用 list_agent_activities 查询日志。" +
-        "Agent 管理：可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长（AP-281：要求每 5 分钟上报一次工作状态），用 check_agent_heartbeat 检测各 Agent 是否按时上报心跳（最后心跳时间、距上次心跳秒数、是否超时与下次应上报时间），用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
+        "Agent 管理：register_agent / heartbeat / report_agent_status 的 agentType 为项目角色（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent，AP-364），可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长（AP-281：要求每 5 分钟上报一次工作状态），用 check_agent_heartbeat 检测各 Agent 是否按时上报心跳（最后心跳时间、距上次心跳秒数、是否超时与下次应上报时间），用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
         "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
 
     /// <summary>
@@ -906,11 +906,11 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "register_agent",
-            "AP-211：登记一个 Agent（已存在则刷新心跳与类型），返回 Agent 状态与处理时长。",
+            "AP-211：登记一个 Agent（已存在则刷新心跳与项目角色），返回 Agent 状态与处理时长。AP-364：agentType 为项目角色白名单（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent）。",
             new JsonObject
             {
                 ["name"] = Prop("string", "Agent 名称（必填，如 Work Buddy）。"),
-                ["agentType"] = Prop("string", "可选，Agent 类型 / 运行端（如 WorkBuddy / 千问Go / Cloud）。")
+                ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；不再使用 WorkBuddy / General / AI 等运行端类型，非法值会被拒绝。", AgentProjectRoles.All)
             },
             "name"));
 
@@ -920,7 +920,7 @@ public sealed class McpService(
             new JsonObject
             {
                 ["name"] = Prop("string", "Agent 名称（必填）。"),
-                ["agentType"] = Prop("string", "可选，Agent 类型。"),
+                ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；非法值会被拒绝。", AgentProjectRoles.All),
                 ["status"] = Prop("string", "可选，状态：idle / working / stopped。", "idle", "working", "stopped"),
                 ["currentIssueKey"] = Prop("string", "可选，当前处理的工单编号（如 AP-211）。"),
                 ["currentTask"] = Prop("string", "可选，当前任务描述。"),
@@ -934,7 +934,7 @@ public sealed class McpService(
             new JsonObject
             {
                 ["name"] = Prop("string", "Agent 名称（必填）。"),
-                ["agentType"] = Prop("string", "可选，Agent 类型。"),
+                ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；非法值会被拒绝。", AgentProjectRoles.All),
                 ["status"] = Prop("string", "状态：idle / working / stopped；不传且带工单或任务时视为 working。", "idle", "working", "stopped"),
                 ["currentIssueKey"] = Prop("string", "当前处理的工单编号（如 AP-211）。"),
                 ["currentTask"] = Prop("string", "当前任务描述。"),
@@ -952,10 +952,10 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "list_agents",
-            "AP-211：查看所有 Agent 的实时状态（在线/工作中/空闲/离线/已停止）、当前工单与任务、已处理时长与待处理指令数。",
+            "AP-211：查看所有 Agent 的实时状态（在线/工作中/空闲/离线/已停止）、项目角色、当前工单与任务、已处理时长与待处理指令数。",
             new JsonObject
             {
-                ["search"] = Prop("string", "可选，按名称 / 类型 / 当前工单 / 任务搜索。")
+                ["search"] = Prop("string", "可选，按名称 / 项目角色 / 当前工单 / 任务搜索。")
             }));
 
         tools.Add(Tool(
