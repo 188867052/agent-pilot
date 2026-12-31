@@ -149,6 +149,7 @@ public sealed class MigrationRunnerTests
             .SingleAsync());
         // AP-296：automation 新增 WorkBuddySendJobs（8→9）；system 新增 ApiLogPayloads、SystemAlerts（4→6）。
         // AP-348：automation 新增 AgentCommentReads（9→10）；AP-363：新增 Testing 状态不影响表数量。
+        // AP-364：AgentType 收敛为项目角色无表结构变更（不改表数量 / 同义词）。
         foreach (var (schema, count) in new (string, int)[]
         {
             ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 10), ("release", 1), ("system", 8)
