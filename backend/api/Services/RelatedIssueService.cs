@@ -24,6 +24,11 @@ public sealed class RelatedIssueService(
     public const int DefaultCandidatePageSize = 10;
     private const int MaxCachedKeyPatterns = 64;
 
+    /// <summary>AP-360：依赖类型与方向常量（前端据 LinkType/LinkDirection 展示「本工单依赖谁」「谁依赖本工单」）。</summary>
+    public const string DependencyLinkType = "Dependency";
+    public const string LinkDirectionOutgoing = "Outgoing";
+    public const string LinkDirectionIncoming = "Incoming";
+
     /// <summary>AP-315：缓存按工单 key 编译的正则，避免每次查询相关工单都重新编译。</summary>
     private static readonly ConcurrentDictionary<string, Regex> ReferencePatterns = new(StringComparer.OrdinalIgnoreCase);
 
@@ -64,6 +69,15 @@ public sealed class RelatedIssueService(
     private static RelatedIssueDto ToReferenceDto(RelatedIssueProjectionRow row) => new(
         row.Id, row.Key, row.Title, row.ProjectName, row.Category, row.ColumnName, IsReference: true);
 
+    private static bool IsDependency(string? linkType)
+        => string.Equals(linkType ?? string.Empty, DependencyLinkType, StringComparison.OrdinalIgnoreCase);
+
+    // 同一对方只展示一条关联时的优先级：出向依赖 > 入向依赖 > 相关。
+    private static int LinkRank(string? linkType, string? direction)
+        => IsDependency(linkType)
+            ? (string.Equals(direction, LinkDirectionOutgoing, StringComparison.Ordinal) ? 2 : 1)
+            : 0;
+
     public async Task<PagedResult<RelatedIssueDto>> ListAsync(
         int issueId,
         int userId,
@@ -75,20 +89,34 @@ public sealed class RelatedIssueService(
 
         var size = NormalizePageSize(pageSize, DefaultPageSize);
 
-        // 手动建立的「相关工单」关系（双向读取，兼容历史单向数据）。
+        // 手动建立的「相关工单」关系（Related 对称双写；AP-360：Dependency 单向，IssueId 为依赖方）。
         var linkRows = await db.IssueLinks.AsNoTracking()
             .Where(link => link.IssueId == issueId || link.RelatedIssueId == issueId)
             .OrderBy(link => link.Id)
             .Select(link => new { link.IssueId, link.RelatedIssueId, link.LinkType })
             .ToListAsync(cancellationToken);
-        var linkedIds = linkRows
-            .Select(link => link.IssueId == issueId ? link.RelatedIssueId : link.IssueId)
-            .Where(id => id != issueId)
-            .Distinct()
-            .ToList();
-        var linkTypes = linkRows
-            .Where(link => link.IssueId == issueId)
-            .ToDictionary(link => link.RelatedIssueId, link => link.LinkType);
+        // AP-360：按对方工单聚合，Dependency 按行方向区分 Outgoing（本工单依赖谁）/ Incoming（谁依赖本工单）。
+        // 兼容增量发布期间的存量双写：同一对方若同时有出向与入向 Dependency，出向优先（与归一脚本保留 Id 较小行一致）。
+        var linkedIds = new List<int>();
+        var links = new Dictionary<int, (string LinkType, string? Direction)>();
+        foreach (var link in linkRows)
+        {
+            var otherId = link.IssueId == issueId ? link.RelatedIssueId : link.IssueId;
+            if (otherId == issueId) continue;
+            var isDependency = IsDependency(link.LinkType);
+            string? direction = isDependency
+                ? (link.IssueId == issueId ? LinkDirectionOutgoing : LinkDirectionIncoming)
+                : null;
+            if (!links.TryGetValue(otherId, out var existingLink))
+            {
+                links[otherId] = (isDependency ? DependencyLinkType : link.LinkType, direction);
+                linkedIds.Add(otherId);
+            }
+            else if (LinkRank(isDependency ? DependencyLinkType : link.LinkType, direction) > LinkRank(existingLink.LinkType, existingLink.Direction))
+            {
+                links[otherId] = (isDependency ? DependencyLinkType : link.LinkType, direction);
+            }
+        }
 
         var linkedIssues = linkedIds.Count == 0
             ? new List<RelatedIssueDto>()
@@ -104,8 +132,8 @@ public sealed class RelatedIssueService(
                 .ToListAsync(cancellationToken);
         var linkedById = linkedIssues.ToDictionary(item => item.Id);
         var combined = linkedIds.Where(linkedById.ContainsKey).Select(id =>
-            linkTypes.TryGetValue(id, out var type)
-                ? linkedById[id] with { LinkType = type }
+            links.TryGetValue(id, out var link)
+                ? linkedById[id] with { LinkType = link.LinkType, LinkDirection = link.Direction }
                 : linkedById[id]).ToList();
 
         // AP-318：一次取出当前用户可见项目集合，替代描述/评论查询中逐行的 ProjectMembers 相关子查询。
@@ -215,28 +243,62 @@ public sealed class RelatedIssueService(
         var existing = await db.IssueLinks
             .Where(link => (link.IssueId == issueId && link.RelatedIssueId == relatedIssueId)
                         || (link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
-            .Select(link => new { link.IssueId, link.RelatedIssueId })
             .ToListAsync(cancellationToken);
 
         var now = DateTime.UtcNow;
-        if (!existing.Any(link => link.IssueId == issueId && link.RelatedIssueId == relatedIssueId))
-            db.IssueLinks.Add(new IssueLink
+        if (IsDependency(normalizedType))
+        {
+            // AP-360：Dependency 单向存储，仅写一行「依赖方(issueId) → 被依赖方(relatedIssueId)」。
+            var reverseDependency = existing.FirstOrDefault(link =>
+                link.IssueId == relatedIssueId && link.RelatedIssueId == issueId && IsDependency(link.LinkType));
+            if (reverseDependency is not null)
+                throw new DomainException("对方已依赖本工单，不能建立相互依赖。", StatusCodes.Status400BadRequest);
+
+            var forward = existing.FirstOrDefault(link => link.IssueId == issueId && link.RelatedIssueId == relatedIssueId);
+            if (forward is null)
             {
-                IssueId = issueId,
-                RelatedIssueId = relatedIssueId,
-                LinkType = normalizedType,
-                CreatedById = userId,
-                CreatedAtUtc = now
-            });
-        if (!existing.Any(link => link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
-            db.IssueLinks.Add(new IssueLink
+                db.IssueLinks.Add(new IssueLink
+                {
+                    IssueId = issueId,
+                    RelatedIssueId = relatedIssueId,
+                    LinkType = DependencyLinkType,
+                    CreatedById = userId,
+                    CreatedAtUtc = now
+                });
+            }
+            else if (!IsDependency(forward.LinkType))
             {
-                IssueId = relatedIssueId,
-                RelatedIssueId = issueId,
-                LinkType = normalizedType,
-                CreatedById = userId,
-                CreatedAtUtc = now
-            });
+                // 同方向原为 Related（对称双写）：升级为 Dependency；反向的对称重复行一并移除，避免同一对方同时显示两种关系。
+                forward.LinkType = DependencyLinkType;
+            }
+            foreach (var reverse in existing.Where(link => link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
+                db.IssueLinks.Remove(reverse);
+        }
+        else
+        {
+            // Related 保持对称双写；与已有依赖关系互斥（需先删除依赖再建立相关关联）。
+            if (existing.Any(link => IsDependency(link.LinkType)))
+                throw new DomainException("已存在依赖关系，请先删除依赖再建立相关关联。", StatusCodes.Status400BadRequest);
+
+            if (!existing.Any(link => link.IssueId == issueId && link.RelatedIssueId == relatedIssueId))
+                db.IssueLinks.Add(new IssueLink
+                {
+                    IssueId = issueId,
+                    RelatedIssueId = relatedIssueId,
+                    LinkType = normalizedType,
+                    CreatedById = userId,
+                    CreatedAtUtc = now
+                });
+            if (!existing.Any(link => link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
+                db.IssueLinks.Add(new IssueLink
+                {
+                    IssueId = relatedIssueId,
+                    RelatedIssueId = issueId,
+                    LinkType = normalizedType,
+                    CreatedById = userId,
+                    CreatedAtUtc = now
+                });
+        }
         await db.SaveChangesAsync(cancellationToken);
 
         logger?.LogInformation(
@@ -249,7 +311,8 @@ public sealed class RelatedIssueService(
             target.Project.Name,
             target.Column!.Category,
             target.Column.Name,
-            LinkType: normalizedType);
+            LinkType: normalizedType,
+            LinkDirection: IsDependency(normalizedType) ? LinkDirectionOutgoing : null);
     }
 
     /// <summary>删除关联关系（双向成对移除）；两端都已不存在时按幂等成功处理。</summary>
@@ -278,7 +341,10 @@ public sealed class RelatedIssueService(
         var size = NormalizePageSize(pageSize, DefaultCandidatePageSize);
         var query = db.Issues.AsNoTracking()
             .Where(issue => issue.Id != issueId
-                && !db.IssueLinks.Any(link => link.IssueId == issueId && link.RelatedIssueId == issue.Id)
+                // AP-360：候选同时排除「本工单 → 对方」与「对方 → 本工单」的关联（含依赖双向），避免无效添加。
+                && !db.IssueLinks.Any(link =>
+                    (link.IssueId == issueId && link.RelatedIssueId == issue.Id)
+                    || (link.IssueId == issue.Id && link.RelatedIssueId == issueId))
                 && db.ProjectMembers.Any(member => member.ProjectId == issue.ProjectId && member.UserId == userId));
 
         var term = search?.Trim() ?? string.Empty;

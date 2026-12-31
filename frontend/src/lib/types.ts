@@ -136,6 +136,8 @@ export interface RelatedIssue {
   isReference?: boolean;
   /** AP-321：关联类型（Related / Dependency「依赖」）。 */
   linkType?: string | null;
+  /** AP-360：依赖方向（Outgoing=本工单依赖对方，Incoming=对方依赖本工单）。 */
+  linkDirection?: string | null;
 }
 
 export interface PagedResult<T> {

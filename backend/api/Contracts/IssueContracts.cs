@@ -131,7 +131,9 @@ public sealed record RelatedIssueDto(
     string ColumnName,
     bool IsReference = false,
     // AP-321：关联类型（Related / Dependency「依赖」）。
-    string? LinkType = null);
+    string? LinkType = null,
+    // AP-360：依赖方向。Outgoing=本工单依赖对方，Incoming=对方依赖本工单；Related 与引用为 null。
+    string? LinkDirection = null);
 
 public sealed record AddRelatedIssueRequest(int RelatedIssueId, string? LinkType = null);
 

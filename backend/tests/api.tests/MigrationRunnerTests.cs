@@ -197,6 +197,51 @@ public sealed class MigrationRunnerTests
         }
     }
 
+    /// <summary>
+    /// AP-360 回归：once 归一脚本把存量双写 Dependency（(A,B)+(B,A) 各一行）折成单向单行 ——
+    /// 保留 Id 较小的一行（依赖方→被依赖方），删除反向重复行；Related 与单行依赖不受影响，重复执行幂等。
+    /// </summary>
+    [Fact]
+    public async Task NormalizeDependencyLinks_AP360_CollapsesSymmetricDependencyPairs()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var demo1 = await TestSeed.IssueIdAsync(context, "DEMO", 1);
+        var demo2 = await TestSeed.IssueIdAsync(context, "DEMO", 2);
+        var demo3 = await TestSeed.IssueIdAsync(context, "DEMO", 3);
+        var ops1 = await TestSeed.IssueIdAsync(context, "OPS", 1);
+        var now = DateTime.UtcNow;
+
+        // 存量双写依赖：DEMO-1 依赖 DEMO-2（先写 A→B 再写 B→A）；另有单行依赖 DEMO-2 → OPS-1 与一对 Related 不应受影响。
+        context.IssueLinks.AddRange(
+            new IssueLink { IssueId = demo1, RelatedIssueId = demo2, LinkType = "Dependency", CreatedById = userId, CreatedAtUtc = now },
+            new IssueLink { IssueId = demo2, RelatedIssueId = demo1, LinkType = "Dependency", CreatedById = userId, CreatedAtUtc = now },
+            new IssueLink { IssueId = demo2, RelatedIssueId = ops1, LinkType = "Dependency", CreatedById = userId, CreatedAtUtc = now },
+            new IssueLink { IssueId = demo3, RelatedIssueId = ops1, LinkType = "Related", CreatedById = userId, CreatedAtUtc = now },
+            new IssueLink { IssueId = ops1, RelatedIssueId = demo3, LinkType = "Related", CreatedById = userId, CreatedAtUtc = now });
+        await context.SaveChangesAsync();
+
+        var script = await File.ReadAllTextAsync(
+            Path.Combine(database.MigrationsRoot, "once", "NormalizeDependencyLinks_AP360_once.sql"));
+        await context.Database.ExecuteSqlRawAsync(script);
+        // 幂等：重复执行不再删行。
+        await context.Database.ExecuteSqlRawAsync(script);
+
+        var links = await context.IssueLinks.AsNoTracking()
+            .OrderBy(link => link.Id)
+            .Select(link => new { link.IssueId, link.RelatedIssueId, link.LinkType })
+            .ToListAsync();
+        Assert.Equal(4, links.Count);
+        var dependency = Assert.Single(links, link => link.LinkType == "Dependency" && link.IssueId == demo1);
+        Assert.Equal(demo2, dependency.RelatedIssueId);
+        Assert.DoesNotContain(links, link => link.LinkType == "Dependency" && link.IssueId == demo2 && link.RelatedIssueId == demo1);
+        // 单行依赖（DEMO-2 → OPS-1）保留。
+        Assert.Contains(links, link => link.LinkType == "Dependency" && link.IssueId == demo2 && link.RelatedIssueId == ops1);
+        // Related 对称双写不受影响。
+        Assert.Equal(2, links.Count(link => link.LinkType == "Related"));
+    }
+
     private static List<string> ReadOrder(string path) =>
         File.ReadAllLines(path)
             .Select(line => line.Trim())
