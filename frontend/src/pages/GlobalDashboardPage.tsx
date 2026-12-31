@@ -106,7 +106,7 @@ export default function GlobalDashboardPage() {
 
   const maxTrend = Math.max(1, ...summary.createdLast14Days.map((day) => day.count));
   const openStatusNames = summary.byStatus
-    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "WaitingReply" || item.category === "PendingRelease")
+    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "WaitingReply" || item.category === "PendingRelease" || item.category === "Testing")
     .map((item) => item.name)
     .join(",");
   const doneStatusNames = summary.byStatus

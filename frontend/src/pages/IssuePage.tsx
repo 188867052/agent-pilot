@@ -324,8 +324,8 @@ export default function IssuePage() {
     });
 
   const deadlineDays = daysUntil(issue?.dueDate);
-  // AP-165/AP-268: 已关闭（Closed）/ 待验收（PendingReview）/ 待发布（PendingRelease）的 issue 不再提示逾期。
-  const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "PendingReview" || issue?.column.category === "PendingRelease";
+  // AP-165/AP-268/AP-363: 已关闭（Closed）/ 待验收（PendingReview）/ 待发布（PendingRelease）/ 待测试（Testing）的 issue 不再提示逾期。
+  const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "PendingReview" || issue?.column.category === "PendingRelease" || issue?.column.category === "Testing";
   const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
   // AP-172/AP-268: 「待验收」状态（PendingReview 类别，或显示文字为旧配置的「待验证」）提供一键关闭的目标列（已关闭）。
   const closedColumn = project?.columns.find((column) => column.category === "Closed");

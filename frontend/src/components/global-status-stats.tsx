@@ -58,6 +58,7 @@ const GlobalStatusStats = memo(function GlobalStatusStats() {
       inProgress: rows.reduce((sum, item) => sum + (item.inProgressCount ?? 0), 0),
       waitingReply: rows.reduce((sum, item) => sum + (item.waitingReplyCount ?? 0), 0),
       pendingRelease: rows.reduce((sum, item) => sum + (item.pendingReleaseCount ?? 0), 0),
+      testing: rows.reduce((sum, item) => sum + (item.testingCount ?? 0), 0),
       done: rows.reduce((sum, item) => sum + (item.doneCount ?? 0), 0)
     };
   }, [projects]);
@@ -69,6 +70,7 @@ const GlobalStatusStats = memo(function GlobalStatusStats() {
     { key: "InProgress", className: "stat-in-progress", icon: "progress" as StatIconKind, status: "In Progress", total: totals.inProgress },
     { key: "WaitingReply", className: "stat-waiting-reply", icon: "progress" as StatIconKind, status: "Waiting Reply", total: totals.waitingReply },
     { key: "PendingRelease", className: "stat-pending-release", icon: "progress" as StatIconKind, status: "Pending Release", total: totals.pendingRelease },
+    { key: "Testing", className: "stat-testing", icon: "progress" as StatIconKind, status: "Testing", total: totals.testing },
     { key: "PendingReview", className: "stat-done", icon: "done" as StatIconKind, status: "Pending Verification", total: totals.done }
   ] as const;
 

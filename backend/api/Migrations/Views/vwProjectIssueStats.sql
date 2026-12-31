@@ -9,6 +9,7 @@ SELECT
     COUNT(CASE WHEN c.[Category] = N'InProgress' THEN 1 END) AS [InProgressCount],
     COUNT(CASE WHEN c.[Category] = N'WaitingReply' THEN 1 END) AS [WaitingReplyCount],
     COUNT(CASE WHEN c.[Category] = N'PendingRelease' THEN 1 END) AS [PendingReleaseCount],
+    COUNT(CASE WHEN c.[Category] = N'Testing' THEN 1 END) AS [TestingCount],
     COUNT(CASE WHEN c.[Category] = N'PendingReview' THEN 1 END) AS [DoneCount],
     COUNT(CASE WHEN c.[Category] = N'Closed' THEN 1 END) AS [CloseCount],
     (SELECT COUNT(*) FROM [projects].[ProjectMembers] pm WHERE pm.[ProjectId] = p.[Id]) AS [MemberCount]

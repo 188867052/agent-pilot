@@ -30,6 +30,7 @@ const STATUS_COLUMNS: { category: ColumnCategory; name: string }[] = [
   { category: "InProgress", name: "In Progress" },
   { category: "WaitingReply", name: "Waiting Reply" },
   { category: "PendingRelease", name: "Pending Release" },
+  { category: "Testing", name: "Testing" },
   { category: "PendingReview", name: "Pending Verification" },
   { category: "Closed", name: "Closed" }
 ];

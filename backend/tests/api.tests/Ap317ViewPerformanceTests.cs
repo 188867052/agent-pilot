@@ -45,7 +45,7 @@ public sealed class Ap317ViewPerformanceTests
         // 与 ProjectService.ListAsync 的结果逐项一致（含新增进行中工单后的增量）。
         var service = new ProjectService(context, new ProjectAccessService(context), TestDatabase.CreateMapper());
         foreach (var category in new[] { ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.WaitingReply,
-                     ColumnCategory.PendingRelease, ColumnCategory.PendingReview, ColumnCategory.Closed })
+                     ColumnCategory.PendingRelease, ColumnCategory.Testing, ColumnCategory.PendingReview, ColumnCategory.Closed })
         {
             var column = new BoardColumn
             {
@@ -84,6 +84,7 @@ public sealed class Ap317ViewPerformanceTests
         Assert.Equal(expected.Count(x => x.Category == ColumnCategory.InProgress), summary.InProgressCount);
         Assert.Equal(expected.Count(x => x.Category == ColumnCategory.WaitingReply), summary.WaitingReplyCount);
         Assert.Equal(expected.Count(x => x.Category == ColumnCategory.PendingRelease), summary.PendingReleaseCount);
+        Assert.Equal(expected.Count(x => x.Category == ColumnCategory.Testing), summary.TestingCount);
         Assert.Equal(expected.Count(x => x.Category == ColumnCategory.PendingReview), summary.DoneCount);
         Assert.Equal(expected.Count(x => x.Category == ColumnCategory.Closed), summary.CloseCount);
     }

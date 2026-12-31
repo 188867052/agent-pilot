@@ -318,7 +318,7 @@ export default function GlobalSettingsPage() {
     !keyword || project.key.toLowerCase().includes(keyword) || project.name.toLowerCase().includes(keyword)
   ), [projects, keyword]);
   const systemSettingsVisible = !keyword || "系统设置系统变量表变量状态统计自动刷新间隔秒刷新间隔数量系统监控CPU内存磁盘运行时长数据库负载网络吞吐线程句柄GC回收请求".includes(keyword);
-  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressWaiting ReplyPending ReleasePending VerificationClosed草稿待办进行中待回复待发布待验收已关闭".includes(keyword)
+  const statusSettingsVisible = !keyword || "状态配置Ticket 状态显示名称启用DraftTodoIn ProgressWaiting ReplyPending ReleaseTestingPending VerificationClosed草稿待办进行中待回复待发布待测试待验收已关闭".includes(keyword)
     || STATUS_CATEGORIES.some((category) =>
       statusDraft.labels[category]?.toLowerCase().includes(keyword));
   const overviewVisible = !keyword || "项目设置总览项目角色自动执行操作默认release环境未设置".includes(keyword) ||
@@ -501,7 +501,7 @@ export default function GlobalSettingsPage() {
             ) : null}
 
             {/* AP-289：显示设置中可配置顶部状态统计显示哪几种状态 */}
-            {activeTab === "display" && (!query || "顶部状态统计显示的状态待办进行中待回复待发布待验收隐藏数量为0".includes(query)) ? (
+            {activeTab === "display" && (!query || "顶部状态统计显示的状态待办进行中待回复待发布待测试待验收隐藏数量为0".includes(query)) ? (
               <section className="panel nav-settings-panel" id="settings-stats" aria-label="顶部状态统计显示的状态">
                 <h2>顶部状态统计显示的状态</h2>
                 <p className="muted">勾选需要显示在顶部状态统计栏中的状态，可设置隐藏数量为 0 的状态，修改后立即全站生效。</p>

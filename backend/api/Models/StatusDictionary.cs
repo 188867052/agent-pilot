@@ -23,6 +23,7 @@ public static class StatusDictionary
         new(ColumnCategory.InProgress, "In Progress", "进行中", false, ["进行中", "处理中", "in progress", "inprogress", "doing", "progress"]),
         new(ColumnCategory.WaitingReply, "Waiting Reply", "待回复", false, ["待回复", "等待回复", "等待答复", "待答复", "waiting reply", "waitingreply"]),
         new(ColumnCategory.PendingRelease, "Pending Release", "待发布", false, ["待发布", "等待发布", "pending release", "pendingrelease"]),
+        new(ColumnCategory.Testing, "Testing", "待测试", false, ["待测试", "测试中", "等待测试", "testing"]),
         new(ColumnCategory.PendingReview, "Pending Verification", "待验收", true, ["Pending Review", "Done", "待验收", "已完成", "待检测", "待验证", "验收中", "pending verification", "pending review", "pendingreview", "pendingverification", "done"]),
         new(ColumnCategory.Closed, "Closed", "已关闭", true, ["已关闭", "关闭", "closed", "resolved"]),
     ];

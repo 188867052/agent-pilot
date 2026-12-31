@@ -711,7 +711,7 @@ public sealed class WorkBuddyOpenPlatformService(
             : $"- 地址：POST $AGENT_PILOT_BASE_URL{LocalActionsPath}");
         footer.AppendLine("- 鉴权：请求头 X-Task-Token: $AGENT_PILOT_TASK_TOKEN（本机已注入这两个环境变量）");
         footer.AppendLine($$"""- 查询：{"action":"get_issue","issueKey":"{{sample}}","userId":{{userId}}}""");
-        footer.AppendLine($$"""- 改状态：{"action":"move","issueKey":"{{sample}}","status":"进行中","userId":{{userId}}}（status 可填 草稿/待办/进行中/待发布/待验收/已关闭，或看板列名）""");
+        footer.AppendLine($$"""- 改状态：{"action":"move","issueKey":"{{sample}}","status":"进行中","userId":{{userId}}}（status 可填 草稿/待办/进行中/待回复/待发布/待测试/待验收/已关闭，或看板列名）""");
         footer.AppendLine($$"""- 加评论：{"action":"comment","issueKey":"{{sample}}","body":"评论内容","userId":{{userId}}}""");
         var footerText = footer.ToString();
 
