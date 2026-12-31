@@ -1,6 +1,9 @@
+using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgentPilot.Api.Tests;
 
@@ -253,4 +256,79 @@ public sealed class ApiLogServiceTests
             DurationMs = durationMs,
             Succeeded = statusCode is >= 200 and < 400
         };
+
+    /// <summary>AP-359：ClearAsync 走 ExecuteSqlRaw 不经过 SaveChangesAsync 的缓存失效钩子，需手动递增 logs 作用域版本号。</summary>
+    [Fact]
+    public async Task ClearAsync_AP359_InvalidatesLogsCacheScope()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var cache = new RedisAppCache(new CacheOptions { Enabled = true }, NullLogger<RedisAppCache>.Instance);
+        await using var context = database.CreateContext(cache);
+        context.ApiLogs.Add(Log(DateTimeOffset.UtcNow.AddMinutes(-5), "GET", "/api/projects", null, 10, 200));
+        await context.SaveChangesAsync();
+        var service = new ApiLogService(context, NullLogger<ApiLogService>.Instance, cache);
+        Assert.Equal("0", await cache.GetVersionAsync(CacheScopes.Logs));
+
+        var result = await service.ClearAsync("all", CancellationToken.None);
+
+        Assert.Equal(1, result.Deleted);
+        Assert.Equal("0", await cache.GetVersionAsync(CacheScopes.Project("DEMO")));
+        Assert.Equal("1", await cache.GetVersionAsync(CacheScopes.Logs));
+    }
+
+    /// <summary>
+    /// AP-359：TRUNCATE 不可用（外键约束引用 ApiLogs → SQL Server 4712 拒绝 TRUNCATE）时，
+    /// 第一条 TRUNCATE ApiLogPayloads 随事务一起回滚，降级分批 DELETE，并记录降级原因；不再静默吞掉 SqlException。
+    /// </summary>
+    [Fact]
+    public async Task ClearAsync_AP359_TruncateFailureFallsBackToBatchedDeleteAndLogsWarning()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        context.ApiLogs.AddRange(
+            Log(now.AddMinutes(-5), "GET", "/api/projects", null, 10, 200),
+            Log(now.AddMinutes(-4), "GET", "/api/issues", null, 20, 200));
+        await context.SaveChangesAsync();
+        var firstId = await context.ApiLogs.OrderBy(log => log.Id).Select(log => log.Id).FirstAsync();
+        context.ApiLogPayloads.Add(new ApiLogPayload { ApiLogId = firstId, RequestBody = "{}", ResponseBody = "{}" });
+        await context.SaveChangesAsync();
+        await context.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE [dbo].[ApiLogsTruncateGuard]([Id] int NOT NULL PRIMARY KEY, [ApiLogId] bigint NULL, "
+            + "CONSTRAINT [FK_ApiLogsTruncateGuard] FOREIGN KEY ([ApiLogId]) REFERENCES [system].[ApiLogs]([Id]));");
+        try
+        {
+            var logger = new CapturingLogger();
+            var service = new ApiLogService(context, logger);
+
+            var result = await service.ClearAsync("all", CancellationToken.None);
+
+            Assert.Equal("all", result.Range);
+            Assert.Equal(2, result.Deleted);
+            Assert.Equal(0, await context.ApiLogs.CountAsync());
+            Assert.Equal(0, await context.ApiLogPayloads.CountAsync());
+            Assert.Contains(logger.Messages, message => message.Contains("TRUNCATE failed", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await context.Database.ExecuteSqlRawAsync("DROP TABLE [dbo].[ApiLogsTruncateGuard];");
+        }
+    }
+
+    private sealed class CapturingLogger : ILogger<ApiLogService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Messages.Add(formatter(state, exception));
+    }
 }
