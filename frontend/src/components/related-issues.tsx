@@ -142,7 +142,22 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 <span className="related-ref-badge" title="在描述或评论中引用了当前工单">引用</span>
               ) : null}
               {item.linkType === "Dependency" ? (
-                <span className="related-ref-badge dependency" title="依赖工单">依赖</span>
+                <span
+                  className={`related-ref-badge dependency${item.linkDirection === "Incoming" ? " incoming" : ""}`}
+                  title={
+                    item.linkDirection === "Incoming"
+                      ? "该工单依赖本工单"
+                      : item.linkDirection === "Outgoing"
+                        ? "本工单依赖该工单"
+                        : "依赖工单"
+                  }
+                >
+                  {item.linkDirection === "Incoming"
+                    ? "依赖本工单"
+                    : item.linkDirection === "Outgoing"
+                      ? "本工单依赖"
+                      : "依赖"}
+                </span>
               ) : null}
               {!item.isReference && canWrite ? (
                 <button
@@ -192,7 +207,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
       {dialogOpen ? (
         <Modal
           title="添加相关工单"
-          subtitle="搜索 issue key 或标题，点击添加建立双向关联"
+          subtitle="搜索 issue key 或标题，点击添加建立关联（相关双向；依赖为单向：本工单依赖所选工单）"
           onClose={() => setDialogOpen(false)}
           footer={
             <button type="button" className="button ghost" onClick={() => setDialogOpen(false)}>
@@ -213,6 +228,9 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 <option value="Dependency">依赖</option>
               </select>
             </label>
+            {linkType === "Dependency" ? (
+              <p className="related-link-type-hint muted">依赖为单向关系：本工单依赖所选工单；对方工单会显示「依赖本工单」。</p>
+            ) : null}
             <input
               type="search"
               className="related-search"
