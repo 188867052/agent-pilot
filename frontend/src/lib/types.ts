@@ -171,6 +171,7 @@ export interface IssueDetail {
   rank: number;
   autoExecute: boolean;
   isHotfix?: boolean;
+  documentationUrl?: string | null;
   comments: CommentDto[];
   attachments: AttachmentDto[];
 }
