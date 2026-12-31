@@ -18,8 +18,10 @@ jobs:
       # 与本地 .githooks/pre-commit 共用同一校验脚本，服务端兜底（本地 hook 可被跳过）。
       - name: Migration once guard
         run: python3 scripts/check_migrations_once.py
-      - name: Build (with Roslyn analyzers)
-        run: dotnet build backend/api/api.csproj -c Release -p:AnalysisLevel=latest
+      # AP-357：干净构建 + 警告视为错误（-warnaserror），可空引用等警告直接拦住 CI。
+      # NuGetAudit 的依赖漏洞通告（NU1902/NU1903）与编译质量无关，本步骤关闭（由依赖治理单独跟进）。
+      - name: Build (with Roslyn analyzers, warnings as errors)
+        run: dotnet build backend/api/api.csproj -c Release -p:AnalysisLevel=latest -warnaserror -p:NuGetAudit=false -t:Rebuild
       - name: Unit tests
         run: dotnet test backend/tests/api.tests/api.tests.csproj -c Release
 

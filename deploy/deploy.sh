@@ -141,6 +141,11 @@ echo "==> Lint views"
 echo "==> Build frontend"
 (cd "$ROOT/frontend" && npm install --no-audit --no-fund && npm run build)
 
+# AP-357：发布前编译门禁（干净构建 + 警告视为错误），CS8601 等警告直接拦住发布。
+# NuGetAudit 的漏洞通告是依赖治理问题（NU1902/NU1903），与编译质量无关，这里只拦编译器警告。
+echo "==> Build API (warnings as errors)"
+(cd "$ROOT" && dotnet build backend/api/api.csproj -c Release -warnaserror -p:NuGetAudit=false -t:Rebuild)
+
 echo "==> Publish self-contained linux-x64 API"
 dotnet publish "$ROOT/backend/api/api.csproj" -c Release -r linux-x64 --self-contained true -o "$PUBLISH_DIR"
 
