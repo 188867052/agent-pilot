@@ -35,3 +35,4 @@
 
 - 后端 `dotnet test tests/api.tests/api.tests.csproj`：326 用例全部通过（新增 `Ap322CommentPinTests`：管理员权限、置顶排序、取消置顶恢复）。
 - 前端 `npm run build`（含 `tsc --noEmit`）通过；`npx vitest run`：402 用例全部通过（新增正文引用链接化与 XSS 防护用例）。
+- 页面级回归（AP-356 补回）：`IssuePage.test.tsx` 新增 3 个用例——管理员点击图钉置顶评论后评论置顶显示徽标并排在最前、评论搜索框按 ID/内容过滤并显示匹配条数、点击正文引用的评论 ID 高亮对应评论卡片；全量 `vitest run` 102 个文件 / 422 个用例全部通过。
