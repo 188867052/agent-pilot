@@ -624,7 +624,7 @@ public sealed class McpServiceTests
 
         var registered = Structured((await mcp.HandleAsync(ToolRequest("register_agent", new
         {
-            name = "Work Buddy", agentType = "WorkBuddy"
+            name = "Work Buddy", agentType = "开发 Agent"
         }), adminId, CancellationToken.None))!)!;
         Assert.Equal("Work Buddy", registered["name"]!.GetValue<string>());
         Assert.Equal("idle", registered["status"]!.GetValue<string>());
