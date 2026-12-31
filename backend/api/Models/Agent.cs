@@ -8,8 +8,8 @@ public sealed class Agent
     /// <summary>Agent 唯一名称（如 Work Buddy / 千问Go-3号）。</summary>
     public required string Name { get; set; }
 
-    /// <summary>Agent 类型 / 运行端（如 WorkBuddy / 千问Go / Cloud）。</summary>
-    public string AgentType { get; set; } = "General";
+    /// <summary>AP-364：Agent 的项目角色（白名单见 <see cref="AgentProjectRoles"/>：架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent），沿用 AgentType 列存储。</summary>
+    public string AgentType { get; set; } = AgentProjectRoles.Default;
 
     /// <summary>最近一次上报的状态：idle / working / stopped；离线由心跳时间在查询时计算。</summary>
     public string Status { get; set; } = "idle";
