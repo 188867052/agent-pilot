@@ -9,8 +9,16 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>评论与附件：都挂在问题上，权限跟随项目成员身份。</summary>
-public sealed class CommentService(AppDbContext db, ProjectAccessService access, IMapper mapper, IAppCache? cache = null, AttachmentPolicy? attachmentPolicy = null)
+public sealed class CommentService(
+    AppDbContext db,
+    ProjectAccessService access,
+    IMapper mapper,
+    IAppCache? cache = null,
+    AttachmentPolicy? attachmentPolicy = null,
+    ILogger<CommentService>? logger = null)
 {
+    private readonly ILogger<CommentService>? _logger = logger;
+
     public const long MaxAttachmentBytes = AttachmentPolicy.DefaultMaxBytesPerFile;
 
     public async Task<IReadOnlyList<CommentDto>> ListAsync(int issueId, int userId, CancellationToken cancellationToken)
@@ -73,7 +81,9 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             // SQLite 等测试提供程序不支持 OPENJSON/MERGE，用等价的事务批量插入保留可测试性。
             db.AgentCommentReads.AddRange(missing.Select(id => new AgentCommentRead
             {
-                CommentId = id, AgentName = normalizedName, ReadAtUtc = readAt
+                CommentId = id,
+                AgentName = normalizedName,
+                ReadAtUtc = readAt
             }));
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -169,14 +179,17 @@ public sealed class CommentService(AppDbContext db, ProjectAccessService access,
             .FirstOrDefaultAsync(item => item.Id == commentId, cancellationToken)
             ?? throw new DomainException("评论不存在。", StatusCodes.Status404NotFound);
 
-        var (_, membership) = await access.RequireIssueAsync(
+        // AP-362：RequireIssueAsync(ProjectRole.Admin) 已由 EnsureRole 统一校验并抛出 403，不再重复判断角色（原判断为死代码）。
+        await access.RequireIssueAsync(
             comment.IssueId, userId, ProjectRole.Admin, cancellationToken, IssueLoad.Light);
-        if (membership.Role < ProjectRole.Admin)
-            throw new DomainException("只有项目管理员可以置顶评论。", StatusCodes.Status403Forbidden);
 
         comment.IsPinned = isPinned;
         comment.PinnedAtUtc = isPinned ? DateTime.UtcNow : null;
         await db.SaveChangesAsync(cancellationToken);
+        // AP-362：置顶 / 取消置顶属于管理员操作，记录审计日志（操作人、评论、所属工单与目标状态）。
+        _logger?.LogInformation(
+            "Business event: CommentPinned comment={CommentId} issue={IssueId} pinned={IsPinned} actor={UserId}",
+            comment.Id, comment.IssueId, isPinned, userId);
 
         return new CommentDto(
             comment.Id, comment.Body, mapper.Map<UserDto>(comment.Author),
