@@ -87,6 +87,32 @@ public sealed class SchemaSynchronizerTests
     }
 
     [Fact]
+    public async Task SynchronizeAsync_AddsMissingColumnToModuleSchemaTable()
+    {
+        await using var probe = await SchemaProbe.CreateAsync("""
+            IF SCHEMA_ID(N'system') IS NULL EXEC('CREATE SCHEMA [system]');
+            CREATE TABLE [system].[Probe] (
+                [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+                [Name] NVARCHAR(100) NOT NULL
+            );
+            """, "system");
+        await probe.WriteScriptAsync("""
+            CREATE TABLE [system].[Probe] (
+                [Id] INT NOT NULL CONSTRAINT [PK_Probe] PRIMARY KEY,
+                [Name] NVARCHAR(100) NOT NULL,
+                [OccurrenceCount] INT NOT NULL CONSTRAINT [DF_Probe_OccurrenceCount] DEFAULT (1)
+            );
+            CREATE INDEX [IX_Probe_Name] ON [system].[Probe] ([Name]);
+            """);
+
+        // AP-347 / AP-355：模块 schema 只补缺失列，不触碰已有索引（幂等）。
+        Assert.Equal(1, await probe.SynchronizeAsync());
+        Assert.True(await probe.HasColumnAsync("OccurrenceCount"));
+        Assert.False(await probe.HasIndexAsync("IX_Probe_Name"));
+        Assert.Equal(0, await probe.SynchronizeAsync());
+    }
+
+    [Fact]
     public async Task RealTableScripts_AreInSyncWithDatabase()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -107,18 +133,20 @@ public sealed class SchemaSynchronizerTests
         private readonly string _directory;
         private readonly string _tablesDirectory;
         private readonly string _databaseName;
+        private readonly string _schema;
 
-        private SchemaProbe(string directory, string databaseName, string tablesDirectory)
+        private SchemaProbe(string directory, string databaseName, string tablesDirectory, string schema)
         {
             _directory = directory;
             _databaseName = databaseName;
             _tablesDirectory = tablesDirectory;
+            _schema = schema;
         }
 
         private string ConnectionString =>
             $"Server=localhost;Database={_databaseName};Trusted_Connection=True;TrustServerCertificate=True";
 
-        public static async Task<SchemaProbe> CreateAsync(string script)
+        public static async Task<SchemaProbe> CreateAsync(string script, string schema = "dbo")
         {
             var directory = Path.Combine(Path.GetTempPath(), "jira-schema-tests", Guid.NewGuid().ToString("N"));
             var tablesDirectory = Path.Combine(directory, "Tables");
@@ -133,7 +161,7 @@ public sealed class SchemaSynchronizerTests
                 await command.ExecuteNonQueryAsync();
             }
 
-            var probe = new SchemaProbe(directory, databaseName, tablesDirectory);
+            var probe = new SchemaProbe(directory, databaseName, tablesDirectory, schema);
             try
             {
                 await using var connection = new SqlConnection(probe.ConnectionString);
@@ -166,10 +194,10 @@ public sealed class SchemaSynchronizerTests
         }
 
         public Task<bool> HasColumnAsync(string column) =>
-            CountAsync($"SELECT COUNT(*) FROM sys.columns WHERE [object_id] = OBJECT_ID(N'[dbo].[Probe]') AND [name] = N'{column}'");
+            CountAsync($"SELECT COUNT(*) FROM sys.columns WHERE [object_id] = OBJECT_ID(N'[{_schema}].[Probe]') AND [name] = N'{column}'");
 
         public Task<bool> HasIndexAsync(string index) =>
-            CountAsync($"SELECT COUNT(*) FROM sys.indexes WHERE [object_id] = OBJECT_ID(N'[dbo].[Probe]') AND [name] = N'{index}'");
+            CountAsync($"SELECT COUNT(*) FROM sys.indexes WHERE [object_id] = OBJECT_ID(N'[{_schema}].[Probe]') AND [name] = N'{index}'");
 
         public Task<bool> HasConstraintIndexAsync(string table, string constraint) =>
             CountAsync($"SELECT COUNT(*) FROM sys.indexes WHERE [object_id] = OBJECT_ID(N'[dbo].[{table}]') AND [name] = N'{constraint}' AND [is_unique_constraint] = 1");

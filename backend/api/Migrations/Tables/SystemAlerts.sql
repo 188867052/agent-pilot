@@ -8,7 +8,11 @@ CREATE TABLE [system].[SystemAlerts] (
     [Status] NVARCHAR(16) NOT NULL DEFAULT (N'open'),
     [CreatedAtUtc] DATETIME2(7) NOT NULL DEFAULT (SYSUTCDATETIME()),
     [AcknowledgedAtUtc] DATETIME2(7) NULL,
-    [AcknowledgedBy] NVARCHAR(120) NULL
+    [AcknowledgedBy] NVARCHAR(120) NULL,
+    -- AP-347：同一告警未处理期间的发生次数、最近发生时间与自动恢复时间（存量库由 SchemaSynchronizer 按本脚本补齐）。
+    [OccurrenceCount] INT NOT NULL CONSTRAINT [DF_SystemAlerts_OccurrenceCount] DEFAULT (1),
+    [LastOccurredAtUtc] DATETIME2(7) NULL,
+    [ResolvedAtUtc] DATETIME2(7) NULL
 );
 CREATE INDEX [IX_SystemAlerts_Status_CreatedAt] ON [system].[SystemAlerts] ([Status], [CreatedAtUtc]);
 CREATE INDEX [IX_SystemAlerts_Type_CreatedAt] ON [system].[SystemAlerts] ([Type], [CreatedAtUtc]);

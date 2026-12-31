@@ -560,6 +560,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             entity.Property(x => x.Message).HasMaxLength(1000).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
             entity.Property(x => x.AcknowledgedBy).HasMaxLength(120);
+            entity.Property(x => x.OccurrenceCount).HasDefaultValue(1);
             entity.HasIndex(x => new { x.Status, x.CreatedAtUtc });
             entity.HasIndex(x => new { x.Type, x.CreatedAtUtc });
         });

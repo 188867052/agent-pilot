@@ -47,6 +47,24 @@ describe("SystemAlertSettings (AP-296)", () => {
     expect(await screen.findByText("已确认该告警。")).toBeInTheDocument();
   });
 
+  it("AP-347: 已恢复告警显示已恢复徽章与发生次数，不提供确认按钮", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      items: [
+        { id: 11, type: "database_growth", severity: "warning", title: "数据库增长告警", message: "日志占比 324.8%", status: "resolved", createdAtUtc: "2026-12-30T00:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null, occurrenceCount: 12, lastOccurredAtUtc: "2026-12-30T08:00:00Z", resolvedAtUtc: "2026-12-30T08:10:00Z" },
+        { id: 12, type: "slow_calls", severity: "warning", title: "慢调用告警", message: "6 次", status: "open", createdAtUtc: "2026-12-30T00:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null, occurrenceCount: 3, lastOccurredAtUtc: "2026-12-30T09:00:00Z", resolvedAtUtc: null }
+      ],
+      total: 2, page: 1, pageSize: 50, totalPages: 1, openCount: 1, lastEvaluatedAtUtc: null
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+
+    renderPanel();
+
+    expect(await screen.findByText("已恢复")).toBeInTheDocument();
+    expect(screen.getByText("共 12 次")).toBeInTheDocument();
+    expect(screen.getByText("共 3 次")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "确认" })).toHaveLength(1);
+    expect(screen.getByTestId("alert-open-count")).toHaveTextContent("1");
+  });
+
   it("AP-296: 接口失败展示错误信息", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ message: "加载失败" }), { status: 500, headers: { "Content-Type": "application/json" } }));
     renderPanel();
