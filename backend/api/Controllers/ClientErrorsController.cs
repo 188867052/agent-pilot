@@ -38,8 +38,8 @@ public sealed class ClientErrorsController(AppDbContext db) : ControllerBase
             if (message.Length == 0) continue;
             db.ClientErrorLogs.Add(new ClientErrorLog
             {
-                Source = Truncate((item!.Source ?? "unknown").Trim().ToLowerInvariant(), 32),
-                Message = Truncate(message, 500),
+                Source = Truncate((item!.Source ?? "unknown").Trim().ToLowerInvariant(), 32) ?? "unknown",
+                Message = Truncate(message, 500) ?? string.Empty,
                 Stack = Truncate(item.Stack, 4000),
                 Route = Truncate(item.Route, 300),
                 CorrelationId = Truncate(item.CorrelationId, 64),
