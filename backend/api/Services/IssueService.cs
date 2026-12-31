@@ -212,6 +212,8 @@ public sealed class IssueService(
             DueDate = request.DueDate,
             // AP-177: 未显式指定 autoExecute 时跟随项目配置（自动 merge 代码并部署）。
             AutoExecute = request.AutoExecute ?? project.AutoMergeAndDeploy,
+            // AP-345：工单级需求/总结文档链接，只接受 HTTP/HTTPS 绝对地址。
+            DocumentationUrl = ValidateDocumentationUrl(request.DocumentationUrl),
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             CompletedAtUtc = column.Category.IsDone() ? now : null
@@ -310,6 +312,9 @@ public sealed class IssueService(
         issue.DueDate = request.DueDate;
         if (request.AutoExecute is bool autoExecute)
             issue.AutoExecute = autoExecute;
+        // AP-345：null = 本次未携带该字段（保持不变）；空字符串 = 显式清空。
+        if (request.DocumentationUrl is not null)
+            issue.DocumentationUrl = ValidateDocumentationUrl(request.DocumentationUrl);
         issue.SprintId = await ResolveSprintIdAsync(project.Id, effectiveSprintId, cancellationToken);
         newSprintName = issue.SprintId is int resolvedSprintId
             ? await db.Sprints.AsNoTracking()
@@ -452,7 +457,8 @@ public sealed class IssueService(
         ["storyPoints"] = issue.StoryPoints?.ToString() ?? "—",
         ["dueDate"] = issue.DueDate?.ToString("yyyy-MM-dd") ?? "—",
         ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭",
-        ["isHotfix"] = issue.IsHotfix ? "是" : "否"
+        ["isHotfix"] = issue.IsHotfix ? "是" : "否",
+        ["documentationUrl"] = Truncate(issue.DocumentationUrl)
     };
 
     /// <summary>对比改动前后的显示值，只把真正变化的字段写成历史。</summary>
@@ -492,8 +498,19 @@ public sealed class IssueService(
         ("storyPoints", "故事点"),
         ("dueDate", "截止日期"),
         ("autoExecute", "自动执行"),
-        ("isHotfix", "Hotfix")
+        ("isHotfix", "Hotfix"),
+        ("documentationUrl", "需求/总结文档")
     ];
+
+    /// <summary>AP-345：工单文档链接只允许 HTTP/HTTPS 绝对地址（最多 2000 字符），空白视为清除。</summary>
+    private static string? ValidateDocumentationUrl(string? raw)
+    {
+        var url = TextValue.OrNull(raw);
+        if (url is not null &&
+            (url.Length > 2000 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
+            throw new DomainException("工单文档链接必须是有效的 HTTP/HTTPS 地址（最多 2000 字符）。");
+        return url;
+    }
 
     private string? Truncate(string? value)
     {

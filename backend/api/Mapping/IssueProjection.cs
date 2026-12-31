@@ -35,5 +35,6 @@ public static class IssueProjection
         issue.Rank,
         issue.AutoExecute,
         issue.CreatedAtUtc,
-        issue.IsHotfix);
+        issue.IsHotfix,
+        issue.DocumentationUrl);
 }

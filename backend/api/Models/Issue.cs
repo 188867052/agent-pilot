@@ -39,6 +39,9 @@ public sealed class Issue
     /// <summary>AP-326：hotfix 工单合并后直接单发部署，不等待批次发布队列。</summary>
     public bool IsHotfix { get; set; }
 
+    /// <summary>AP-345：工单自己的需求/总结文档链接，可在工单详情页直接编辑。</summary>
+    public string? DocumentationUrl { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 

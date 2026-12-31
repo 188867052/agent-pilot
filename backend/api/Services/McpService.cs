@@ -399,7 +399,8 @@ public sealed class McpService(
             GetInt(args, "assigneeId"),
             GetInt(args, "storyPoints"),
             GetDate(args, "dueDate"),
-            GetBool(args, "autoExecute"));
+            GetBool(args, "autoExecute"),
+            Has(args, "documentationUrl") ? GetString(args, "documentationUrl") : null);
         return await issues.CreateAsync(RequireString(args, "projectKey"), userId, request, cancellationToken);
     }
 
@@ -419,6 +420,8 @@ public sealed class McpService(
         var storyPoints = Has(args, "storyPoints") ? GetInt(args, "storyPoints") : current.StoryPoints;
         var dueDate = Has(args, "dueDate") ? GetDate(args, "dueDate") : current.DueDate;
         var autoExecute = Has(args, "autoExecute") ? GetBool(args, "autoExecute") ?? current.AutoExecute : current.AutoExecute;
+        // AP-345：工单自己的需求/总结文档链接，供 AI 直接写入。
+        var documentationUrl = Has(args, "documentationUrl") ? GetString(args, "documentationUrl") : current.DocumentationUrl;
 
         var request = new UpdateIssueRequest(
             title,
@@ -430,7 +433,8 @@ public sealed class McpService(
             assigneeId,
             storyPoints,
             dueDate,
-            autoExecute);
+            autoExecute,
+            DocumentationUrl: documentationUrl);
         return await issues.UpdateAsync(current.Id, userId, request, cancellationToken);
     }
 
@@ -807,13 +811,14 @@ public sealed class McpService(
                 ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
                 ["storyPoints"] = Prop("integer", "可选，故事点。"),
                 ["dueDate"] = Prop("string", "可选，截止日期（YYYY-MM-DD）。"),
-                ["autoExecute"] = Prop("boolean", "可选，是否允许 Agent 自动执行（autoExecute），默认 true。")
+                ["autoExecute"] = Prop("boolean", "可选，是否允许 Agent 自动执行（autoExecute），默认 true。"),
+                ["documentationUrl"] = Prop("string", "可选，工单自己的需求/总结文档链接（HTTP/HTTPS，最多 2000 字符）。")
             },
             "projectKey", "title"));
 
         tools.Add(Tool(
             "update_issue",
-            "按需修改 issue 字段（标题、描述、类型、优先级、状态列、迭代、负责人、故事点、截止日期、autoExecute）。只更新显式传入的字段。",
+            "按需修改 issue 字段（标题、描述、类型、优先级、状态列、迭代、负责人、故事点、截止日期、autoExecute、需求/总结文档链接）。只更新显式传入的字段。",
             IssueRefProperties(new JsonObject
             {
                 ["title"] = Prop("string", "新标题。"),
@@ -825,7 +830,8 @@ public sealed class McpService(
                 ["assigneeId"] = Prop("integer", "负责人用户 id；显式传 null 表示取消分配。"),
                 ["storyPoints"] = Prop("integer", "故事点；显式传 null 表示清空。"),
                 ["dueDate"] = Prop("string", "截止日期（YYYY-MM-DD）；显式传 null 表示清空。"),
-                ["autoExecute"] = Prop("boolean", "是否允许 Agent 自动执行。")
+                ["autoExecute"] = Prop("boolean", "是否允许 Agent 自动执行。"),
+                ["documentationUrl"] = Prop("string", "工单自己的需求/总结文档链接（HTTP/HTTPS，最多 2000 字符）；显式传空字符串表示清空。")
             })));
 
         tools.Add(Tool(
