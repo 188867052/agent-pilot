@@ -326,7 +326,7 @@ public sealed class WorkBuddyOpenPlatformService(
 
     /// <summary>
     /// AP-280：把页面「发送指令」创建给 WorkBuddy Agent 的 instruction 指令转交本机 CLI 执行。
-    /// 仅处理尚未领取、Agent 类型为 WorkBuddy 且已配置本机桥接的指令；否则保持待领取由 Agent 自行轮询。
+    /// 仅处理尚未领取、Agent 为本机 WorkBuddy（名称为 DefaultAgentName）且已配置本机桥接的指令；否则保持待领取由 Agent 自行轮询。
     /// </summary>
     public async Task<bool> DispatchInstructionCommandAsync(long commandId, CancellationToken cancellationToken)
     {
@@ -338,7 +338,9 @@ public sealed class WorkBuddyOpenPlatformService(
 
         var agent = await db.Agents.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Name == command.AgentName, cancellationToken);
-        if (agent is null || !string.Equals(agent.AgentType, "WorkBuddy", StringComparison.OrdinalIgnoreCase))
+        // AP-364：agentType 已收敛为项目角色（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent），
+        // 不再用 「WorkBuddy」 判定运行端；本机指令转交改按 Agent 名称（DefaultAgentName，如 Work Buddy）识别。
+        if (agent is null || !string.Equals(agent.Name, DefaultAgentName, StringComparison.OrdinalIgnoreCase))
             return false;
 
         var row = await db.WorkBuddyIntegrations.SingleOrDefaultAsync(item => item.Id == SingletonId, cancellationToken);
