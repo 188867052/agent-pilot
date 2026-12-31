@@ -108,7 +108,7 @@ export default function AllIssuesPage() {
       case "key":
         return issue.key;
       case "title":
-        return <Link to={issueDetailPath(issue.key)} onClick={(event) => event.stopPropagation()}>{issue.title}</Link>;
+        return <Link to={issueDetailPath(issue.key)} className={issue.columnCategory === "Closed" ? "closed-issue-title" : undefined} onClick={(event) => event.stopPropagation()}>{issue.title}</Link>;
       case "type":
         return <TypeBadge type={issue.type} compact />;
       case "priority":
@@ -220,8 +220,8 @@ export default function AllIssuesPage() {
     [allIssues]
   );
 
-  // AP-97: 全局搜索同样借助后端匹配描述与评论，前端合并标题/编号与后端命中 ID。
-  const searchTerm = searchText.trim();
+  // AP-366：只在按 Enter 或点击「搜索」提交后调用后端搜索，避免逐字输入刷新结果。
+  const searchTerm = searchParam.trim();
   const searchResults = useQueries({
     queries: projectKeys.map((key) => ({
       queryKey: [...projectQueryKey(key), "issue-search", searchTerm],
@@ -238,7 +238,7 @@ export default function AllIssuesPage() {
   );
 
   const filteredIssues = useMemo(() => {
-    const term = searchText.trim().toLowerCase();
+    const term = searchParam.trim().toLowerCase();
     return allIssues.filter((issue) => {
       if (selectedProjects.length > 0 && !selectedProjects.includes(issue.projectKey)) return false;
       if (selectedTypes.length > 0 && !selectedTypes.includes(issue.type)) return false;
@@ -255,7 +255,7 @@ export default function AllIssuesPage() {
       }
       return true;
     });
-  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdFrom, createdTo, dateType, searchText, searchMatchIds]);
+  }, [allIssues, selectedProjects, selectedTypes, selectedPriorities, selectedStatuses, selectedAssignees, unassignedOnly, createdFrom, createdTo, dateType, searchParam, searchMatchIds]);
 
   const sortedIssues = useMemo(
     () => (sortBy ? sortIssues(filteredIssues, sortBy, sortDir) : filteredIssues),
@@ -294,12 +294,9 @@ export default function AllIssuesPage() {
   const sortIndicator = (field: SortField): string =>
     sortBy !== field ? "↕" : sortDir === "asc" ? "↑" : "↓";
 
-  // 搜索输入做 300ms 防抖后再写回 URL，避免每敲一个字就多一次状态更新。
-  useEffect(() => {
-    if (searchText.trim() === searchParam) return undefined;
-    const timer = window.setTimeout(() => setParam("search", searchText.trim() || null), 300);
-    return () => window.clearTimeout(timer);
-  }, [searchText, searchParam]);
+  // URL 中的搜索词变化（提交、清空筛选或移除关键字 chip）时同步回输入框。
+  useEffect(() => setSearchText(searchParam), [searchParam]);
+  const submitSearch = () => setParam("search", searchText.trim() || null);
 
   const activeFilterCount = [
     selectedProjects.length, selectedTypes.length, selectedPriorities.length,
@@ -316,11 +313,10 @@ export default function AllIssuesPage() {
     next.delete("page");
     setParams(next, { replace: true });
   };
-  const statusCategoryOf = (name: string) => statusOptions.find(([option]) => option === name)?.[1] ?? "Todo";
+  // AP-366：状态筛选已在「状态」下拉中显示，不再额外渲染「状态：xxx」chip。
   const filterChips: FilterChip[] = [
     ...(searchParam ? [{ key: "search", label: `关键字：${searchParam}`, onRemove: () => { setSearchText(""); setParam("search", null); } }] : []),
     ...selectedProjects.map((value) => ({ key: `project-${value}`, label: `项目：${value}`, onRemove: () => setMultiParam("projects", "project", selectedProjects.filter((item) => item !== value)) })),
-    ...selectedStatuses.map((value) => ({ key: `status-${value}`, label: `状态：${resolveDisplayStatusLabel(statusConfig, statusCategoryOf(value), value)}`, onRemove: () => setMultiParam("statuses", "status", selectedStatuses.filter((item) => item !== value)) })),
     ...selectedAssignees.map((value) => ({ key: `assignee-${value}`, label: `负责人：${value}`, onRemove: () => setMultiParam("assignees", "assignee", selectedAssignees.filter((item) => item !== value)) })),
     ...selectedTypes.map((value) => ({ key: `type-${value}`, label: `类型：${ISSUE_TYPE_LABEL[value as keyof typeof ISSUE_TYPE_LABEL] ?? value}`, onRemove: () => setMultiParam("types", "type", selectedTypes.filter((item) => item !== value)) })),
     ...selectedPriorities.map((value) => ({ key: `priority-${value}`, label: `优先级：${PRIORITY_LABEL[value as keyof typeof PRIORITY_LABEL] ?? value}`, onRemove: () => setMultiParam("priorities", "priority", selectedPriorities.filter((item) => item !== value)) })),
@@ -368,6 +364,7 @@ export default function AllIssuesPage() {
         <GlobalIssueFilterBar
           searchText={searchText}
           onSearchChange={setSearchText}
+          onSearchSubmit={submitSearch}
           projectKeys={projectKeys}
           statusOptions={statusOptions.map(([name, category]) => ({ value: name, label: resolveDisplayStatusLabel(statusConfig, category, name) }))}
           assigneeOptions={assigneeOptions}

@@ -5238,8 +5238,16 @@ a.related-link:hover .related-title {
   min-width: 0;
 }
 
+/* AP-366：候选搜索需按 Enter 或点击「搜索」触发，避免逐字输入刷新列表 */
+.related-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .related-search {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -5251,6 +5259,16 @@ a.related-link:hover .related-title {
 .related-search:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+/* AP-366：已关闭工单加删除线效果（相关工单、看板卡片与全局列表） */
+.related-item.is-closed .related-key,
+.related-item.is-closed .related-title,
+.issue-card.is-closed h3,
+.issue-card.is-closed .issue-key,
+.closed-issue-title {
+  text-decoration: line-through;
+  opacity: 0.72;
 }
 
 .related-candidates .related-item {
