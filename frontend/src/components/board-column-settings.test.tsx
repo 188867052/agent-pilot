@@ -39,7 +39,7 @@ describe("AP-284 看板状态卡片显示设置", () => {
   });
 
   it("至少保留一个显示的状态列，最后一个不可取消", () => {
-    saveBoardColumnsConfig({ hidden: ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "PendingReview"] });
+    saveBoardColumnsConfig({ hidden: ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"] });
     render(<BoardColumnSettings categories={categories} />);
     fireEvent.click(screen.getByRole("button", { name: "状态卡片显示设置" }));
     const closed = screen.getByRole("checkbox", { name: "显示状态：已关闭" }) as HTMLInputElement;

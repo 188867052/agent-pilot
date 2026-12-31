@@ -33,17 +33,19 @@ public enum ColumnCategory
     InProgress,
     WaitingReply,
     PendingRelease,
+    Testing,
     PendingReview,
     Closed
 }
 
 /// <summary>
-/// 状态类别扩展。AP-283 七状态工作流：草稿(Draft) → 待办(Todo) → 进行中(InProgress) →
+/// 状态类别扩展。AP-363 八状态工作流：草稿(Draft) → 待办(Todo) → 进行中(InProgress) →
 /// 待回复(WaitingReply，Agent 已暂停、等待人工答复/补充信息/方案确认；不算完成，也不参与超期自动回退) →
 /// 待发布(PendingRelease，代码已合并、等待人工决定发版部署) →
-/// 待验收(PendingReview，已构建+部署+线上校验完成，等待人工拍板) → 已关闭(Closed，验收通过)。
-/// 待发布不算“完成”——代码尚未上线，不计入完成数/完成点数/迭代完成判定，
-/// 仍计入 OpenIssueCount（尚未交付到线上，属于未完结工作）。
+/// 待测试(Testing，Release Agent 已部署到正式环境，等待 TestAgent 在正式环境验证该 issue 是否完成) →
+/// 待验收(PendingReview，TestAgent 验证通过，等待人工拍板) → 已关闭(Closed，验收通过)。
+/// 待发布与待测试都不算“完成”——代码尚未上线（或刚上线尚未验证），不计入完成数/完成点数/迭代完成判定，
+/// 仍计入 OpenIssueCount（尚未完成验证交付，属于未完结工作）。
 /// 待验收与已关闭算“完成”，保持既有统计口径稳定。
 /// </summary>
 public static class ColumnCategoryExtensions

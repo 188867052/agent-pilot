@@ -98,7 +98,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 **issue 工作流状态（看板列）与 agent 的职责边界**：
 
-工作流共 7 个状态，顺序固定为 `Draft`（草稿）→ `Todo`（待办）→ `In Progress`（进行中）→ `Waiting Reply`（待回复）→ `Pending Release`（待发布）→ `Pending Verification`（待验收）→ `Closed`（已关闭）。
+工作流共 8 个状态，顺序固定为 `Draft`（草稿）→ `Todo`（待办）→ `In Progress`（进行中）→ `Waiting Reply`（待回复）→ `Pending Release`（待发布）→ `Testing`（待测试）→ `Pending Verification`（待验收）→ `Closed`（已关闭）。
 
 | 顺序 | 英文列名（`BoardColumns.Name`） | 中文显示名 | 语义 / 进入条件 | 下一步由谁推进 |
 |---|---|---|---|---|
@@ -107,22 +107,24 @@ git branch -d AP-<编号> && git fetch --prune
 | 3 | `In Progress` | 进行中 | agent 正在开发 | Agent 提交 PR / 合并 |
 | 4 | `Waiting Reply` | 待回复 | Agent 已暂停，等待人工答复 / 补充信息 / 方案确认（不算完成，不参与超期自动回退） | 人工在评论答复后 Agent 移回进行中 |
 | 5 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Release Agent 轮询此列按 §0.1.3 批次发布规则统一发版（hotfix 立即单发）；Admin 也可要求立即发版 |
-| 6 | `Pending Verification` | 待验收 | 已构建 + 部署 + 线上校验完成，等待人工拍板 | Admin 点【关闭】 |
-| 7 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
+| 6 | `Testing` | 待测试 | Release Agent 已把本批改动部署到正式环境，等待 TestAgent 直接在正式环境验证该 issue 是否完成（不建测试环境）；不算完成，仍计入未完成 | TestAgent 验证通过 → 待验收；验证不通过 → 退回并评论 |
+| 7 | `Pending Verification` | 待验收 | TestAgent 在正式环境验证通过，等待人工拍板 | Admin 点【关闭】 |
+| 8 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
 
-列的内部类别值（`Category`）为 `Draft` / `Todo` / `InProgress` / `WaitingReply` / `PendingRelease` / `PendingReview` / `Closed`；待验收的类别值沿用历史名 `PendingReview`（数据库只存类别值，改显示名不影响存量数据）。旧列名 `To Do` / `Done` / `Pending Review` 在 MCP 与前端仍按对应新列兼容解析。
+列的内部类别值（`Category`）为 `Draft` / `Todo` / `InProgress` / `WaitingReply` / `PendingRelease` / `Testing` / `PendingReview` / `Closed`；待验收的类别值沿用历史名 `PendingReview`（数据库只存类别值，改显示名不影响存量数据）。旧列名 `To Do` / `Done` / `Pending Review` 在 MCP 与前端仍按对应新列兼容解析。
 
 **agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
 
 - **一开始处理这个 issue（动手改代码）就立刻把状态改成 `In Progress`（进行中）**。
 - **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接（不展示 merge commit，AP-328）与「已并入待发布队列，交由 Release Agent 发布」，到此修复 Agent 的职责结束。
-- **部署完成、health ok 且线上校验通过后由 Release Agent 把状态改成 `Pending Verification`（待验收）**，并按 0.2 多行格式补 comment（批次发布时由 Release Agent 以批次为单位统一推进，见 §0.1.3）；修复 Agent 不执行这一步，也不得代写「部署 / 已上线」。
+- **部署完成、health ok 且线上校验通过后由 Release Agent 把状态改成 `Testing`（待测试）**，并按 0.2 多行格式补 comment（批次发布时由 Release Agent 以批次为单位统一推进，见 §0.1.3）；修复 Agent 不执行这一步，也不得代写「部署 / 已上线」。
+- **TestAgent 在正式环境验证通过后把状态改成 `Pending Verification`（待验收）**，并按 0.2 多行格式补 comment（验证方式、观察结果、是否通过，见 §0.1.6）；验证不通过则在评论说明失败现象与证据，退回 `进行中` 并通知对应修复 Agent 跟进；验证不通过不得置 `待验收`。
 - **不要自己改成 `Closed`（已关闭）**；关闭只能由人工验收通过后操作。
 - **等待人工回复用 `Waiting Reply`（待回复，AP-283）**：处理中需要人工答复 / 补充信息 / 方案确认而无法继续时，把工单移到 `待回复`，并在评论首行以 `[需要回复]` 写明问题、为什么需要人确认、需要谁回复、回复后下一步；人工回复后移回 `进行中` 继续处理。**不允许**用 `待验收` / `待发布` 代替提问；`待回复` 不算完成，也不会被超期自动回退。
 - **更新状态一律用 MCP `move_issue`**（arguments 带 `issueId`、`issueKey`、`columnId`、`columnName`；目标列 id 从 MCP `get_project` / `get_board` 返回的列信息取）。禁止再用 `PUT /api/issues/<id>` 直接改列。
 - **每次变更 issue 状态都必须同时追加一条 comment 说明状态变更原因与当前处理策略**（如 `待办` → `进行中` 时说明已开始处理、`autoExecute` 取值、是否只建分支不部署）；**收尾置 `Pending Verification` 的状态说明 comment 结尾统一用「待人工验收」**，不再写「Close 留待人工验收」等措辞。评论作者必须为 Agent（`agent@sso.com`）；不要只改状态不留记录。
-- **【comment 里的状态流转一律写中文状态名（AP-204 三次打回）】**：评论正文描述工单状态变更时，统一使用中文状态名（`草稿` / `待办` / `进行中` / `待回复` / `待发布` / `待验收` / `已关闭`），例如 `状态：进行中 → 待发布`；**禁止**写英文列名（Draft / Todo / In Progress / Waiting Reply / Pending Release / Pending Verification / Closed）。看板界面已统一中文状态显示（AP-204），评论里再出现英文状态名会与页面不一致并被打回。
-- 统计口径：只有 `Pending Verification`（待验收）与 `Closed`（已关闭）算「完成」（计入完成数/完成点数/迭代完成判定）；`Pending Release`（待发布）与 `Waiting Reply`（待回复）**不算完成**，且仍计入 `OpenIssueCount`（前者代码尚未上线、后者仍在等人工答复，问题实际未解决）。
+- **【comment 里的状态流转一律写中文状态名（AP-204 三次打回）】**：评论正文描述工单状态变更时，统一使用中文状态名（`草稿` / `待办` / `进行中` / `待回复` / `待发布` / `待测试` / `待验收` / `已关闭`），例如 `状态：进行中 → 待发布`；**禁止**写英文列名（Draft / Todo / In Progress / Waiting Reply / Pending Release / Testing / Pending Verification / Closed）。看板界面已统一中文状态显示（AP-204），评论里再出现英文状态名会与页面不一致并被打回。
+- 统计口径：只有 `Pending Verification`（待验收）与 `Closed`（已关闭）算「完成」（计入完成数/完成点数/迭代完成判定）；`Pending Release`（待发布）、`Testing`（待测试）与 `Waiting Reply`（待回复）**不算完成**，且仍计入 `OpenIssueCount`（前者代码尚未上线、待测试刚上线尚未验证、后者仍在等人工答复，问题实际未解决）。
 
 ### 0.1.2 处理工单期间每 5 秒检查工单变更（AP-285）
 
@@ -137,7 +139,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 ### 0.1.2.1 依赖工单优先（AP-324）
 
-- **如果有依赖项，先做依赖的 ticket**：领取工单后先检查「相关工单」中类型为「依赖」（`Dependency` / 依赖）的关联工单，以及描述、评论里明确提到的依赖项；若存在未完成（未到 `待验收` / `已关闭`，或 PR 尚未合并上线）的依赖工单，必须先原子领取并完成依赖工单，再继续当前工单的实现、合并与发布。
+- **如果有依赖项，先做依赖的 ticket**：领取工单后先检查「相关工单」中类型为「依赖」（`Dependency` / 依赖）的关联工单，以及描述、评论里明确提到的依赖项；若存在未完成（未到 `待测试` / `待验收` / `已关闭`，即改动尚未部署上线）的依赖工单，必须先原子领取并完成依赖工单，再继续当前工单的实现、合并与发布。
 - 依赖工单上线后再回到主工单；主工单的验证与线上校验须建立在依赖已上线的基础上，避免主工单先于依赖发布造成功能不可用或返工（例：AP-318 的性能对比报告依赖 AP-321 的评论 Markdown 表格渲染）。
 - 若依赖工单需要人工决策（`autoExecute=false` 或信息不足），按 0.1 `待回复` 规则说明依赖阻塞并等待人工答复，不得绕过依赖强行提交或发布主工单。
 
@@ -145,7 +147,7 @@ git branch -d AP-<编号> && git fetch --prune
 
 调研与基线见 `docs/AP-298-release-batching-research.md`。除 hotfix 外，不再「一个 issue 合并即发布一次」，改为按队列批量发布，减少频繁重启造成的不可用窗口与发布噪声。
 
-**职责分工（硬性）**：**只有 Release Agent 执行发布**——部署、登记 Release 日志、创建 Release 工单、把批次内 issue 由 `待发布` 推到 `待验收`。**修复 Agent 一律不部署、不登记 Release 日志、不建 Release 工单**，到 PR 合并为止（见 §0.1.5）。Release Agent 是专职轮询「待发布」列的独立 Agent，不处理「待办」工单、不写业务代码。
+**职责分工（硬性）**：**只有 Release Agent 执行发布**——部署、登记 Release 日志、创建 Release 工单、把批次内 issue 由 `待发布` 推到 `待测试`。**修复 Agent 一律不部署、不登记 Release 日志、不建 Release 工单**，到 PR 合并为止（见 §0.1.5）。发布完成后由 **TestAgent** 在正式环境验证，验证通过才置 `待验收`（见 §0.1.6）。Release Agent 是专职轮询「待发布」列的独立 Agent，不处理「待办」工单、不写业务代码；TestAgent 是专职轮询「待测试」列的独立 Agent，只在正式环境做验证、不改代码。
 
 - **入队**：PR squash merge 并删除分支后，由修复 Agent 把 issue 置 `Pending Release`（待发布），评论首行写 `状态：进行中 → 待发布`，附 PR 链接与「已并入待发布队列，交由 Release Agent 发布」（**不展示 merge commit**，AP-328）；此时**不部署、不登记 Release 日志**。看板「待发布」列即发布队列，也是修复侧交给 Release Agent 的交棒点。
 - **Release Agent 轮询**：启动时 `register_agent` 登记唯一名称；循环 `list_issues(columnId=<待发布列id>, sort=...)` 读取「待发布」队列，**每 30 秒轮询一次**（距上次轮询不超过 30 秒），空闲时 `heartbeat(idle)`。发现队列满足触发条件即执行批次；无队列时保持轮询，不退出、不等人工唤醒。
@@ -155,7 +157,7 @@ git branch -d AP-<编号> && git fetch --prune
   - 固定窗口：工作日（Asia/Shanghai）**11:00 / 15:00 / 18:00**，到点且队列非空；
   - 管理员评论明确要求立即发布 / 单发，或工单被管理员打开 **hotfix 开关**（`IsHotfix=true`，详见下方「紧急单发」）、P0 阻断缺陷：允许单发插队，不等待阈值。
 - **单批上限 8 个 issue**：队列超过 8 条时按入队先后拆成多批。
-- **批次执行**（Release Agent 执行）：对当前 `main` HEAD 执行一次 `deploy/deploy.sh` 增量发布（构建、上传、重启、健康检查流程不变）；成功后登记 **1 条** Release 日志（releaseId、包大小、起止时间、不可用时长），并创建 **1 张 Release 工单**（规范见下）；随后把批次内每个 issue 由 `待发布` → `待验收`，并按 0.2 多行格式逐条补充评论：同一个 releaseId、批次号、归档大小、不可用时长、线上校验结果与指向本批 Release 工单的链接。
+- **批次执行**（Release Agent 执行）：对当前 `main` HEAD 执行一次 `deploy/deploy.sh` 增量发布（构建、上传、重启、健康检查流程不变）；成功后登记 **1 条** Release 日志（releaseId、包大小、起止时间、不可用时长），并创建 **1 张 Release 工单**（规范见下）；随后把批次内每个 issue 由 `待发布` → `待测试`（交棒给 TestAgent 在正式环境验证），并按 0.2 多行格式逐条补充评论：同一个 releaseId、批次号、归档大小、不可用时长、线上校验结果与指向本批 Release 工单的链接。
 - **发布互斥（只约束 Release Agent）**：同一时刻只允许一个发布执行者（批次或 hotfix 单发）。部署前 `heartbeat(working, currentTask="批次发布中 …" 或 "hotfix 部署 …")`，再 `list_agents` 确认没有其他 Agent 的 `currentTask` 含「批次发布」/「hotfix 部署」；有人在发布则等 30 秒后复查；发布完成（登记 1 条 Release 日志或失败回滚收尾）后才释放互斥。发布取的是 `main` HEAD，期间新合并的 PR 归入下一批，不存在丢改动。修复 Agent 不参与发布互斥，也不需要发布心跳。
 - **Release 工单（AP-328，统一归属 `RELEASE` 项目）**：发布成功（批次或 hotfix 单发）登记 Release 日志后，Release Agent 在 **RELEASE 项目**（<https://117.62.207.234:8482/RELEASE/board>）创建 **1 张 Release 工单**追踪本批工单与 Release 日志的关联，并**创建后立即置为 `Closed`（已关闭）**——发布已完成，Release 工单只做归档追踪，**不得停留在 `Draft`（草稿）列等待人工确认**（历史上遗留在草稿列的 AP-320 / AP-327 / AP-332 / AP-328 均为已发布完成的 Release 工单，直接关闭）。规范：
   - 归属：**RELEASE 项目**，所有项目的 release 都放这里，不按项目拆开；标题必须带项目前缀：`Release <releaseId> — <项目> 批次发布（AP-xxx / AP-xxx）`（项目取 issue 所属项目标识，如 `AP` / `QH` / `SSO` / `WS`），hotfix 单发在标题标注 `(hotfix)`；description 只写一句「追踪 <工单列表> 的合并发布与 Release 日志关联」；
@@ -170,24 +172,44 @@ git branch -d AP-<编号> && git fetch --prune
   - 创建后直接 `move_issue` 到 `Closed`（已关闭），不再等人工确认；关联的 Release 日志通过「Release 工单编号」字段指向该工单；
   - 批次内各 issue 的收尾 comment 需给该 Release 工单链接（`https://117.62.207.234:8482/p/issues/<RELEASE-工单号>`）；
   - 权限：Agent 账号必须具备 RELEASE 项目的写权限（`get_project` / `list_issues` / `create_issue` / `add_comment` 可用）；返回「不是该项目成员」时按 §0.4 处理并上报，不得跳过建单。
-- **失败处理**：构建失败、健康检查不通过或线上校验失败时，保留/切回上一 release（`previous`），批次内 issue 保持 `Pending Release`，Release Agent 在各自评论说明失败原因与下一步，并通知对应修复 Agent 跟进；不得置 `Pending Verification`。**失败时同样建 Release 工单**（标题加 `[失败]` / `[回滚]` 前缀，评论写失败阶段与回滚结论），置 `Closed` 归档。
+- **失败处理**：构建失败、健康检查不通过或线上校验失败时，保留/切回上一 release（`previous`），批次内 issue 保持 `Pending Release`，Release Agent 在各自评论说明失败原因与下一步，并通知对应修复 Agent 跟进；不得置 `Testing`（更不得置 `Pending Verification`）。**失败时同样建 Release 工单**（标题加 `[失败]` / `[回滚]` 前缀，评论写失败阶段与回滚结论），置 `Closed` 归档。
 - **紧急单发（hotfix，AP-326）**：工单详情页提供 hotfix 开关（`IsHotfix`，仅项目管理员可开关，接口 `PUT /api/issues/{id}/hotfix`，变更记入字段历史）。处理流程：
   1. 修复 Agent 领取工单时读取 `isHotfix`（MCP `get_issue` 返回同名字段）；`isHotfix=true` 或管理员评论明确要求立即发布 / P0 阻断时，**PR squash merge 并删除分支后同样置 `待发布`，由 Release Agent 接手**（修复 Agent 不自行部署）。
-  2. **Release Agent 轮询到 `isHotfix=true` 的 `待发布` 工单时，不等任何阈值、立即单发**：`heartbeat(working, currentTask="hotfix 部署 …")` → `list_agents` 确认发布互斥 → 对 `main` HEAD 部署 → `/api/health` 返回 ok → 线上校验 → 登记 1 条 Release 日志与 Release 工单（标题标注 `(hotfix)`，创建后按上方「Release 工单」规则直接置 `Closed`）→ 将工单由 `待发布` 直接置 `待验收`。
-  3. 收尾评论首行写 `状态：待发布 → 待验收（hotfix 单发）`，并注明「hotfix 单发」及原因（详情页 hotfix 开关 / 管理员评论要求 / P0 阻断），其余仍按 §0.2 多行格式附 PR、部署、线上校验、Test Evidence、已删除分支、Release 工单链接。
+  2. **Release Agent 轮询到 `isHotfix=true` 的 `待发布` 工单时，不等任何阈值、立即单发**：`heartbeat(working, currentTask="hotfix 部署 …")` → `list_agents` 确认发布互斥 → 对 `main` HEAD 部署 → `/api/health` 返回 ok → 线上校验 → 登记 1 条 Release 日志与 Release 工单（标题标注 `(hotfix)`，创建后按上方「Release 工单」规则直接置 `Closed`）→ 将工单由 `待发布` 直接置 `待测试`（交棒给 TestAgent 在正式环境验证）。
+  3. 收尾评论首行写 `状态：待发布 → 待测试（hotfix 单发）`，并注明「hotfix 单发」及原因（详情页 hotfix 开关 / 管理员评论要求 / P0 阻断），其余仍按 §0.2 多行格式附 PR、部署、线上校验、Test Evidence、已删除分支、Release 工单链接；随后由 TestAgent 在正式环境验证，通过后置 `待验收`（§0.1.6）。
   4. hotfix 开关保持开启作为历史标记，不自动清除；非 hotfix 工单仍严格走批次队列，不得滥用 hotfix 插队。
 - **兼容既有规则**：一个 issue 一个 PR、merge 后立即删分支、开工置 `进行中`、收尾多行格式、`Test Evidence` 等规则不变；0.1「逐个处理」中的「部署 → 线上校验 → 收尾」在批次场景下由 Release Agent 以批次为单位统一执行。
-- **效果度量**：采集每日发布次数、累计不可用时长、合并到待验收等待时间（P95），对照调研文档 §7 目标（每日发布 30 → 8–12 次、累计不可用 ≤ 30 s、等待 P95 ≤ 30–45 分钟）复盘。
+- **效果度量**：采集每日发布次数、累计不可用时长、合并到待测试（部署完成）等待时间（P95）、待测试到待验收（验证耗时）分布，对照调研文档 §7 目标（每日发布 30 → 8–12 次、累计不可用 ≤ 30 s、等待 P95 ≤ 30–45 分钟）复盘。
 
 ### 0.1.5 发布职责交接：修复 Agent 到 PR 合并为止（Release Agent 接手）
 
 **从本规则起，修复 Agent 的职责边界是「改代码 → 一个 PR → squash merge → 写 comment → 置 `待发布`」；部署、Release 日志、Release 工单全部由 Release Agent 完成，修复 Agent 不再做这些。**
 
 - **修复 Agent 必须做的**：建分支 → 提交 → PR → squash merge → 删分支 → 把 issue 置 `待发布` → comment 写 `状态：进行中 → 待发布`，附 PR 链接与「已并入待发布队列，交由 Release Agent 发布」。`autoExecute=false` 仍只留分支、不 merge、不入队。
-- **修复 Agent 禁止做的**：执行 `deploy/deploy.sh` 或任何部署脚本；登记 Release 日志；创建 / 更新 Release 工单；把 issue 从 `待发布` 改到 `待验收`；以「已部署 / 已上线」措辞写 comment；在 `list_agents` / `heartbeat` 里声明「批次发布中」。
+- **修复 Agent 禁止做的**：执行 `deploy/deploy.sh` 或任何部署脚本；登记 Release 日志；创建 / 更新 Release 工单；把 issue 从 `待发布` 改到 `待测试` / `待验收`；以「已部署 / 已上线」措辞写 comment；在 `list_agents` / `heartbeat` 里声明「批次发布中」。
 - **hotfix 也一样**：`isHotfix=true` 的工单由修复 Agent 合并后置 `待发布`，Release Agent 轮询发现后立即单发（不等阈值），见 §0.1.3「紧急单发」。
-- **Release Agent 必须做的**：轮询每个项目的 `待发布` 列（§0.1.3）；按触发条件执行批次或 hotfix 单发；发布成功后把批次内 issue 由 `待发布` → `待验收`，并逐条补评论与 Release 工单链接。
-- **依赖工单（§0.1.2.1）**：依赖工单的「上线」以 Release Agent 把其推到 `待验收` 为准；主工单的线上校验建立在依赖已上线之上。
+- **Release Agent 必须做的**：轮询每个项目的 `待发布` 列（§0.1.3）；按触发条件执行批次或 hotfix 单发；发布成功后把批次内 issue 由 `待发布` → `待测试`，并逐条补评论与 Release 工单链接。
+- **TestAgent 必须做的**：轮询每个项目的 `待测试` 列（§0.1.6）；在正式环境验证工单是否完成；验证通过后把 issue 由 `待测试` → `待验收`，并逐条补评论；验证不通过则评论说明证据并退回 `进行中`。
+- **依赖工单（§0.1.2.1）**：依赖工单的「上线」以 Release Agent 把其推到 `待测试` 为准；主工单的线上校验建立在依赖已部署上线之上（待测试 / 待验收 / 已关闭均视为已上线）。
+
+### 0.1.6 正式环境验证：TestAgent 接手「待测试」（AP-363）
+
+**从本规则起，三段交棒：修复 Agent → `待发布`；Release Agent → `待测试`；TestAgent → `待验收`。TestAgent 不再新建测试环境，验证对象就是正式环境（<https://117.62.207.234:8482>）上刚刚发布的那个 release。**
+
+`待测试`（`Testing`）的语义：**代码已经部署到正式环境，但还没有人确认这个 issue 描述的问题真的被解决 / 需求真的可用**。进入条件只有一个：Release Agent 完成部署、`/api/health` 返回 ok、线上校验通过，并把工单由 `待发布` 推到 `待测试`。
+
+- **轮询**：TestAgent 启动时 `register_agent` 登记唯一名称（如 `Test Agent`）；循环 `list_issues(columnId=<待测试列id>, sort=...)` 读取队列，**每 30 秒轮询一次**，空闲时 `heartbeat(idle)`；无队列时保持轮询，不退出、不等人工唤醒。
+- **领取（不改列 + 心跳占位）**：`待测试` 列本身就是队列，TestAgent 在验证期间**不移动工单**（工单留在 `待测试`）。领取顺序固定为：① `list_agents` 确认没有其他 Agent 的 `currentIssueKey` 等于该工单；② `heartbeat(working, currentIssueKey=<工单>, currentTask="正式环境验证 …")` 占位；③ `add_comment` 首行写 `[TestAgent] 开始验证 …` 声明占据。若第 ① 步发现已被他人占位，跳过该工单换下一张，不重复验证、不追加评论。
+- **验证方式（只读）**：TestAgent **不写业务代码、不改 description、不合并 PR、不执行部署脚本**；按 issue 的「验收标准 / 复现步骤 / Test Evidence」在正式环境逐条核对：
+  1. 读 issue 描述与全部评论，提取可观察的验收点（页面路径、接口、期望现象、涉及账号 / 项目 / 数据）；
+  2. 在正式环境逐条验证（页面操作、接口调用、日志 / 数据核对），必要时用截图 / 响应片段作为证据；
+  3. 能查明「改动确实在线上生效」的最小证据（例如新状态列出现、接口返回新字段、页面文案变化）必须给出；
+  4. 无法在正式环境验证的点（如需破坏性数据操作）不猜测，直接在评论说明「未覆盖原因」，交由人工验收拍板。
+- **通过**：`move_issue` 到 `待验收`，并按 §0.2 多行格式补评论，首行写 `[TestAgent] 状态：待测试 → 待验收`，正文至少包含：`- 验证环境：正式环境（<releaseId>）`、`- 验证点（逐条：结论 + 证据）`、`- 未覆盖项（如无写「无」）`、`- Release 工单：<链接>`。结尾统一写「待人工验收」。
+- **不通过**：**不得**置 `待验收`，也不得直接置 `已关闭`。评论首行写 `[TestAgent] 状态：待测试 → 进行中（验证未通过）`，正文写清失败现象、复现步骤、期望 vs 实际、证据，然后把 issue 退回 `进行中` 并 `@`/通知对应修复 Agent 跟进（修复 Agent 按 §0.1 重新走一遍）。
+- **验证互斥**：同一时刻只有一个 TestAgent 在验证同一工单；`heartbeat(working, currentTask="正式环境验证 …")` 只在验证期间使用。`currentTask` 中**不得**出现「批次发布中」「hotfix 部署」字样（那是 Release Agent 的发布互斥）。
+- **与 Release Agent 的边界**：TestAgent 不改 `待发布` 列、不参与发布互斥、不建 Release 工单；Release Agent 也不越过 `待测试` 直接置 `待验收`。两者各自轮询自己的列，互不抢单。
+- **统计口径**：`待测试` 不算完成，仍计入 `OpenIssueCount`；只有 `待验收` 与 `已关闭` 算完成（见 §0.1 统计口径）。
 
 ### 0.1.4 多 Agent 并发处理（AP-313）
 
@@ -195,18 +217,18 @@ git branch -d AP-<编号> && git fetch --prune
 
 - **统一提示词**：所有 Agent 使用 `docs/AP-313-multi-agent-concurrency-prompt.md` §2 的同一段提示词，只替换 `{{AGENT_NAME}}`（唯一名称，如 `Work Buddy`）与 `{{AGENT_TYPE}}`；不得给不同 Agent 不同分工或不同的领单规则。
 - **心跳唯一且必须**：启动时 `register_agent` 登记唯一名称；每 ≤5 分钟 `heartbeat` 上报一次（空闲 `idle`；处理中 `working` + `currentIssueKey` + `currentTask`）。**`currentTask` 中的「批次发布中」「hotfix 部署」字样只属于 Release Agent 的发布互斥（见 §0.1.3），修复 Agent 不得使用。**
-- **原子领取（CAS，强制）**：领取工单必须用 `move_issue(columnId=15, expectedFromColumnId=14)`；只有返回成功才算拥有该工单。返回失败/冲突即视为已被他人领取，**立即放弃并换下一张**（不重试同一张、不追加评论、不报错刷屏）。领取前先 `list_agents` 排除心跳 `working` 且 `currentIssueKey` 相同的工单；**禁止**抢 `进行中` / `待回复` / `待发布` / `待验收` 列里别人的工单。
+- **原子领取（CAS，强制）**：领取工单必须用 `move_issue(columnId=15, expectedFromColumnId=14)`；只有返回成功才算拥有该工单。返回失败/冲突即视为已被他人领取，**立即放弃并换下一张**（不重试同一张、不追加评论、不报错刷屏）。领取前先 `list_agents` 排除心跳 `working` 且 `currentIssueKey` 相同的工单；**禁止**抢 `进行中` / `待回复` / `待发布` / `待测试` / `待验收` 列里别人的工单。
 - **占用自检**：建分支前检查 `GET /repos/188867052/agent-pilot/git/ref/heads/AP-<编号>`，返回 200 说明分支已存在（他人占用）→ 立即停止本单，不推送任何代码；禁止 force push、禁止改他人 PR、禁止一单多 PR。
 - **处理中即时退出**：沿用 §0.1.2 每 5 秒 `get_issue` 轮询；若工单被移出 `进行中`（改派、退回、关闭、被他人接手）→ 立即停止处理：不推送、不合并、不再改状态与评论，释放本地改动、心跳回 `idle` 后重新选单。
 - **每次写操作前复核持有权**：写评论 / 改列 / 合并前重新 `get_issue` 确认仍在 `进行中`；收尾移动用 `expectedFromColumnId=15` 做 CAS 保护，防止覆盖人工或他人的状态变更。
 - **发布互斥（只约束 Release Agent）**：批次发布（§0.1.3）与 hotfix 单发同一时刻只允许一个执行者 **Release Agent** 执行。部署前先 `heartbeat(working, currentTask="批次发布中 …")` / `"hotfix 部署 …"`，再 `list_agents` 确认没有其他 Agent 的 `currentTask` 含「批次发布」/「hotfix 部署」；若有人在发布则等 30 秒后复查；发布完成（登记 1 条 Release 日志或失败回滚收尾）后才释放互斥。**修复 Agent 不部署，不参与该互斥，也不发送这两个 currentTask。**
 - **无单可做时**：`heartbeat(idle)` 后等待 60 秒再查 `待办`，有新单立即领取（处理期间新出现的工单同样按此领取），不要停摆等人工唤醒；不要自行新建重复工单。
-- **Release Agent 单独成列**：Release Agent 是唯一允许轮询「待发布」列的 Agent（§0.1.3），不处理 `待办`；修复 Agent 不执行 `list_issues(columnId=<待发布列>)` 抢单，也不执行部署、不建 Release 工单。
+- **Release Agent 单独成列**：Release Agent 是唯一允许轮询「待发布」列的 Agent（§0.1.3），不处理 `待办`；修复 Agent 不执行 `list_issues(columnId=<待发布列>)` 抢单，也不执行部署、不建 Release 工单。**TestAgent 单独成列**：TestAgent 是唯一允许轮询「待测试」列的 Agent（§0.1.6），只在正式环境做验证、不改业务代码、不合并 PR；修复 Agent 不执行 `list_issues(columnId=<待测试列>)` 抢单。
 - **冲突以看板为准**：任何本地快照、记忆与看板最新读取冲突时，以看板为准；`autoExecute=false` 只留分支不 merge 的规则对每个修复 Agent 同样适用。
 
 ### 0.2 每次改动必须同步到看板（Track）
 
-**顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：修复 Agent 负责「提交代码 → 建 PR 并 merge → 置 `Pending Release` 待发布（并入队列交棒）」；Release Agent 负责「部署成功 → `/api/health` 返回 ok → 线上校验通过 → 更新 issue 记录（补部署/线上校验 comment + 把状态置为 `Pending Verification` 待验收）」。两侧顺序都不能颠倒，修复 Agent 不得越过交棒点做部署或写「已上线」。**
+**顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：修复 Agent 负责「提交代码 → 建 PR 并 merge → 置 `Pending Release` 待发布（并入队列交棒）」；Release Agent 负责「部署成功 → `/api/health` 返回 ok → 线上校验通过 → 更新 issue 记录（补部署/线上校验 comment + 把状态置为 `Testing` 待测试）」；TestAgent 负责「在正式环境验证 issue 是否完成 → 通过则置 `Pending Verification` 待验收，不通过则退回 `进行中`」。三段顺序都不能颠倒，修复 Agent 不得越过交棒点做部署或写「已上线」，Release Agent 不得越过 TestAgent 直接置 `待验收`。**
 
 - **禁止**先补 comment 或先置 `Done`、之后再部署/改代码。 issue 记录必须与当时线上真实状态一致，否则会被打回（历史上曾因此返工）。
 - comment「部署」行填写的时间，必须是已经完成部署、health ok 且功能已在线上校验通过之后的真实时间；此刻才允许写 comment、改状态。
@@ -306,7 +328,7 @@ curl -s -X POST https://117.62.207.234:8482/api/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":{"issueId":2848,"issueKey":"AP-189","body":"- PR：…\n- 部署：…\n- 线上校验：…"}}}'
 ```
 
-- **收尾要求不变**：置 `Done` 前必须完成 0.2 顺序铁律；`move_issue` 到 Done 后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。**修复 Agent 的收尾目标是 `move_issue` 到 `待发布`；Release Agent 的收尾是 `待发布` → `待验收`，并在 RELEASE 项目（<https://117.62.207.234:8482/RELEASE/board>）建 Release 工单。**
+- **收尾要求不变**：置 `Done` 前必须完成 0.2 顺序铁律；`move_issue` 到 Done 后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。**修复 Agent 的收尾目标是 `move_issue` 到 `待发布`；Release Agent 的收尾是 `待发布` → `待测试`，并在 RELEASE 项目（<https://117.62.207.234:8482/RELEASE/board>）建 Release 工单；TestAgent 的收尾是 `待测试` → `待验收`（验证不通过则退回 `进行中` 并评论失败证据）。**
 - **例外**：测试证据截图上传暂无 MCP 工具，仍用 `POST /api/issues/<IssueId>/attachments`（multipart）；上传得到的附件 id 在 comment 中用 `<img src="/api/attachments/<id>/download">` 内嵌。
 
 ## 1. 项目概览

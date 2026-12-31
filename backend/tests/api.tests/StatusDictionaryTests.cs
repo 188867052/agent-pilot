@@ -20,6 +20,7 @@ public sealed class StatusDictionaryTests
         (ColumnCategory.InProgress, "In Progress", "进行中", false),
         (ColumnCategory.WaitingReply, "Waiting Reply", "待回复", false),
         (ColumnCategory.PendingRelease, "Pending Release", "待发布", false),
+        (ColumnCategory.Testing, "Testing", "待测试", false),
         (ColumnCategory.PendingReview, "Pending Verification", "待验收", true),
         (ColumnCategory.Closed, "Closed", "已关闭", true),
     ];
@@ -57,6 +58,9 @@ public sealed class StatusDictionaryTests
     [InlineData("等待回复", ColumnCategory.WaitingReply)]
     [InlineData("待发布", ColumnCategory.PendingRelease)]
     [InlineData("等待发布", ColumnCategory.PendingRelease)]
+    [InlineData("待测试", ColumnCategory.Testing)]
+    [InlineData("测试中", ColumnCategory.Testing)]
+    [InlineData("Testing", ColumnCategory.Testing)]
     [InlineData("待验收", ColumnCategory.PendingReview)]
     [InlineData("已完成", ColumnCategory.PendingReview)]
     [InlineData("Pending Review", ColumnCategory.PendingReview)]
@@ -91,14 +95,17 @@ public sealed class StatusDictionaryTests
             new(3, "进行中", ColumnCategory.InProgress, 2, null),
             new(4, "待回复", ColumnCategory.WaitingReply, 3, null),
             new(5, "待发布", ColumnCategory.PendingRelease, 4, null),
-            new(6, "待验收", ColumnCategory.PendingReview, 5, null),
-            new(7, "已关闭", ColumnCategory.Closed, 6, null),
+            new(6, "待测试", ColumnCategory.Testing, 5, null),
+            new(7, "待验收", ColumnCategory.PendingReview, 6, null),
+            new(8, "已关闭", ColumnCategory.Closed, 7, null),
         };
 
         Assert.Equal(3, StatusDictionary.MatchColumn(columns, "进行中", item => item.Name, item => item.Category)!.Id);
         Assert.Equal(3, StatusDictionary.MatchColumn(columns, "in progress", item => item.Name, item => item.Category)!.Id);
-        Assert.Equal(6, StatusDictionary.MatchColumn(columns, "Pending Review", item => item.Name, item => item.Category)!.Id);
-        Assert.Equal(7, StatusDictionary.MatchColumn(columns, "closed", item => item.Name, item => item.Category)!.Id);
+        Assert.Equal(6, StatusDictionary.MatchColumn(columns, "待测试", item => item.Name, item => item.Category)!.Id);
+        Assert.Equal(6, StatusDictionary.MatchColumn(columns, "Testing", item => item.Name, item => item.Category)!.Id);
+        Assert.Equal(7, StatusDictionary.MatchColumn(columns, "Pending Review", item => item.Name, item => item.Category)!.Id);
+        Assert.Equal(8, StatusDictionary.MatchColumn(columns, "closed", item => item.Name, item => item.Category)!.Id);
         Assert.Null(StatusDictionary.MatchColumn(columns, "QA 验证", item => item.Name, item => item.Category));
         Assert.Null(StatusDictionary.MatchColumn(columns, " ", item => item.Name, item => item.Category));
     }

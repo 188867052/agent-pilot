@@ -834,7 +834,7 @@ public sealed class McpService(
             IssueRefProperties(new JsonObject
             {
                 ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
-                ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Waiting Reply / Pending Release / Pending Verification / Closed（与 columnId 二选一；旧列名 Pending Review、Done 仍兼容，自动按待验收列解析；中文别名「待回复 / 等待回复」按 Waiting Reply 列解析）。"),
+                ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Waiting Reply / Pending Release / Testing / Pending Verification / Closed（与 columnId 二选一；旧列名 Pending Review、Done 仍兼容，自动按待验收列解析；中文别名「待回复 / 等待回复」按 Waiting Reply 列解析，中文别名「待测试 / 测试中」按 Testing 列解析）。"),
                 ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。"),
                 ["expectedFromColumnId"] = Prop("integer", "可选，期望的当前状态列 id（条件移动 CAS）：仅当工单当前仍在该列时才执行移动，否则返回冲突错误。"),
                 ["expectedFrom"] = Prop("string", "可选，期望的当前状态列名称（如 Todo）；与 expectedFromColumnId 二选一。")

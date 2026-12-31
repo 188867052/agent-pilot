@@ -22,6 +22,7 @@ const CONTRACT: Array<{ category: (typeof STATUS_CATEGORIES)[number]; columnName
   { category: "InProgress", columnName: "In Progress", label: "进行中" },
   { category: "WaitingReply", columnName: "Waiting Reply", label: "待回复" },
   { category: "PendingRelease", columnName: "Pending Release", label: "待发布" },
+  { category: "Testing", columnName: "Testing", label: "待测试" },
   { category: "PendingReview", columnName: "Pending Verification", label: "待验收" },
   { category: "Closed", columnName: "Closed", label: "已关闭" }
 ];

@@ -10,7 +10,7 @@ BEGIN
 
     SELECT CONVERT(char(10), a.[FinishedAtUtc], 23) AS [Date],
            COUNT(*) AS TotalRuns,
-           SUM(CASE WHEN c.[Category] IN (N'PendingRelease', N'PendingReview', N'Closed') THEN 1 ELSE 0 END) AS SuccessRuns,
+           SUM(CASE WHEN c.[Category] IN (N'PendingRelease', N'Testing', N'PendingReview', N'Closed') THEN 1 ELSE 0 END) AS SuccessRuns,
            AVG(CASE WHEN a.[FinishedAtUtc] > a.[StartedAtUtc]
                     THEN CAST(DATEDIFF_BIG(MILLISECOND, a.[StartedAtUtc], a.[FinishedAtUtc]) AS FLOAT) / 60000.0
                     ELSE 0.0 END) AS AverageMinutes

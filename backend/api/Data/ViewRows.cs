@@ -12,6 +12,8 @@ public sealed class ProjectIssueStatsRow
     public int InProgressCount { get; set; }
     public int WaitingReplyCount { get; set; }
     public int PendingReleaseCount { get; set; }
+    /// <summary>AP-363：正式环境测试中（待测试）的工单数。</summary>
+    public int TestingCount { get; set; }
     public int DoneCount { get; set; }
     public int CloseCount { get; set; }
     public int MemberCount { get; set; }

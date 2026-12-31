@@ -41,6 +41,7 @@ export const CATEGORY_LABEL: Record<ColumnCategory, string> = {
   InProgress: "进行中",
   WaitingReply: "待回复",
   PendingRelease: "待发布",
+  Testing: "待测试",
   PendingReview: "待验收",
   Closed: "已关闭"
 };
@@ -55,6 +56,7 @@ export const STATUS_NAME_LABEL: Record<string, string> = {
   "Waiting Reply": "待回复",
   PendingRelease: "待发布",
   "Pending Release": "待发布",
+  Testing: "待测试",
   PendingReview: "待验收",
   "Pending Verification": "待验收",
   "Pending Review": "待验收",

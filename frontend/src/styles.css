@@ -1768,6 +1768,12 @@ textarea {
   color: #b45309;
 }
 
+/* AP-363: 待测试（Testing）——已部署到正式环境，TestAgent 在正式环境验证中。 */
+.status-testing {
+  background: #fef3c7;
+  color: #b45309;
+}
+
 .status-closed {
   background: var(--border);
   color: #475569;
@@ -2345,6 +2351,10 @@ button.hotfix-toggle.active {
   color: var(--warning);
 }
 
+.project-stats .stat-testing .stat-icon {
+  color: var(--warning);
+}
+
 .project-stats .stat-done .stat-icon {
   color: var(--success);
 }
@@ -2397,6 +2407,10 @@ button.hotfix-toggle.active {
 }
 
 .global-stats .stat-pending-release .stat-icon {
+  color: var(--warning);
+}
+
+.global-stats .stat-testing .stat-icon {
   color: var(--warning);
 }
 

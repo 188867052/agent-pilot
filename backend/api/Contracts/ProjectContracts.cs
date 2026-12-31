@@ -22,7 +22,8 @@ public sealed record ProjectSummaryDto(
     bool AutoMergeAndDeploy = true,
     int SortOrder = 0,
     string? DefaultReleaseEnvironment = null,
-    string? DocumentationUrl = null);
+    string? DocumentationUrl = null,
+    int TestingCount = 0);
 
 public sealed record ProjectDetailDto(
     int Id,

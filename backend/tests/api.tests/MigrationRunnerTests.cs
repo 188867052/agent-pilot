@@ -20,7 +20,7 @@ public sealed class MigrationRunnerTests
 
         var demo = await context.Projects.Include(project => project.Columns).SingleAsync(project => project.Key == "DEMO");
         Assert.Equal(
-            ["Draft", "Todo", "In Progress", "In Review", "Waiting Reply", "Pending Release", "Pending Verification", "Closed"],
+            ["Draft", "Todo", "In Progress", "In Review", "Waiting Reply", "Pending Release", "Testing", "Pending Verification", "Closed"],
             demo.Columns.OrderBy(column => column.SortOrder).Select(column => column.Name));
 
         Assert.Single(await context.Sprints.Where(sprint => sprint.Project!.Key == "DEMO" && sprint.State == SprintState.Active).ToListAsync());
@@ -148,9 +148,10 @@ public sealed class MigrationRunnerTests
             .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')")
             .SingleAsync());
         // AP-296：automation 新增 WorkBuddySendJobs（8→9）；system 新增 ApiLogPayloads、SystemAlerts（4→6）。
+        // AP-348：automation 新增 AgentCommentReads（9→10）；AP-363：新增 Testing 状态不影响表数量。
         foreach (var (schema, count) in new (string, int)[]
         {
-            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 9), ("release", 1), ("system", 8)
+            ("auth", 1), ("projects", 4), ("issues", 5), ("automation", 10), ("release", 1), ("system", 8)
         })
         {
             Assert.Equal(count, await context.Database

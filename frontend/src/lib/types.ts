@@ -1,6 +1,6 @@
 export type IssueType = "Task" | "Bug" | "Story" | "Epic" | "SubTask";
 export type IssuePriority = "Lowest" | "Low" | "Medium" | "High" | "Highest";
-export type ColumnCategory = "Draft" | "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "PendingReview" | "Closed";
+export type ColumnCategory = "Draft" | "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "Testing" | "PendingReview" | "Closed";
 export type SprintState = "Future" | "Active" | "Completed";
 export type ProjectRole = "Viewer" | "Member" | "Admin";
 
@@ -23,6 +23,8 @@ export interface ProjectSummary {
   inProgressCount: number;
   waitingReplyCount?: number;
   pendingReleaseCount: number;
+  /** AP-363：正式环境测试中（待测试）的工单数。 */
+  testingCount?: number;
   doneCount: number;
   closeCount: number;
   memberCount: number;

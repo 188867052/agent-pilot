@@ -15,7 +15,7 @@ describe("GlobalStatusStats", () => {
       status: 200,
       json: async () => [{
         id: 1, key: "AP", name: "Agent Pilot", description: "",
-        issueCount: 5, openIssueCount: 3, todoCount: 2, inProgressCount: 1, waitingReplyCount: 1, pendingReleaseCount: 0, doneCount: 2,
+        issueCount: 6, openIssueCount: 4, todoCount: 2, inProgressCount: 1, waitingReplyCount: 1, pendingReleaseCount: 0, testingCount: 1, doneCount: 2,
         closeCount: 0, memberCount: 1, myRole: "Admin", lead: null, sortOrder: 10
       }]
     })));
@@ -34,13 +34,14 @@ describe("GlobalStatusStats", () => {
     expect(screen.getByRole("link", { name: /1 进行中/ })).toHaveAttribute("href", "/issues?status=In%20Progress");
     expect(screen.getByRole("link", { name: /1 待回复/ })).toHaveAttribute("href", "/issues?status=Waiting%20Reply");
     expect(screen.getByRole("link", { name: /0 待发布/ })).toHaveAttribute("href", "/issues?status=Pending%20Release");
+    expect(screen.getByRole("link", { name: /1 待测试/ })).toHaveAttribute("href", "/issues?status=Testing");
     expect(screen.getByRole("link", { name: /2 待验收/ })).toHaveAttribute("href", "/issues?status=Pending%20Verification");
   });
 
   it("AP-289: 显示设置可控制顶部状态统计显示哪几种状态", async () => {
     saveStatusConfig({
       ...DEFAULT_STATUS_CONFIG,
-      statsEnabled: { Todo: true, InProgress: false, WaitingReply: false, PendingRelease: true, PendingReview: false }
+      statsEnabled: { Todo: true, InProgress: false, WaitingReply: false, PendingRelease: true, Testing: false, PendingReview: false }
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -55,6 +56,7 @@ describe("GlobalStatusStats", () => {
     expect(screen.queryByRole("link", { name: /1 进行中/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /1 待回复/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /2 待验收/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /1 待测试/ })).toBeNull();
     saveStatusConfig(DEFAULT_STATUS_CONFIG);
   });
 

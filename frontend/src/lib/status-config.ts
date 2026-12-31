@@ -5,7 +5,7 @@ import type { ColumnCategory } from "./types";
 import { persistUiSetting } from "./ui-settings";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
-export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "PendingReview", "Closed"];
+export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview", "Closed"];
 
 /** 后端列名（英文），用于兼容反查变更历史等旧数据中的状态文字。 */
 export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
@@ -14,6 +14,7 @@ export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
   InProgress: "In Progress",
   WaitingReply: "Waiting Reply",
   PendingRelease: "Pending Release",
+  Testing: "Testing",
   PendingReview: "Pending Verification",
   Closed: "Closed"
 };
@@ -25,13 +26,14 @@ export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
   InProgress: "进行中",
   WaitingReply: "待回复",
   PendingRelease: "待发布",
+  Testing: "待测试",
   PendingReview: "待验收",
   Closed: "已关闭"
 };
 
 /** AP-289：顶部状态统计栏可单独配置显示哪几种状态（不含草稿与已关闭）。 */
-export type StatCategory = "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "PendingReview";
-export const STAT_CATEGORIES: StatCategory[] = ["Todo", "InProgress", "WaitingReply", "PendingRelease", "PendingReview"];
+export type StatCategory = "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "Testing" | "PendingReview";
+export const STAT_CATEGORIES: StatCategory[] = ["Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"];
 
 export interface StatusConfig {
   labels: Record<ColumnCategory, string>;
@@ -43,8 +45,8 @@ export interface StatusConfig {
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
-  enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true, Closed: true },
-  statsEnabled: { Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, PendingReview: true },
+  enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, Testing: true, PendingReview: true, Closed: true },
+  statsEnabled: { Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, Testing: true, PendingReview: true },
   statsHideZero: false
 };
 

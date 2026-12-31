@@ -16,13 +16,14 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,20}$")]
     private static partial Regex ProjectKeyFilePattern();
 
-    // AP-268：新建项目默认列（进行中与待验收之间插入「待发布」）；AP-283：进行中与待发布之间再插入「待回复」。
+    // AP-268：新建项目默认列（进行中与待验收之间插入「待发布」）；AP-283：进行中与待发布之间再插入「待回复」；
+    // AP-363：待发布与待验收之间插入「待测试」（正式环境验证）。
     private static readonly ColumnCategory[] DefaultColumnCategories =
         [ColumnCategory.Draft, ColumnCategory.Todo, ColumnCategory.InProgress, ColumnCategory.WaitingReply,
-         ColumnCategory.PendingRelease, ColumnCategory.PendingReview, ColumnCategory.Closed];
+         ColumnCategory.PendingRelease, ColumnCategory.Testing, ColumnCategory.PendingReview, ColumnCategory.Closed];
 
     private static readonly string[] DefaultColumnNames =
-        ["Draft", "Todo", "In Progress", "Waiting Reply", "Pending Release", "Pending Verification", "Closed"];
+        ["Draft", "Todo", "In Progress", "Waiting Reply", "Pending Release", "Testing", "Pending Verification", "Closed"];
 
     [GeneratedRegex("^[A-Z][A-Z0-9]{0,9}$")]
     private static partial Regex ProjectKeyPattern();
@@ -86,7 +87,8 @@ public sealed partial class ProjectService(AppDbContext db, ProjectAccessService
                     row.AutoMergeAndDeploy,
                     row.SortOrder,
                     row.DefaultReleaseEnvironment,
-                    row.DocumentationUrl);
+                    row.DocumentationUrl,
+                    stat?.TestingCount ?? 0);
             })
             .OrderBy(row => row.SortOrder)
             .ThenBy(row => row.Name)
