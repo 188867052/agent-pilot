@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { formatDateTime } from "../lib/format";
+import { useSettingsPageSize } from "../lib/settings-pagination";
 import { formatDuration } from "./api-performance-settings";
 
 const RANGES = [
@@ -26,8 +27,10 @@ type Response = { summary: Summary; objects: SqlObject[]; slowExecutions: Execut
 
 export default function SqlPerformanceSettings() {
   const [range, setRange] = useState("24h");
+  // AP-354：每页条数存入数据库界面配置 settings-pagination，切换后立即保存。
+  const [savedPageSize, savePageSize] = useSettingsPageSize("sqlPerformance");
   const { data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize, sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload } =
-    usePagedLogQuery<Response>("/sql-performance", { defaultSortDir, initialSortBy: "p95", initialPageSize: 10, filters: { range } });
+    usePagedLogQuery<Response>("/sql-performance", { defaultSortDir, initialSortBy: "p95", initialPageSize: savedPageSize, onPageSizeChange: savePageSize, filters: { range } });
   const summary = data?.summary;
   const metrics = [
     ["执行总数", String(summary?.totalExecutions ?? 0)], ["统计对象", String(summary?.objectCount ?? 0)],
