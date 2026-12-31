@@ -49,6 +49,23 @@ public sealed class UiSettingsServiceTests
     }
 
     [Fact]
+    public async Task BoardColumnPagination_IsGlobalSharedAndSavedToDatabase()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var service = new UiSettingsService(context);
+
+        await service.SetAsync(UiSettingsService.BoardColumnPaginationKey, "{\"pageSize\":5}", 1, "a@test");
+
+        await using var otherContext = database.CreateContext();
+        var forUser2 = await new UiSettingsService(otherContext).GetAllAsync(2);
+        Assert.Equal("{\"pageSize\":5}", forUser2[UiSettingsService.BoardColumnPaginationKey]);
+        var row = Assert.Single(await otherContext.UiSettings.AsNoTracking()
+            .Where(row => row.Key == UiSettingsService.BoardColumnPaginationKey).ToListAsync());
+        Assert.Equal("global", row.ScopeKey);
+    }
+
+    [Fact]
     public async Task Set_UpdatesExistingRow_InsteadOfDuplicating()
     {
         await using var database = await TestDatabase.CreateAsync();

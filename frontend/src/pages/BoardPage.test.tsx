@@ -224,4 +224,51 @@ describe("BoardPage 列内分页", () => {
     expect(screen.getAllByText(/^看板问题 \d+$/)).toHaveLength(5);
     expect(document.querySelector(".count-pill")!.textContent).toBe("45");
   });
+
+  it("AP-363: 状态栏默认显示 5 个状态，点击左右箭头翻页并可按配置调整每页状态数", async () => {
+    localStorage.clear();
+    const categories = [
+      { category: "Draft", name: "Draft" },
+      { category: "Todo", name: "Todo" },
+      { category: "InProgress", name: "In Progress" },
+      { category: "WaitingReply", name: "Waiting Reply" },
+      { category: "PendingRelease", name: "Pending Release" },
+      { category: "Testing", name: "Testing" },
+      { category: "Closed", name: "Closed" }
+    ];
+    const sevenColumns = categories.map((cat, index) => ({
+      column: { ...column, id: index + 1, name: cat.name, category: cat.category },
+      issues: []
+    }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/projects/JIRA/board")) {
+        return { ok: true, status: 200, json: async () => ({ columns: sevenColumns, activeSprint: null, sprints: [] }) };
+      }
+      if (url.endsWith("/projects/JIRA")) {
+        return { ok: true, status: 200, json: async () => ({ ...project, columns: sevenColumns.map((c) => c.column) }) };
+      }
+      if (url.includes("/projects")) {
+        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 0, openIssueCount: 0 }] };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }));
+
+    renderBoard();
+    await screen.findByRole("navigation", { name: "状态栏翻页" });
+    expect(document.querySelectorAll(".board-column")).toHaveLength(5);
+    expect(screen.getByText("状态 1 / 2 · 每页 5 个状态")).toBeInTheDocument();
+    expect((screen.getByRole("button", { name: "上一组状态" }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "下一组状态" }));
+    expect(document.querySelectorAll(".board-column")).toHaveLength(2);
+    expect(screen.getByText("状态 2 / 2 · 每页 5 个状态")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "上一组状态" }));
+    expect(document.querySelectorAll(".board-column")).toHaveLength(5);
+
+    localStorage.setItem("jl:board-column-pagination", JSON.stringify({ pageSize: 3 }));
+    fireEvent.click(screen.getByRole("button", { name: "状态卡片显示设置" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "每页显示状态数" }), { target: { value: "4" } });
+    expect(document.querySelectorAll(".board-column")).toHaveLength(4);
+    expect(screen.getByText("状态 1 / 2 · 每页 4 个状态")).toBeInTheDocument();
+  });
 });

@@ -462,6 +462,8 @@ describe("AP-152 全部项目看板排序", () => {
   });
 
   it("最近更新的卡片排在最上面，不被更高的 rank 覆盖", async () => {
+    // AP-363：默认只显示前 5 个状态，本用例的卡片在 Closed（第 8 个状态），放宽每页状态数以聚焦排序断言。
+    localStorage.setItem("jl:board-column-pagination", JSON.stringify({ pageSize: 8 }));
     const { container } = renderAt("/board", <GlobalBoardPage />);
     expect(await screen.findByText("最新更新")).toBeInTheDocument();
     const keys = [...container.querySelectorAll(".issue-card .issue-key")].map((element) => element.textContent);

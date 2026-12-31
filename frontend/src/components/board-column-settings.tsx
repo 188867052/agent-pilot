@@ -6,6 +6,12 @@ import {
   useBoardColumnsConfig
 } from "../lib/board-columns";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import {
+  MAX_BOARD_COLUMN_PAGE_SIZE,
+  MIN_BOARD_COLUMN_PAGE_SIZE,
+  saveBoardColumnPageSize,
+  useBoardColumnPageSize
+} from "../lib/board-column-pagination";
 import type { ColumnCategory } from "../lib/types";
 
 interface BoardColumnSettingsProps {
@@ -13,13 +19,14 @@ interface BoardColumnSettingsProps {
 }
 
 /**
- * AP-284：看板右上角状态卡片显示/隐藏设置。
+ * AP-284 / AP-363：看板右上角状态卡片显示/隐藏与每页状态数设置。
  * 显隐配置独立存于数据库界面配置项 board-columns（global 共享），与 status-config.enabled 解耦，
- * 隐藏看板列不再影响问题详情页的状态下拉（AP-294）。
+ * 隐藏看板列不再影响问题详情页的状态下拉（AP-294）；每页状态数存于 board-column-pagination（默认 5）。
  */
 export default function BoardColumnSettings({ categories }: BoardColumnSettingsProps) {
   const statusConfig = useStatusConfig();
   const boardColumns = useBoardColumnsConfig();
+  const columnPageSize = useBoardColumnPageSize();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -97,6 +104,21 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
               );
             })}
           </div>
+          <label className="board-column-page-size-field">
+            <span>每页显示状态数</span>
+            <select
+              aria-label="每页显示状态数"
+              value={columnPageSize}
+              onChange={(event) => saveBoardColumnPageSize(Number(event.target.value))}
+            >
+              {Array.from(
+                { length: MAX_BOARD_COLUMN_PAGE_SIZE - MIN_BOARD_COLUMN_PAGE_SIZE + 1 },
+                (_, index) => MIN_BOARD_COLUMN_PAGE_SIZE + index
+              ).map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </label>
         </div>
       ) : null}
     </div>
