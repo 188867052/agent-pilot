@@ -1,4 +1,5 @@
 -- AP-211：Agent 管理（Agent 状态、当前处理工单/任务、处理开始时间与最后心跳）。
+-- AP-364：AgentType 收敛为项目角色（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent），存量旧类型归一见 once\NormalizeAgentProjectRoles_AP364_once.sql。
 CREATE TABLE [automation].[Agents] (
     [Id] BIGINT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Agents] PRIMARY KEY,
     [Name] NVARCHAR(120) NOT NULL,
