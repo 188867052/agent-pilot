@@ -182,20 +182,20 @@ public sealed class AgentManagementService(AppDbContext db)
         switch (targetStatus)
         {
             case StatusWorking:
-            {
-                var previousIssue = agent.CurrentIssueKey;
-                var previousStatus = agent.Status;
-                agent.Status = StatusWorking;
-                if (request.CurrentIssueKey is not null) agent.CurrentIssueKey = issueKey;
-                if (request.CurrentTask is not null) agent.CurrentTask = task;
-                if (request.WorkStartedAtUtc is not null)
-                    // AP-310：无时区标识的入参按 UTC 归一化，避免按服务器时区再偏移。
-                    agent.WorkStartedAtUtc = UtcTime.Normalize(request.WorkStartedAtUtc.Value);
-                else if (previousStatus != StatusWorking || agent.WorkStartedAtUtc is null
-                         || (issueKey is not null && !string.Equals(previousIssue, issueKey, StringComparison.OrdinalIgnoreCase)))
-                    agent.WorkStartedAtUtc = now;
-                break;
-            }
+                {
+                    var previousIssue = agent.CurrentIssueKey;
+                    var previousStatus = agent.Status;
+                    agent.Status = StatusWorking;
+                    if (request.CurrentIssueKey is not null) agent.CurrentIssueKey = issueKey;
+                    if (request.CurrentTask is not null) agent.CurrentTask = task;
+                    if (request.WorkStartedAtUtc is not null)
+                        // AP-310：无时区标识的入参按 UTC 归一化，避免按服务器时区再偏移。
+                        agent.WorkStartedAtUtc = UtcTime.Normalize(request.WorkStartedAtUtc.Value);
+                    else if (previousStatus != StatusWorking || agent.WorkStartedAtUtc is null
+                             || (issueKey is not null && !string.Equals(previousIssue, issueKey, StringComparison.OrdinalIgnoreCase)))
+                        agent.WorkStartedAtUtc = now;
+                    break;
+                }
             case StatusIdle:
             case StatusStopped:
                 agent.Status = targetStatus;

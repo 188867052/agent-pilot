@@ -36,8 +36,13 @@ public sealed class McpService(
     SprintService sprints,
     IAppCache? cache = null,
     AgentActivityLogService? activities = null,
-    AgentManagementService? agents = null)
+    AgentManagementService? agents = null,
+    RelatedIssueService? relatedIssues = null,
+    ILogger<McpService>? logger = null)
 {
+    private readonly ILogger<McpService>? _logger = logger;
+    private readonly RelatedIssueService _related = relatedIssues ?? new RelatedIssueService(db, access, logger: null, cache: cache);
+
     /// <summary>AP-240：MCP 只读工具的读缓存 TTL（写操作由 AppDbContext 递增作用域版本号立即失效）。</summary>
     private static readonly TimeSpan ReadCacheTtl = TimeSpan.FromSeconds(8);
 
@@ -67,6 +72,7 @@ public sealed class McpService(
         "Agent Pilot MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
         "处理工单时可用 report_agent_activity 登记 Agent 处理日志（项目名称、Agent 名称、起止时间、关联工单与说明），用 list_agent_activities 查询日志。" +
         "Agent 管理：register_agent / heartbeat / report_agent_status 的 agentType 为项目角色（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent，AP-364），可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长（AP-281：要求每 5 分钟上报一次工作状态），用 check_agent_heartbeat 检测各 Agent 是否按时上报心跳（最后心跳时间、距上次心跳秒数、是否超时与下次应上报时间），用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
+        "相关工单与依赖（AP-362）：用 list_related 查看工单的关联工单与依赖（含方向），用 add_related 建立相关/依赖关系（linkType=Related 或 Dependency），用 remove_related 删除关联；处理工单前可先检查依赖是否已完成。" +
         "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
 
     /// <summary>
@@ -116,7 +122,9 @@ public sealed class McpService(
         }
         catch (Exception exception)
         {
-            return ErrorResponse(id, -32603, $"Internal error：{exception.Message}");
+            // AP-362：未预期异常记录完整日志，响应中只返回通用错误，避免把内部异常细节直接暴露给调用方。
+            _logger?.LogError(exception, "MCP 请求处理异常：method={Method} userId={UserId}", method, userId);
+            return ErrorResponse(id, -32603, "Internal error：服务端处理请求时发生异常，请稍后重试或联系管理员。");
         }
     }
 
@@ -191,7 +199,9 @@ public sealed class McpService(
         }
         catch (Exception exception)
         {
-            return ToolError($"工具执行失败：{exception.Message}");
+            // AP-362：工具异常必须落日志（含工具名与调用用户），同时不向调用方泄露内部异常细节。
+            _logger?.LogError(exception, "MCP 工具执行异常：tool={Tool} userId={UserId}", name, userId);
+            return ToolError("工具执行失败：服务端内部错误，请稍后重试或联系管理员。");
         }
     }
 
@@ -216,43 +226,43 @@ public sealed class McpService(
                     token => projects.ListAsync(userId, token),
                     cancellationToken);
             case "get_project":
-            {
-                var projectKey = RequireString(args, "projectKey");
-                return await CachedAsync(
-                    CacheScopes.Project(projectKey),
-                    $"mcp:get_project:{userId}",
-                    token => projects.GetAsync(projectKey, userId, token),
-                    cancellationToken);
-            }
+                {
+                    var projectKey = RequireString(args, "projectKey");
+                    return await CachedAsync(
+                        CacheScopes.Project(projectKey),
+                        $"mcp:get_project:{userId}",
+                        token => projects.GetAsync(projectKey, userId, token),
+                        cancellationToken);
+                }
             case "get_board":
-            {
-                var projectKey = RequireString(args, "projectKey");
-                var sprintId = GetInt(args, "sprintId");
-                return await CachedAsync(
-                    CacheScopes.Project(projectKey),
-                    $"mcp:get_board:{userId}:{sprintId?.ToString(CultureInfo.InvariantCulture) ?? "all"}",
-                    token => board.GetAsync(projectKey, userId, sprintId, token),
-                    cancellationToken);
-            }
+                {
+                    var projectKey = RequireString(args, "projectKey");
+                    var sprintId = GetInt(args, "sprintId");
+                    return await CachedAsync(
+                        CacheScopes.Project(projectKey),
+                        $"mcp:get_board:{userId}:{sprintId?.ToString(CultureInfo.InvariantCulture) ?? "all"}",
+                        token => board.GetAsync(projectKey, userId, sprintId, token),
+                        cancellationToken);
+                }
             case "list_issues":
-            {
-                var projectKey = RequireString(args, "projectKey");
-                return await CachedAsync(
-                    CacheScopes.Project(projectKey),
-                    $"mcp:list_issues:{userId}:{ArgsKey(args)}",
-                    token => ListIssuesAsync(args, userId, token),
-                    cancellationToken);
-            }
+                {
+                    var projectKey = RequireString(args, "projectKey");
+                    return await CachedAsync(
+                        CacheScopes.Project(projectKey),
+                        $"mcp:list_issues:{userId}:{ArgsKey(args)}",
+                        token => ListIssuesAsync(args, userId, token),
+                        cancellationToken);
+                }
             case "get_issue":
-            {
-                var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
-                await MarkAgentReadAsync(args, target.IssueId, userId, cancellationToken);
-                return await CachedAsync(
-                    CacheScopes.Projects,
-                    $"mcp:get_issue:{userId}:{ArgsKey(args)}",
-                    token => ResolveIssueAsync(args, userId, token),
-                    cancellationToken);
-            }
+                {
+                    var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                    await MarkAgentReadAsync(args, target.IssueId, userId, cancellationToken);
+                    return await CachedAsync(
+                        CacheScopes.Projects,
+                        $"mcp:get_issue:{userId}:{ArgsKey(args)}",
+                        token => ResolveIssueAsync(args, userId, token),
+                        cancellationToken);
+                }
             case "create_issue":
                 return await CreateIssueAsync(args, userId, cancellationToken);
             case "update_issue":
@@ -262,44 +272,50 @@ public sealed class McpService(
             case "add_comment":
                 return await AddCommentAsync(args, userId, cancellationToken);
             case "list_comments":
-            {
-                var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
-                await MarkAgentReadAsync(args, target.IssueId, userId, cancellationToken);
-                return await CachedAsync(
-                    CacheScopes.Project(target.ProjectKey),
-                    $"mcp:list_comments:{target.IssueId}:{userId}",
-                    token => ListCommentsCoreAsync(target.IssueId, userId, token),
-                    cancellationToken);
-            }
+                {
+                    var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                    await MarkAgentReadAsync(args, target.IssueId, userId, cancellationToken);
+                    return await CachedAsync(
+                        CacheScopes.Project(target.ProjectKey),
+                        $"mcp:list_comments:{target.IssueId}:{userId}",
+                        token => ListCommentsCoreAsync(target.IssueId, userId, token),
+                        cancellationToken);
+                }
             case "list_sprints":
-            {
-                var projectKey = RequireString(args, "projectKey");
-                return await CachedAsync(
-                    CacheScopes.Project(projectKey),
-                    $"mcp:list_sprints:{userId}",
-                    token => ListSprintsCoreAsync(projectKey, userId, token),
-                    cancellationToken);
-            }
+                {
+                    var projectKey = RequireString(args, "projectKey");
+                    return await CachedAsync(
+                        CacheScopes.Project(projectKey),
+                        $"mcp:list_sprints:{userId}",
+                        token => ListSprintsCoreAsync(projectKey, userId, token),
+                        cancellationToken);
+                }
             case "get_dashboard":
-            {
-                var projectKey = RequireString(args, "projectKey");
-                return await CachedAsync(
-                    CacheScopes.Project(projectKey),
-                    $"mcp:dashboard:{userId}",
-                    token => dashboard.GetAsync(projectKey, userId, token),
-                    cancellationToken);
-            }
+                {
+                    var projectKey = RequireString(args, "projectKey");
+                    return await CachedAsync(
+                        CacheScopes.Project(projectKey),
+                        $"mcp:dashboard:{userId}",
+                        token => dashboard.GetAsync(projectKey, userId, token),
+                        cancellationToken);
+                }
+            case "list_related":
+                return await ListRelatedAsync(args, userId, cancellationToken);
+            case "add_related":
+                return await AddRelatedAsync(args, userId, cancellationToken);
+            case "remove_related":
+                return await RemoveRelatedAsync(args, userId, cancellationToken);
             case "list_issue_history":
-            {
-                var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
-                var page = Math.Max(1, GetInt(args, "page") ?? 1);
-                var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 20, 1, 100);
-                return await CachedAsync(
-                    CacheScopes.Project(target.ProjectKey),
-                    $"mcp:issue_history:{target.IssueId}:{userId}:{page}:{pageSize}",
-                    token => issues.ListHistoryAsync(target.IssueId, userId, page, pageSize, token),
-                    cancellationToken);
-            }
+                {
+                    var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+                    var page = Math.Max(1, GetInt(args, "page") ?? 1);
+                    var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? 20, 1, 100);
+                    return await CachedAsync(
+                        CacheScopes.Project(target.ProjectKey),
+                        $"mcp:issue_history:{target.IssueId}:{userId}:{page}:{pageSize}",
+                        token => issues.ListHistoryAsync(target.IssueId, userId, page, pageSize, token),
+                        cancellationToken);
+                }
             case "report_agent_activity":
                 return await ReportAgentActivityAsync(args, userId, cancellationToken);
             case "list_agent_activities":
@@ -339,14 +355,14 @@ public sealed class McpService(
                     GetInt(args, "limit") ?? 50,
                     cancellationToken);
             case "ack_agent_command":
-            {
-                var commandId = GetInt(args, "commandId")
-                    ?? throw new McpToolException("缺少必填参数 commandId。");
-                return await AgentService.AckCommandAsync(
-                    commandId,
-                    new AckAgentCommandRequest(GetString(args, "status"), GetString(args, "result")),
-                    userId, cancellationToken);
-            }
+                {
+                    var commandId = GetInt(args, "commandId")
+                        ?? throw new McpToolException("缺少必填参数 commandId。");
+                    return await AgentService.AckCommandAsync(
+                        commandId,
+                        new AckAgentCommandRequest(GetString(args, "status"), GetString(args, "result")),
+                        userId, cancellationToken);
+                }
             default:
                 throw new McpToolException($"未知工具：{name}。可调用 tools/list 查看可用工具。");
         }
@@ -514,6 +530,57 @@ public sealed class McpService(
     {
         var (project, _) = await access.RequireProjectAsync(projectKey, userId, ProjectRole.Viewer, cancellationToken);
         return await sprints.GetSprintsAsync(project, cancellationToken);
+    }
+
+    /// <summary>AP-362：MCP 查看工单的关联工单与依赖（Related / Dependency，含方向），权限同 REST（Viewer）。</summary>
+    private async Task<object?> ListRelatedAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Viewer, cancellationToken);
+        var page = Math.Max(1, GetInt(args, "page") ?? 1);
+        var pageSize = Math.Clamp(GetInt(args, "pageSize") ?? RelatedIssueService.DefaultPageSize, 1, RelatedIssueService.MaxPageSize);
+        var result = await _related.ListAsync(target.IssueId, userId, page, pageSize, cancellationToken);
+        if (result.Total > 0)
+        {
+            // 关联关系变化与工单详情不同步，命中读缓存后仍需在写操作后由缓存作用域失效兜底。
+            _logger?.LogDebug("MCP list_related：issue={IssueId} userId={UserId} total={Total}", target.IssueId, userId, result.Total);
+        }
+        return result;
+    }
+
+    /// <summary>AP-362：MCP 建立关联工单 / 依赖（Member 及以上），linkType 支持 Related / Dependency（含中文「相关 / 依赖」）。</summary>
+    private async Task<object?> AddRelatedAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Member, cancellationToken);
+        var relatedIssueId = await ResolveRelatedIssueIdAsync(args, userId, cancellationToken);
+        var added = await _related.AddAsync(target.IssueId, userId, relatedIssueId, cancellationToken, GetString(args, "linkType"));
+        _logger?.LogInformation(
+            "Business event: McpIssueRelated {ProjectKey}:{IssueId} -> {RelatedKey} linkType={LinkType} actor={UserId}",
+            target.ProjectKey, target.IssueId, added.Key, added.LinkType ?? "Related", userId);
+        return added;
+    }
+
+    /// <summary>AP-362：MCP 删除关联工单（Member 及以上）；关系不存在时按幂等成功处理。</summary>
+    private async Task<object?> RemoveRelatedAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Member, cancellationToken);
+        var relatedIssueId = await ResolveRelatedIssueIdAsync(args, userId, cancellationToken);
+        await _related.RemoveAsync(target.IssueId, relatedIssueId, userId, cancellationToken);
+        return new JsonObject { ["removed"] = true, ["issueId"] = target.IssueId, ["relatedIssueId"] = relatedIssueId };
+    }
+
+    /// <summary>把 relatedIssueKey / relatedIssueId 解析为当前用户至少可见（Viewer）的问题 id。</summary>
+    private async Task<int> ResolveRelatedIssueIdAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var key = GetString(args, "relatedIssueKey");
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            var target = await access.RequireIssueTargetAsync(null, key.Trim(), userId, ProjectRole.Viewer, cancellationToken);
+            return target.IssueId;
+        }
+        var id = GetInt(args, "relatedIssueId")
+            ?? throw new McpToolException("必须提供 relatedIssueKey（如 AP-1）或 relatedIssueId。");
+        var targetById = await access.RequireIssueTargetAsync(id, null, userId, ProjectRole.Viewer, cancellationToken);
+        return targetById.IssueId;
     }
 
     /// <summary>AP-220：登记一条 Agent 处理日志（Agent 名称缺省取当前登录用户显示名）。</summary>
@@ -874,6 +941,34 @@ public sealed class McpService(
             "查看项目仪表盘统计：按状态/类型/优先级/负责人分布、迭代进度与趋势。",
             new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
             "projectKey"));
+
+        tools.Add(Tool(
+            "list_related",
+            "AP-362：查看工单的关联工单与依赖（分页）。返回每项的 linkType（Related / Dependency）与 linkDirection（Outgoing=本工单依赖对方 / Incoming=对方依赖本工单）。",
+            IssueRefProperties(new JsonObject
+            {
+                ["page"] = Prop("integer", "可选，页码，默认 1。"),
+                ["pageSize"] = Prop("integer", "可选，每页条数，默认 5，最大 50。")
+            })));
+
+        tools.Add(Tool(
+            "add_related",
+            "AP-362：为工单建立关联工单或依赖关系（需要项目 Member 及以上权限）。linkType=Related（相关，双向）或 Dependency（依赖：本工单依赖对方，单向）；缺省 Related。",
+            IssueRefProperties(new JsonObject
+            {
+                ["relatedIssueKey"] = Prop("string", "对方工单编号（如 AP-1），与 relatedIssueId 二选一。"),
+                ["relatedIssueId"] = Prop("integer", "对方工单数据库 id，与 relatedIssueKey 二选一。"),
+                ["linkType"] = Prop("string", "关联类型：Related（相关，默认）/ Dependency（本工单依赖对方）。", "Related", "Dependency", "相关", "依赖")
+            })));
+
+        tools.Add(Tool(
+            "remove_related",
+            "AP-362：删除工单与对方工单的关联 / 依赖关系（需要项目 Member 及以上权限）；关系不存在时幂等成功。",
+            IssueRefProperties(new JsonObject
+            {
+                ["relatedIssueKey"] = Prop("string", "对方工单编号（如 AP-1），与 relatedIssueId 二选一。"),
+                ["relatedIssueId"] = Prop("integer", "对方工单数据库 id，与 relatedIssueKey 二选一。")
+            })));
 
         tools.Add(Tool(
             "list_issue_history",

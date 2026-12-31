@@ -40,6 +40,28 @@ public sealed class ProjectAccessService(AppDbContext db)
             ?? throw new DomainException("项目不存在。", StatusCodes.Status404NotFound);
     }
 
+    /// <summary>
+    /// AP-362：Release 日志等只保存项目名称的历史数据按「项目 Key 或项目名称（忽略大小写）」定位项目，
+    /// 并按项目角色校验；项目不存在时抛 404。
+    /// </summary>
+    public async Task<(Project Project, ProjectMember Membership)> RequireProjectByNameAsync(
+        string projectNameOrKey,
+        int userId,
+        ProjectRole minimum = ProjectRole.Viewer,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = (projectNameOrKey ?? string.Empty).Trim();
+        if (normalized.Length == 0)
+            throw new DomainException("项目不存在。", StatusCodes.Status404NotFound);
+        var upper = normalized.ToUpperInvariant();
+        var project = await db.Projects
+            .FirstOrDefaultAsync(item => item.Key == upper || item.Name == normalized, cancellationToken)
+            ?? throw new DomainException($"项目不存在：{normalized}。", StatusCodes.Status404NotFound);
+        var membership = await RequireMembershipAsync(project.Id, userId, cancellationToken);
+        EnsureRole(membership, minimum);
+        return (project, membership);
+    }
+
     public async Task<(Project Project, ProjectMember Membership)> RequireProjectAsync(
         string projectKey,
         int userId,

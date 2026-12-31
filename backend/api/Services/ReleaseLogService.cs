@@ -23,6 +23,14 @@ public sealed class ReleaseLogService(AppDbContext db)
     }
 
     /// <summary>AP-319：回填已登记 Release 日志的 Release 工单编号；SaveChangesAsync 自动失效 Logs 读缓存。</summary>
+    /// <summary>AP-362：取日志所属项目名称（供控制器做项目管理员权限校验）；日志不存在时抛 404。</summary>
+    public async Task<string> GetProjectNameAsync(int id, CancellationToken cancellationToken)
+        => await db.ReleaseLogs.AsNoTracking()
+            .Where(item => item.Id == id)
+            .Select(item => item.ProjectName)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new DomainException("Release 日志不存在。", StatusCodes.Status404NotFound);
+
     public async Task<ReleaseLogDto> UpdateTicketKeyAsync(
         int id,
         string? ticketKey,

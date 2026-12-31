@@ -18,6 +18,9 @@ jobs:
       # 与本地 .githooks/pre-commit 共用同一校验脚本，服务端兜底（本地 hook 可被跳过）。
       - name: Migration once guard
         run: python3 scripts/check_migrations_once.py
+      # AP-362：代码格式门禁（dotnet format --verify-no-changes），防止格式漂移重新累积。
+      - name: Format check (dotnet format)
+        run: dotnet format backend/api/api.csproj --verify-no-changes --no-restore
       # AP-357：干净构建 + 警告视为错误（-warnaserror），可空引用等警告直接拦住 CI。
       # NuGetAudit 的依赖漏洞通告（NU1902/NU1903）与编译质量无关，本步骤关闭（由依赖治理单独跟进）。
       - name: Build (with Roslyn analyzers, warnings as errors)
