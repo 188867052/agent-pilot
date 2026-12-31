@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# AP-355：git pre-commit 钩子。
+# 规则（管理员评论 3033）：backend/api/Migrations/once/*.sql 不得包含新增字段 / 索引的 SQL
+# （ALTER TABLE ... ADD、CREATE INDEX 等），结构变更只能改 Migrations/Tables/<表>.sql，
+# 由 MigrationRunner / SchemaSynchronizer 在启动时自动对齐。
+#
+# 安装：bash scripts/install-git-hooks.sh  （等价于 git config core.hooksPath .githooks）
+# 跳过：SKIP_ONCE_GUARD=1 git commit ...   （不推荐，仅应急）
+set -Eeuo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+if [ "${SKIP_ONCE_GUARD:-0}" = "1" ]; then
+  echo "[once-guard] SKIP_ONCE_GUARD=1，跳过 once 迁移脚本校验" >&2
+  exit 0
+fi
+
+# 只校验本次暂存区新增 / 修改的 once/*.sql（删除项忽略）。
+mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACMR -- 'backend/api/Migrations/once/*.sql' || true)
+if [ "${#STAGED[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+PY="${PYTHON:-python3}"
+if ! command -v "$PY" >/dev/null 2>&1; then
+  PY=python
+fi
+if ! command -v "$PY" >/dev/null 2>&1; then
+  echo "[once-guard] 未找到 python3 / python，无法执行 once 迁移脚本校验" >&2
+  exit 1
+fi
+
+"$PY" "$ROOT/scripts/check_migrations_once.py" "${STAGED[@]}"
