@@ -52,7 +52,10 @@ public sealed class Ap321MarkdownAndLinkTypeTests
         Assert.Equal("Dependency", added.LinkType);
 
         var list = await service.ListAsync(a.Id, adminId, 1, 20, CancellationToken.None);
-        Assert.Equal("Dependency", Assert.Single(list.Items).LinkType);
+        var item = Assert.Single(list.Items);
+        Assert.Equal("Dependency", item.LinkType);
+        // AP-360：依赖单向存储，A 的列表里 B 是「本工单依赖」（Outgoing）。
+        Assert.Equal(RelatedIssueService.LinkDirectionOutgoing, item.LinkDirection);
 
         await Assert.ThrowsAsync<DomainException>(() =>
             service.AddAsync(a.Id, adminId, b.Id + 1, CancellationToken.None, "无效类型"));
