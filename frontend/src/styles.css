@@ -1843,18 +1843,18 @@ textarea {
   outline-offset: 1px;
 }
 
-/* AP-326：详情页 hotfix 开关，激活时红色高亮提示合并后单发部署 */
+/* AP-326：详情页 hotfix 开关，激活时红色高亮提示合并后单发部署；AP-354：只显示 🔥 图标，文字说明走 tooltip */
 .hotfix-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
+  justify-content: center;
+  padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 14px;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
 }
