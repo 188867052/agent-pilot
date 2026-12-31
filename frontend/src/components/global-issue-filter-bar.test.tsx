@@ -97,4 +97,17 @@ describe("AP-302 GlobalIssueFilterBar", () => {
     fireEvent.click(toggle);
     expect(section).not.toHaveClass("is-open");
   });
+
+  it("AP-366：按 Enter 或点击搜索按钮提交搜索，不随输入自动提交", () => {
+    const onSearchSubmit = vi.fn();
+    const onSearchChange = vi.fn();
+    render(<GlobalIssueFilterBar {...buildProps({ onSearchSubmit, onSearchChange })} />);
+    fireEvent.change(screen.getByLabelText("搜索所有项目 issue"), { target: { value: "AP-366" } });
+    expect(onSearchChange).toHaveBeenCalledWith("AP-366");
+    expect(onSearchSubmit).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByLabelText("搜索所有项目 issue"), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "提交搜索" }));
+    expect(onSearchSubmit).toHaveBeenCalledTimes(2);
+  });
 });

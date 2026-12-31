@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, toQuery } from "../api";
-import { useDebouncedValue } from "../hooks/use-debounced-value";
 import Modal from "./modal";
 import { StatusChip } from "./badges";
 import type { PagedResult, RelatedIssue } from "../lib/types";
@@ -21,10 +20,11 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
+  // AP-366：候选列表只在按 Enter 或点击「搜索」时刷新，避免逐字输入触发请求。
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [linkType, setLinkType] = useState<"Related" | "Dependency">("Related");
   const [candidatePage, setCandidatePage] = useState(1);
   const [error, setError] = useState("");
-  const debouncedSearch = useDebouncedValue(search.trim(), 200);
 
   const relatedKey = ["issue", issueId, "related"] as const;
   const relatedQuery = useQuery({
@@ -47,14 +47,14 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
 
   useEffect(() => {
     setCandidatePage(1);
-  }, [debouncedSearch, dialogOpen]);
+  }, [submittedSearch, dialogOpen]);
 
   const candidatesQuery = useQuery({
-    queryKey: ["issue", issueId, "related", "candidates", debouncedSearch, candidatePage, CANDIDATE_PAGE_SIZE],
+    queryKey: ["issue", issueId, "related", "candidates", submittedSearch, candidatePage, CANDIDATE_PAGE_SIZE],
     queryFn: () =>
       apiRequest<PagedResult<RelatedIssue>>(
         `/issues/${issueId}/related/candidates${toQuery({
-          search: debouncedSearch || undefined,
+          search: submittedSearch || undefined,
           page: candidatePage,
           pageSize: CANDIDATE_PAGE_SIZE
         })}`
@@ -108,6 +108,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
             onClick={() => {
               setError("");
               setSearch("");
+              setSubmittedSearch("");
               setCandidatePage(1);
               setDialogOpen(true);
             }}
@@ -128,7 +129,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
       ) : (
         <ul className="related-list">
           {result?.items.map((item) => (
-            <li key={item.id} className="related-item">
+            <li key={item.id} className={`related-item${item.columnCategory === "Closed" ? " is-closed" : ""}`}>
               <Link
                 to={`/issues/${encodeURIComponent(item.key)}`}
                 className="related-link"
@@ -139,7 +140,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 <span className="related-title">{item.title}</span>
               </Link>
               {item.isReference ? (
-                <span className="related-ref-badge" title="在描述或评论中引用了当前工单">引用</span>
+                <span className="related-ref-badge" title="发布关联工单（在描述或评论中引用了当前工单）">发布</span>
               ) : null}
               {item.linkType === "Dependency" ? (
                 <span
@@ -231,15 +232,35 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
             {linkType === "Dependency" ? (
               <p className="related-link-type-hint muted">依赖为单向关系：本工单依赖所选工单；对方工单会显示「依赖本工单」。</p>
             ) : null}
-            <input
-              type="search"
-              className="related-search"
-              aria-label="搜索工单"
-              placeholder="搜索工单 key 或标题，如 AP-227 或 附件"
-              autoFocus
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <div className="related-search-row">
+              <input
+                type="search"
+                className="related-search"
+                aria-label="搜索工单"
+                placeholder="搜索工单 key 或标题，如 AP-227 或 附件"
+                autoFocus
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    setSubmittedSearch(search.trim());
+                    setCandidatePage(1);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="button primary small"
+                aria-label="搜索相关工单"
+                onClick={() => {
+                  setSubmittedSearch(search.trim());
+                  setCandidatePage(1);
+                }}
+              >
+                搜索
+              </button>
+            </div>
             {error ? <p className="form-error">{error}</p> : null}
             {candidatesQuery.isLoading ? (
               <p className="muted">正在搜索…</p>
@@ -250,7 +271,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
             ) : (
               <ul className="related-list related-candidates">
                 {candidates.items.map((item) => (
-                  <li key={item.id} className="related-item">
+                  <li key={item.id} className={`related-item${item.columnCategory === "Closed" ? " is-closed" : ""}`}>
                     <span className="related-link">
                       <StatusChip name={item.columnName} category={item.columnCategory} />
                       <span className="related-key">{item.key}</span>

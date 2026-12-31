@@ -306,4 +306,35 @@ describe("AllIssuesPage", () => {
     expect(apIssues!.refetchInterval).toBeGreaterThan(0);
     expect(quantIssues!.refetchInterval).toBe(apIssues!.refetchInterval);
   });
+
+  it("AP-366：不显示「状态：xxx」筛选 chip，搜索仅在按 Enter 或点搜索时请求后端", async () => {
+    const fetchMock = vi.mocked(global.fetch);
+    renderPage(["/issues?status=To%20Do"]);
+    expect(await screen.findByText("Agent Pilot 问题")).toBeInTheDocument();
+    expect(screen.queryByText(/^状态：/)).toBeNull();
+
+    const before = fetchMock.mock.calls.filter(([url]) => String(url).includes("search=")).length;
+    fireEvent.change(screen.getByLabelText("搜索所有项目 issue"), { target: { value: "AP-1" } });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("search=")).length).toBe(before);
+
+    fireEvent.click(screen.getByRole("button", { name: "提交搜索" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("search=")).length).toBeGreaterThan(before));
+  });
+
+  it("AP-366：已关闭 issue 标题带删除线样式", async () => {
+    vi.mocked(global.fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/projects")) {
+        return { ok: true, status: 200, json: async () => [{ key: "AP", name: "Agent Pilot" }] } as Response;
+      }
+      if (url.includes("/projects/AP/issues")) {
+        return { ok: true, status: 200, json: async () => [issue("AP-9", "已关闭工单", { columnName: "Closed", columnCategory: "Closed" })] } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) } as Response;
+    });
+    const { container } = renderPage();
+    expect(await screen.findByText("已关闭工单")).toBeInTheDocument();
+    expect(container.querySelector(".closed-issue-title")).toHaveTextContent("已关闭工单");
+  });
 });

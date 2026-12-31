@@ -330,7 +330,7 @@ export default function BoardPage() {
                   return (
                     <article
                       key={issue.id}
-                      className={`issue-card${isDragging ? " dragging" : ""}${isCardTarget ? " card-target" : ""}`}
+                      className={`issue-card${isDragging ? " dragging" : ""}${isCardTarget ? " card-target" : ""}${issue.columnCategory === "Closed" ? " is-closed" : ""}`}
                       draggable={canWrite}
                       onDragStart={(event) => {
                         event.dataTransfer.setData("text/plain", String(issue.id));

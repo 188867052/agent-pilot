@@ -15,6 +15,8 @@ export interface FilterChip {
 export interface GlobalIssueFilterBarProps {
   searchText: string;
   onSearchChange: (value: string) => void;
+  /** AP-366：按 Enter 或点击「搜索」时提交，避免逐字输入触发后端查询 */
+  onSearchSubmit?: () => void;
   projectKeys: string[];
   statusOptions: FilterOption[];
   assigneeOptions: string[];
@@ -82,7 +84,23 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
             placeholder="搜索标题、编号、描述或评论…"
             value={props.searchText}
             onChange={(event) => props.onSearchChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                props.onSearchSubmit?.();
+              }
+            }}
           />
+          {props.onSearchSubmit ? (
+            <button
+              type="button"
+              className="button primary small"
+              aria-label="提交搜索"
+              onClick={props.onSearchSubmit}
+            >
+              搜索
+            </button>
+          ) : null}
           <MultiSelect
             label="项目"
             options={props.projectKeys.map((key) => ({ value: key, label: key }))}

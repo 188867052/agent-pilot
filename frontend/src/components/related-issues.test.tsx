@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RelatedIssues } from "./related-issues";
@@ -73,5 +73,53 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
     expect(badges).toEqual(["本工单依赖", "依赖本工单", null]);
     expect(rows[0].querySelector(".related-ref-badge.dependency.incoming")).toBeNull();
     expect(rows[1].querySelector(".related-ref-badge.dependency.incoming")).toBeTruthy();
+  });
+
+  it("AP-366：引用徽标改为「发布」，已关闭工单行带 is-closed 删除线样式", async () => {
+    const payload = {
+      items: [
+        { id: 5, key: "RELEASE-16", title: "Release 20261231T073326Z", projectName: "Release", columnCategory: "Closed", columnName: "Closed", isReference: true },
+        { id: 6, key: "AP-100", title: "开放工单", projectName: "Agent Pilot", columnCategory: "Todo", columnName: "Todo", isReference: false }
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 5,
+      totalPages: 1
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })));
+    renderRelated(false);
+
+    await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(2));
+    const rows = Array.from(document.querySelectorAll(".related-item"));
+    expect(rows[0].querySelector(".related-ref-badge")?.textContent).toBe("发布");
+    expect(rows[0].classList.contains("is-closed")).toBe(true);
+    expect(rows[1].classList.contains("is-closed")).toBe(false);
+  });
+
+  it("AP-366：添加相关工单弹窗只在按 Enter 或点击搜索时查询候选", async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => String(url).includes("/candidates")
+        ? { items: [{ id: 9, key: "AP-227", title: "候选工单", columnCategory: "Todo", columnName: "Todo" }], total: 1, page: 1, pageSize: 8, totalPages: 1 }
+        : relatedPayload
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderRelated(true);
+
+    await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(2));
+    fireEvent.click(screen.getByRole("button", { name: "添加相关工单" }));
+    await waitFor(() => expect(screen.getByLabelText("搜索工单")).toBeInTheDocument());
+    const candidatesBefore = fetchMock.mock.calls.filter(([url]) => String(url).includes("/candidates")).length;
+    expect(candidatesBefore).toBe(1);
+
+    fireEvent.change(screen.getByLabelText("搜索工单"), { target: { value: "AP-227" } });
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    const candidatesAfterTyping = fetchMock.mock.calls.filter(([url]) => String(url).includes("/candidates")).length;
+    expect(candidatesAfterTyping).toBe(candidatesBefore);
+
+    fireEvent.click(screen.getByRole("button", { name: "搜索相关工单" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/candidates")).length).toBe(candidatesBefore + 1));
+    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("search=AP-227");
   });
 });
