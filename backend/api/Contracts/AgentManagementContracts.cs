@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AgentPilot.Api.Contracts;
 
-/// <summary>AP-211：Agent 当前状态、当前任务与处理时长。</summary>
+/// <summary>AP-211：Agent 当前状态、当前任务与处理时长。AP-364：AgentType 为项目角色（见 <see cref="AgentProjectRoles"/>）。</summary>
 public sealed record AgentDto(
     long Id,
     string Name,
@@ -16,12 +16,12 @@ public sealed record AgentDto(
     DateTime UpdatedAtUtc,
     int PendingCommands);
 
-/// <summary>AP-211：登记（注册）一个 Agent。</summary>
+/// <summary>AP-211：登记（注册）一个 Agent。AP-364：AgentType 为项目角色（可选，非法值拒绝）。</summary>
 public sealed record RegisterAgentRequest(
     [Required, MaxLength(120)] string Name,
     [MaxLength(40)] string? AgentType);
 
-/// <summary>AP-211：Agent 心跳 / 状态上报（status、当前工单与任务可选）。</summary>
+/// <summary>AP-211：Agent 心跳 / 状态上报（status、当前工单与任务可选）。AP-364：AgentType 为项目角色（可选，非法值拒绝）。</summary>
 public sealed record HeartbeatRequest(
     [Required, MaxLength(120)] string Name,
     [MaxLength(40)] string? AgentType,
