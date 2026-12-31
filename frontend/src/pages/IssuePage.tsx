@@ -120,6 +120,10 @@ export default function IssuePage() {
   const pendingSaveRef = useRef<{ snapshot: FormState; onSaved?: () => void } | null>(null);
   // 描述默认只读展示（issue key 自动链接），可写成员点「编辑描述」才进入编辑器。
   const [editingDescription, setEditingDescription] = useState(false);
+  // AP-345：每个工单自己的需求/总结文档链接，在详情页直接编辑。
+  const [editingDocumentation, setEditingDocumentation] = useState(false);
+  const [documentationDraft, setDocumentationDraft] = useState("");
+  const [documentationError, setDocumentationError] = useState("");
   // 评论默认按时间倒序（最新在前），用户可切换为正序。
   const [commentOrder, setCommentOrder] = useState<"desc" | "asc">("desc");
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
@@ -228,6 +232,22 @@ export default function IssuePage() {
       refreshIssue();
     },
     onError: (mutationError: Error) => setFormError(mutationError.message)
+  });
+
+  // AP-345：只提交工单文档链接，避免整单快照覆盖描述或其他字段。
+  const saveDocumentation = useMutation({
+    mutationFn: (url: string | null) =>
+      apiRequest(`/issues/${issueId}`, {
+        method: "PUT",
+        body: JSON.stringify({ documentationUrl: url })
+      }),
+    onSuccess: () => {
+      setEditingDocumentation(false);
+      setDocumentationError("");
+      setFormError("");
+      refreshIssue();
+    },
+    onError: (mutationError: Error) => setDocumentationError(mutationError.message)
   });
 
   // AP-174: 字段保存串行化。上一次保存还没结束时，新的快照排队等待，避免并发 PUT 相互覆盖。
@@ -627,12 +647,79 @@ export default function IssuePage() {
 
           <div className="issue-layout">
             <div className="issue-main">
-              {project?.documentationUrl ? (
-                <div className="issue-documentation-link">
-                  <span>项目文档</span>
-                  <a href={project.documentationUrl} target="_blank" rel="noreferrer">{project.documentationUrl}</a>
+              <section className="issue-doc-section">
+                <div className="section-heading">
+                  <h3>需求/总结文档</h3>
+                  {canWrite && !editingDocumentation ? (
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        setDocumentationDraft(issue.documentationUrl ?? "");
+                        setDocumentationError("");
+                        setEditingDocumentation(true);
+                      }}
+                    >
+                      {issue.documentationUrl ? "编辑链接" : "添加链接"}
+                    </button>
+                  ) : null}
                 </div>
-              ) : null}
+                {canWrite && editingDocumentation ? (
+                  <div className="issue-doc-editor">
+                    <input
+                      type="url"
+                      aria-label="需求/总结文档链接"
+                      placeholder="https://...（本工单的需求/总结文档链接）"
+                      value={documentationDraft}
+                      onChange={(event) => setDocumentationDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setEditingDocumentation(false);
+                          setDocumentationError("");
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="button primary small"
+                      disabled={saveDocumentation.isPending}
+                      onClick={() => {
+                        const url = documentationDraft.trim();
+                        if (url && !/^https?:\/\//i.test(url)) {
+                          setDocumentationError("请输入有效的 HTTP/HTTPS 链接");
+                          return;
+                        }
+                        saveDocumentation.mutate(url || null);
+                      }}
+                    >
+                      保存
+                    </button>
+                    <button
+                      type="button"
+                      className="button small"
+                      onClick={() => {
+                        setEditingDocumentation(false);
+                        setDocumentationError("");
+                      }}
+                    >
+                      取消
+                    </button>
+                    {documentationError ? <span className="form-error inline">{documentationError}</span> : null}
+                  </div>
+                ) : issue.documentationUrl ? (
+                  <div className="issue-documentation-link">
+                    <a href={issue.documentationUrl} target="_blank" rel="noreferrer">{issue.documentationUrl}</a>
+                  </div>
+                ) : (
+                  <p className="muted">暂未设置本工单的需求/总结文档链接</p>
+                )}
+                {project?.documentationUrl ? (
+                  <div className="issue-documentation-link">
+                    <span>项目文档</span>
+                    <a href={project.documentationUrl} target="_blank" rel="noreferrer">{project.documentationUrl}</a>
+                  </div>
+                ) : null}
+              </section>
               <section>
                 <div className="section-heading">
                   <h3>描述</h3>
