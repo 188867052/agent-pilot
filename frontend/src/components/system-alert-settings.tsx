@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { formatDateTime } from "../lib/format";
+import { useSettingsPageSize } from "../lib/settings-pagination";
 
 type SystemAlert = {
   id: number;
@@ -32,24 +33,47 @@ const TYPE_LABELS: Record<string, string> = {
   database_growth: "数据库增长"
 };
 
-/** AP-296：系统告警面板——展示慢调用/失败率/日志丢弃/服务重启/数据库增长告警，支持单条与全部确认。 */
+const ALERT_PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+/** AP-296 / AP-354：系统告警面板——展示慢调用/失败率/日志丢弃/服务重启/数据库增长告警，支持单条与全部确认；
+ * 列表走服务端分页，每页条数存入数据库界面配置 settings-pagination。 */
 export default function SystemAlertSettings() {
   const queryClient = useQueryClient();
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, savePageSize] = useSettingsPageSize("systemAlerts");
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["system-alerts", onlyOpen],
-    queryFn: () => apiRequest<SystemAlertPage>(`/alerts?status=${onlyOpen ? "open" : ""}&page=1&pageSize=50`),
+    queryKey: ["system-alerts", onlyOpen, page, pageSize],
+    queryFn: () => apiRequest<SystemAlertPage>(`/alerts?status=${onlyOpen ? "open" : ""}&page=${page}&pageSize=${pageSize}`),
     refetchInterval: 30000
   });
 
+  // 告警总数减少导致当前页越界时回到最后一页（新页数据加载中 data 为空，不裁剪）。
+  useEffect(() => {
+    if (!data) return;
+    const lastPage = Math.max(1, data.totalPages);
+    if (page > lastPage) setPage(lastPage);
+  }, [data, page]);
+
   const alerts = data?.items ?? [];
   const openCount = data?.openCount ?? 0;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
   const criticalCount = alerts.filter((alert) => alert.severity === "critical" && alert.status === "open").length;
   const acknowledgedCount = alerts.filter((alert) => alert.status !== "open").length;
   const severityLabel = (severity: string) => severity === "critical" ? "严重" : severity === "info" ? "提示" : "警告";
+
+  const changeOnlyOpen = (checked: boolean) => {
+    setOnlyOpen(checked);
+    setPage(1);
+  };
+
+  const changePageSize = (value: number) => {
+    savePageSize(value);
+    setPage(1);
+  };
 
   async function acknowledge(id: number) {
     setNotice("");
@@ -110,7 +134,7 @@ export default function SystemAlertSettings() {
 
       <div className="api-performance-toolbar system-alert-toolbar">
         <label className="system-alert-filter">
-          <input type="checkbox" checked={onlyOpen} onChange={(event) => setOnlyOpen(event.target.checked)} />
+          <input type="checkbox" checked={onlyOpen} onChange={(event) => changeOnlyOpen(event.target.checked)} />
           <span>仅看未确认（{openCount}）</span>
         </label>
         <span className="muted">共 {data?.total ?? 0} 条告警 · 当前页显示 {alerts.length} 条</span>
@@ -158,6 +182,18 @@ export default function SystemAlertSettings() {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : null}
+      {(data?.total ?? 0) > 0 ? (
+        <div className="api-performance-pagination">
+          <span>第 {data?.page ?? page} / {totalPages} 页</span>
+          <label>每页
+            <select aria-label="每页告警数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
+              {ALERT_PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          <button type="button" className="button ghost small" disabled={isLoading || (data?.page ?? page) <= 1} onClick={() => setPage(Math.max(1, (data?.page ?? page) - 1))}>上一页</button>
+          <button type="button" className="button ghost small" disabled={isLoading || (data?.page ?? page) >= totalPages} onClick={() => setPage((data?.page ?? page) + 1)}>下一页</button>
         </div>
       ) : null}
     </section>
