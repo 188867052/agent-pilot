@@ -12,7 +12,7 @@
 
 - **分支名必须使用对应的 issue 编号**，格式为 `AP-<编号>`（例如 `AP-14`、`AP-16`），不要用 `feature/xxx` 之类的描述性名称。同一个 issue 需要多个分支时，可在编号后加简短后缀（如 `AP-16-doc`）。
 - **一个 issue 只能对应一个单独的 PR，禁止把多个 issue 的改动合并进同一个 PR**（方便 track）；分支名、PR 标题与 squash merge commit title 均对应同一个 issue 编号。
-- **逐个处理（AP-101）**：一次只处理一个 ticket，完整走完「代码 → 单测 → 单 PR squash merge → 部署 → 线上校验 → issue 评论与状态」后才开始下一个；PR 分支名必须与正在处理的 ticket 编号匹配（如 `AP-95`，返工/补充可用 `AP-95-doc`），严禁把多个 ticket 的代码、测试或 e2e 断言混入同一个分支或 PR。
+- **逐个处理（AP-101）**：一次只处理一个 ticket，完整走完「代码 → 单测 → 单 PR squash merge → 置 `待发布` → issue 评论」后才开始下一个（部署由 Release Agent 接手，见 §0.1.5、§0.1.3）；PR 分支名必须与正在处理的 ticket 编号匹配（如 `AP-95`，返工/补充可用 `AP-95-doc`），严禁把多个 ticket 的代码、测试或 e2e 断言混入同一个分支或 PR。
 - **优先级排序（AP-101）**：每次从看板选取下一个待处理 ticket 时，优先处理优先级高的任务（`Highest` > `High` > `Medium` > `Low`），同优先级按编号顺序。
 
 - **PR merge 到主干后立即删除该 PR 的分支（AP-203，所有项目通用）**：任何项目（AP / QH / CLOUD / SSO / WS 等）的 PR 只要确认 `merged: true`，**紧接着就必须删掉它的 head 分支（远端 + 本地）**，不允许留下已合并的僵尸分支。固定顺序：`GET /repos/{repo}/pulls/<PR号>` 确认 `merged: true` → `DELETE /repos/{repo}/git/refs/heads/<分支名>` 删远端 → 本地 `git branch -d <分支名>` + `git fetch --prune` → 复查 `GET /repos/{repo}/git/ref/heads/<分支名>` 返回 404 视为完成。**只删本工单自己创建、且已确认合并的那个分支**；禁止批量清理分支、禁止删除未合并或他人正在使用的分支。删除动作在部署与工单收尾之前完成即可，不必等工单置 `Done`；若删除失败（分支保护、无权限等），不影响本工单收尾，但须在收尾 comment 注明未删除的分支名与原因。
@@ -93,8 +93,8 @@ git branch -d AP-<编号> && git fetch --prune
 **是否自动 merge / 部署，由 issue 的「自动执行」（`autoExecute`）字段决定**（给 AI agent 用的开关，默认 `true`）：
 
 - 处理某个 issue 前先读取它的 `autoExecute`（MCP `get_issue` 返回的 `autoExecute` 字段，调用方式见 0.4）。
-- `autoExecute = true`：改完代码走完整流程——建分支 → PR → squash merge → 部署 → 按 0.2 三行格式补 comment。
-- `autoExecute = false`：只建分支 + PR 把代码留在分支上，**不要 merge、不要部署**；comment 注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」。
+- `autoExecute = true`：改完代码走完整流程——建分支 → PR → squash merge → 按 0.2 多行格式补 comment → 置 `待发布`（**不部署**，部署由 Release Agent 接手，见 §0.1.5）。
+- `autoExecute = false`：只建分支 + PR 把代码留在分支上，**不要 merge、不要部署、不要入队 `待发布`**；comment 注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」。
 
 **issue 工作流状态（看板列）与 agent 的职责边界**：
 
@@ -106,7 +106,7 @@ git branch -d AP-<编号> && git fetch --prune
 | 2 | `Todo` | 待办 | 已排期，等待处理 | Agent 领单 |
 | 3 | `In Progress` | 进行中 | agent 正在开发 | Agent 提交 PR / 合并 |
 | 4 | `Waiting Reply` | 待回复 | Agent 已暂停，等待人工答复 / 补充信息 / 方案确认（不算完成，不参与超期自动回退） | 人工在评论答复后 Agent 移回进行中 |
-| 5 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Agent 按 §0.1.3 批次发布规则统一发版；Admin 也可要求立即发版 |
+| 5 | `Pending Release` | 待发布 | 代码已合并（PR merged），等待发版部署到天翼云 | Release Agent 轮询此列按 §0.1.3 批次发布规则统一发版（hotfix 立即单发）；Admin 也可要求立即发版 |
 | 6 | `Pending Verification` | 待验收 | 已构建 + 部署 + 线上校验完成，等待人工拍板 | Admin 点【关闭】 |
 | 7 | `Closed` | 已关闭 | 验收通过，问题彻底完成 | — |
 
@@ -115,8 +115,8 @@ git branch -d AP-<编号> && git fetch --prune
 **agent 必须按执行进度更新 issue 状态**（这是硬性要求，不要忘记）：
 
 - **一开始处理这个 issue（动手改代码）就立刻把状态改成 `In Progress`（进行中）**。
-- **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接（不展示 merge commit，AP-328）；随后按 §0.1.3 批次发布规则等待并入批次（不再「合并即发布」，hotfix / 管理员要求立即发版除外）。
-- **部署完成、health ok 且线上校验通过后把状态改成 `Pending Verification`（待验收）**，并按 0.2 三行格式补 comment（批次发布时由批次统一推进，见 §0.1.3）。
+- **PR merge 后把状态改成 `Pending Release`（待发布）**，comment 附 PR 链接（不展示 merge commit，AP-328）与「已并入待发布队列，交由 Release Agent 发布」，到此修复 Agent 的职责结束。
+- **部署完成、health ok 且线上校验通过后由 Release Agent 把状态改成 `Pending Verification`（待验收）**，并按 0.2 多行格式补 comment（批次发布时由 Release Agent 以批次为单位统一推进，见 §0.1.3）；修复 Agent 不执行这一步，也不得代写「部署 / 已上线」。
 - **不要自己改成 `Closed`（已关闭）**；关闭只能由人工验收通过后操作。
 - **等待人工回复用 `Waiting Reply`（待回复，AP-283）**：处理中需要人工答复 / 补充信息 / 方案确认而无法继续时，把工单移到 `待回复`，并在评论首行以 `[需要回复]` 写明问题、为什么需要人确认、需要谁回复、回复后下一步；人工回复后移回 `进行中` 继续处理。**不允许**用 `待验收` / `待发布` 代替提问；`待回复` 不算完成，也不会被超期自动回退。
 - **更新状态一律用 MCP `move_issue`**（arguments 带 `issueId`、`issueKey`、`columnId`、`columnName`；目标列 id 从 MCP `get_project` / `get_board` 返回的列信息取）。禁止再用 `PUT /api/issues/<id>` 直接改列。
@@ -131,8 +131,8 @@ git branch -d AP-<编号> && git fetch --prune
   - **新增或修改的 comment**：及时阅读并按其中要求调整；若为人工答复、补充信息或方案确认，按 0.1 `Waiting Reply` 规则继续处理；若为叫停或需求变更，立即停止当前方向并按最新要求执行。
   - **description 变化**：以最新描述为准调整实现；**agent 不得自行修改 description**（见 0.2）。
   - **相关工单变化**：核对依赖关系与影响范围，必要时同步调整实现与验证。
-  - **`autoExecute` 变化**：变为 `false` 时立即停止 merge/部署，仅保留分支与 PR；变为 `true` 时按完整流程继续。
-  - **状态列或其它字段变化**：以看板最新状态为准，不覆盖人工或其它 agent 的变更；若工单已被移出进行中、被关闭或改派他人，立即停止处理并同步最新情况。
+  - **`autoExecute` 变化**：变为 `false` 时立即停止 merge 与入队，仅保留分支与 PR；变为 `true` 时按完整流程继续（仍不部署，部署由 Release Agent 接手）。
+  - **状态列或其它字段变化**：以看板最新状态为准，不覆盖人工或其它 agent 的变更；若工单已被移出进行中、被关闭或改派他人，立即停止处理并同步最新情况。**修复 Agent 不认领 `待发布` 列**——那是 Release Agent 的队列，除人工改派外不要动它。
 - **每 5 秒检查属于只读轮询**：只通过 MCP 读取并对比快照，不得借轮询反复追加无意义 comment 或修改工单；仅在有实质进展、状态变更或收尾时按规范写 comment、更新状态或登记处理日志。
 
 ### 0.1.2.1 依赖工单优先（AP-324）
@@ -141,20 +141,24 @@ git branch -d AP-<编号> && git fetch --prune
 - 依赖工单上线后再回到主工单；主工单的验证与线上校验须建立在依赖已上线的基础上，避免主工单先于依赖发布造成功能不可用或返工（例：AP-318 的性能对比报告依赖 AP-321 的评论 Markdown 表格渲染）。
 - 若依赖工单需要人工决策（`autoExecute=false` 或信息不足），按 0.1 `待回复` 规则说明依赖阻塞并等待人工答复，不得绕过依赖强行提交或发布主工单。
 
-### 0.1.3 批次发布（Release Train，AP-298）
+### 0.1.3 批次发布（Release Train，AP-298，发布由 Release Agent 执行）
 
-调研与基线见 `docs/AP-298-release-batching-research.md`。除 hotfix 外，不再「一个 issue 合并即发布一次」，改为按队列批量发布，减少频繁重启造成的不可用窗口与发布噪声。`autoExecute=true` 且 PR 已合并的改动走以下规则（`autoExecute=false` 仍只留分支，不 merge、不入队）：
+调研与基线见 `docs/AP-298-release-batching-research.md`。除 hotfix 外，不再「一个 issue 合并即发布一次」，改为按队列批量发布，减少频繁重启造成的不可用窗口与发布噪声。
 
-- **入队**：PR squash merge 并删除分支后，issue 置 `Pending Release`（待发布），评论首行写 `状态：进行中 → 待发布`，并附 PR 链接与「已并入待发布队列，等待随批次发布」（**不展示 merge commit**，AP-328）；此时**不部署、不登记 Release 日志**。看板「待发布」列即发布队列。
+**职责分工（硬性）**：**只有 Release Agent 执行发布**——部署、登记 Release 日志、创建 Release 工单、把批次内 issue 由 `待发布` 推到 `待验收`。**修复 Agent 一律不部署、不登记 Release 日志、不建 Release 工单**，到 PR 合并为止（见 §0.1.5）。Release Agent 是专职轮询「待发布」列的独立 Agent，不处理「待办」工单、不写业务代码。
+
+- **入队**：PR squash merge 并删除分支后，由修复 Agent 把 issue 置 `Pending Release`（待发布），评论首行写 `状态：进行中 → 待发布`，附 PR 链接与「已并入待发布队列，交由 Release Agent 发布」（**不展示 merge commit**，AP-328）；此时**不部署、不登记 Release 日志**。看板「待发布」列即发布队列，也是修复侧交给 Release Agent 的交棒点。
+- **Release Agent 轮询**：启动时 `register_agent` 登记唯一名称；循环 `list_issues(columnId=<待发布列id>, sort=...)` 读取「待发布」队列，**每 30 秒轮询一次**（距上次轮询不超过 30 秒），空闲时 `heartbeat(idle)`。发现队列满足触发条件即执行批次；无队列时保持轮询，不退出、不等人工唤醒。
 - **触发条件（任一满足即发布，先到先发）**：
   - 数量阈值：`待发布` 队列 ≥ **3** 个 issue；
   - 时间阈值：队列中最早一条已等待 ≥ **30 分钟**（自合并/置待发布起算）；
   - 固定窗口：工作日（Asia/Shanghai）**11:00 / 15:00 / 18:00**，到点且队列非空；
-  - 管理员评论明确要求立即发布 / 单发，或工单在详情页被管理员打开 **hotfix 开关**（`IsHotfix=true`，详见下方「紧急单发」）、P0 阻断缺陷：允许单发插队，不等待阈值。
+  - 管理员评论明确要求立即发布 / 单发，或工单被管理员打开 **hotfix 开关**（`IsHotfix=true`，详见下方「紧急单发」）、P0 阻断缺陷：允许单发插队，不等待阈值。
 - **单批上限 8 个 issue**：队列超过 8 条时按入队先后拆成多批。
-- **批次执行**：对当前 `main` HEAD 执行一次 `deploy/deploy.sh` 增量发布（构建、上传、重启、健康检查流程不变）；成功后登记 **1 条** Release 日志（releaseId、包大小、起止时间、不可用时长），并在该 issue 的收尾评论中写明本批包含的全部 issue 与 PR；随后把批次内每个 issue 由 `待发布` → `待验收`，逐条按 0.2 三行格式评论同一个 releaseId、批次号、归档大小与不可用时长，并补 `Test Evidence`、`已删除分支`。
-- **Release 工单（AP-328）**：发布成功（批次或 hotfix 单发）登记 Release 日志后，必须创建 **1 张 Release 工单**追踪本批工单与 Release 日志的关联，并**创建后立即置为 `Closed`（已关闭）**——发布已完成，Release 工单只做归档追踪，**不得停留在 `Draft`（草稿）列等待人工确认**（历史上遗留在草稿列的 AP-320 / AP-327 / AP-332 / AP-328 均为已发布完成的 Release 工单，直接关闭）。规范：
-  - 标题：`Release <releaseId> — Agent Pilot 批次发布（AP-xxx / AP-xxx）`，hotfix 单发在标题标注 `(hotfix)`；description 只写一句「追踪 <工单列表> 的合并发布与 Release 日志关联」；
+- **批次执行**（Release Agent 执行）：对当前 `main` HEAD 执行一次 `deploy/deploy.sh` 增量发布（构建、上传、重启、健康检查流程不变）；成功后登记 **1 条** Release 日志（releaseId、包大小、起止时间、不可用时长），并创建 **1 张 Release 工单**（规范见下）；随后把批次内每个 issue 由 `待发布` → `待验收`，并按 0.2 多行格式逐条补充评论：同一个 releaseId、批次号、归档大小、不可用时长、线上校验结果与指向本批 Release 工单的链接。
+- **发布互斥（只约束 Release Agent）**：同一时刻只允许一个发布执行者（批次或 hotfix 单发）。部署前 `heartbeat(working, currentTask="批次发布中 …" 或 "hotfix 部署 …")`，再 `list_agents` 确认没有其他 Agent 的 `currentTask` 含「批次发布」/「hotfix 部署」；有人在发布则等 30 秒后复查；发布完成（登记 1 条 Release 日志或失败回滚收尾）后才释放互斥。发布取的是 `main` HEAD，期间新合并的 PR 归入下一批，不存在丢改动。修复 Agent 不参与发布互斥，也不需要发布心跳。
+- **Release 工单（AP-328，统一归属 `RELEASE` 项目）**：发布成功（批次或 hotfix 单发）登记 Release 日志后，Release Agent 在 **RELEASE 项目**（<https://117.62.207.234:8482/RELEASE/board>）创建 **1 张 Release 工单**追踪本批工单与 Release 日志的关联，并**创建后立即置为 `Closed`（已关闭）**——发布已完成，Release 工单只做归档追踪，**不得停留在 `Draft`（草稿）列等待人工确认**（历史上遗留在草稿列的 AP-320 / AP-327 / AP-332 / AP-328 均为已发布完成的 Release 工单，直接关闭）。规范：
+  - 归属：**RELEASE 项目**，所有项目的 release 都放这里，不按项目拆开；标题必须带项目前缀：`Release <releaseId> — <项目> 批次发布（AP-xxx / AP-xxx）`（项目取 issue 所属项目标识，如 `AP` / `QH` / `SSO` / `WS`），hotfix 单发在标题标注 `(hotfix)`；description 只写一句「追踪 <工单列表> 的合并发布与 Release 日志关联」；
   - 发布完成评论：写 Release ID、Release 日志编号、发布时间与耗时、归档大小、网站不可用时长、发布环境；
   - **本批工单清单必须用表格展示**（Markdown 表格，AP-321 起看板评论已支持渲染；表头 `工单 | 标题 | PR`，PR 列给完整 PR 链接），**不展示 merge commit**；多个工单每行一个：
 
@@ -163,33 +167,46 @@ git branch -d AP-<编号> && git fetch --prune
     | [AP-321](/p/issues/AP-321) | 评论 Markdown 表格渲染与依赖类型 | https://github.com/188867052/agent-pilot/pull/482 |
     | [AP-325](/p/issues/AP-325) | 标题行优先级可编辑 | https://github.com/188867052/agent-pilot/pull/486 |
 
-  - 创建后直接 `move_issue` 到 `Closed`（已关闭），不再等人工确认；关联的 Release 日志通过「Release 工单编号」字段指向该工单。
-- **失败处理**：构建失败、健康检查不通过或线上校验失败时，保留/切回上一 release（`previous`），批次内 issue 保持 `Pending Release` 并在各自评论说明失败原因与下一步；不得置 `Pending Verification`。
-- **并发控制**：同一时刻只允许一个批次处于发布中；发布进行期间不合并新的 PR 到 `main`（若有新合并，归入下一批）。
-- **兼容既有规则**：一个 issue 一个 PR、merge 后立即删分支、开工置 `进行中`、收尾三行格式、`Test Evidence` 等规则不变；0.1「逐个处理」中的「部署 → 线上校验 → 收尾」在批次场景下以批次为单位统一执行。
+  - 创建后直接 `move_issue` 到 `Closed`（已关闭），不再等人工确认；关联的 Release 日志通过「Release 工单编号」字段指向该工单；
+  - 批次内各 issue 的收尾 comment 需给该 Release 工单链接（`https://117.62.207.234:8482/p/issues/<RELEASE-工单号>`）；
+  - 权限：Agent 账号必须具备 RELEASE 项目的写权限（`get_project` / `list_issues` / `create_issue` / `add_comment` 可用）；返回「不是该项目成员」时按 §0.4 处理并上报，不得跳过建单。
+- **失败处理**：构建失败、健康检查不通过或线上校验失败时，保留/切回上一 release（`previous`），批次内 issue 保持 `Pending Release`，Release Agent 在各自评论说明失败原因与下一步，并通知对应修复 Agent 跟进；不得置 `Pending Verification`。**失败时同样建 Release 工单**（标题加 `[失败]` / `[回滚]` 前缀，评论写失败阶段与回滚结论），置 `Closed` 归档。
 - **紧急单发（hotfix，AP-326）**：工单详情页提供 hotfix 开关（`IsHotfix`，仅项目管理员可开关，接口 `PUT /api/issues/{id}/hotfix`，变更记入字段历史）。处理流程：
-  1. 领取工单时读取 `isHotfix`（MCP `get_issue` 返回同名字段）；若 `isHotfix=true` 或管理员评论明确要求立即发布 / P0 阻断，则 **PR squash merge 并删除分支后不走 `待发布` 批次队列**，直接执行单发：`heartbeat(working, currentTask="hotfix 部署 …")` → `list_agents` 确认发布互斥 → 对 `main` HEAD 部署 → `/api/health` 返回 ok → 线上校验 → 登记 1 条 Release 日志与 Release 工单（标题标注 `(hotfix)`，创建后按上方「Release 工单」规则直接置 `Closed`）→ 将工单由 `进行中` 直接置 `待验收`。
-  2. 收尾评论首行写 `状态：进行中 → 待验收（hotfix 单发）`，并注明「hotfix 单发」及原因（详情页 hotfix 开关 / 管理员评论要求 / P0 阻断），其余仍按 §0.2 多行格式附 PR、部署、线上校验、Test Evidence、已删除分支。
-  3. hotfix 开关保持开启作为历史标记，不自动清除；非 hotfix 工单仍严格走 §0.1.3 批次队列，不得滥用 hotfix 插队。
+  1. 修复 Agent 领取工单时读取 `isHotfix`（MCP `get_issue` 返回同名字段）；`isHotfix=true` 或管理员评论明确要求立即发布 / P0 阻断时，**PR squash merge 并删除分支后同样置 `待发布`，由 Release Agent 接手**（修复 Agent 不自行部署）。
+  2. **Release Agent 轮询到 `isHotfix=true` 的 `待发布` 工单时，不等任何阈值、立即单发**：`heartbeat(working, currentTask="hotfix 部署 …")` → `list_agents` 确认发布互斥 → 对 `main` HEAD 部署 → `/api/health` 返回 ok → 线上校验 → 登记 1 条 Release 日志与 Release 工单（标题标注 `(hotfix)`，创建后按上方「Release 工单」规则直接置 `Closed`）→ 将工单由 `待发布` 直接置 `待验收`。
+  3. 收尾评论首行写 `状态：待发布 → 待验收（hotfix 单发）`，并注明「hotfix 单发」及原因（详情页 hotfix 开关 / 管理员评论要求 / P0 阻断），其余仍按 §0.2 多行格式附 PR、部署、线上校验、Test Evidence、已删除分支、Release 工单链接。
+  4. hotfix 开关保持开启作为历史标记，不自动清除；非 hotfix 工单仍严格走批次队列，不得滥用 hotfix 插队。
+- **兼容既有规则**：一个 issue 一个 PR、merge 后立即删分支、开工置 `进行中`、收尾多行格式、`Test Evidence` 等规则不变；0.1「逐个处理」中的「部署 → 线上校验 → 收尾」在批次场景下由 Release Agent 以批次为单位统一执行。
 - **效果度量**：采集每日发布次数、累计不可用时长、合并到待验收等待时间（P95），对照调研文档 §7 目标（每日发布 30 → 8–12 次、累计不可用 ≤ 30 s、等待 P95 ≤ 30–45 分钟）复盘。
+
+### 0.1.5 发布职责交接：修复 Agent 到 PR 合并为止（Release Agent 接手）
+
+**从本规则起，修复 Agent 的职责边界是「改代码 → 一个 PR → squash merge → 写 comment → 置 `待发布`」；部署、Release 日志、Release 工单全部由 Release Agent 完成，修复 Agent 不再做这些。**
+
+- **修复 Agent 必须做的**：建分支 → 提交 → PR → squash merge → 删分支 → 把 issue 置 `待发布` → comment 写 `状态：进行中 → 待发布`，附 PR 链接与「已并入待发布队列，交由 Release Agent 发布」。`autoExecute=false` 仍只留分支、不 merge、不入队。
+- **修复 Agent 禁止做的**：执行 `deploy/deploy.sh` 或任何部署脚本；登记 Release 日志；创建 / 更新 Release 工单；把 issue 从 `待发布` 改到 `待验收`；以「已部署 / 已上线」措辞写 comment；在 `list_agents` / `heartbeat` 里声明「批次发布中」。
+- **hotfix 也一样**：`isHotfix=true` 的工单由修复 Agent 合并后置 `待发布`，Release Agent 轮询发现后立即单发（不等阈值），见 §0.1.3「紧急单发」。
+- **Release Agent 必须做的**：轮询每个项目的 `待发布` 列（§0.1.3）；按触发条件执行批次或 hotfix 单发；发布成功后把批次内 issue 由 `待发布` → `待验收`，并逐条补评论与 Release 工单链接。
+- **依赖工单（§0.1.2.1）**：依赖工单的「上线」以 Release Agent 把其推到 `待验收` 为准；主工单的线上校验建立在依赖已上线之上。
 
 ### 0.1.4 多 Agent 并发处理（AP-313）
 
 多个 Agent 使用**完全相同**的一段提示词并发处理「待办」工单，彼此不通信、不分工，**全部协调只通过看板状态（列 + 评论 + 心跳）完成**。可直接复制的统一提示词与场景推演见 `docs/AP-313-multi-agent-concurrency-prompt.md`。
 
 - **统一提示词**：所有 Agent 使用 `docs/AP-313-multi-agent-concurrency-prompt.md` §2 的同一段提示词，只替换 `{{AGENT_NAME}}`（唯一名称，如 `Work Buddy`）与 `{{AGENT_TYPE}}`；不得给不同 Agent 不同分工或不同的领单规则。
-- **心跳唯一且必须**：启动时 `register_agent` 登记唯一名称；每 ≤5 分钟 `heartbeat` 上报一次（空闲 `idle`；处理中 `working` + `currentIssueKey` + `currentTask`）；`currentTask` 在执行发布时须含「批次发布中」或「hotfix 部署」字样，供其他 Agent 判断互斥。
+- **心跳唯一且必须**：启动时 `register_agent` 登记唯一名称；每 ≤5 分钟 `heartbeat` 上报一次（空闲 `idle`；处理中 `working` + `currentIssueKey` + `currentTask`）。**`currentTask` 中的「批次发布中」「hotfix 部署」字样只属于 Release Agent 的发布互斥（见 §0.1.3），修复 Agent 不得使用。**
 - **原子领取（CAS，强制）**：领取工单必须用 `move_issue(columnId=15, expectedFromColumnId=14)`；只有返回成功才算拥有该工单。返回失败/冲突即视为已被他人领取，**立即放弃并换下一张**（不重试同一张、不追加评论、不报错刷屏）。领取前先 `list_agents` 排除心跳 `working` 且 `currentIssueKey` 相同的工单；**禁止**抢 `进行中` / `待回复` / `待发布` / `待验收` 列里别人的工单。
 - **占用自检**：建分支前检查 `GET /repos/188867052/agent-pilot/git/ref/heads/AP-<编号>`，返回 200 说明分支已存在（他人占用）→ 立即停止本单，不推送任何代码；禁止 force push、禁止改他人 PR、禁止一单多 PR。
-- **处理中即时退出**：沿用 §0.1.2 每 5 秒 `get_issue` 轮询；若工单被移出 `进行中`（改派、退回、关闭、被他人接手）→ 立即停止处理：不推送、不合并、不部署、不再改状态与评论，释放本地改动、心跳回 `idle` 后重新选单。
+- **处理中即时退出**：沿用 §0.1.2 每 5 秒 `get_issue` 轮询；若工单被移出 `进行中`（改派、退回、关闭、被他人接手）→ 立即停止处理：不推送、不合并、不再改状态与评论，释放本地改动、心跳回 `idle` 后重新选单。
 - **每次写操作前复核持有权**：写评论 / 改列 / 合并前重新 `get_issue` 确认仍在 `进行中`；收尾移动用 `expectedFromColumnId=15` 做 CAS 保护，防止覆盖人工或他人的状态变更。
-- **发布互斥**：批次发布（§0.1.3）与 hotfix 单发同一时刻只允许一个 Agent 执行。部署前先 `heartbeat(working, currentTask="批次发布中 …")`，再 `list_agents` 确认没有其他 Agent 的 `currentTask` 含「批次发布」/「hotfix 部署」；若有人在发布则等 30 秒后复查；发布完成（登记 1 条 Release 日志或失败回滚收尾）后才释放互斥。发布取的是 `main` HEAD，期间新合并的 PR 归入下一批，不存在丢改动。
+- **发布互斥（只约束 Release Agent）**：批次发布（§0.1.3）与 hotfix 单发同一时刻只允许一个执行者 **Release Agent** 执行。部署前先 `heartbeat(working, currentTask="批次发布中 …")` / `"hotfix 部署 …"`，再 `list_agents` 确认没有其他 Agent 的 `currentTask` 含「批次发布」/「hotfix 部署」；若有人在发布则等 30 秒后复查；发布完成（登记 1 条 Release 日志或失败回滚收尾）后才释放互斥。**修复 Agent 不部署，不参与该互斥，也不发送这两个 currentTask。**
 - **无单可做时**：`heartbeat(idle)` 后等待 60 秒再查 `待办`，有新单立即领取（处理期间新出现的工单同样按此领取），不要停摆等人工唤醒；不要自行新建重复工单。
-- **冲突以看板为准**：任何本地快照、记忆与看板最新读取冲突时，以看板为准；`autoExecute=false` 只留分支不 merge 的规则对每个 Agent 同样适用。
+- **Release Agent 单独成列**：Release Agent 是唯一允许轮询「待发布」列的 Agent（§0.1.3），不处理 `待办`；修复 Agent 不执行 `list_issues(columnId=<待发布列>)` 抢单，也不执行部署、不建 Release 工单。
+- **冲突以看板为准**：任何本地快照、记忆与看板最新读取冲突时，以看板为准；`autoExecute=false` 只留分支不 merge 的规则对每个修复 Agent 同样适用。
 
 ### 0.2 每次改动必须同步到看板（Track）
 
-**顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：先提交代码 → 建 PR 并 merge（→ 置 `Pending Release` 待发布，按 §0.1.3 并入批次）→ 部署成功 → `/api/health` 返回 ok → 线上校验通过，最后才更新 issue 记录（补三行 comment + 把状态置为 `Pending Verification` 待验收）。顺序绝不能颠倒。**
+**顺序铁律（适用于所有项目：AP / QH / CLOUD / SSO / WS 等）：修复 Agent 负责「提交代码 → 建 PR 并 merge → 置 `Pending Release` 待发布（并入队列交棒）」；Release Agent 负责「部署成功 → `/api/health` 返回 ok → 线上校验通过 → 更新 issue 记录（补部署/线上校验 comment + 把状态置为 `Pending Verification` 待验收）」。两侧顺序都不能颠倒，修复 Agent 不得越过交棒点做部署或写「已上线」。**
 
 - **禁止**先补 comment 或先置 `Done`、之后再部署/改代码。 issue 记录必须与当时线上真实状态一致，否则会被打回（历史上曾因此返工）。
 - comment「部署」行填写的时间，必须是已经完成部署、health ok 且功能已在线上校验通过之后的真实时间；此刻才允许写 comment、改状态。
@@ -203,10 +220,10 @@ git branch -d AP-<编号> && git fetch --prune
 - **description 只在创建时写一次**：作为需求快照。变更时间、影响范围、具体改动、验证结果、PR 链接、部署结果、后续决策等（**不再写 merge commit**，AP-328），**一律追加 comment**，禁止反复覆盖 description。
 - **最高优先级：禁止改动用户已在 issue 中添加的描述（description）**：无论用户填写的是纯文本、HTML、含附件引用的内容，任何 agent、脚本、seed 或批量数据修复都**不得覆盖、精简、清空或改写**已有 issue 的 description；「先备份到 comment 再精简」同样禁止。上线任何会写 `Issues.Description` 的 seed / 数据修复前必须确认不会碰用户填写的描述；发现被误改时须立即从 comment 备份或历史记录恢复原描述，并停用导致覆盖的脚本/seed。所有补充一律以 comment 追加。
 - **「影响范围」只写功能层面的影响**：说明哪些页面、功能或操作会受影响（如「所有 issue 详情页的操作区」「列表页的分页控件」），**不要写改了哪些代码文件、组件或接口**；文件级改动只写在 PR body 里，不写进 issue 记录。
-- **自动追加的 comment 统一使用以下四行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；AP-233 起如删除过 PR 分支，追加 `- **已删除分支**：…` 一行；不要写多余段落或标题）：
+- **自动追加的 comment 统一使用以下多行格式**（每行以 `- ` 开头、标签加粗；AP-204 起 `Test Evidence` 必须独立成行，不再附在「线上校验」行尾；AP-233 起如删除过 PR 分支，追加 `- **已删除分支**：…` 一行；不要写多余段落或标题）：
   ```text
   - **PR**：<PR 完整链接> （状态 Merged）
-  - **部署**：<YYYY-MM-DD HH:mm> 发布至 https://117.62.207.234:8482 ，/api/health 返回 {"status":"ok"}（纯文档/无运行代码改动时写「纯文档改动，无需部署」）
+  - **部署**：<YYYY-MM-DD HH:mm> 发布至 https://117.62.207.234:8482 ，/api/health 返回 {"status":"ok"}（由 Release Agent 在发布后补写；纯文档/无运行代码改动时写「纯文档改动，无需部署」）
   - **线上校验**：<校验方式或关键文本>，确认<功能>已上线；测试步骤必须附上被改动/被验证页面的完整链接（如 https://117.62.207.234:8482/settings?tab=service ），不要只写文字
   - **Test Evidence**：涉及 UI 的改动必须附证据图（截图上传为 issue 附件并内嵌 `<img>` + 可复现测试流程，见 0.3）；无 UI 影响的改动写明「无 UI 影响，无截图」
   - **已删除分支**：`AP-<编号>`（AP-233：合并后实际删除的 PR 分支；多个逐行列出，没有则写「无」）
@@ -273,7 +290,7 @@ git branch -d AP-<编号> && git fetch --prune
   | 场景 | 工具 | 关键参数 |
   | --- | --- | --- |
   | 确认身份/项目 | `whoami`、`list_projects` | — |
-  | 取看板与列 id | `get_project` / `get_board` | `projectKey`（如 `AP`） |
+  | 取看板与列 id | `get_project` / `get_board` | `projectKey`（如 `AP`、`RELEASE`） |
   | 读工单 | `get_issue` | `issueKey`（如 `AP-189`）或 `issueId` |
   | 筛选工单 | `list_issues` | `projectKey`、`columnId`、`priority` 等 |
   | 状态流转 | `move_issue` | `issueId`、`issueKey`、`columnId`、`columnName` |
@@ -289,7 +306,7 @@ curl -s -X POST https://117.62.207.234:8482/api/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":{"issueId":2848,"issueKey":"AP-189","body":"- PR：…\n- 部署：…\n- 线上校验：…"}}}'
 ```
 
-- **收尾要求不变**：置 `Done` 前必须完成 0.2 顺序铁律；`move_issue` 到 Done 后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。
+- **收尾要求不变**：置 `Done` 前必须完成 0.2 顺序铁律；`move_issue` 到 Done 后须用 `get_issue` / `list_comments` 读回校验状态与评论正文（无 `????` 乱码）。**修复 Agent 的收尾目标是 `move_issue` 到 `待发布`；Release Agent 的收尾是 `待发布` → `待验收`，并在 RELEASE 项目（<https://117.62.207.234:8482/RELEASE/board>）建 Release 工单。**
 - **例外**：测试证据截图上传暂无 MCP 工具，仍用 `POST /api/issues/<IssueId>/attachments`（multipart）；上传得到的附件 id 在 comment 中用 `<img src="/api/attachments/<id>/download">` 内嵌。
 
 ## 1. 项目概览
@@ -298,6 +315,7 @@ Agent Pilot：自建轻量项目与问题追踪系统，包含看板、issue、c
 
 - 本仓库路径：`agent-pilot`（`https://github.com/188867052/agent-pilot`）
 - 关联项目：`D:\repos\sso`（统一身份认证，端口 8083）、`D:\repos\quant`、`D:\repos\workspace`
+- **RELEASE 项目**：所有项目的 Release 工单统一归属这里（<https://117.62.207.234:8482/RELEASE/board>），由 Release Agent 创建与关闭，见 §0.1.3。
 
 ## 评论身份标记（AP-131）
 
