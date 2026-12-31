@@ -6094,6 +6094,10 @@ a.related-link:hover .related-title {
 .alert-message { min-width: 280px; max-width: 520px; max-height: 4.5em; overflow: auto; color: var(--text-soft); white-space: pre-wrap; word-break: break-word; }
 .alert-status-chip.open { color: #9a3412; background: #ffedd5; }
 .alert-status-chip.acknowledged { color: #166534; background: #dcfce7; }
+/* AP-347：自动恢复告警与发生次数提示。 */
+.alert-status-chip.resolved { color: #475569; background: #e2e8f0; }
+.system-alerts-table tr.is-resolved { opacity: 0.78; }
+.alert-occurrences { display: block; margin-top: 2px; }
 @media (max-width: 900px) {
   .system-alert-summary { grid-template-columns: 1fr; }
   .system-alert-toolbar { align-items: flex-start; }

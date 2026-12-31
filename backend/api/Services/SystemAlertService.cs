@@ -20,6 +20,9 @@ public sealed record SystemAlertEvaluationContext(
 /// <summary>
 /// AP-296：告警规则最小闭环。按分钟评估以下规则并写入 SystemAlerts（同类告警冷却期内不重复）：
 /// 慢调用数量、失败率、日志队列丢弃、服务重启、数据库事务日志/数据文件占比；可选 Webhook 通知。
+/// AP-347 去噪：同类告警未确认期间只保留一条并原地更新（次数 / 最近发生时间 / 最新详情）；
+/// 慢调用、失败率、数据库增长这类「状态型」规则条件消失后自动标记为已恢复（resolved）；
+/// 由发布（ReleaseLogs 窗口内）解释的重启不再产生告警。
 /// </summary>
 public sealed class SystemAlertService(
     AppDbContext db,
@@ -34,6 +37,9 @@ public sealed class SystemAlertService(
     public const string TypeServiceRestart = "service_restart";
     public const string TypeDatabaseGrowth = "database_growth";
 
+    /// <summary>AP-347：发布结束后多久内的服务重启视为发布触发的正常重启。</summary>
+    public static readonly TimeSpan ReleaseRestartWindow = TimeSpan.FromMinutes(15);
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<IReadOnlyList<SystemAlert>> EvaluateAsync(
@@ -47,15 +53,26 @@ public sealed class SystemAlertService(
 
         if (context.RestartDetected)
         {
-            var alert = await RaiseIfNotCoolingAsync(
-                TypeServiceRestart,
-                "info",
-                "服务已重启",
-                $"Agent Pilot 服务于 {now:yyyy-MM-dd HH:mm:ss} UTC 重新启动" +
-                (context.ProcessStartedAtUtc is { } started ? $"（进程启动时间 {started:HH:mm:ss} UTC）" : string.Empty) +
-                "，请确认发布或异常退出原因。",
-                cooldown, now, cancellationToken);
-            if (alert is not null) created.Add(alert);
+            var release = await FindReleaseForRestartAsync(now, cancellationToken);
+            if (release is not null)
+            {
+                // AP-347：发布窗口内的重启是可预期的发布重启，由 Release 日志追溯，不再刷告警。
+                logger?.LogInformation(
+                    "AP-347: service restart at {Now:O} is explained by release {Release} ({Project}); no service_restart alert raised.",
+                    now, release.ReleaseId ?? "(no release id)", release.ProjectName);
+            }
+            else
+            {
+                var alert = await RaiseIfNotCoolingAsync(
+                    TypeServiceRestart,
+                    "info",
+                    "服务已重启",
+                    $"Agent Pilot 服务于 {now:yyyy-MM-dd HH:mm:ss} UTC 重新启动" +
+                    (context.ProcessStartedAtUtc is { } started ? $"（进程启动时间 {started:HH:mm:ss} UTC）" : string.Empty) +
+                    "，未匹配到 15 分钟内的发布记录，请确认是否异常退出。",
+                    cooldown, now, cancellationToken);
+                if (alert is not null) created.Add(alert);
+            }
         }
 
         // 1) 窗口内 API 调用指标：一次分组查询拿到调用量、失败数、慢调用数。
@@ -72,10 +89,13 @@ public sealed class SystemAlertService(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
+        var slowTriggered = false;
+        var failureTriggered = false;
         if (stats is not null)
         {
             if (settings.AlertSlowCallsThreshold > 0 && stats.Slow >= settings.AlertSlowCallsThreshold)
             {
+                slowTriggered = true;
                 var alert = await RaiseIfNotCoolingAsync(
                     TypeSlowCalls,
                     "warning",
@@ -90,6 +110,7 @@ public sealed class SystemAlertService(
                 && stats.Total >= settings.AlertFailureMinCalls
                 && failureRate > settings.AlertFailureRatePercent)
             {
+                failureTriggered = true;
                 var alert = await RaiseIfNotCoolingAsync(
                     TypeHighFailureRate,
                     "critical",
@@ -99,7 +120,10 @@ public sealed class SystemAlertService(
                 if (alert is not null) created.Add(alert);
             }
         }
+        await ResolveWhenClearedAsync(TypeSlowCalls, settings.AlertSlowCallsThreshold > 0 && !slowTriggered, now, cancellationToken);
+        await ResolveWhenClearedAsync(TypeHighFailureRate, settings.AlertFailureMinCalls > 0 && !failureTriggered, now, cancellationToken);
 
+        // 日志丢弃属于事件型告警：不自动恢复，由人工确认后留档。
         if (settings.AlertDroppedLogsThreshold > 0 && context.DroppedLogDelta >= settings.AlertDroppedLogsThreshold)
         {
             var alert = await RaiseIfNotCoolingAsync(
@@ -112,6 +136,7 @@ public sealed class SystemAlertService(
         }
 
         // 4) 数据库文件增长：事务日志与数据文件大小占比。
+        bool? growthTriggered = null;
         if (settings.AlertDbLogRatioPercent > 0)
         {
             try
@@ -126,13 +151,15 @@ public sealed class SystemAlertService(
                 if (row is not null && row.DataKb > 0 && row.LogKb > 0)
                 {
                     var ratio = row.LogKb * 100.0 / row.DataKb;
-                    if (ratio >= settings.AlertDbLogRatioPercent)
+                    growthTriggered = ratio >= settings.AlertDbLogRatioPercent;
+                    if (growthTriggered == true)
                     {
                         var alert = await RaiseIfNotCoolingAsync(
                             TypeDatabaseGrowth,
                             "warning",
                             "数据库事务日志相对数据文件过大",
-                            $"事务日志 {FormatBytes(row.LogKb * 1024)} / 数据文件 {FormatBytes(row.DataKb * 1024)}，占比 {ratio:F1}%（阈值 {settings.AlertDbLogRatioPercent}%），建议检查备份与恢复模式以截断日志。",
+                            $"事务日志 {FormatBytes(row.LogKb * 1024)} / 数据文件 {FormatBytes(row.DataKb * 1024)}，占比 {ratio:F1}%（阈值 {settings.AlertDbLogRatioPercent}%）。" +
+                            "若数据库为 FULL 恢复模式且未做事务日志备份，日志会持续增长无法截断：可改为 SIMPLE 恢复模式或建立定时日志备份后执行 DBCC SHRINKFILE 收缩。",
                             cooldown, now, cancellationToken);
                         if (alert is not null) created.Add(alert);
                     }
@@ -143,10 +170,29 @@ public sealed class SystemAlertService(
                 logger?.LogWarning(exception, "Checking database growth alert failed.");
             }
         }
+        await ResolveWhenClearedAsync(TypeDatabaseGrowth, growthTriggered == false, now, cancellationToken);
 
         if (created.Count > 0) await NotifyWebhookAsync(created, cancellationToken);
         return created;
     }
+
+    /// <summary>AP-347：状态型规则条件消失后，把该类型仍处于未确认的告警自动置为已恢复。</summary>
+    private async Task ResolveWhenClearedAsync(string type, bool cleared, DateTime now, CancellationToken cancellationToken)
+    {
+        if (!cleared) return;
+        await db.SystemAlerts
+            .Where(alert => alert.Type == type && alert.Status == SystemAlert.StatusOpen)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(alert => alert.Status, SystemAlert.StatusResolved)
+                .SetProperty(alert => alert.ResolvedAtUtc, now), cancellationToken);
+    }
+
+    private async Task<ReleaseRestartMatch?> FindReleaseForRestartAsync(DateTime now, CancellationToken cancellationToken)
+        => await db.ReleaseLogs.AsNoTracking()
+            .Where(log => log.StartedAtUtc <= now.AddMinutes(1) && log.FinishedAtUtc >= now - ReleaseRestartWindow)
+            .OrderByDescending(log => log.FinishedAtUtc)
+            .Select(log => new ReleaseRestartMatch(log.ProjectName, log.ReleaseId))
+            .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<SystemAlert?> RaiseIfNotCoolingAsync(
         string type,
@@ -157,6 +203,32 @@ public sealed class SystemAlertService(
         DateTime now,
         CancellationToken cancellationToken)
     {
+        // AP-347：同一类型未确认期间不新建重复告警，原地更新最新详情并累计发生次数。
+        var open = await db.SystemAlerts
+            .Where(alert => alert.Type == type && alert.Status == SystemAlert.StatusOpen)
+            .OrderBy(alert => alert.Id)
+            .ToListAsync(cancellationToken);
+        if (open.Count > 0)
+        {
+            var keep = open[0];
+            keep.Severity = severity;
+            keep.Title = Truncate(title, 200);
+            keep.Message = Truncate(message, 1000);
+            keep.OccurrenceCount = Math.Max(1, keep.OccurrenceCount) + 1;
+            keep.LastOccurredAtUtc = now;
+            if (MergesDuplicates(type))
+            {
+                // 历史遗留的重复未确认告警（AP-347 之前每 30 分钟新建一条）合并为一条，其余标记已恢复。
+                foreach (var duplicate in open.Skip(1))
+                {
+                    duplicate.Status = SystemAlert.StatusResolved;
+                    duplicate.ResolvedAtUtc = now;
+                }
+            }
+            await db.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+
         if (cooldown > TimeSpan.Zero)
         {
             var since = now - cooldown;
@@ -172,11 +244,17 @@ public sealed class SystemAlertService(
             Message = Truncate(message, 1000),
             Status = SystemAlert.StatusOpen,
             CreatedAtUtc = now,
+            OccurrenceCount = 1,
+            LastOccurredAtUtc = now,
         };
         db.SystemAlerts.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
         return entity;
     }
+
+    /// <summary>状态型规则（条件持续存在）可合并历史重复未确认告警；事件型（重启 / 日志丢弃）保留每次事件记录。</summary>
+    private static bool MergesDuplicates(string type)
+        => type is TypeSlowCalls or TypeHighFailureRate or TypeDatabaseGrowth;
 
     private async Task NotifyWebhookAsync(IReadOnlyList<SystemAlert> alerts, CancellationToken cancellationToken)
     {
@@ -225,9 +303,11 @@ public sealed class SystemAlertService(
         public long DataKb { get; set; }
         public long LogKb { get; set; }
     }
+
+    private sealed record ReleaseRestartMatch(string ProjectName, string? ReleaseId);
 }
 
-/// <summary>AP-296：告警列表查询与确认操作。</summary>
+/// <summary>AP-296：告警列表查询与确认操作。AP-347 追加合并次数、最近发生时间、自动恢复时间与 resolved 状态筛选。</summary>
 public sealed class SystemAlertQueryService(AppDbContext db)
 {
     public async Task<SystemAlertPageResponse> GetAsync(
@@ -238,7 +318,7 @@ public sealed class SystemAlertQueryService(AppDbContext db)
     {
         var query = db.SystemAlerts.AsNoTracking().AsQueryable();
         var normalized = (status ?? string.Empty).Trim().ToLowerInvariant();
-        if (normalized is "open" or "acknowledged")
+        if (normalized is "open" or "acknowledged" or "resolved")
             query = query.Where(alert => alert.Status == normalized);
         var total = await query.LongCountAsync(cancellationToken);
         (page, pageSize) = Paging.Normalize(page, pageSize);
@@ -258,7 +338,10 @@ public sealed class SystemAlertQueryService(AppDbContext db)
                 alert.Status,
                 alert.CreatedAtUtc,
                 alert.AcknowledgedAtUtc,
-                alert.AcknowledgedBy))
+                alert.AcknowledgedBy,
+                alert.OccurrenceCount,
+                alert.LastOccurredAtUtc,
+                alert.ResolvedAtUtc))
             .ToListAsync(cancellationToken);
         var openCount = await db.SystemAlerts.AsNoTracking()
             .LongCountAsync(alert => alert.Status == SystemAlert.StatusOpen, cancellationToken);
@@ -269,7 +352,7 @@ public sealed class SystemAlertQueryService(AppDbContext db)
     {
         var alert = await db.SystemAlerts.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (alert is null) return null;
-        if (alert.Status != SystemAlert.StatusAcknowledged)
+        if (alert.Status == SystemAlert.StatusOpen)
         {
             alert.Status = SystemAlert.StatusAcknowledged;
             alert.AcknowledgedAtUtc = DateTime.UtcNow;
@@ -278,7 +361,8 @@ public sealed class SystemAlertQueryService(AppDbContext db)
         }
         return new SystemAlertDto(
             alert.Id, alert.Type, alert.Severity, alert.Title, alert.Message, alert.Status,
-            alert.CreatedAtUtc, alert.AcknowledgedAtUtc, alert.AcknowledgedBy);
+            alert.CreatedAtUtc, alert.AcknowledgedAtUtc, alert.AcknowledgedBy,
+            alert.OccurrenceCount, alert.LastOccurredAtUtc, alert.ResolvedAtUtc);
     }
 
     public async Task<int> AcknowledgeAllAsync(string? userName, CancellationToken cancellationToken)

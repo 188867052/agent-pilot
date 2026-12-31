@@ -10,10 +10,13 @@ type SystemAlert = {
   severity: string;
   title: string;
   message: string;
-  status: "open" | "acknowledged" | string;
+  status: "open" | "acknowledged" | "resolved" | string;
   createdAtUtc: string;
   acknowledgedAtUtc: string | null;
   acknowledgedBy: string | null;
+  occurrenceCount?: number;
+  lastOccurredAtUtc?: string | null;
+  resolvedAtUtc?: string | null;
 };
 
 type SystemAlertPage = {
@@ -35,7 +38,8 @@ const TYPE_LABELS: Record<string, string> = {
 
 const ALERT_PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-/** AP-296 / AP-354：系统告警面板——展示慢调用/失败率/日志丢弃/服务重启/数据库增长告警，支持单条与全部确认；
+/** AP-296 / AP-347 / AP-354：系统告警面板——展示慢调用/失败率/日志丢弃/服务重启/数据库增长告警，支持单条与全部确认；
+ * 同类未确认告警合并为一条并累计发生次数，状态型告警条件消失后自动标为「已恢复」；
  * 列表走服务端分页，每页条数存入数据库界面配置 settings-pagination。 */
 export default function SystemAlertSettings() {
   const queryClient = useQueryClient();
@@ -62,8 +66,14 @@ export default function SystemAlertSettings() {
   const openCount = data?.openCount ?? 0;
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   const criticalCount = alerts.filter((alert) => alert.severity === "critical" && alert.status === "open").length;
-  const acknowledgedCount = alerts.filter((alert) => alert.status !== "open").length;
+  const acknowledgedCount = alerts.filter((alert) => alert.status === "acknowledged").length;
+  const resolvedCount = alerts.filter((alert) => alert.status === "resolved").length;
   const severityLabel = (severity: string) => severity === "critical" ? "严重" : severity === "info" ? "提示" : "警告";
+  const statusLabel = (alert: SystemAlert) => alert.status === "open"
+    ? "未确认"
+    : alert.status === "resolved"
+      ? "已恢复"
+      : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`;
 
   const changeOnlyOpen = (checked: boolean) => {
     setOnlyOpen(checked);
@@ -106,7 +116,7 @@ export default function SystemAlertSettings() {
       <div className="panel-header">
         <div>
           <h2>系统告警</h2>
-          <p className="muted">后台每分钟评估一次规则：慢调用数量、接口失败率、API 日志队列丢弃、服务重启、数据库事务日志占比。同类告警在冷却期内不重复产生，确认后保留记录。</p>
+          <p className="muted">后台每分钟评估一次规则：慢调用数量、接口失败率、API 日志队列丢弃、服务重启、数据库事务日志占比。同类告警未确认期间只保留一条并累计发生次数（更新最新详情与最近发生时间），不再重复刷屏；慢调用、失败率、数据库增长等状态型告警在条件消失后自动标记为「已恢复」；发布窗口内的正常重启由 Release 日志追溯，不再产生告警。</p>
         </div>
         <div className="heading-actions">
           <button type="button" className="button ghost small" onClick={() => void refetch()}>刷新</button>
@@ -126,8 +136,8 @@ export default function SystemAlertSettings() {
           <small>当前页中未确认的严重级别</small>
         </div>
         <div className="system-alert-stat">
-          <span>本页已确认</span>
-          <strong>{acknowledgedCount}</strong>
+          <span>本页已确认 / 已恢复</span>
+          <strong>{acknowledgedCount} / {resolvedCount}</strong>
           <small>确认后保留记录供追溯</small>
         </div>
       </div>
@@ -162,15 +172,18 @@ export default function SystemAlertSettings() {
             </thead>
             <tbody>
               {alerts.map((alert) => (
-                <tr key={alert.id} className={`${alert.status === "open" ? "is-open" : "is-acknowledged"}${alert.severity === "critical" ? " is-critical" : ""}`}>
-                  <td className="alert-time">{formatDateTime(alert.createdAtUtc)}</td>
+                <tr key={alert.id} className={`${alert.status === "open" ? "is-open" : alert.status === "resolved" ? "is-resolved" : "is-acknowledged"}${alert.severity === "critical" ? " is-critical" : ""}`}>
+                  <td className="alert-time">
+                    {formatDateTime(alert.lastOccurredAtUtc ?? alert.createdAtUtc)}
+                    {(alert.occurrenceCount ?? 1) > 1 ? <span className="alert-occurrences">共 {alert.occurrenceCount} 次</span> : null}
+                  </td>
                   <td><span className="alert-type-chip">{TYPE_LABELS[alert.type] ?? alert.type}</span></td>
                   <td><span className={`alert-severity severity-${alert.severity}`}>{severityLabel(alert.severity)}</span></td>
                   <td><strong className="alert-title">{alert.title}</strong></td>
                   <td><div className="alert-message" title={alert.message}>{alert.message}</div></td>
                   <td>
-                    <span className={`alert-status-chip ${alert.status === "open" ? "open" : "acknowledged"}`}>
-                      {alert.status === "open" ? "未确认" : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`}
+                    <span className={`alert-status-chip ${alert.status === "open" ? "open" : alert.status === "resolved" ? "resolved" : "acknowledged"}`}>
+                      {statusLabel(alert)}
                     </span>
                   </td>
                   <td>
