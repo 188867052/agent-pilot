@@ -242,6 +242,57 @@ public sealed class MigrationRunnerTests
         Assert.Equal(2, links.Count(link => link.LinkType == "Related"));
     }
 
+    /// <summary>
+    /// AP-361 回归：原 AddIssueLinkType_AP318_once.sql 按自增 ID 3101/3104 硬编码标依赖，
+    /// 在测试库/重建库会误标或漏标；校正脚本须按业务 key（项目 Key + 工单 Number）还原误标、
+    /// 建立 AP-318 → AP-321 单向 Dependency（兼容 AP-360），并幂等。
+    /// </summary>
+    [Fact]
+    public async Task FixDependencyDirection_AP318_CorrectsHardcodedIdsByBusinessKey()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var userId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var demoColumnId = await context.Issues.AsNoTracking().Select(i => i.ColumnId).FirstAsync();
+        var demoProjectId = await context.Projects.AsNoTracking().Where(p => p.Key == "DEMO").Select(p => p.Id).SingleAsync();
+        var now = DateTime.UtcNow;
+
+        var apProjectId = await context.Projects.AsNoTracking().Where(p => p.Key == "AP").Select(p => p.Id).SingleAsync();
+
+        var ap318 = new Issue { ProjectId = apProjectId, Number = 318, Title = "优化 api 性能", ColumnId = demoColumnId, ReporterId = userId, CreatedAtUtc = now, UpdatedAtUtc = now };
+        var ap321 = new Issue { ProjectId = apProjectId, Number = 321, Title = "评论 Markdown 表格渲染", ColumnId = demoColumnId, ReporterId = userId, CreatedAtUtc = now, UpdatedAtUtc = now };
+        context.Issues.AddRange(ap318, ap321);
+        await context.SaveChangesAsync();
+
+        // 模拟重建库中自增 ID 3101/3104 属于其他工单，却被原脚本误标为 Dependency。
+        await context.Database.ExecuteSqlRawAsync(
+            "SET IDENTITY_INSERT [issues].[Issues] ON; " +
+            "INSERT INTO [issues].[Issues] ([Id],[ProjectId],[Number],[Title],[Type],[Priority],[ColumnId],[ReporterId],[Rank],[CreatedAtUtc],[UpdatedAtUtc]) " +
+            "VALUES (3101, @p0, 901, N'无关工单A', N'Task', N'Medium', @p1, @p2, 0, @p3, @p3), " +
+            "       (3104, @p0, 902, N'无关工单B', N'Task', N'Medium', @p1, @p2, 0, @p3, @p3); " +
+            "SET IDENTITY_INSERT [issues].[Issues] OFF;",
+            demoProjectId, demoColumnId, userId, now);
+        // 反向依赖（AP-321 → AP-318），需按 AP-360 单向口径翻正。
+        context.IssueLinks.AddRange(
+            new IssueLink { IssueId = 3101, RelatedIssueId = 3104, LinkType = "Dependency", CreatedById = userId, CreatedAtUtc = now },
+            new IssueLink { IssueId = ap321.Id, RelatedIssueId = ap318.Id, LinkType = "Dependency", CreatedById = userId, CreatedAtUtc = now });
+        await context.SaveChangesAsync();
+
+        var script = await File.ReadAllTextAsync(
+            Path.Combine(database.MigrationsRoot, "once", "FixDependencyDirection_AP318_once.sql"));
+        await context.Database.ExecuteSqlRawAsync(script);
+        await context.Database.ExecuteSqlRawAsync(script); // 幂等
+
+        var links = await context.IssueLinks.AsNoTracking()
+            .Select(link => new { link.IssueId, link.RelatedIssueId, link.LinkType })
+            .ToListAsync();
+        var mislabeled = Assert.Single(links, link => link.IssueId == 3101 && link.RelatedIssueId == 3104);
+        Assert.Equal("Related", mislabeled.LinkType);
+        var fixedLink = Assert.Single(links, link => link.LinkType == "Dependency");
+        Assert.Equal(ap318.Id, fixedLink.IssueId);
+        Assert.Equal(ap321.Id, fixedLink.RelatedIssueId);
+    }
+
     private static List<string> ReadOrder(string path) =>
         File.ReadAllLines(path)
             .Select(line => line.Trim())
