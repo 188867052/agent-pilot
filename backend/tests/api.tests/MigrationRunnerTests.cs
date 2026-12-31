@@ -170,4 +170,36 @@ public sealed class MigrationRunnerTests
         Assert.Equal(29, await context.Issues.CountAsync());
         Assert.Equal(29, await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [Issues]").SingleAsync());
     }
+
+    /// <summary>
+    /// AP-358 回归：迁移目录里的每个 .sql 都必须在同目录 _Order.txt 登记（执行器按登记顺序执行，
+    /// 未登记脚本只能按文件名追加，依赖顺序无法保证）；DATA 修复退役占位 DataFixDescription_seed.sql 按 JIRA-46 不登记。
+    /// </summary>
+    [Fact]
+    public void OrderFiles_CoverEveryMigrationScript()
+    {
+        var migrations = TestDatabase.ResolveMigrationsPath();
+
+        var tablesDirectory = Path.Combine(migrations, "Tables");
+        var tablesOrder = ReadOrder(Path.Combine(tablesDirectory, "_Order.txt"));
+        Assert.Equal(tablesOrder.Count, tablesOrder.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (var script in Directory.GetFiles(tablesDirectory, "*.sql").Select(Path.GetFileName))
+            Assert.Contains(script, tablesOrder);
+
+        var onceDirectory = Path.Combine(migrations, "once");
+        var onceOrder = ReadOrder(Path.Combine(onceDirectory, "_Order.txt"));
+        Assert.Equal(onceOrder.Count, onceOrder.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (var script in Directory.GetFiles(onceDirectory, "*.sql").Select(Path.GetFileName))
+        {
+            // JIRA-46：批量精简描述的修复脚本已退役为占位，按 DataFixSeedTests 断言不得登记。
+            if (string.Equals(script, "DataFixDescription_seed.sql", StringComparison.OrdinalIgnoreCase)) continue;
+            Assert.Contains(script, onceOrder);
+        }
+    }
+
+    private static List<string> ReadOrder(string path) =>
+        File.ReadAllLines(path)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith('#'))
+            .ToList();
 }
