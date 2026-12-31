@@ -445,21 +445,21 @@ public sealed class IssueService(
 
     private Dictionary<string, string?> SnapshotForHistory(
         Issue issue, string? projectName, string? assigneeName, string? sprintName, string? columnName) => new()
-    {
-        ["title"] = issue.Title,
-        ["projectId"] = projectName,
-        ["description"] = Truncate(issue.Description),
-        ["type"] = issue.Type.ToString(),
-        ["priority"] = issue.Priority.ToString(),
-        ["columnId"] = columnName,
-        ["sprintId"] = sprintName ?? "Backlog",
-        ["assigneeId"] = assigneeName ?? "未分配",
-        ["storyPoints"] = issue.StoryPoints?.ToString() ?? "—",
-        ["dueDate"] = issue.DueDate?.ToString("yyyy-MM-dd") ?? "—",
-        ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭",
-        ["isHotfix"] = issue.IsHotfix ? "是" : "否",
-        ["documentationUrl"] = Truncate(issue.DocumentationUrl)
-    };
+        {
+            ["title"] = issue.Title,
+            ["projectId"] = projectName,
+            ["description"] = Truncate(issue.Description),
+            ["type"] = issue.Type.ToString(),
+            ["priority"] = issue.Priority.ToString(),
+            ["columnId"] = columnName,
+            ["sprintId"] = sprintName ?? "Backlog",
+            ["assigneeId"] = assigneeName ?? "未分配",
+            ["storyPoints"] = issue.StoryPoints?.ToString() ?? "—",
+            ["dueDate"] = issue.DueDate?.ToString("yyyy-MM-dd") ?? "—",
+            ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭",
+            ["isHotfix"] = issue.IsHotfix ? "是" : "否",
+            ["documentationUrl"] = Truncate(issue.DocumentationUrl)
+        };
 
     /// <summary>对比改动前后的显示值，只把真正变化的字段写成历史。</summary>
     private static void RecordHistory(
