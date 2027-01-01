@@ -120,19 +120,23 @@ describe("AP-383 issue 详情页 UI 调整", () => {
     expect(
       screen.getByLabelText("需求/总结文档链接", { selector: ".issue-doc-link-label" }).getAttribute("title"),
     ).toBe("需求/总结文档链接");
+    const clearButton = screen.getByRole("button", { name: "清除需求/总结文档链接内容" });
+    expect(clearButton.textContent).toBe("×");
+    expect(clearButton.getAttribute("title")).toBe("清除需求/总结文档链接内容");
+    expect(clearButton.closest(".issue-doc-link-box")).not.toBeNull();
     const editButton = screen.getByRole("button", { name: "编辑需求/总结文档链接" });
-    expect(editButton.textContent).toBe("×");
     expect(editButton.getAttribute("title")).toBe("编辑需求/总结文档链接");
-    expect(editButton.closest(".issue-doc-link-box")).not.toBeNull();
+    expect(editButton.closest(".issue-doc-link-box")).toBeNull();
+    expect(screen.queryByRole("button", { name: "保存需求/总结文档链接" })).not.toBeInTheDocument();
   });
 
-  it("点击框内图标按钮进入编辑并只提交 documentationUrl", async () => {
+  it("点击框外铅笔图标进入编辑，焦点离开自动保存且只提交 documentationUrl", async () => {
     renderIssue();
     fireEvent.click(await screen.findByRole("button", { name: "编辑需求/总结文档链接" }));
     const input = screen.getByRole("textbox", { name: "需求/总结文档链接" }) as HTMLInputElement;
     expect(input.readOnly).toBe(false);
     fireEvent.change(input, { target: { value: "https://example.com/ap383-doc" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存需求/总结文档链接" }));
+    fireEvent.blur(input);
     await waitFor(() => {
       const put = vi
         .mocked(fetch)
@@ -140,6 +144,21 @@ describe("AP-383 issue 详情页 UI 调整", () => {
       expect(put).toBeDefined();
       expect(Object.keys(JSON.parse(String(put![1]?.body)))).toEqual(["documentationUrl"]);
       expect(JSON.parse(String(put![1]?.body)).documentationUrl).toBe("https://example.com/ap383-doc");
+    });
+    await waitFor(() => expect(input.readOnly).toBe(true));
+  });
+
+  it("叉（×）清除链接内容并只提交 documentationUrl=null", async () => {
+    renderIssue();
+    await screen.findByRole("textbox", { name: "需求/总结文档链接" });
+    fireEvent.click(screen.getByRole("button", { name: "清除需求/总结文档链接内容" }));
+    await waitFor(() => {
+      const put = vi
+        .mocked(fetch)
+        .mock.calls.find((call) => String(call[0]).includes("/issues/25") && call[1]?.method === "PUT");
+      expect(put).toBeDefined();
+      expect(Object.keys(JSON.parse(String(put![1]?.body)))).toEqual(["documentationUrl"]);
+      expect(JSON.parse(String(put![1]?.body)).documentationUrl).toBeNull();
     });
   });
 
@@ -150,7 +169,7 @@ describe("AP-383 issue 详情页 UI 调整", () => {
     const upload = section?.querySelector(".section-heading .upload-icon-button");
     expect(upload).not.toBeNull();
     expect(upload?.getAttribute("title")).toBe("上传附件（≤ 10 MB）");
-    expect(upload?.textContent).not.toContain("上传附件（≤ 10 MB）");
+    expect(upload?.textContent).toBe("＋");
     // 旧的列表底部文字按钮不再存在
     expect(screen.queryByText("+ 上传附件（≤ 10 MB）")).not.toBeInTheDocument();
   });

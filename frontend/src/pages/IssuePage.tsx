@@ -134,10 +134,11 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
   const pendingSaveRef = useRef<{ snapshot: FormState; onSaved?: () => void } | null>(null);
   // 描述默认只读展示（issue key 自动链接），可写成员点「编辑描述」才进入编辑器。
   const [editingDescription, setEditingDescription] = useState(false);
-  // AP-383：需求/总结文档链接改为图标标签 + textbox + 框内图标按钮 + tooltip。
+  // AP-383：需求/总结文档链接改为图标标签 + textbox（框内 × 清除）+ 框外铅笔编辑图标，焦点离开自动保存。
   const [editingDocLink, setEditingDocLink] = useState(false);
   const [docLinkDraft, setDocLinkDraft] = useState("");
   const [docLinkError, setDocLinkError] = useState("");
+  const docLinkInputRef = useRef<HTMLInputElement | null>(null);
   // 评论默认按时间倒序（最新在前），用户可切换为正序。
   const [commentOrder, setCommentOrder] = useState<"desc" | "asc">("desc");
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
@@ -285,6 +286,16 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
     },
     onError: (mutationError: Error) => setDocLinkError(mutationError.message),
   });
+  // 焦点离开时自动保存：内容无变化则只退出编辑态，避免无意义的 PUT。
+  const commitDocLinkOnBlur = (currentUrl: string | null | undefined) => {
+    if (!editingDocLink || !canWrite) return;
+    const next = docLinkDraft.trim() || null;
+    const current = currentUrl?.trim() || null;
+    setEditingDocLink(false);
+    if (next !== current) {
+      saveDocLink.mutate(next);
+    }
+  };
 
   // AP-174: 字段保存串行化。上一次保存还没结束时，新的快照排队等待，避免并发 PUT 相互覆盖。
   const runSave = (snapshot: FormState, onSaved?: () => void) => {
@@ -734,6 +745,7 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                         </span>
                         <div className="issue-doc-link-box">
                           <input
+                            ref={docLinkInputRef}
                             type="text"
                             className="issue-doc-link-input"
                             aria-label="需求/总结文档链接"
@@ -742,9 +754,10 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                             value={editingDocLink ? docLinkDraft : (issue.documentationUrl ?? "")}
                             readOnly={!canWrite || !editingDocLink}
                             onChange={(event) => setDocLinkDraft(event.target.value)}
+                            onBlur={() => commitDocLinkOnBlur(issue.documentationUrl)}
                             onKeyDown={(event) => {
                               if (event.key === "Enter" && editingDocLink) {
-                                saveDocLink.mutate(docLinkDraft.trim() || null);
+                                event.currentTarget.blur();
                               } else if (event.key === "Escape" && editingDocLink) {
                                 setEditingDocLink(false);
                                 setDocLinkError("");
@@ -752,40 +765,55 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                             }}
                           />
                           {canWrite ? (
-                            <>
-                              {editingDocLink ? (
-                                <button
-                                  type="button"
-                                  className="issue-doc-link-icon-button"
-                                  title="保存需求/总结文档链接"
-                                  aria-label="保存需求/总结文档链接"
-                                  disabled={saveDocLink.isPending}
-                                  onClick={() => saveDocLink.mutate(docLinkDraft.trim() || null)}
-                                >
-                                  <span aria-hidden="true">✓</span>
-                                </button>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="issue-doc-link-icon-button"
-                                title={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
-                                aria-label={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
-                                onClick={() => {
-                                  if (editingDocLink) {
-                                    setEditingDocLink(false);
-                                    setDocLinkError("");
-                                  } else {
-                                    setDocLinkDraft(issue.documentationUrl ?? "");
-                                    setDocLinkError("");
-                                    setEditingDocLink(true);
-                                  }
-                                }}
-                              >
-                                <span aria-hidden="true">×</span>
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              className="issue-doc-link-icon-button"
+                              title="清除需求/总结文档链接内容"
+                              aria-label="清除需求/总结文档链接内容"
+                              disabled={saveDocLink.isPending}
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => {
+                                setEditingDocLink(false);
+                                setDocLinkDraft("");
+                                setDocLinkError("");
+                                if (issue.documentationUrl) {
+                                  saveDocLink.mutate(null);
+                                }
+                              }}
+                            >
+                              <span aria-hidden="true">×</span>
+                            </button>
                           ) : null}
                         </div>
+                        {canWrite ? (
+                          <button
+                            type="button"
+                            className="issue-doc-link-icon-button issue-doc-link-edit-button"
+                            title="编辑需求/总结文档链接"
+                            aria-label="编辑需求/总结文档链接"
+                            onClick={() => {
+                              setDocLinkDraft(issue.documentationUrl ?? "");
+                              setDocLinkError("");
+                              setEditingDocLink(true);
+                              requestAnimationFrame(() => docLinkInputRef.current?.focus());
+                            }}
+                          >
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 20h9" />
+                              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                          </button>
+                        ) : null}
                       </div>
                       {docLinkError ? <span className="form-error inline">{docLinkError}</span> : null}
                     </div>
@@ -851,7 +879,7 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                               event.target.value = "";
                             }}
                           />
-                          <span aria-hidden="true">📎</span>
+                          <span aria-hidden="true">＋</span>
                         </label>
                       ) : null}
                     </div>
