@@ -7133,6 +7133,14 @@ a.related-link:hover .related-title {
   background: var(--hover-bg, rgba(0, 0, 0, 0.04));
 }
 
+/* AP-383 返工：框外铅笔编辑按钮 */
+.issue-doc-link-edit-button {
+  margin-right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* ===== AP-385: Jira 风格详情页工具条 / 右栏分组 / 弹窗行式表单 ===== */
 .issue-jira-toolbar {
   display: flex;
