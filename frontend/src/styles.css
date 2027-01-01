@@ -5984,21 +5984,6 @@ a.related-link:hover .related-title {
   color: var(--text);
   font-size: 13px;
 }
-.agent-mgmt-role-prompt-row {
-  align-items: center;
-}
-.agent-mgmt-role-prompt-preview {
-  flex: 1;
-  min-width: 220px;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.agent-mgmt-role-prompt-modal {
-  max-width: 640px;
-  width: min(92vw, 640px);
-}
 .agent-mgmt-message-field {
   flex: 1;
   min-width: 220px;
@@ -7181,6 +7166,63 @@ a.related-link:hover .related-title {
 
 .issue-jira-toolbar .button.ghost {
   border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+}
+
+/* AP-385 返工：「更多」下拉按钮与弹出菜单（复制问题收进菜单，参照截图） */
+.issue-more-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.issue-jira-toolbar .button.ghost.issue-more-trigger {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+
+.issue-jira-toolbar .button.ghost.issue-more-trigger:hover {
+  background: var(--text-soft);
+  border-color: var(--text-soft);
+  color: var(--surface);
+}
+
+.issue-more-caret {
+  flex: none;
+}
+
+.issue-more-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  min-width: 168px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.issue-more-popover button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.issue-more-popover button:hover {
   background: var(--surface-muted);
 }
 

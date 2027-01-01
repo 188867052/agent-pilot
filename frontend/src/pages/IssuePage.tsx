@@ -156,6 +156,9 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
   const [creatingIssue, setCreatingIssue] = useState(false);
   /** AP-65 返工：复制问题打开与新建一致的确认弹窗，仅预填标题和描述并可选择项目。 */
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
+  /** AP-385 返工：工具栏「更多」下拉菜单的开合状态（复制问题收进菜单）。 */
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   /** AP-212：编辑弹窗——整单字段编辑并可在弹窗内迁移项目。 */
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentDto | null>(null);
@@ -178,6 +181,23 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
     box.scrollIntoView?.({ behavior: "smooth", block: "center" });
     box.querySelector<HTMLElement>(".rich-editor [contenteditable], .rich-editor textarea, textarea")?.focus();
   };
+
+  // AP-385 返工：「更多」下拉——点击外部或按 Esc 关闭。
+  useEffect(() => {
+    if (!moreMenuOpen) return undefined;
+    const onPointerDown = (event: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) setMoreMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreMenuOpen]);
 
   // AP-385: Jira 习惯——在非输入场景按 m 直达评论框。
   useEffect(() => {
@@ -625,14 +645,62 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                       >
                         添加评论
                       </button>
-                      <button
-                        type="button"
-                        className="button ghost small"
-                        onClick={() => setCopyDialogOpen(true)}
-                        title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
-                      >
-                        ＋ 复制问题
-                      </button>
+                      <div className="issue-more-menu" ref={moreMenuRef}>
+                        <button
+                          type="button"
+                          className="button ghost small issue-more-trigger"
+                          aria-label="更多"
+                          aria-haspopup="menu"
+                          aria-expanded={moreMenuOpen}
+                          title="更多操作"
+                          onClick={() => setMoreMenuOpen((open) => !open)}
+                        >
+                          更多
+                          <svg
+                            className="issue-more-caret"
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M6 9l6 6 6-6" />
+                          </svg>
+                        </button>
+                        {moreMenuOpen ? (
+                          <div className="issue-more-popover" role="menu" aria-label="更多操作">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                setCopyDialogOpen(true);
+                              }}
+                              title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
+                            >
+                              <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <rect x="9" y="9" width="12" height="12" rx="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                              </svg>
+                              复制问题
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
 

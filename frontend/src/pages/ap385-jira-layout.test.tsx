@@ -93,18 +93,57 @@ describe("AP-385 详情页与创建/编辑页面 Jira 风格布局", () => {
     );
   });
 
-  it("标题下方有 Jira 风格工具条：编辑 / 添加评论 / 复制问题", async () => {
+  it("标题下方有 Jira 风格工具条：编辑 / 添加评论 / 更多（复制问题收进更多菜单）", async () => {
     const { container } = renderIssue();
     await screen.findByRole("heading", { name: "附件 · 0" });
     const toolbar = container.querySelector(".issue-jira-toolbar");
     expect(toolbar).not.toBeNull();
-    expect(toolbar?.querySelectorAll("button")).toHaveLength(3);
+    // AP-385 返工：直接平铺按钮为「编辑」「添加评论」两个，其余收进「更多」下拉。
+    expect(toolbar?.querySelectorAll(":scope > button")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "编辑工单" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "添加评论" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /复制问题/ })).toBeInTheDocument();
-    // 编辑/复制/添加评论都在同一工具条内，不再散落在返回按钮旁。
+    const more = screen.getByRole("button", { name: "更多" });
+    expect(more).toBeInTheDocument();
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    // 复制问题不再平铺在工具条上，只在展开「更多」后出现。
+    expect(screen.queryByRole("button", { name: /复制问题/ })).toBeNull();
+    // 编辑/更多都在同一工具条内，不再散落在返回按钮旁。
     expect(toolbar?.querySelector('[aria-label="编辑工单"]')).not.toBeNull();
-    expect(toolbar?.querySelector('[aria-label="复制问题"], button[title*="复制标题与描述"]')).not.toBeNull();
+    expect(toolbar?.querySelector(".issue-more-menu")).not.toBeNull();
+  });
+
+  it("AP-385 返工：点击「更多」展开菜单，菜单项「复制问题」打开复制弹窗", async () => {
+    const { container } = renderIssue();
+    await screen.findByRole("heading", { name: "附件 · 0" });
+    const more = screen.getByRole("button", { name: "更多" });
+    expect(container.querySelector(".issue-more-popover")).toBeNull();
+
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    // 展开后菜单内唯一菜单项为「复制问题」，位于工具条（更多）下方。
+    const menu = container.querySelector(".issue-more-popover");
+    expect(menu).not.toBeNull();
+    expect(menu?.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
+    expect(screen.getByRole("menuitem", { name: /复制问题/ })).toBeInTheDocument();
+
+    // 点击「更多」展开：菜单内唯一菜单项为「复制问题」，且位于工具条内。
+    const popover = container.querySelector(".issue-more-popover");
+    expect(popover).not.toBeNull();
+    const item = screen.getByRole("menuitem", { name: /复制问题/ });
+    expect(item).toBeInTheDocument();
+    expect(popover?.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
+
+    // 再次点击「更多」可收起菜单。
+    fireEvent.click(more);
+    expect(container.querySelector(".issue-more-popover")).toBeNull();
+
+    // 展开后点击菜单项：菜单关闭并打开复制问题弹窗。
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("menuitem", { name: /复制问题/ }));
+    expect(container.querySelector(".issue-more-popover")).toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector(".modal-backdrop")).not.toBeNull();
   });
 
   it("右侧栏分为 人员 / 规划 / 详情 三个分组", async () => {
