@@ -18,6 +18,7 @@ AutomationRunLogs.sql
 ReleaseLogs.sql
 AgentActivityLogs.sql
 Agents.sql
+AgentRolePrompts.sql
 AgentCommands.sql
 AgentHeartbeats.sql
 UiSettings.sql

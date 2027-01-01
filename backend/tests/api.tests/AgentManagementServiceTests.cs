@@ -57,6 +57,53 @@ public sealed class AgentManagementServiceTests
     }
 
     [Fact]
+    public async Task AP384_AgentConfiguration_RoleDefaultPromptAndDuplicate()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var service = new AgentManagementService(context);
+
+        // 未设置专属提示词时自动继承角色默认提示词，且 register/heartbeat 返回生效提示词。
+        var registered = await service.RegisterAsync(new RegisterAgentRequest("Dev-1", "开发 Agent"), adminId, CancellationToken.None);
+        Assert.Equal("Dev-1", registered.DisplayName);
+        Assert.True(registered.UseRoleDefaultPrompt);
+        Assert.Contains("原子领取", registered.Prompt);
+
+        // 角色默认提示词可配置并即时生效。
+        var savedRole = await service.SaveRolePromptAsync(
+            new SaveAgentRolePromptRequest("开发 Agent", "按 AP-384 提示词工作"), CancellationToken.None);
+        Assert.Equal("按 AP-384 提示词工作", savedRole.Prompt);
+        var config = await service.GetConfigAsync("Dev-1", CancellationToken.None);
+        Assert.Equal("按 AP-384 提示词工作", config.Prompt);
+
+        // 配置专属提示词与显示名称、复制新增。
+        var updated = await service.UpdateAsync(
+            config.Id, new UpdateAgentRequest("开发一号", "开发 Agent", "专属指令", false), adminId, CancellationToken.None);
+        Assert.Equal("开发一号", updated.DisplayName);
+        Assert.Equal("专属指令", updated.Prompt);
+        Assert.False(updated.UseRoleDefaultPrompt);
+
+        var duplicated = await service.DuplicateAsync(updated.Id, "Dev-2", adminId, CancellationToken.None);
+        Assert.Equal("开发一号（副本）", duplicated.DisplayName);
+        Assert.Equal("专属指令", duplicated.Prompt);
+        Assert.Equal("Dev-1", duplicated.SourceAgentName);
+
+        var created = await service.CreateAsync(
+            new CreateAgentRequest("Dev-3", null, "测试 Agent", null, "Dev-2"), adminId, CancellationToken.None);
+        Assert.Equal("测试 Agent", created.AgentType);
+        Assert.Equal("Dev-2", created.SourceAgentName);
+        Assert.Equal("专属指令", created.Prompt);
+        Assert.False(created.UseRoleDefaultPrompt);
+
+        // 切回角色默认提示词。
+        var reverted = await service.UpdateAsync(
+            duplicated.Id, new UpdateAgentRequest(null, null, null, true), adminId, CancellationToken.None);
+        Assert.True(reverted.UseRoleDefaultPrompt);
+        Assert.Equal("按 AP-384 提示词工作", reverted.Prompt);
+    }
+
+    [Fact]
     public async Task StartStopCommands_UpdateAgentState_OnceAcknowledged()
     {
         await using var database = await TestDatabase.CreateAsync();

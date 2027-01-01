@@ -24,6 +24,55 @@ public sealed class AgentsController(AgentManagementService agents, PlatformAdmi
         CancellationToken cancellationToken)
         => Ok(await agents.RegisterAsync(request, User.RequireUserId(), cancellationToken));
 
+    /// <summary>AP-384：Agent 配置列表（显示名称、项目角色、生效提示词、来源与实时状态）。</summary>
+    [HttpGet("configs")]
+    public async Task<ActionResult<IReadOnlyList<AgentConfigDto>>> Configs(
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+        => Ok(await agents.ListConfigsAsync(search, cancellationToken));
+
+    /// <summary>AP-384：按名称获取单个 Agent 配置与生效提示词。</summary>
+    [HttpGet("configs/{name}")]
+    public async Task<ActionResult<AgentConfigDto>> Config(
+        string name,
+        CancellationToken cancellationToken)
+        => Ok(await agents.GetConfigAsync(name, cancellationToken));
+
+    /// <summary>AP-384：项目角色默认提示词列表。</summary>
+    [HttpGet("role-prompts")]
+    public async Task<ActionResult<IReadOnlyList<AgentRolePromptDto>>> RolePrompts(CancellationToken cancellationToken)
+        => Ok(await agents.ListRolePromptsAsync(cancellationToken));
+
+    /// <summary>AP-384：保存项目角色默认提示词。</summary>
+    [HttpPut("role-prompts")]
+    public async Task<ActionResult<AgentRolePromptDto>> SaveRolePrompt(
+        SaveAgentRolePromptRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.SaveRolePromptAsync(request, cancellationToken));
+
+    /// <summary>AP-384：新增 Agent 配置（支持 CopyFrom 复制已有 Agent）。</summary>
+    [HttpPost("configs")]
+    public async Task<ActionResult<AgentConfigDto>> CreateConfig(
+        CreateAgentRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.CreateAsync(request, User.RequireUserId(), cancellationToken));
+
+    /// <summary>AP-384：修改 Agent 显示名称、项目角色与提示词。</summary>
+    [HttpPut("configs/{id:long}")]
+    public async Task<ActionResult<AgentConfigDto>> UpdateConfig(
+        long id,
+        UpdateAgentRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await agents.UpdateAsync(id, request, User.RequireUserId(), cancellationToken));
+
+    /// <summary>AP-384：复制已有 Agent 新增配置。</summary>
+    [HttpPost("configs/{id:long}/duplicate")]
+    public async Task<ActionResult<AgentConfigDto>> DuplicateConfig(
+        long id,
+        [FromQuery] string newName,
+        CancellationToken cancellationToken)
+        => Ok(await agents.DuplicateAsync(id, newName, User.RequireUserId(), cancellationToken));
+
     [HttpPost("heartbeat")]
     public async Task<ActionResult<AgentDto>> Heartbeat(
         HeartbeatRequest request,

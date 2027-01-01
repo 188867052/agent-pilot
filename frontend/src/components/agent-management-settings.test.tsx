@@ -275,4 +275,50 @@ describe("AgentManagementSettings AP-295", () => {
     expect(screen.queryByRole("group", { name: "配置项目角色" })).toBeNull();
     expect(screen.queryByRole("button", { name: /架构评审 Agent/ })).toBeNull();
   });
+
+  it("AP-384：Agent 配置面板支持显示名称/角色/提示词与角色默认提示词", async () => {
+    const configPayload = [
+      {
+        id: 1,
+        name: "开发1号",
+        displayName: "开发一号",
+        agentType: "开发 Agent",
+        prompt: "按 CAS 领取工单",
+        useRoleDefaultPrompt: false,
+        sourceAgentName: null,
+      },
+    ];
+    const rolePromptPayload = [{ role: "开发 Agent", prompt: "默认开发提示词" }];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/agents/configs")) {
+        return { ok: true, status: 200, json: async () => configPayload };
+      }
+      if (url.includes("/agents/role-prompts")) {
+        if (init?.method === "PUT") {
+          return { ok: true, status: 200, json: async () => rolePromptPayload[0] };
+        }
+        return { ok: true, status: 200, json: async () => rolePromptPayload };
+      }
+      return { ok: true, status: 200, json: async () => agentsPayload };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSettings();
+    await screen.findByTestId("agent-row-Work Buddy");
+
+    fireEvent.click(screen.getByRole("button", { name: "Agent 配置" }));
+    const panel = await screen.findByRole("group", { name: "Agent 配置" });
+    expect(within(panel).getByText("开发一号")).toBeTruthy();
+    expect(within(panel).getByText("专属提示词")).toBeTruthy();
+
+    fireEvent.change(within(panel).getByLabelText("默认提示词"), { target: { value: "新默认提示词" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "保存角色提示词" }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) => String(input).includes("/agents/role-prompts") && init?.method === "PUT",
+        ),
+      ).toBe(true),
+    );
+  });
 });

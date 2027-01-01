@@ -5988,8 +5988,11 @@ a.related-link:hover .related-title {
   flex: 1;
   min-width: 220px;
 }
-.agent-mgmt-message-field input {
+.agent-mgmt-message-field input,
+.agent-mgmt-message-field textarea {
   width: 100%;
+  font-family: inherit;
+  resize: vertical;
 }
 .agent-mgmt-mono {
   font-variant-numeric: tabular-nums;

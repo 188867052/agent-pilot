@@ -14,12 +14,17 @@ public sealed record AgentDto(
     long DurationSeconds,
     DateTime LastHeartbeatAtUtc,
     DateTime UpdatedAtUtc,
-    int PendingCommands);
+    int PendingCommands,
+    string? DisplayName = null,
+    string Prompt = "",
+    bool UseRoleDefaultPrompt = false);
 
 /// <summary>AP-211：登记（注册）一个 Agent。AP-364：AgentType 为项目角色（可选，非法值拒绝）。</summary>
 public sealed record RegisterAgentRequest(
     [Required, MaxLength(120)] string Name,
-    [MaxLength(40)] string? AgentType);
+    [MaxLength(40)] string? AgentType = null,
+    [MaxLength(120)] string? DisplayName = null,
+    [MaxLength(4000)] string? Prompt = null);
 
 /// <summary>AP-211：Agent 心跳 / 状态上报（status、当前工单与任务可选）。AP-364：AgentType 为项目角色（可选，非法值拒绝）。</summary>
 public sealed record HeartbeatRequest(
@@ -28,7 +33,9 @@ public sealed record HeartbeatRequest(
     [MaxLength(20)] string? Status,
     [MaxLength(32)] string? CurrentIssueKey,
     [MaxLength(500)] string? CurrentTask,
-    DateTime? WorkStartedAtUtc);
+    DateTime? WorkStartedAtUtc,
+    [MaxLength(120)] string? DisplayName = null,
+    [MaxLength(4000)] string? Prompt = null);
 
 /// <summary>AP-211：页面向 Agent 下发开始 / 结束 / 指令命令。</summary>
 public sealed record CreateAgentCommandRequest(
@@ -120,3 +127,44 @@ public sealed record ActiveAgentListDto(
     int OfflineCount,
     int StoppedCount,
     IReadOnlyList<ActiveAgentDto> Agents);
+
+/// <summary>AP-384：Agent 配置（显示名称、项目角色、生效提示词、来源与实时状态），供页面与 Agent 自动获取工作指令。</summary>
+public sealed record AgentConfigDto(
+    long Id,
+    string Name,
+    string DisplayName,
+    string AgentType,
+    string Prompt,
+    bool UseRoleDefaultPrompt,
+    string? SourceAgentName,
+    string Status,
+    string? CurrentIssueKey,
+    string? CurrentTask,
+    DateTime LastHeartbeatAtUtc,
+    int PendingCommands);
+
+/// <summary>AP-384：项目角色的默认提示词。</summary>
+public sealed record AgentRolePromptDto(
+    string Role,
+    string Prompt,
+    DateTime UpdatedAtUtc);
+
+/// <summary>AP-384：配置新增 Agent（可按已有 Agent 复制 displayName/role/prompt）。</summary>
+public sealed record CreateAgentRequest(
+    [Required, MaxLength(120)] string Name,
+    [MaxLength(120)] string? DisplayName = null,
+    [MaxLength(40)] string? AgentType = null,
+    [MaxLength(4000)] string? Prompt = null,
+    [MaxLength(120)] string? CopyFrom = null);
+
+/// <summary>AP-384：修改 Agent 的显示名称、项目角色与提示词；UseRoleDefaultPrompt=true 时清空专属提示词并继承角色默认提示词。</summary>
+public sealed record UpdateAgentRequest(
+    [MaxLength(120)] string? DisplayName = null,
+    [MaxLength(40)] string? AgentType = null,
+    [MaxLength(4000)] string? Prompt = null,
+    bool? UseRoleDefaultPrompt = null);
+
+/// <summary>AP-384：保存某个项目角色的默认提示词。</summary>
+public sealed record SaveAgentRolePromptRequest(
+    [Required, MaxLength(40)] string Role,
+    [MaxLength(4000)] string Prompt);

@@ -135,6 +135,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<AgentCommand> AgentCommands => Set<AgentCommand>();
     public DbSet<AgentHeartbeat> AgentHeartbeats => Set<AgentHeartbeat>();
+    public DbSet<AgentRolePrompt> AgentRolePrompts => Set<AgentRolePrompt>();
     // AP-261：WorkBuddy 开放平台对接配置与 OAuth 令牌。
     public DbSet<WorkBuddyIntegration> WorkBuddyIntegrations => Set<WorkBuddyIntegration>();
     public DbSet<LocalTask> LocalTasks => Set<LocalTask>();
@@ -173,6 +174,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IAppCac
             ["Agents"] = "automation",
             ["AgentCommands"] = "automation",
             ["AgentHeartbeats"] = "automation",
+            ["AgentRolePrompts"] = "automation",
             ["AgentCommentReads"] = "automation",
             ["ReleaseLogs"] = "release",
             ["ClientErrorLogs"] = "system",

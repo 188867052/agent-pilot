@@ -72,7 +72,8 @@ public sealed class SchemaSynchronizerTests
             }
         }
         // 基线：所有表脚本的 CREATE TABLE 与列定义数稳步增长，不允许解析退化为空。
-        Assert.Equal(29, tableCount);
+        // AP-384：新增 AgentRolePrompts 角色默认提示词表（29→30）。
+        Assert.Equal(30, tableCount);
         Assert.True(columnCount >= 255, $"仅解析到 {columnCount} 列");
     }
 

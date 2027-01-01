@@ -32,6 +32,16 @@ public sealed class AgentManagementService(AppDbContext db)
     /// <summary>超过该时间没有心跳的 Agent 在查询结果中显示为离线（AP-281：与上报周期一致，超过 5 分钟未上报即视为心跳超时）。</summary>
     public static readonly TimeSpan OfflineAfter = HeartbeatInterval;
 
+    /// <summary>AP-384：各项目角色的默认提示词（数据库中未配置时使用，Agent 未设置专属提示词时自动继承）。</summary>
+    public static readonly IReadOnlyDictionary<string, string> DefaultRolePrompts =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["架构评审 Agent"] = "你是架构评审 Agent：每日评审近 24 小时 commit / PR 与静态门禁，输出 P0–P3 风险报告；仅旁路评审，不修改工单状态、不合并代码、不部署。",
+            ["Release Agent"] = "你是 Release Agent：按队列将「待发布」工单部署并确认 /api/health 返回 ok 后推进「待测试」，登记 Release 日志与 Release 工单；不做功能测试、不写线上校验结论。",
+            ["开发 Agent"] = "你是开发 Agent：按优先级从「待办」原子领取工单（CAS move_issue 14→15），领取前用 list_agents 排除其他 working 且 currentIssueKey 相同的 Agent，建分支前检查分支占用；严格遵守 instruction.md 与 docs/rules，完成代码→单测→单 PR squash merge→删分支→置「待发布」，不部署。",
+            ["测试 Agent"] = "你是测试 Agent：轮询「待测试」工单并先 heartbeat + 占位评论，只读验证正式环境；通过置「待验收」并补 Test Evidence，不通过置「待回复」写 [需要回复] 与失败证据，不退回「进行中」。",
+        };
+
     private static readonly string[] AgentStatuses = [StatusIdle, StatusWorking, StatusStopped];
     private static readonly string[] CommandTypes = [CommandStart, CommandStop, CommandInstruction];
     private static readonly string[] CommandStatuses = [CommandPending, CommandDelivered, CommandDone, CommandFailed];
@@ -71,8 +81,9 @@ public sealed class AgentManagementService(AppDbContext db)
                 .ToDictionaryAsync(item => item.Key, item => item.Count, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var now = DateTime.UtcNow;
+        var rolePrompts = await LoadRolePromptsAsync(cancellationToken);
         return agents
-            .Select(agent => ToDto(agent, pending.TryGetValue(agent.Name, out var count) ? count : 0, now))
+            .Select(agent => ToDto(agent, pending.TryGetValue(agent.Name, out var count) ? count : 0, now, rolePrompts))
             .OrderByDescending(item => item.Status == StatusWorking)
             .ThenByDescending(item => item.Status == StatusIdle)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
@@ -108,6 +119,8 @@ public sealed class AgentManagementService(AppDbContext db)
             throw new DomainException("Agent 名称最多 120 个字符。");
         // AP-364：agentType 收敛为项目角色白名单（非法值拒绝，旧运行端类型与别名归一为对应项目角色）；未传取默认角色。
         var agentType = NormalizeAgentType(request.AgentType);
+        var displayName = NormalizeOptional(request.DisplayName, 120);
+        var prompt = NormalizeOptional(request.Prompt, 4000);
 
         var now = DateTime.UtcNow;
         var agent = await db.Agents.SingleOrDefaultAsync(item => item.Name == name, cancellationToken);
@@ -117,6 +130,8 @@ public sealed class AgentManagementService(AppDbContext db)
             {
                 Name = name,
                 AgentType = agentType ?? AgentProjectRoles.Default,
+                DisplayName = displayName ?? name,
+                Prompt = prompt,
                 Status = StatusIdle,
                 LastHeartbeatAtUtc = now,
                 RegisteredByUserId = userId,
@@ -129,6 +144,9 @@ public sealed class AgentManagementService(AppDbContext db)
         {
             // AP-364：未显式传角色时也把存量旧类型（WorkBuddy / General 等）兜底归一为项目角色。
             agent.AgentType = agentType ?? AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default;
+            if (displayName is not null) agent.DisplayName = displayName;
+            else agent.DisplayName ??= name;
+            if (prompt is not null) agent.Prompt = prompt;
             if (agent.Status == StatusStopped) agent.Status = StatusIdle;
             agent.LastHeartbeatAtUtc = now;
             agent.UpdatedAtUtc = now;
@@ -136,7 +154,8 @@ public sealed class AgentManagementService(AppDbContext db)
 
         await db.SaveChangesAsync(cancellationToken);
         var pending = await CountPendingAsync(agent.Name, cancellationToken);
-        return ToDto(agent, pending, now);
+        var rolePrompts = await LoadRolePromptsAsync(cancellationToken);
+        return ToDto(agent, pending, now, rolePrompts);
     }
 
     /// <summary>Agent 心跳 / 状态上报：按需创建 Agent，更新状态、当前工单/任务、处理开始时间与心跳。</summary>
@@ -149,6 +168,8 @@ public sealed class AgentManagementService(AppDbContext db)
             throw new DomainException("Agent 名称最多 120 个字符。");
 
         var now = DateTime.UtcNow;
+        var displayName = NormalizeOptional(request.DisplayName, 120);
+        var prompt = NormalizeOptional(request.Prompt, 4000);
         var agent = await db.Agents.SingleOrDefaultAsync(item => item.Name == name, cancellationToken);
         var created = agent is null;
         if (agent is null)
@@ -157,6 +178,8 @@ public sealed class AgentManagementService(AppDbContext db)
             {
                 Name = name,
                 AgentType = NormalizeAgentType(request.AgentType) ?? AgentProjectRoles.Default,
+                DisplayName = displayName ?? name,
+                Prompt = prompt,
                 Status = StatusIdle,
                 LastHeartbeatAtUtc = now,
                 RegisteredByUserId = userId,
@@ -170,6 +193,9 @@ public sealed class AgentManagementService(AppDbContext db)
             // AP-364：传了 agentType 则按项目角色白名单校验 / 归一；未传则把存量旧类型兜底归一为项目角色。
             var agentType = NormalizeAgentType(request.AgentType);
             agent.AgentType = agentType ?? AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default;
+            if (displayName is not null) agent.DisplayName = displayName;
+            else agent.DisplayName ??= name;
+            if (prompt is not null) agent.Prompt = prompt;
         }
 
         var requestedStatus = NormalizeStatus(request.Status);
@@ -223,7 +249,8 @@ public sealed class AgentManagementService(AppDbContext db)
         await db.SaveChangesAsync(cancellationToken);
 
         var pending = await CountPendingAsync(agent.Name, cancellationToken);
-        return ToDto(agent, pending, now);
+        var rolePrompts = await LoadRolePromptsAsync(cancellationToken);
+        return ToDto(agent, pending, now, rolePrompts);
     }
 
     /// <summary>
@@ -558,16 +585,22 @@ public sealed class AgentManagementService(AppDbContext db)
             ? StatusStopped
             : (now - agent.LastHeartbeatAtUtc > OfflineAfter ? StatusOffline : agent.Status);
 
-    private static AgentDto ToDto(Agent agent, int pendingCommands, DateTime now)
+    private static AgentDto ToDto(
+        Agent agent,
+        int pendingCommands,
+        DateTime now,
+        IReadOnlyDictionary<string, string> rolePrompts)
     {
         var computedStatus = ComputeStatus(agent, now);
         long durationSeconds = 0;
         if (computedStatus == StatusWorking && agent.WorkStartedAtUtc is not null)
             durationSeconds = Math.Max(0, (long)(now - agent.WorkStartedAtUtc.Value).TotalSeconds);
+        var role = AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default;
+        var (prompt, useRoleDefault) = ResolvePrompt(agent, role, rolePrompts);
         return new AgentDto(
             agent.Id,
             agent.Name,
-            AgentProjectRoles.TryNormalize(agent.AgentType) ?? AgentProjectRoles.Default,
+            role,
             computedStatus,
             agent.CurrentIssueKey,
             agent.CurrentTask,
@@ -575,7 +608,186 @@ public sealed class AgentManagementService(AppDbContext db)
             durationSeconds,
             agent.LastHeartbeatAtUtc,
             agent.UpdatedAtUtc,
-            pendingCommands);
+            pendingCommands,
+            agent.DisplayName ?? agent.Name,
+            prompt,
+            useRoleDefault);
+    }
+
+    /// <summary>AP-384：Agent 生效提示词：专属提示词优先，否则继承项目角色默认提示词。</summary>
+    private static (string Prompt, bool UseRoleDefaultPrompt) ResolvePrompt(
+        Agent agent,
+        string role,
+        IReadOnlyDictionary<string, string> rolePrompts)
+        => string.IsNullOrWhiteSpace(agent.Prompt)
+            ? (rolePrompts.TryGetValue(role, out var defaultPrompt) ? defaultPrompt : string.Empty, true)
+            : (agent.Prompt, false);
+
+    /// <summary>AP-384：读取角色默认提示词（数据库覆盖内置默认）。</summary>
+    private async Task<Dictionary<string, string>> LoadRolePromptsAsync(CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, string>(DefaultRolePrompts, StringComparer.Ordinal);
+        var rows = await db.AgentRolePrompts.AsNoTracking().ToListAsync(cancellationToken);
+        foreach (var row in rows)
+        {
+            var role = AgentProjectRoles.TryNormalize(row.Role);
+            if (role is not null) result[role] = row.Prompt;
+        }
+        return result;
+    }
+
+    /// <summary>AP-384：Agent 配置列表（显示名称、角色、生效提示词、来源与实时状态）。</summary>
+    public async Task<IReadOnlyList<AgentConfigDto>> ListConfigsAsync(string? search, CancellationToken cancellationToken)
+    {
+        var agents = await ListAsync(search, cancellationToken);
+        var entities = await db.Agents.AsNoTracking().ToDictionaryAsync(item => item.Id, cancellationToken);
+        var sources = await db.Agents.AsNoTracking().ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
+        return agents.Select(item =>
+        {
+            entities.TryGetValue(item.Id, out var entity);
+            var sourceName = entity?.SourceAgentId is not null && sources.TryGetValue(entity.SourceAgentId.Value, out var src)
+                ? src
+                : null;
+            return new AgentConfigDto(
+                item.Id,
+                item.Name,
+                item.DisplayName ?? item.Name,
+                item.AgentType,
+                item.Prompt,
+                item.UseRoleDefaultPrompt,
+                sourceName,
+                item.Status,
+                item.CurrentIssueKey,
+                item.CurrentTask,
+                item.LastHeartbeatAtUtc,
+                item.PendingCommands);
+        }).ToList();
+    }
+
+    /// <summary>AP-384：按 Agent 名称获取配置与生效提示词（Agent 自动从这里获取角色与工作指令）。</summary>
+    public async Task<AgentConfigDto> GetConfigAsync(string name, CancellationToken cancellationToken)
+    {
+        var trimmed = (name ?? string.Empty).Trim();
+        if (trimmed.Length == 0) throw new DomainException("Agent 名称不能为空。");
+        var all = await ListConfigsAsync(null, cancellationToken);
+        return all.FirstOrDefault(item => string.Equals(item.Name, trimmed, StringComparison.OrdinalIgnoreCase))
+            ?? throw new DomainException($"Agent「{trimmed}」不存在，请先登记 Agent。", StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>AP-384：新增 Agent 配置；提供 CopyFrom 时复制来源 Agent 的显示名称、角色与提示词（可覆盖）。</summary>
+    public async Task<AgentConfigDto> CreateAsync(CreateAgentRequest request, int userId, CancellationToken cancellationToken)
+    {
+        var name = (request.Name ?? string.Empty).Trim();
+        ValidateAgentName(name);
+        if (await db.Agents.AnyAsync(item => item.Name == name, cancellationToken))
+            throw new DomainException($"Agent「{name}」已存在。");
+
+        Agent? source = null;
+        if (!string.IsNullOrWhiteSpace(request.CopyFrom))
+        {
+            var copyFrom = request.CopyFrom.Trim();
+            source = await db.Agents.SingleOrDefaultAsync(item => item.Name == copyFrom, cancellationToken)
+                ?? throw new DomainException($"来源 Agent「{copyFrom}」不存在。", StatusCodes.Status404NotFound);
+        }
+
+        var role = AgentProjectRoles.Normalize(request.AgentType ?? source?.AgentType);
+        var displayName = NormalizeOptional(request.DisplayName, 120) ?? (source is null ? name : $"{source.DisplayName ?? source.Name}（副本）");
+        var prompt = NormalizeOptional(request.Prompt, 4000) ?? source?.Prompt;
+        var now = DateTime.UtcNow;
+        var agent = new Agent
+        {
+            Name = name,
+            AgentType = role,
+            DisplayName = displayName,
+            Prompt = prompt,
+            SourceAgentId = source?.Id,
+            Status = StatusIdle,
+            LastHeartbeatAtUtc = now,
+            RegisteredByUserId = userId,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        db.Agents.Add(agent);
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetConfigAsync(name, cancellationToken);
+    }
+
+    /// <summary>AP-384：修改 Agent 显示名称、项目角色、专属提示词（或切回角色默认提示词）。</summary>
+    public async Task<AgentConfigDto> UpdateAsync(long id, UpdateAgentRequest request, int userId, CancellationToken cancellationToken)
+    {
+        var agent = await db.Agents.SingleOrDefaultAsync(item => item.Id == id, cancellationToken)
+            ?? throw new DomainException("Agent 不存在。", StatusCodes.Status404NotFound);
+        if (request.AgentType is not null)
+            agent.AgentType = AgentProjectRoles.Normalize(request.AgentType);
+        if (request.DisplayName is not null)
+        {
+            var displayName = NormalizeOptional(request.DisplayName, 120)
+                ?? throw new DomainException("显示名称不能为空。");
+            agent.DisplayName = displayName;
+        }
+        if (request.UseRoleDefaultPrompt == true)
+        {
+            agent.Prompt = null;
+        }
+        else if (request.Prompt is not null)
+        {
+            agent.Prompt = NormalizeOptional(request.Prompt, 4000);
+        }
+        agent.UpdatedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetConfigAsync(agent.Name, cancellationToken);
+    }
+
+    /// <summary>AP-384：复制已有 Agent 新增配置（新 Agent 名称唯一，默认复制角色、显示名称与提示词）。</summary>
+    public async Task<AgentConfigDto> DuplicateAsync(long id, string newName, int userId, CancellationToken cancellationToken)
+    {
+        var source = await db.Agents.SingleOrDefaultAsync(item => item.Id == id, cancellationToken)
+            ?? throw new DomainException("来源 Agent 不存在。", StatusCodes.Status404NotFound);
+        return await CreateAsync(
+            new CreateAgentRequest(newName, $"{source.DisplayName ?? source.Name}（副本）", source.AgentType, source.Prompt, source.Name),
+            userId,
+            cancellationToken);
+    }
+
+    /// <summary>AP-384：查询全部项目角色的默认提示词（未落库的角色返回内置默认）。</summary>
+    public async Task<IReadOnlyList<AgentRolePromptDto>> ListRolePromptsAsync(CancellationToken cancellationToken)
+    {
+        var prompts = await LoadRolePromptsAsync(cancellationToken);
+        var rows = await db.AgentRolePrompts.AsNoTracking().ToDictionaryAsync(item => item.Role, cancellationToken);
+        return prompts.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => new AgentRolePromptDto(
+                pair.Key,
+                pair.Value,
+                rows.TryGetValue(pair.Key, out var row) ? row.UpdatedAtUtc : DateTime.MinValue))
+            .ToList();
+    }
+
+    /// <summary>AP-384：保存项目角色的默认提示词（角色必须在白名单中）。</summary>
+    public async Task<AgentRolePromptDto> SaveRolePromptAsync(SaveAgentRolePromptRequest request, CancellationToken cancellationToken)
+    {
+        var role = AgentProjectRoles.Normalize(request.Role);
+        var prompt = (request.Prompt ?? string.Empty).Trim();
+        if (prompt.Length > 4000) throw new DomainException("提示词最多 4000 个字符。");
+        var now = DateTime.UtcNow;
+        var entity = await db.AgentRolePrompts.SingleOrDefaultAsync(item => item.Role == role, cancellationToken);
+        if (entity is null)
+        {
+            entity = new AgentRolePrompt { Role = role, Prompt = prompt, UpdatedAtUtc = now };
+            db.AgentRolePrompts.Add(entity);
+        }
+        else
+        {
+            entity.Prompt = prompt;
+            entity.UpdatedAtUtc = now;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return new AgentRolePromptDto(role, prompt, now);
+    }
+
+    private static void ValidateAgentName(string name)
+    {
+        if (name.Length == 0) throw new DomainException("Agent 名称不能为空。");
+        if (name.Length > 120) throw new DomainException("Agent 名称最多 120 个字符。");
     }
 
     private static AgentCommandDto ToCommandDto(AgentCommand command)
@@ -618,10 +830,10 @@ public sealed class AgentManagementService(AppDbContext db)
         return normalized;
     }
 
-    private static string? NormalizeOptional(string value, int maxLength)
+    private static string? NormalizeOptional(string? value, int maxLength)
     {
-        var trimmed = value.Trim();
-        if (trimmed.Length == 0) return null;
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
         if (trimmed.Length > maxLength)
             throw new DomainException($"字段长度不能超过 {maxLength} 个字符。");
         return trimmed;

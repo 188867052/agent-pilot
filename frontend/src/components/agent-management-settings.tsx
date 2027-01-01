@@ -21,6 +21,25 @@ type AgentItem = {
   lastHeartbeatAtUtc: string;
   updatedAtUtc: string;
   pendingCommands?: number;
+  displayName?: string | null;
+  prompt?: string;
+  useRoleDefaultPrompt?: boolean;
+  sourceAgentName?: string | null;
+};
+
+type AgentConfigItem = {
+  id: number;
+  name: string;
+  displayName: string;
+  agentType: string;
+  prompt: string;
+  useRoleDefaultPrompt: boolean;
+  sourceAgentName: string | null;
+};
+
+type RolePromptItem = {
+  role: string;
+  prompt: string;
 };
 
 const AGENT_PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -75,6 +94,23 @@ export default function AgentManagementSettings() {
   const [roleFilter, setRoleFilter] = useState("");
   const [roleEditorOpen, setRoleEditorOpen] = useState(false);
   const [roleDraft, setRoleDraft] = useState<string[]>([]);
+  // AP-384：Agent 配置与角色默认提示词。
+  const [configOpen, setConfigOpen] = useState(false);
+  const [configs, setConfigs] = useState<AgentConfigItem[]>([]);
+  const [rolePrompts, setRolePrompts] = useState<RolePromptItem[]>([]);
+  const [configNotice, setConfigNotice] = useState("");
+  const [configError, setConfigError] = useState("");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorId, setEditorId] = useState<number | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [draftDisplayName, setDraftDisplayName] = useState("");
+  const [draftRole, setDraftRole] = useState("开发 Agent");
+  const [draftPrompt, setDraftPrompt] = useState("");
+  const [draftUseDefault, setDraftUseDefault] = useState(false);
+  const [draftCopyFrom, setDraftCopyFrom] = useState("");
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [rolePromptRole, setRolePromptRole] = useState("开发 Agent");
+  const [rolePromptDraft, setRolePromptDraft] = useState("");
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -148,9 +184,125 @@ export default function AgentManagementSettings() {
     if (paged.page !== page) setPage(paged.page);
   }, [paged.page, page]);
 
+  useEffect(() => {
+    if (configOpen) void loadConfigs();
+  }, [configOpen, reloadTick]);
+
+  useEffect(() => {
+    const found = rolePrompts.find((item) => item.role === rolePromptRole);
+    if (found) setRolePromptDraft(found.prompt);
+  }, [rolePrompts, rolePromptRole]);
+
   const changePageSize = (value: number) => {
     savePageSize(value);
     setPage(1);
+  };
+
+  const loadConfigs = async (signal?: AbortSignal) => {
+    try {
+      const [configList, promptList] = await Promise.all([
+        apiRequest<AgentConfigItem[]>("/agents/configs", { signal }),
+        apiRequest<RolePromptItem[]>("/agents/role-prompts", { signal }),
+      ]);
+      setConfigs(configList ?? []);
+      setRolePrompts(promptList ?? []);
+      setConfigError("");
+    } catch (configFailure) {
+      if ((configFailure as Error).name === "AbortError") return;
+      setConfigError((configFailure as Error).message || "加载 Agent 配置失败");
+    }
+  };
+
+  const toggleConfigPanel = () => {
+    const next = !configOpen;
+    setConfigOpen(next);
+    setConfigNotice("");
+    setConfigError("");
+  };
+
+  const openEditor = (config?: AgentConfigItem) => {
+    setEditorId(config?.id ?? null);
+    setDraftName(config?.name ?? "");
+    setDraftDisplayName(config?.displayName ?? "");
+    setDraftRole(config?.agentType ?? ALL_AGENT_PROJECT_ROLES[0]);
+    setDraftPrompt(config?.prompt ?? "");
+    setDraftUseDefault(config?.useRoleDefaultPrompt ?? false);
+    setDraftCopyFrom("");
+    setConfigNotice("");
+    setConfigError("");
+    setEditorOpen(true);
+  };
+
+  const saveConfig = async () => {
+    setSavingConfig(true);
+    setConfigError("");
+    setConfigNotice("");
+    try {
+      if (editorId === null) {
+        await apiRequest("/agents/configs", {
+          method: "POST",
+          body: JSON.stringify({
+            name: draftName.trim(),
+            displayName: draftDisplayName.trim() || undefined,
+            agentType: draftRole,
+            prompt: draftUseDefault ? undefined : draftPrompt.trim() || undefined,
+            copyFrom: draftCopyFrom || undefined,
+          }),
+        });
+        setConfigNotice(`已新增 Agent「${draftName.trim()}」`);
+      } else {
+        await apiRequest(`/agents/configs/${editorId}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            displayName: draftDisplayName.trim() || undefined,
+            agentType: draftRole,
+            prompt: draftUseDefault ? undefined : draftPrompt.trim() || undefined,
+            useRoleDefaultPrompt: draftUseDefault,
+          }),
+        });
+        setConfigNotice(`已更新 Agent「${draftName.trim()}」配置`);
+      }
+      setEditorOpen(false);
+      await loadConfigs();
+      setReloadTick((tick) => tick + 1);
+    } catch (configFailure) {
+      setConfigError((configFailure as Error).message || "保存 Agent 配置失败");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const duplicateConfig = async (config: AgentConfigItem) => {
+    const suggested = `${config.name}-副本`;
+    const newName = window.prompt("输入复制后的新 Agent 名称（唯一）：", suggested)?.trim();
+    if (!newName) return;
+    setConfigError("");
+    setConfigNotice("");
+    try {
+      await apiRequest(`/agents/configs/${config.id}/duplicate?newName=${encodeURIComponent(newName)}`, {
+        method: "POST",
+      });
+      setConfigNotice(`已复制 Agent「${config.name}」为「${newName}」`);
+      await loadConfigs();
+      setReloadTick((tick) => tick + 1);
+    } catch (configFailure) {
+      setConfigError((configFailure as Error).message || "复制 Agent 失败");
+    }
+  };
+
+  const saveRolePrompt = async () => {
+    setConfigError("");
+    setConfigNotice("");
+    try {
+      await apiRequest("/agents/role-prompts", {
+        method: "PUT",
+        body: JSON.stringify({ role: rolePromptRole, prompt: rolePromptDraft }),
+      });
+      setConfigNotice(`已保存「${rolePromptRole}」默认提示词，未配置专属提示词的 Agent 将自动继承`);
+      await loadConfigs();
+    } catch (configFailure) {
+      setConfigError((configFailure as Error).message || "保存角色默认提示词失败");
+    }
   };
 
   const purgeOffline = async () => {
@@ -194,6 +346,9 @@ export default function AgentManagementSettings() {
           <p className="muted">查看各 Agent 在线状态、当前处理工单/任务、实时处理时长与最后心跳，每 5 秒自动刷新。</p>
         </div>
         <div className="api-log-actions">
+          <button type="button" className="button ghost small" onClick={toggleConfigPanel} aria-expanded={configOpen}>
+            {configOpen ? "收起 Agent 配置" : "Agent 配置"}
+          </button>
           <button
             type="button"
             className="button ghost small"
@@ -230,6 +385,181 @@ export default function AgentManagementSettings() {
         <p className="form-error" role="alert">
           {purgeError}
         </p>
+      ) : null}
+
+      {configOpen ? (
+        <div className="agent-mgmt-config" role="group" aria-label="Agent 配置">
+          <div className="api-performance-table-heading">
+            <h3>Agent 配置</h3>
+            <span className="muted tiny">配置显示名称、项目角色与提示词；Agent 自动获取生效提示词并按角色执行任务</span>
+          </div>
+          {configNotice ? (
+            <p className="form-success" role="status">
+              {configNotice}
+            </p>
+          ) : null}
+          {configError ? (
+            <p className="form-error" role="alert">
+              {configError}
+            </p>
+          ) : null}
+
+          <div className="agent-mgmt-toolbar">
+            <button type="button" className="button small" onClick={() => openEditor()}>
+              新增 Agent
+            </button>
+            <button type="button" className="button ghost small" onClick={() => void loadConfigs()}>
+              刷新配置
+            </button>
+          </div>
+
+          {editorOpen ? (
+            <div className="agent-mgmt-toolbar" role="group" aria-label="编辑 Agent 配置">
+              <label className="agent-mgmt-field">
+                Agent 名称
+                <input
+                  value={draftName}
+                  disabled={editorId !== null}
+                  maxLength={120}
+                  onChange={(event) => setDraftName(event.target.value)}
+                />
+              </label>
+              <label className="agent-mgmt-field">
+                显示名称
+                <input
+                  value={draftDisplayName}
+                  maxLength={120}
+                  onChange={(event) => setDraftDisplayName(event.target.value)}
+                />
+              </label>
+              <label className="agent-mgmt-field">
+                项目角色
+                <select value={draftRole} onChange={(event) => setDraftRole(event.target.value)}>
+                  {ALL_AGENT_PROJECT_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {editorId === null ? (
+                <label className="agent-mgmt-field">
+                  复制来源
+                  <select value={draftCopyFrom} onChange={(event) => setDraftCopyFrom(event.target.value)}>
+                    <option value="">不复制</option>
+                    {configs.map((config) => (
+                      <option key={config.id} value={config.name}>
+                        {config.displayName || config.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <label className="agent-mgmt-field agent-mgmt-message-field">
+                专属提示词
+                <textarea
+                  rows={3}
+                  value={draftPrompt}
+                  disabled={draftUseDefault}
+                  onChange={(event) => setDraftPrompt(event.target.value)}
+                />
+              </label>
+              <label className="agent-mgmt-role-option">
+                <input
+                  type="checkbox"
+                  checked={draftUseDefault}
+                  onChange={(event) => setDraftUseDefault(event.target.checked)}
+                />
+                继承角色默认提示词
+              </label>
+              <div className="agent-mgmt-actions">
+                <button
+                  type="button"
+                  className="button small"
+                  disabled={savingConfig || (editorId === null && !draftName.trim())}
+                  onClick={() => void saveConfig()}
+                >
+                  保存配置
+                </button>
+                <button type="button" className="button ghost small" onClick={() => setEditorOpen(false)}>
+                  取消
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="table-wrap">
+            <table className="all-issues-table api-performance-table" aria-label="Agent 配置列表">
+              <thead>
+                <tr>
+                  <th>显示名称</th>
+                  <th>Agent 名称</th>
+                  <th>项目角色</th>
+                  <th>提示词来源</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {configs.map((config) => (
+                  <tr key={config.id}>
+                    <td>
+                      <strong>{config.displayName || config.name}</strong>
+                    </td>
+                    <td>{config.name}</td>
+                    <td>
+                      <span className={`agent-role-tag agent-role-${config.agentType}`}>{config.agentType}</span>
+                    </td>
+                    <td className="muted tiny">
+                      {config.useRoleDefaultPrompt ? `角色默认（${config.agentType}）` : "专属提示词"}
+                      {config.sourceAgentName ? ` · 复制自 ${config.sourceAgentName}` : ""}
+                    </td>
+                    <td>
+                      <div className="agent-mgmt-actions">
+                        <button type="button" className="button ghost small" onClick={() => openEditor(config)}>
+                          编辑
+                        </button>
+                        <button
+                          type="button"
+                          className="button ghost small"
+                          onClick={() => void duplicateConfig(config)}
+                        >
+                          复制新增
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="agent-mgmt-toolbar" role="group" aria-label="角色默认提示词">
+            <label className="agent-mgmt-field">
+              项目角色
+              <select
+                value={rolePromptRole}
+                onChange={(event) => {
+                  const role = event.target.value;
+                  setRolePromptRole(role);
+                  setRolePromptDraft(rolePrompts.find((item) => item.role === role)?.prompt ?? "");
+                }}
+              >
+                {ALL_AGENT_PROJECT_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="agent-mgmt-field agent-mgmt-message-field">
+              默认提示词
+              <textarea rows={3} value={rolePromptDraft} onChange={(event) => setRolePromptDraft(event.target.value)} />
+            </label>
+            <button type="button" className="button small" onClick={() => void saveRolePrompt()}>
+              保存角色提示词
+            </button>
+          </div>
+        </div>
       ) : null}
 
       <div className="agent-mgmt-summary" role="group" aria-label="Agent 状态汇总">
