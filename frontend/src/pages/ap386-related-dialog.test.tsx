@@ -133,6 +133,12 @@ describe("AP-386 添加相关工单弹窗：不重叠 / 翻页不闪烁且尺寸
     expect(block(".related-candidates-panel")).toMatch(/min-height:\s*316px/);
     // 搜索框此前继承全局 `input { width: 100% }` 被 flex 挤压/覆盖，这里必须显式 width: auto
     expect(block(".related-search")).toMatch(/width:\s*auto/);
+    // 关联类型 select 继承全局 select 的 width:100% 会在 flex 行内溢出并与搜索框重叠，必须显式 width: auto
+    const selectRule = css.slice(
+      css.indexOf(".related-link-type select {"),
+      css.indexOf("}", css.indexOf(".related-link-type select {")),
+    );
+    expect(selectRule).toMatch(/width:\s*auto/);
     expect(block(".related-controls-row")).toContain("flex-wrap: nowrap");
   });
 
