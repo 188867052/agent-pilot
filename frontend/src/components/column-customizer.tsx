@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  defaultColumnConfig,
-  ISSUE_COLUMNS,
-  type IssueColumnKey,
-  type TableColumnConfig
-} from "../lib/table-columns";
+import { defaultColumnConfig, ISSUE_COLUMNS, type IssueColumnKey, type TableColumnConfig } from "../lib/table-columns";
 
 /** AP-108: 自定义全局 issue 列表的显示字段与顺序，配置持久化到浏览器本地。 */
 export default function ColumnCustomizer({
   value,
-  onChange
+  onChange,
 }: {
   value: TableColumnConfig;
   onChange: (next: TableColumnConfig) => void;
@@ -87,7 +82,9 @@ export default function ColumnCustomizer({
         <div className="column-customizer-panel" role="dialog" aria-label="自定义列">
           <div className="column-customizer-head">
             <strong>字段与顺序</strong>
-            <button type="button" className="link-button" onClick={() => onChange(defaultColumnConfig())}>恢复默认</button>
+            <button type="button" className="link-button" onClick={() => onChange(defaultColumnConfig())}>
+              恢复默认
+            </button>
           </div>
           <div className="column-customizer-list">
             {value.order.map((key, index) => {
@@ -96,16 +93,26 @@ export default function ColumnCustomizer({
               return (
                 <div className="column-customizer-row" key={key} data-column={key}>
                   <label className="checkbox">
-                    <input
-                      type="checkbox"
-                      checked={value.visible.includes(key)}
-                      onChange={() => toggle(key)}
-                    />
+                    <input type="checkbox" checked={value.visible.includes(key)} onChange={() => toggle(key)} />
                     {def.label}
                   </label>
                   <span className="column-customizer-actions">
-                    <button type="button" aria-label={`上移${def.label}`} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-                    <button type="button" aria-label={`下移${def.label}`} disabled={index === value.order.length - 1} onClick={() => move(index, 1)}>↓</button>
+                    <button
+                      type="button"
+                      aria-label={`上移${def.label}`}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`下移${def.label}`}
+                      disabled={index === value.order.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      ↓
+                    </button>
                   </span>
                 </div>
               );

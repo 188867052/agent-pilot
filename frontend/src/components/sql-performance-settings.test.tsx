@@ -3,14 +3,55 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SqlPerformanceSettings from "./sql-performance-settings";
 
 const payload = {
-  summary: { totalExecutions: 4, failedExecutions: 1, averageMs: 250, p50Ms: 200, p95Ms: 400, p99Ms: 400, maxMs: 400, slowExecutions: 0, objectCount: 1 },
-  objects: [{ objectType: "StoredProcedure", objectName: "dbo.spAp346Probe", executions: 4, failedExecutions: 1, averageMs: 250, p50Ms: 200, p95Ms: 400, p99Ms: 400, maxMs: 400, lastExecutedAtUtc: "2026-12-30T08:00:00Z" }],
-  slowExecutions: [{ executedAtUtc: "2026-12-30T08:00:00Z", objectType: "StoredProcedure", objectName: "dbo.spAp346Probe", durationMs: 400, succeeded: false, operation: "SELECT", errorMessage: "probe failure" }],
-  total: 1, page: 1, pageSize: 10, totalPages: 1
+  summary: {
+    totalExecutions: 4,
+    failedExecutions: 1,
+    averageMs: 250,
+    p50Ms: 200,
+    p95Ms: 400,
+    p99Ms: 400,
+    maxMs: 400,
+    slowExecutions: 0,
+    objectCount: 1,
+  },
+  objects: [
+    {
+      objectType: "StoredProcedure",
+      objectName: "dbo.spAp346Probe",
+      executions: 4,
+      failedExecutions: 1,
+      averageMs: 250,
+      p50Ms: 200,
+      p95Ms: 400,
+      p99Ms: 400,
+      maxMs: 400,
+      lastExecutedAtUtc: "2026-12-30T08:00:00Z",
+    },
+  ],
+  slowExecutions: [
+    {
+      executedAtUtc: "2026-12-30T08:00:00Z",
+      objectType: "StoredProcedure",
+      objectName: "dbo.spAp346Probe",
+      durationMs: 400,
+      succeeded: false,
+      operation: "SELECT",
+      errorMessage: "probe failure",
+    },
+  ],
+  total: 1,
+  page: 1,
+  pageSize: 10,
+  totalPages: 1,
 };
 
 describe("AP-346 SQL 性能统计", () => {
-  beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payload }))));
+  beforeEach(() =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })),
+    ),
+  );
   afterEach(() => vi.unstubAllGlobals());
 
   it("展示全项目 SQL 摘要、对象统计与最慢执行，不展示参数", async () => {
@@ -29,12 +70,37 @@ describe("AP-346 SQL 性能统计", () => {
       summary: { ...payload.summary, totalExecutions: 9, objectCount: 3 },
       objects: [
         ...payload.objects,
-        { objectType: "Sql", objectName: "SELECT [i].[Id] FROM [dbo].[Issues] AS [i] WHERE [i].[Id] = @p0", executions: 4, failedExecutions: 0, averageMs: 3, p50Ms: 2, p95Ms: 8, p99Ms: 9, maxMs: 9, lastExecutedAtUtc: "2026-12-30T08:00:00Z" },
-        { objectType: "Function", objectName: "dbo.fnAp346Probe", executions: 1, failedExecutions: 0, averageMs: 1, p50Ms: 1, p95Ms: 1, p99Ms: 1, maxMs: 1, lastExecutedAtUtc: "2026-12-30T08:00:00Z" }
+        {
+          objectType: "Sql",
+          objectName: "SELECT [i].[Id] FROM [dbo].[Issues] AS [i] WHERE [i].[Id] = @p0",
+          executions: 4,
+          failedExecutions: 0,
+          averageMs: 3,
+          p50Ms: 2,
+          p95Ms: 8,
+          p99Ms: 9,
+          maxMs: 9,
+          lastExecutedAtUtc: "2026-12-30T08:00:00Z",
+        },
+        {
+          objectType: "Function",
+          objectName: "dbo.fnAp346Probe",
+          executions: 1,
+          failedExecutions: 0,
+          averageMs: 1,
+          p50Ms: 1,
+          p95Ms: 1,
+          p99Ms: 1,
+          maxMs: 1,
+          lastExecutedAtUtc: "2026-12-30T08:00:00Z",
+        },
       ],
-      total: 3
+      total: 3,
     };
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => allSql })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => allSql })),
+    );
     render(<SqlPerformanceSettings />);
     expect(await screen.findByText("SQL 语句")).toBeInTheDocument();
     expect(screen.getByText("函数")).toBeInTheDocument();

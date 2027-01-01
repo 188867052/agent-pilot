@@ -11,13 +11,19 @@ const payload = {
   uptimeSeconds: 3725,
   sampleIntervalSeconds: 2,
   cpu: { usagePercent: 23.4, processUsagePercent: 12.5, processorCount: 4, source: "/proc/stat" },
-  memory: { totalBytes: 8192 * mb, usedBytes: 3072 * mb, availableBytes: 5120 * mb, usagePercent: 37.5, processWorkingSetBytes: 180 * mb },
+  memory: {
+    totalBytes: 8192 * mb,
+    usedBytes: 3072 * mb,
+    availableBytes: 5120 * mb,
+    usagePercent: 37.5,
+    processWorkingSetBytes: 180 * mb,
+  },
   network: {
     receiveBytesPerSecond: 2048,
     sendBytesPerSecond: 1024,
     totalReceivedBytes: 2048 * mb,
     totalSentBytes: 1024 * mb,
-    interfaces: [{ name: "eth0", receivedBytes: 2048 * mb, sentBytes: 1024 * mb }]
+    interfaces: [{ name: "eth0", receivedBytes: 2048 * mb, sentBytes: 1024 * mb }],
   },
   database: {
     provider: "SqlServer",
@@ -28,30 +34,70 @@ const payload = {
     totalSizeBytes: 512 * mb,
     lastModifiedUtc: "2026-12-26T01:00:00Z",
     diskTotalBytes: 100 * 1024 * mb,
-    diskFreeBytes: 60 * 1024 * mb
+    diskFreeBytes: 60 * 1024 * mb,
   },
   disks: [
-    { mountPoint: "/", device: "/dev/vda1", fileSystem: "xfs", role: "system", totalBytes: 100 * 1024 * mb, usedBytes: 20 * 1024 * mb, freeBytes: 80 * 1024 * mb, usagePercent: 20 },
-    { mountPoint: "/data", device: "/dev/vdb", fileSystem: "ext4", role: "data", totalBytes: 196 * 1024 * mb, usedBytes: 10 * 1024 * mb, freeBytes: 186 * 1024 * mb, usagePercent: 5.1 }
+    {
+      mountPoint: "/",
+      device: "/dev/vda1",
+      fileSystem: "xfs",
+      role: "system",
+      totalBytes: 100 * 1024 * mb,
+      usedBytes: 20 * 1024 * mb,
+      freeBytes: 80 * 1024 * mb,
+      usagePercent: 20,
+    },
+    {
+      mountPoint: "/data",
+      device: "/dev/vdb",
+      fileSystem: "ext4",
+      role: "data",
+      totalBytes: 196 * 1024 * mb,
+      usedBytes: 10 * 1024 * mb,
+      freeBytes: 186 * 1024 * mb,
+      usagePercent: 5.1,
+    },
   ],
-  selfProcess: { pid: 144199, name: "agent-pilot", workingSetBytes: 180 * mb, privateBytes: 220 * mb, threads: 27, managedHeapBytes: 64 * mb },
+  selfProcess: {
+    pid: 144199,
+    name: "agent-pilot",
+    workingSetBytes: 180 * mb,
+    privateBytes: 220 * mb,
+    threads: 27,
+    managedHeapBytes: 64 * mb,
+  },
   topProcesses: [
     { pid: 144199, name: "agent-pilot", workingSetBytes: 180 * mb, privateBytes: 220 * mb, threads: 27 },
-    { pid: 53130, name: "sqlservr", workingSetBytes: 3200 * mb, privateBytes: 15900 * mb, threads: 93 }
+    { pid: 53130, name: "sqlservr", workingSetBytes: 3200 * mb, privateBytes: 15900 * mb, threads: 93 },
   ],
   history: [
-    { atUtc: "2026-12-26T01:02:01Z", cpuPercent: 20, memoryPercent: 36, receiveBytesPerSecond: 1024, sendBytesPerSecond: 512 },
-    { atUtc: "2026-12-26T01:02:03Z", cpuPercent: 23.4, memoryPercent: 37.5, receiveBytesPerSecond: 2048, sendBytesPerSecond: 1024 }
-  ]
+    {
+      atUtc: "2026-12-26T01:02:01Z",
+      cpuPercent: 20,
+      memoryPercent: 36,
+      receiveBytesPerSecond: 1024,
+      sendBytesPerSecond: 512,
+    },
+    {
+      atUtc: "2026-12-26T01:02:03Z",
+      cpuPercent: 23.4,
+      memoryPercent: 37.5,
+      receiveBytesPerSecond: 2048,
+      sendBytesPerSecond: 1024,
+    },
+  ],
 };
 
 describe("SystemMonitorSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => payload
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => payload,
+      })),
+    );
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -61,7 +107,7 @@ describe("SystemMonitorSettings", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <SystemMonitorSettings />
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
 
     await waitFor(() => expect(screen.getByTestId("monitor-host-cpu")).toBeTruthy());
@@ -96,7 +142,7 @@ describe("SystemMonitorSettings", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <SystemMonitorSettings />
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
 
     await waitFor(() => expect(screen.getByRole("table", { name: "磁盘容量" })).toBeTruthy());
@@ -119,12 +165,15 @@ describe("SystemMonitorSettings", () => {
   it("AP-250: 后端未返回磁盘列表时给出空态提示", async () => {
     const payloadWithoutDisks = { ...payload } as Record<string, unknown>;
     delete payloadWithoutDisks.disks;
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payloadWithoutDisks })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => payloadWithoutDisks })),
+    );
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
         <SystemMonitorSettings />
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
 
     await waitFor(() => expect(screen.getByText("未采集到磁盘卷信息。")).toBeTruthy());

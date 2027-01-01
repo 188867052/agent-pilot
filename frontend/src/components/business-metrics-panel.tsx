@@ -75,9 +75,15 @@ export default function BusinessMetricsPanel() {
   useEffect(() => {
     let cancelled = false;
     apiRequest<ProjectItem[]>("/projects")
-      .then((items) => { if (!cancelled) setProjects(items); })
-      .catch(() => { if (!cancelled) setProjects([]); });
-    return () => { cancelled = true; };
+      .then((items) => {
+        if (!cancelled) setProjects(items);
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -86,9 +92,21 @@ export default function BusinessMetricsPanel() {
     setError("");
     const query = `/business-metrics?days=${days}${projectKey ? `&projectKey=${encodeURIComponent(projectKey)}` : ""}`;
     apiRequest<BusinessMetrics>(query)
-      .then((result) => { if (!cancelled) { setData(result); setLoading(false); } })
-      .catch((err: Error) => { if (!cancelled) { setError(err.message || "加载业务指标失败"); setLoading(false); } });
-    return () => { cancelled = true; };
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+          setLoading(false);
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) {
+          setError(err.message || "加载业务指标失败");
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [projectKey, days, reloadTick]);
 
   // AP-308 追修：已关闭列不计入当前积压，不参与条形图与最大刻度计算（仅在标题处标注其数量）。
@@ -98,30 +116,54 @@ export default function BusinessMetricsPanel() {
   const maxBacklog = Math.max(1, ...backlogBars.map((item) => item.count));
 
   return (
-    <section className="panel nav-settings-panel business-metrics" id="settings-business-metrics" aria-label="业务指标面板">
+    <section
+      className="panel nav-settings-panel business-metrics"
+      id="settings-business-metrics"
+      aria-label="业务指标面板"
+    >
       <div className="api-performance-heading">
         <div>
           <h2>业务指标</h2>
-          <p className="muted">工单状态停留时长、当前积压量、Agent 处理成功率与耗时趋势（按 UTC 日期聚合）。全部由服务端 SQL 聚合，可按项目与时间范围筛选。</p>
+          <p className="muted">
+            工单状态停留时长、当前积压量、Agent 处理成功率与耗时趋势（按 UTC 日期聚合）。全部由服务端 SQL
+            聚合，可按项目与时间范围筛选。
+          </p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((v) => v + 1)}>刷新指标</button>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={loading}
+            onClick={() => setReloadTick((v) => v + 1)}
+          >
+            刷新指标
+          </button>
         </div>
       </div>
 
       <div className="api-performance-toolbar business-metrics-toolbar">
         <label className="business-metrics-filter">
           <span>项目</span>
-          <select aria-label="按项目筛选业务指标" value={projectKey} onChange={(event) => setProjectKey(event.target.value)}>
+          <select
+            aria-label="按项目筛选业务指标"
+            value={projectKey}
+            onChange={(event) => setProjectKey(event.target.value)}
+          >
             <option value="">全部项目</option>
             {projects.map((project) => (
-              <option key={project.key} value={project.key}>{project.key} · {project.name}</option>
+              <option key={project.key} value={project.key}>
+                {project.key} · {project.name}
+              </option>
             ))}
           </select>
         </label>
         <label className="business-metrics-filter">
           <span>时间范围</span>
-          <select aria-label="按时间范围筛选业务指标" value={days} onChange={(event) => setDays(Number(event.target.value))}>
+          <select
+            aria-label="按时间范围筛选业务指标"
+            value={days}
+            onChange={(event) => setDays(Number(event.target.value))}
+          >
             <option value={7}>最近 7 天</option>
             <option value={14}>最近 14 天</option>
             <option value={30}>最近 30 天</option>
@@ -130,7 +172,11 @@ export default function BusinessMetricsPanel() {
         </label>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loading ? <p className="muted api-performance-loading">正在加载业务指标…</p> : null}
 
       {data && !loading && !error ? (
@@ -144,7 +190,9 @@ export default function BusinessMetricsPanel() {
             <div className="business-metric-card">
               <span className="muted">Agent 处理成功率</span>
               <strong data-testid="metric-success-rate">{formatRate(data.agentSuccessRate)}</strong>
-              <span className="muted tiny">{data.agentSuccessRuns} / {data.agentTotalRuns} 次处理已交付</span>
+              <span className="muted tiny">
+                {data.agentSuccessRuns} / {data.agentTotalRuns} 次处理已交付
+              </span>
             </div>
             <div className="business-metric-card">
               <span className="muted">Agent 平均处理耗时</span>
@@ -163,11 +211,19 @@ export default function BusinessMetricsPanel() {
               <h3>状态停留时长</h3>
               <span className="muted">共 {data.statusDwell.length} 个状态</span>
             </div>
-            {data.statusDwell.length === 0 ? <p className="empty-state">所选范围内暂无状态流转记录。</p> : (
+            {data.statusDwell.length === 0 ? (
+              <p className="empty-state">所选范围内暂无状态流转记录。</p>
+            ) : (
               <div className="table-wrap">
                 <table className="all-issues-table api-performance-table" aria-label="状态停留时长">
                   <thead>
-                    <tr><th>状态</th><th>样本数</th><th>平均停留</th><th>P50</th><th>P90</th></tr>
+                    <tr>
+                      <th>状态</th>
+                      <th>样本数</th>
+                      <th>平均停留</th>
+                      <th>P50</th>
+                      <th>P90</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {data.statusDwell.map((item) => (
@@ -188,9 +244,13 @@ export default function BusinessMetricsPanel() {
           <div className="api-performance-table-section">
             <div className="api-performance-table-heading">
               <h3>当前积压</h3>
-              <span className="muted">合计 {data.totalBacklog}（不含已关闭{closedTotal > 0 ? `；已关闭列 ${closedTotal} 不计入` : ""}）</span>
+              <span className="muted">
+                合计 {data.totalBacklog}（不含已关闭{closedTotal > 0 ? `；已关闭列 ${closedTotal} 不计入` : ""}）
+              </span>
             </div>
-            {backlogBars.length === 0 ? <p className="empty-state">暂无工单数据。</p> : (
+            {backlogBars.length === 0 ? (
+              <p className="empty-state">暂无工单数据。</p>
+            ) : (
               <ul className="business-metrics-backlog" aria-label="当前积压分布">
                 {backlogBars.map((bucket) => (
                   <li key={bucket.status}>
@@ -210,11 +270,19 @@ export default function BusinessMetricsPanel() {
               <h3>Agent 处理趋势</h3>
               <span className="muted">共 {data.agentTrend.length} 天有处理记录</span>
             </div>
-            {data.agentTrend.length === 0 ? <p className="empty-state">所选范围内暂无 Agent 处理日志。</p> : (
+            {data.agentTrend.length === 0 ? (
+              <p className="empty-state">所选范围内暂无 Agent 处理日志。</p>
+            ) : (
               <div className="table-wrap">
                 <table className="all-issues-table api-performance-table" aria-label="Agent 处理趋势">
                   <thead>
-                    <tr><th>日期</th><th>处理次数</th><th>成功</th><th>成功率</th><th>平均耗时</th></tr>
+                    <tr>
+                      <th>日期</th>
+                      <th>处理次数</th>
+                      <th>成功</th>
+                      <th>成功率</th>
+                      <th>平均耗时</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {data.agentTrend.map((item) => (

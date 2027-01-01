@@ -568,8 +568,8 @@ public sealed class WorkBuddyOpenPlatformService(
     public async Task CompleteLocalTaskAsync(long id, LocalTaskResultRequest request, string? token, CancellationToken cancellationToken)
     {
         await RequireWorkerTokenAsync(token, cancellationToken);
-        var task = await db.LocalTasks.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (task is null) throw new DomainException("队列任务不存在。");
+        var task = await db.LocalTasks.SingleOrDefaultAsync(item => item.Id == id, cancellationToken)
+            ?? throw new DomainException("队列任务不存在。");
         if (task.Status is LocalTask.StatusDone or LocalTask.StatusFailed) return;
 
         var now = DateTime.UtcNow;
@@ -791,12 +791,12 @@ public sealed class WorkBuddyOpenPlatformService(
         var issueKey = (request.IssueKey ?? string.Empty).Trim();
         if (issueKey.Length == 0) throw new DomainException("缺少 issueKey，例如 AP-279。");
         var (prefix, number) = ParseIssueKey(issueKey);
-        var issue = prefix is null || number is null
+        var issue = (prefix is null || number is null
             ? null
             : await db.Issues.AsNoTracking()
                 .Include(item => item.Project)
-                .FirstOrDefaultAsync(item => item.Project!.Key == prefix && item.Number == number.Value, cancellationToken);
-        if (issue is null) throw new DomainException($"工单 {issueKey.ToUpperInvariant()} 不存在。", StatusCodes.Status404NotFound);
+                .FirstOrDefaultAsync(item => item.Project!.Key == prefix && item.Number == number.Value, cancellationToken))
+            ?? throw new DomainException($"工单 {issueKey.ToUpperInvariant()} 不存在。", StatusCodes.Status404NotFound);
         var displayKey = $"{issue.Project!.Key}-{issue.Number}";
 
         if (action is "get_issue" or "get")

@@ -1,11 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MembersPanel } from "./MembersPage";
-import SettingsPage from "./SettingsPage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
+import { MembersPanel } from "./MembersPage";
+import SettingsPage from "./SettingsPage";
 
 const admin = { id: 1, email: "admin@sso.com", displayName: "Admin", avatarColor: "#2563eb" };
 const agent = { id: 2, email: "agent@sso.com", displayName: "Agent", avatarColor: "#2563eb" };
@@ -15,34 +15,50 @@ function renderMembers(page: "panel" | "settings" = "panel") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "admin@sso.com", user: admin, signIn: vi.fn(), signOut: vi.fn() }}>
+      <AuthContext.Provider
+        value={{ isAuthenticated: true, accountEmail: "admin@sso.com", user: admin, signIn: vi.fn(), signOut: vi.fn() }}
+      >
         <ConfirmProvider>
           <MemoryRouter initialEntries={["/JIRA/settings"]}>
             <Routes>
-              <Route path="/:projectKey/settings" element={page === "settings" ? <SettingsPage /> : <MembersPanel projectKey="JIRA" />} />
+              <Route
+                path="/:projectKey/settings"
+                element={page === "settings" ? <SettingsPage /> : <MembersPanel projectKey="JIRA" />}
+              />
             </Routes>
           </MemoryRouter>
         </ConfirmProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 describe("MembersPanel AP-275", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/members")) {
-        return { ok: true, status: 200, json: async () => [
-          { user: admin, role: "Admin", joinedAtUtc: "2026-12-01T00:00:00Z" },
-          { user: agent, role: "Member", joinedAtUtc: "2026-12-01T00:00:00Z" },
-          { user: viewer, role: "Viewer", joinedAtUtc: "2026-12-01T00:00:00Z" }
-        ] };
-      }
-      if (url.endsWith("/projects/JIRA") || url.includes("/projects/JIRA?")) {
-        return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Admin", columns: [], members: [], lead: null }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/members")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              { user: admin, role: "Admin", joinedAtUtc: "2026-12-01T00:00:00Z" },
+              { user: agent, role: "Member", joinedAtUtc: "2026-12-01T00:00:00Z" },
+              { user: viewer, role: "Viewer", joinedAtUtc: "2026-12-01T00:00:00Z" },
+            ],
+          };
+        }
+        if (url.endsWith("/projects/JIRA") || url.includes("/projects/JIRA?")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "JIRA", name: "Jira", myRole: "Admin", columns: [], members: [], lead: null }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("按管理员、成员、只读成员分组展示，邮箱添加不列候选", async () => {

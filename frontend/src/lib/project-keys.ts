@@ -13,7 +13,9 @@ function readStoredKeys(): Set<string> {
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      return new Set(parsed.filter((item): item is string => typeof item === "string").map((item) => item.trim().toUpperCase()));
+      return new Set(
+        parsed.filter((item): item is string => typeof item === "string").map((item) => item.trim().toUpperCase()),
+      );
     }
   } catch {
     // 隐私模式或损坏缓存时忽略。
@@ -36,15 +38,14 @@ export function registerProjectKeys(keys: readonly string[]): void {
   }
 }
 
-export function isProjectIssueKey(
-  candidate: string,
-  keys?: ReadonlySet<string> | readonly string[]
-): boolean {
+export function isProjectIssueKey(candidate: string, keys?: ReadonlySet<string> | readonly string[]): boolean {
   const match = ISSUE_KEY_PATTERN.exec(candidate);
   if (!match) return false;
   const projectKey = match[1];
   if (keys) {
-    return keys instanceof Set ? keys.has(projectKey) : Array.from(keys).some((key) => String(key).toUpperCase() === projectKey);
+    return keys instanceof Set
+      ? keys.has(projectKey)
+      : Array.from(keys).some((key) => String(key).toUpperCase() === projectKey);
   }
   return getProjectKeys().has(projectKey);
 }

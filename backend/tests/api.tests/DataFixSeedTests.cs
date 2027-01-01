@@ -1,4 +1,3 @@
-using AgentPilot.Api.Data;
 using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -158,15 +157,13 @@ public sealed class DataFixSeedTests
         await using (var connectionContext = database.CreateContext())
             await database.ApplyRepairSeedAsync("DataFixOnlySsoProjectMembers_seed.sql");
 
-        await using (var verify = database.CreateContext())
-        {
-            var allowed = new[] { "admin@sso.com", "agent@sso.com" };
-            Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
-            Assert.True(await verify.ProjectMembers.AnyAsync(member => member.User!.Email == "agent@sso.com"));
+        await using var verify = database.CreateContext();
+        var allowed = new[] { "admin@sso.com", "agent@sso.com" };
+        Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
+        Assert.True(await verify.ProjectMembers.AnyAsync(member => member.User!.Email == "agent@sso.com"));
 
-            await database.ApplyRepairSeedAsync("DataFixOnlySsoProjectMembers_seed.sql");
-            Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
-        }
+        await database.ApplyRepairSeedAsync("DataFixOnlySsoProjectMembers_seed.sql");
+        Assert.True(await verify.ProjectMembers.AllAsync(member => allowed.Contains(member.User!.Email)));
     }
 
     [Fact]
@@ -404,8 +401,8 @@ public sealed class DataFixSeedTests
         }
 
         await database.ApplyRepairSeedAsync("DataFixProjectNameAgentPilot_seed.sql");
-        await using (var check = database.CreateContext())
-            Assert.Equal("人工自定义名称", (await check.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId)).Name);
+        await using var check = database.CreateContext();
+        Assert.Equal("人工自定义名称", (await check.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId)).Name);
     }
 
     [Fact]

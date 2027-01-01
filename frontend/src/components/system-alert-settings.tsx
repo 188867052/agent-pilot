@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { formatDateTime } from "../lib/format";
 import { useSettingsPageSize } from "../lib/settings-pagination";
@@ -33,7 +33,7 @@ const TYPE_LABELS: Record<string, string> = {
   high_failure_rate: "失败率",
   log_dropped: "日志丢弃",
   service_restart: "服务重启",
-  database_growth: "数据库增长"
+  database_growth: "数据库增长",
 };
 
 const ALERT_PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -51,8 +51,9 @@ export default function SystemAlertSettings() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["system-alerts", onlyOpen, page, pageSize],
-    queryFn: () => apiRequest<SystemAlertPage>(`/alerts?status=${onlyOpen ? "open" : ""}&page=${page}&pageSize=${pageSize}`),
-    refetchInterval: 30000
+    queryFn: () =>
+      apiRequest<SystemAlertPage>(`/alerts?status=${onlyOpen ? "open" : ""}&page=${page}&pageSize=${pageSize}`),
+    refetchInterval: 30000,
   });
 
   // 告警总数减少导致当前页越界时回到最后一页（新页数据加载中 data 为空，不裁剪）。
@@ -68,12 +69,14 @@ export default function SystemAlertSettings() {
   const criticalCount = alerts.filter((alert) => alert.severity === "critical" && alert.status === "open").length;
   const acknowledgedCount = alerts.filter((alert) => alert.status === "acknowledged").length;
   const resolvedCount = alerts.filter((alert) => alert.status === "resolved").length;
-  const severityLabel = (severity: string) => severity === "critical" ? "严重" : severity === "info" ? "提示" : "警告";
-  const statusLabel = (alert: SystemAlert) => alert.status === "open"
-    ? "未确认"
-    : alert.status === "resolved"
-      ? "已恢复"
-      : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`;
+  const severityLabel = (severity: string) =>
+    severity === "critical" ? "严重" : severity === "info" ? "提示" : "警告";
+  const statusLabel = (alert: SystemAlert) =>
+    alert.status === "open"
+      ? "未确认"
+      : alert.status === "resolved"
+        ? "已恢复"
+        : `已确认${alert.acknowledgedBy ? `（${alert.acknowledgedBy}）` : ""}`;
 
   const changeOnlyOpen = (checked: boolean) => {
     setOnlyOpen(checked);
@@ -116,15 +119,28 @@ export default function SystemAlertSettings() {
       <div className="panel-header">
         <div>
           <h2>系统告警</h2>
-          <p className="muted">后台每分钟评估一次规则：慢调用数量、接口失败率、API 日志队列丢弃、服务重启、数据库事务日志占比。同类告警未确认期间只保留一条并累计发生次数（更新最新详情与最近发生时间），不再重复刷屏；慢调用、失败率、数据库增长等状态型告警在条件消失后自动标记为「已恢复」；发布窗口内的正常重启由 Release 日志追溯，不再产生告警。</p>
+          <p className="muted">
+            后台每分钟评估一次规则：慢调用数量、接口失败率、API
+            日志队列丢弃、服务重启、数据库事务日志占比。同类告警未确认期间只保留一条并累计发生次数（更新最新详情与最近发生时间），不再重复刷屏；慢调用、失败率、数据库增长等状态型告警在条件消失后自动标记为「已恢复」；发布窗口内的正常重启由
+            Release 日志追溯，不再产生告警。
+          </p>
         </div>
         <div className="heading-actions">
-          <button type="button" className="button ghost small" onClick={() => void refetch()}>刷新</button>
-          <button type="button" className="button primary small" disabled={openCount === 0} onClick={() => void acknowledgeAll()}>全部确认</button>
+          <button type="button" className="button ghost small" onClick={() => void refetch()}>
+            刷新
+          </button>
+          <button
+            type="button"
+            className="button primary small"
+            disabled={openCount === 0}
+            onClick={() => void acknowledgeAll()}
+          >
+            全部确认
+          </button>
         </div>
       </div>
 
-      <div className="system-alert-summary" aria-label="告警概览">
+      <div className="system-alert-summary" role="group" aria-label="告警概览">
         <div className={`system-alert-stat${openCount > 0 ? " attention" : ""}`}>
           <span>待确认</span>
           <strong data-testid="alert-open-count">{openCount}</strong>
@@ -137,7 +153,9 @@ export default function SystemAlertSettings() {
         </div>
         <div className="system-alert-stat">
           <span>本页已确认 / 已恢复</span>
-          <strong>{acknowledgedCount} / {resolvedCount}</strong>
+          <strong>
+            {acknowledgedCount} / {resolvedCount}
+          </strong>
           <small>确认后保留记录供追溯</small>
         </div>
       </div>
@@ -147,12 +165,26 @@ export default function SystemAlertSettings() {
           <input type="checkbox" checked={onlyOpen} onChange={(event) => changeOnlyOpen(event.target.checked)} />
           <span>仅看未确认（{openCount}）</span>
         </label>
-        <span className="muted">共 {data?.total ?? 0} 条告警 · 当前页显示 {alerts.length} 条</span>
+        <span className="muted">
+          共 {data?.total ?? 0} 条告警 · 当前页显示 {alerts.length} 条
+        </span>
       </div>
 
-      {notice ? <p className="form-success" role="status">{notice}</p> : null}
-      {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
-      {error ? <p className="form-error" role="alert">{(error as Error).message}</p> : null}
+      {notice ? (
+        <p className="form-success" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {actionError ? (
+        <p className="form-error" role="alert">
+          {actionError}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {(error as Error).message}
+        </p>
+      ) : null}
       {isLoading ? <p className="muted">正在加载系统告警…</p> : null}
       {!isLoading && !error && alerts.length === 0 ? <p className="empty-state">暂无系统告警。</p> : null}
 
@@ -172,24 +204,45 @@ export default function SystemAlertSettings() {
             </thead>
             <tbody>
               {alerts.map((alert) => (
-                <tr key={alert.id} className={`${alert.status === "open" ? "is-open" : alert.status === "resolved" ? "is-resolved" : "is-acknowledged"}${alert.severity === "critical" ? " is-critical" : ""}`}>
+                <tr
+                  key={alert.id}
+                  className={`${alert.status === "open" ? "is-open" : alert.status === "resolved" ? "is-resolved" : "is-acknowledged"}${alert.severity === "critical" ? " is-critical" : ""}`}
+                >
                   <td className="alert-time">
                     {formatDateTime(alert.lastOccurredAtUtc ?? alert.createdAtUtc)}
-                    {(alert.occurrenceCount ?? 1) > 1 ? <span className="alert-occurrences">共 {alert.occurrenceCount} 次</span> : null}
+                    {(alert.occurrenceCount ?? 1) > 1 ? (
+                      <span className="alert-occurrences">共 {alert.occurrenceCount} 次</span>
+                    ) : null}
                   </td>
-                  <td><span className="alert-type-chip">{TYPE_LABELS[alert.type] ?? alert.type}</span></td>
-                  <td><span className={`alert-severity severity-${alert.severity}`}>{severityLabel(alert.severity)}</span></td>
-                  <td><strong className="alert-title">{alert.title}</strong></td>
-                  <td><div className="alert-message" title={alert.message}>{alert.message}</div></td>
                   <td>
-                    <span className={`alert-status-chip ${alert.status === "open" ? "open" : alert.status === "resolved" ? "resolved" : "acknowledged"}`}>
+                    <span className="alert-type-chip">{TYPE_LABELS[alert.type] ?? alert.type}</span>
+                  </td>
+                  <td>
+                    <span className={`alert-severity severity-${alert.severity}`}>{severityLabel(alert.severity)}</span>
+                  </td>
+                  <td>
+                    <strong className="alert-title">{alert.title}</strong>
+                  </td>
+                  <td>
+                    <div className="alert-message" title={alert.message}>
+                      {alert.message}
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className={`alert-status-chip ${alert.status === "open" ? "open" : alert.status === "resolved" ? "resolved" : "acknowledged"}`}
+                    >
                       {statusLabel(alert)}
                     </span>
                   </td>
                   <td>
                     {alert.status === "open" ? (
-                      <button type="button" className="button ghost small" onClick={() => void acknowledge(alert.id)}>确认</button>
-                    ) : "—"}
+                      <button type="button" className="button ghost small" onClick={() => void acknowledge(alert.id)}>
+                        确认
+                      </button>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                 </tr>
               ))}
@@ -199,14 +252,39 @@ export default function SystemAlertSettings() {
       ) : null}
       {(data?.total ?? 0) > 0 ? (
         <div className="api-performance-pagination">
-          <span>第 {data?.page ?? page} / {totalPages} 页</span>
-          <label>每页
-            <select aria-label="每页告警数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
-              {ALERT_PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
+          <span>
+            第 {data?.page ?? page} / {totalPages} 页
+          </span>
+          <label>
+            每页
+            <select
+              aria-label="每页告警数"
+              value={pageSize}
+              onChange={(event) => changePageSize(Number(event.target.value))}
+            >
+              {ALERT_PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
             </select>
           </label>
-          <button type="button" className="button ghost small" disabled={isLoading || (data?.page ?? page) <= 1} onClick={() => setPage(Math.max(1, (data?.page ?? page) - 1))}>上一页</button>
-          <button type="button" className="button ghost small" disabled={isLoading || (data?.page ?? page) >= totalPages} onClick={() => setPage((data?.page ?? page) + 1)}>下一页</button>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={isLoading || (data?.page ?? page) <= 1}
+            onClick={() => setPage(Math.max(1, (data?.page ?? page) - 1))}
+          >
+            上一页
+          </button>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={isLoading || (data?.page ?? page) >= totalPages}
+            onClick={() => setPage((data?.page ?? page) + 1)}
+          >
+            下一页
+          </button>
         </div>
       ) : null}
     </section>

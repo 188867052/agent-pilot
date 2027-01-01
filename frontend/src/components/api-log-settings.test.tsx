@@ -4,41 +4,47 @@ import ApiLogSettings from "./api-log-settings";
 import { ConfirmProvider } from "./confirm-provider";
 
 const payload = {
-  items: [{
-    id: 12,
-    requestedAtUtc: "2026-12-24T05:00:00Z",
-    method: "GET",
-    path: "/api/issues/2697",
-    queryString: "?expand=comments",
-    routeTemplate: "/api/issues/{issueId:int}",
-    statusCode: 200,
-    durationMs: 42,
-    succeeded: true
-  }],
+  items: [
+    {
+      id: 12,
+      requestedAtUtc: "2026-12-24T05:00:00Z",
+      method: "GET",
+      path: "/api/issues/2697",
+      queryString: "?expand=comments",
+      routeTemplate: "/api/issues/{issueId:int}",
+      statusCode: 200,
+      durationMs: 42,
+      succeeded: true,
+    },
+  ],
   total: 1,
   page: 1,
   pageSize: 20,
   totalPages: 1,
-  stats: { totalCalls: 1, failedCalls: 0, averageDurationMs: 42, callsToday: 1 }
+  stats: { totalCalls: 1, failedCalls: 0, averageDurationMs: 42, callsToday: 1 },
 };
 
 describe("ApiLogSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => payload
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => payload,
+      })),
+    );
   });
 
   afterEach(() => vi.unstubAllGlobals());
 
   // AP-182：组件依赖 useConfirm，需在 ConfirmProvider 内渲染。
-  const renderLogs = () => render(
-    <ConfirmProvider>
-      <ApiLogSettings />
-    </ConfirmProvider>
-  );
+  const renderLogs = () =>
+    render(
+      <ConfirmProvider>
+        <ApiLogSettings />
+      </ConfirmProvider>,
+    );
 
   it("AP-151: 展示 API 日志摘要与请求记录列表", async () => {
     renderLogs();
@@ -88,19 +94,23 @@ describe("ApiLogSettings", () => {
     expect(url).toContain("sortBy=path");
     expect(url).toContain("sortDir=asc");
 
-    ["时间", "方法", "路径", "状态码", "耗时", "参数"].forEach((label) =>
-      expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument());
+    ["时间", "方法", "路径", "状态码", "耗时", "参数"].forEach((label) => {
+      expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument();
+    });
   });
 
   it("AP-182: 清理日志需二次确认，确认后按所选范围调用 DELETE 并提示删除条数", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { method?: string }) => {
-      calls.push(`${options?.method ?? "GET"} ${url}`);
-      if (options?.method === "DELETE") {
-        return { ok: true, status: 200, json: async () => ({ range: "all", deleted: 128 }) };
-      }
-      return { ok: true, status: 200, json: async () => payload };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: { method?: string }) => {
+        calls.push(`${options?.method ?? "GET"} ${url}`);
+        if (options?.method === "DELETE") {
+          return { ok: true, status: 200, json: async () => ({ range: "all", deleted: 128 }) };
+        }
+        return { ok: true, status: 200, json: async () => payload };
+      }),
+    );
     renderLogs();
     await screen.findByText("/api/issues/{issueId:int}");
 
@@ -118,10 +128,13 @@ describe("ApiLogSettings", () => {
 
   it("AP-182: 取消确认弹窗不会调用清理接口", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { method?: string }) => {
-      calls.push(`${options?.method ?? "GET"} ${url}`);
-      return { ok: true, status: 200, json: async () => payload };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: { method?: string }) => {
+        calls.push(`${options?.method ?? "GET"} ${url}`);
+        return { ok: true, status: 200, json: async () => payload };
+      }),
+    );
     renderLogs();
     await screen.findByText("/api/issues/{issueId:int}");
 

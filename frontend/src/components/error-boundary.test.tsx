@@ -1,14 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import ErrorBoundary from "./error-boundary";
 
 vi.mock("../lib/client-errors", () => ({
-  reportClientError: vi.fn()
+  reportClientError: vi.fn(),
 }));
 
-import { reportClientError } from "../lib/client-errors";
-
 import type { ReactNode } from "react";
+import { reportClientError } from "../lib/client-errors";
 
 function Explode(): ReactNode {
   throw new Error("render exploded");
@@ -20,12 +19,14 @@ describe("AP-306 全局错误边界", () => {
     render(
       <ErrorBoundary>
         <Explode />
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("页面出错了");
     expect(alert.textContent).toContain("render exploded");
-    expect(reportClientError).toHaveBeenCalledWith(expect.objectContaining({ source: "react", message: "render exploded" }));
+    expect(reportClientError).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "react", message: "render exploded" }),
+    );
     consoleError.mockRestore();
   });
 
@@ -33,7 +34,7 @@ describe("AP-306 全局错误边界", () => {
     render(
       <ErrorBoundary>
         <p>正常内容</p>
-      </ErrorBoundary>
+      </ErrorBoundary>,
     );
     expect(screen.getByText("正常内容")).toBeTruthy();
   });

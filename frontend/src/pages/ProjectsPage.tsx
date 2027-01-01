@@ -1,21 +1,21 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
+import { Avatar } from "../components/avatar";
+import GlobalHeaderCenter from "../components/global-header-center";
+import { StatIcon } from "../components/global-status-stats";
+import Modal from "../components/modal";
+import ScrollControls from "../components/scroll-controls";
+import { SiteSwitcher } from "../components/site-switcher";
+import UserBadge from "../components/user-badge";
 import { useProjects } from "../hooks/use-project-data";
 import { ROLE_LABEL } from "../lib/enums";
-import type { ProjectDetail, ProjectSummary } from "../lib/types";
-import { Avatar } from "../components/avatar";
-import { SiteSwitcher } from "../components/site-switcher";
 import { projectAccentStyle } from "../lib/project-color";
 import { renderRichText } from "../lib/rich-text";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import UserBadge from "../components/user-badge";
-import ScrollControls from "../components/scroll-controls";
-import GlobalHeaderCenter from "../components/global-header-center";
-import Modal from "../components/modal";
-import { StatIcon } from "../components/global-status-stats";
+import type { ProjectDetail, ProjectSummary } from "../lib/types";
 
 /** AP-267: 首页项目卡片每页最多显示 12 个项目。 */
 const PROJECT_PAGE_SIZE = 12;
@@ -38,9 +38,7 @@ export default function ProjectsPage() {
     const list = projects ?? [];
     if (!orderedIds) return list;
     const byId = new Map(list.map((item) => [item.id, item]));
-    const ordered = orderedIds
-      .map((id) => byId.get(id))
-      .filter((item): item is ProjectSummary => Boolean(item));
+    const ordered = orderedIds.map((id) => byId.get(id)).filter((item): item is ProjectSummary => Boolean(item));
     for (const item of list) {
       if (!orderedIds.includes(item.id)) ordered.push(item);
     }
@@ -58,13 +56,13 @@ export default function ProjectsPage() {
     mutationFn: (orderedIdsPayload: number[]) =>
       apiRequest<ProjectSummary[]>("/projects/reorder", {
         method: "POST",
-        body: JSON.stringify({ orderedIds: orderedIdsPayload })
+        body: JSON.stringify({ orderedIds: orderedIdsPayload }),
       }),
     onSuccess: (updated) => {
       setOrderedIds(updated.map((item) => item.id));
       queryClient.setQueryData(["projects"], updated);
     },
-    onError: () => setOrderedIds(null)
+    onError: () => setOrderedIds(null),
   });
 
   const dropOnCard = (targetId: number) => {
@@ -86,7 +84,9 @@ export default function ProjectsPage() {
     setDraggingId(null);
     setDragOverId(null);
     dragJustEndedRef.current = true;
-    window.setTimeout(() => { dragJustEndedRef.current = false; }, 150);
+    window.setTimeout(() => {
+      dragJustEndedRef.current = false;
+    }, 150);
   };
 
   const [creating, setCreating] = useState(false);
@@ -95,11 +95,16 @@ export default function ProjectsPage() {
   const [description, setDescription] = useState("");
 
   const createProject = useMutation({
-    mutationFn: () => apiRequest<ProjectDetail>("/projects", {
-      method: "POST",
-      body: JSON.stringify({ key: key.trim().toUpperCase(), name: name.trim(), description: description.trim() || null })
-    }),
-    onSuccess: (project) => navigate(`/${project.key}/board`)
+    mutationFn: () =>
+      apiRequest<ProjectDetail>("/projects", {
+        method: "POST",
+        body: JSON.stringify({
+          key: key.trim().toUpperCase(),
+          name: name.trim(),
+          description: description.trim() || null,
+        }),
+      }),
+    onSuccess: (project) => navigate(`/${project.key}/board`),
   });
 
   return (
@@ -132,8 +137,15 @@ export default function ProjectsPage() {
             onClose={() => setCreating(false)}
             footer={
               <>
-                <button type="button" className="button ghost" onClick={() => setCreating(false)}>取消</button>
-                <button type="submit" form="create-project-form" className="button primary" disabled={createProject.isPending}>
+                <button type="button" className="button ghost" onClick={() => setCreating(false)}>
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  form="create-project-form"
+                  className="button primary"
+                  disabled={createProject.isPending}
+                >
                   {createProject.isPending ? "创建中…" : "创建并打开"}
                 </button>
               </>
@@ -161,7 +173,12 @@ export default function ProjectsPage() {
                 </label>
                 <label className="field">
                   <span>项目名称</span>
-                  <input value={name} maxLength={120} placeholder="例如 移动端 App" onChange={(event) => setName(event.target.value)} />
+                  <input
+                    value={name}
+                    maxLength={120}
+                    placeholder="例如 移动端 App"
+                    onChange={(event) => setName(event.target.value)}
+                  />
                 </label>
               </div>
               <label className="field">
@@ -210,7 +227,9 @@ export default function ProjectsPage() {
                 setDraggingId(null);
                 setDragOverId(null);
                 dragJustEndedRef.current = true;
-                window.setTimeout(() => { dragJustEndedRef.current = false; }, 150);
+                window.setTimeout(() => {
+                  dragJustEndedRef.current = false;
+                }, 150);
               }}
               onClick={(event) => {
                 // AP-86: 描述中的 git / URL 链接可独立点击，不触发卡片跳转。
@@ -226,7 +245,9 @@ export default function ProjectsPage() {
             >
               <div className="project-card-top">
                 {/* AP-122: 首页项目卡片徽章改为与其他项目一致的 Key 文本徽章 */}
-                <span className="project-key accent" style={projectAccentStyle(project.key)}>{project.key}</span>
+                <span className="project-key accent" style={projectAccentStyle(project.key)}>
+                  {project.key}
+                </span>
                 <span className="project-member-count">
                   <StatIcon kind="members" />
                   <strong>{project.memberCount}</strong> 成员
@@ -248,11 +269,13 @@ export default function ProjectsPage() {
                 </span>
                 <span className="stat-waiting-reply">
                   <StatIcon kind="progress" />
-                  <strong>{project.waitingReplyCount ?? 0}</strong> {resolveDisplayStatusLabel(statusConfig, "WaitingReply")}
+                  <strong>{project.waitingReplyCount ?? 0}</strong>{" "}
+                  {resolveDisplayStatusLabel(statusConfig, "WaitingReply")}
                 </span>
                 <span className="stat-pending-release">
                   <StatIcon kind="progress" />
-                  <strong>{project.pendingReleaseCount}</strong> {resolveDisplayStatusLabel(statusConfig, "PendingRelease")}
+                  <strong>{project.pendingReleaseCount}</strong>{" "}
+                  {resolveDisplayStatusLabel(statusConfig, "PendingRelease")}
                 </span>
                 <span className="stat-testing">
                   <StatIcon kind="progress" />
@@ -292,10 +315,16 @@ export default function ProjectsPage() {
         {totalPages > 1 ? (
           <nav className="projects-pagination" aria-label="项目分页">
             <span className="muted tiny">
-              第 {startIndex + 1}–{Math.min(startIndex + PROJECT_PAGE_SIZE, totalProjects)} 个 / 共 {totalProjects} 个项目
+              第 {startIndex + 1}–{Math.min(startIndex + PROJECT_PAGE_SIZE, totalProjects)} 个 / 共 {totalProjects}{" "}
+              个项目
             </span>
             <div className="projects-pagination-actions">
-              <button type="button" className="button ghost small" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+              <button
+                type="button"
+                className="button ghost small"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
                 上一页
               </button>
               {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
@@ -309,7 +338,12 @@ export default function ProjectsPage() {
                   {number}
                 </button>
               ))}
-              <button type="button" className="button ghost small" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
+              <button
+                type="button"
+                className="button ghost small"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(currentPage + 1)}
+              >
                 下一页
               </button>
             </div>

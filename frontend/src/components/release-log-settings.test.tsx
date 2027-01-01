@@ -1,8 +1,12 @@
 import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ReleaseLogSettings, { formatPackageSize, formatReleaseDuration, formatUnavailableDuration } from "./release-log-settings";
+import ReleaseLogSettings, {
+  formatPackageSize,
+  formatReleaseDuration,
+  formatUnavailableDuration,
+} from "./release-log-settings";
 
 const payload = {
   items: [
@@ -16,7 +20,7 @@ const payload = {
       createdAtUtc: "2026-12-26T03:05:00Z",
       unavailableMs: 3200,
       environment: "生产环境",
-      releaseTicketKey: "AP-266"
+      releaseTicketKey: "AP-266",
     },
     {
       id: 1,
@@ -28,13 +32,13 @@ const payload = {
       createdAtUtc: "2026-12-26T01:03:00Z",
       unavailableMs: null,
       environment: null,
-      releaseTicketKey: null
-    }
+      releaseTicketKey: null,
+    },
   ],
   total: 2,
   page: 1,
   pageSize: 20,
-  totalPages: 1
+  totalPages: 1,
 };
 
 function render(ui: ReactElement) {
@@ -43,7 +47,10 @@ function render(ui: ReactElement) {
 
 describe("ReleaseLogSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })),
+    );
   });
 
   afterEach(() => vi.unstubAllGlobals());

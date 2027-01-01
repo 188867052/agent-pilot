@@ -13,10 +13,14 @@ describe("useActiveTab", () => {
     const { result } = renderHook(() => useActiveTab());
     expect(result.current).toBe(true);
 
-    act(() => { window.dispatchEvent(new Event("blur")); });
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
     expect(result.current).toBe(false);
 
-    act(() => { window.dispatchEvent(new Event("focus")); });
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
     expect(result.current).toBe(true);
 
     act(() => {

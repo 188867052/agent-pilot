@@ -1,16 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SiteSwitcher } from "./site-switcher";
-import { resetSsoSitesCache } from "../lib/sites";
 import { DEFAULT_NAV_VISIBILITY, saveNavVisibility } from "../lib/nav-visibility";
+import { resetSsoSitesCache } from "../lib/sites";
+import { SiteSwitcher } from "./site-switcher";
 
 /** SSO 站点清单接口的假返回：字段形态与 /api/auth/sso/sites 一致。 */
 function stubSites(body: unknown) {
   const fetchMock = vi.fn(async () => ({
     ok: true,
     status: 200,
-    json: async () => body
+    json: async () => body,
   }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -19,12 +19,42 @@ function stubSites(body: unknown) {
 const SSO_SITES_PAYLOAD = {
   ssoEnabled: true,
   sites: [
-    { clientId: "agentpilot", label: "Agent Pilot", description: "来自 SSO 的项目管理说明", url: "http://ap.example:8482", mark: "AP" },
-    { clientId: "quant", label: "QuantFold", description: "量化数据工作台", url: "http://quant.example:8080", mark: "QF" },
-    { clientId: "ledger", label: "Ledger 收支账簿", description: "收支对账与账目管理", url: "http://ledger.example:8081", mark: "LG" },
-    { clientId: "folio", label: "Folio 文档", description: "个人文档与知识管理", url: "http://folio.example:8085", mark: "FO" },
-    { clientId: "sso", label: "统一身份认证", description: "SSO 登录与管理", url: "http://sso.example:8083", mark: "SSO" }
-  ]
+    {
+      clientId: "agentpilot",
+      label: "Agent Pilot",
+      description: "来自 SSO 的项目管理说明",
+      url: "http://ap.example:8482",
+      mark: "AP",
+    },
+    {
+      clientId: "quant",
+      label: "QuantFold",
+      description: "量化数据工作台",
+      url: "http://quant.example:8080",
+      mark: "QF",
+    },
+    {
+      clientId: "ledger",
+      label: "Ledger 收支账簿",
+      description: "收支对账与账目管理",
+      url: "http://ledger.example:8081",
+      mark: "LG",
+    },
+    {
+      clientId: "folio",
+      label: "Folio 文档",
+      description: "个人文档与知识管理",
+      url: "http://folio.example:8085",
+      mark: "FO",
+    },
+    {
+      clientId: "sso",
+      label: "统一身份认证",
+      description: "SSO 登录与管理",
+      url: "http://sso.example:8083",
+      mark: "SSO",
+    },
+  ],
 };
 
 describe("SiteSwitcher AP-295", () => {
@@ -43,7 +73,7 @@ describe("SiteSwitcher AP-295", () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -68,13 +98,15 @@ describe("SiteSwitcher AP-295", () => {
   it("AP-295: 文档站点地址完全跟随接口返回，接口不含 folio 时下拉为空", async () => {
     stubSites({
       ssoEnabled: true,
-      sites: [{ clientId: "folio", label: "Folio 文档", description: "个人文档", url: "http://10.0.0.9:9005", mark: "FO" }]
+      sites: [
+        { clientId: "folio", label: "Folio 文档", description: "个人文档", url: "http://10.0.0.9:9005", mark: "FO" },
+      ],
     });
     resetSsoSitesCache();
     const { unmount } = render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
     await waitFor(() => {
@@ -86,14 +118,14 @@ describe("SiteSwitcher AP-295", () => {
       ssoEnabled: true,
       sites: [
         { clientId: "quant", label: "QuantFold", description: "", url: "http://10.0.0.9:9001", mark: "QF" },
-        { clientId: "workspace", label: "Workspace", description: "", url: "http://10.0.0.9:9002", mark: "WS" }
-      ]
+        { clientId: "workspace", label: "Workspace", description: "", url: "http://10.0.0.9:9002", mark: "WS" },
+      ],
     });
     resetSsoSitesCache();
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
@@ -101,13 +133,15 @@ describe("SiteSwitcher AP-295", () => {
   });
 
   it("接口失败时不渲染任何站点链接，也不缓存坏结果，下次展开会重试", async () => {
-    const fetchMock = vi.fn(async () => { throw new Error("Connection refused"); });
+    const fetchMock = vi.fn(async () => {
+      throw new Error("Connection refused");
+    });
     vi.stubGlobal("fetch", fetchMock);
     resetSsoSitesCache();
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
@@ -125,7 +159,7 @@ describe("SiteSwitcher AP-295", () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
@@ -141,14 +175,16 @@ describe("SiteSwitcher AP-295", () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     const root = document.querySelector(".site-switcher") as HTMLElement;
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     fireEvent.mouseEnter(root);
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("menuitem", { name: /Folio 文档/ })).toHaveAttribute("href", "http://folio.example:8085"));
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: /Folio 文档/ })).toHaveAttribute("href", "http://folio.example:8085"),
+    );
     // 移出后不等待延迟，立即收起。
     fireEvent.mouseLeave(root);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -158,7 +194,7 @@ describe("SiteSwitcher AP-295", () => {
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "切换站点" }));
@@ -175,7 +211,7 @@ describe("SiteSwitcher AP-295", () => {
       render(
         <MemoryRouter>
           <SiteSwitcher />
-        </MemoryRouter>
+        </MemoryRouter>,
       );
       expect(screen.getByRole("link", { name: /Agent Pilot/ })).toHaveAttribute("href", "/");
       expect(screen.queryByRole("button", { name: "切换站点" })).not.toBeInTheDocument();

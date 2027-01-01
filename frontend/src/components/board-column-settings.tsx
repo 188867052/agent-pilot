@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  getBoardColumnsConfig,
-  isBoardColumnVisible,
-  saveBoardColumnsConfig,
-  useBoardColumnsConfig
-} from "../lib/board-columns";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import {
   MAX_BOARD_COLUMN_PAGE_SIZE,
   MIN_BOARD_COLUMN_PAGE_SIZE,
   saveBoardColumnPageSize,
-  useBoardColumnPageSize
+  useBoardColumnPageSize,
 } from "../lib/board-column-pagination";
+import {
+  getBoardColumnsConfig,
+  isBoardColumnVisible,
+  saveBoardColumnsConfig,
+  useBoardColumnsConfig,
+} from "../lib/board-columns";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnCategory } from "../lib/types";
 
 interface BoardColumnSettingsProps {
@@ -51,9 +51,7 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
   const toggle = (category: ColumnCategory, visible: boolean) => {
     if (!visible && enabledCount <= 1) return;
     const current = getBoardColumnsConfig();
-    const hidden = visible
-      ? current.hidden.filter((item) => item !== category)
-      : [...current.hidden, category];
+    const hidden = visible ? current.hidden.filter((item) => item !== category) : [...current.hidden, category];
     saveBoardColumnsConfig({ hidden });
   };
 
@@ -67,7 +65,17 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
         title="设置状态卡片显示/隐藏（保存到数据库）"
         onClick={() => setOpen((value) => !value)}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
@@ -76,11 +84,7 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
         <div className="board-column-settings-popover panel" role="dialog" aria-label="状态卡片显示设置">
           <div className="board-column-settings-head">
             <strong>状态卡片显示设置</strong>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => saveBoardColumnsConfig({ hidden: [] })}
-            >
+            <button type="button" className="link-button" onClick={() => saveBoardColumnsConfig({ hidden: [] })}>
               全部显示
             </button>
           </div>
@@ -113,9 +117,11 @@ export default function BoardColumnSettings({ categories }: BoardColumnSettingsP
             >
               {Array.from(
                 { length: MAX_BOARD_COLUMN_PAGE_SIZE - MIN_BOARD_COLUMN_PAGE_SIZE + 1 },
-                (_, index) => MIN_BOARD_COLUMN_PAGE_SIZE + index
+                (_, index) => MIN_BOARD_COLUMN_PAGE_SIZE + index,
               ).map((size) => (
-                <option key={size} value={size}>{size}</option>
+                <option key={size} value={size}>
+                  {size}
+                </option>
               ))}
             </select>
           </label>

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  applyStatusDictionary,
   DEFAULT_STATUS_CONFIG,
   DEFAULT_STATUS_LABELS,
-  STATUS_CATEGORIES,
-  STATUS_COLUMN_NAMES,
-  applyStatusDictionary,
   defaultStatusDisplayName,
   resetStatusDictionary,
   resolveDisplayStatusLabel,
-  statusDisplayNameByLabel
+  STATUS_CATEGORIES,
+  STATUS_COLUMN_NAMES,
+  statusDisplayNameByLabel,
 } from "./status-config";
 
 /**
@@ -24,7 +24,7 @@ const CONTRACT: Array<{ category: (typeof STATUS_CATEGORIES)[number]; columnName
   { category: "PendingRelease", columnName: "Pending Release", label: "待发布" },
   { category: "Testing", columnName: "Testing", label: "待测试" },
   { category: "PendingReview", columnName: "Pending Verification", label: "待验收" },
-  { category: "Closed", columnName: "Closed", label: "已关闭" }
+  { category: "Closed", columnName: "Closed", label: "已关闭" },
 ];
 
 describe("AP-303 状态字典契约", () => {
@@ -54,7 +54,7 @@ describe("AP-303 状态字典契约", () => {
   it("后端 /api/status-dictionary 下发字典后，默认名与别名解析随之更新", () => {
     applyStatusDictionary([
       { category: "Todo", columnName: "待处理列", label: "待处理" },
-      { category: "PendingRelease", columnName: "Pending Release", label: "待发布", aliases: ["等待发布"] }
+      { category: "PendingRelease", columnName: "Pending Release", label: "待发布", aliases: ["等待发布"] },
     ]);
     expect(defaultStatusDisplayName("Todo")).toBe("待处理");
     expect(resolveDisplayStatusLabel(DEFAULT_STATUS_CONFIG, "Todo", "Todo")).toBe("待处理");

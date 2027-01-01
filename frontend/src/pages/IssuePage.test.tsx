@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import IssuePage from "./IssuePage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
+import IssuePage from "./IssuePage";
 
 const detail = {
   id: 25,
@@ -29,7 +29,7 @@ const detail = {
   rank: 0,
   autoExecute: true,
   comments: [],
-  attachments: []
+  attachments: [],
 };
 
 function renderIssue(path = "/issues/WORKSPACE-38", user: typeof detail.reporter | null = null) {
@@ -47,28 +47,35 @@ function renderIssue(path = "/issues/WORKSPACE-38", user: typeof detail.reporter
           </MemoryRouter>
         </ConfirmProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 describe("IssuePage 扁平 key 路由", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 200, json: async () => ({ ...detail, title: body.title }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          const body = JSON.parse(String(options.body));
+          return { ok: true, status: 200, json: async () => ({ ...detail, title: body.title }) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("按 issue key 请求详情并展示标题", async () => {
@@ -88,7 +95,7 @@ describe("IssuePage 扁平 key 路由", () => {
       ["看板", "board"],
       ["列表", "list"],
       ["Backlog", "backlog"],
-      ["仪表盘", "dashboard"]
+      ["仪表盘", "dashboard"],
     ];
     for (const [label, to] of items) {
       expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", `/WORKSPACE/${to}`);
@@ -119,7 +126,13 @@ describe("IssuePage 扁平 key 路由", () => {
     expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
     expect(nav.querySelector(".recent-issues-menu")).toBeNull();
     // 导航栏只保留项目核心视图与设置入口，不含关于 / 最近访问。
-    expect([...nav.children].map((el) => el.textContent?.trim())).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
+    expect([...nav.children].map((el) => el.textContent?.trim())).toEqual([
+      "看板",
+      "列表",
+      "Backlog",
+      "仪表盘",
+      "设置",
+    ]);
   });
 
   it("AP-225: 历史 localStorage 里隐藏/显示最近访问的配置不再产生入口", async () => {
@@ -129,9 +142,13 @@ describe("IssuePage 扁平 key 路由", () => {
       expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "最近访问" })).toBeNull();
       const nav = screen.getByRole("navigation", { name: "项目导航" });
-      expect([...nav.children].map((el) => el.textContent?.trim())).toEqual(
-        ["看板", "列表", "Backlog", "仪表盘", "设置"]
-      );
+      expect([...nav.children].map((el) => el.textContent?.trim())).toEqual([
+        "看板",
+        "列表",
+        "Backlog",
+        "仪表盘",
+        "设置",
+      ]);
     } finally {
       window.localStorage.removeItem("jl:nav-visibility");
     }
@@ -164,23 +181,29 @@ describe("IssuePage 扁平 key 路由", () => {
   });
 
   it("AP-111: 详情加载中只显示 loading，不闪现「问题不存在」", async () => {
-    let resolveDetail: ((value: Response) => void) | null = null;
+    const detailResolve: { current?: (value: Response) => void } = {};
     vi.mocked(fetch).mockImplementation(async (url: string | URL | Request) => {
       if (String(url).includes("/issues/key/WORKSPACE-38")) {
-        return new Promise<Response>((resolve) => { resolveDetail = resolve; });
+        return new Promise<Response>((resolve) => {
+          detailResolve.current = resolve;
+        });
       }
       if (String(url).includes("/projects/WORKSPACE/sprints")) {
         return { ok: true, status: 200, json: async () => [] } as unknown as Response;
       }
       if (String(url).includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) } as unknown as Response;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+        } as unknown as Response;
       }
       return { ok: true, status: 200, json: async () => [] } as unknown as Response;
     });
     renderIssue();
     expect(await screen.findByText("正在加载问题…")).toBeInTheDocument();
     expect(screen.queryByText("问题不存在")).toBeNull();
-    resolveDetail?.({ ok: true, status: 200, json: async () => detail } as unknown as Response);
+    detailResolve.current?.({ ok: true, status: 200, json: async () => detail } as unknown as Response);
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     expect(screen.queryByText("问题不存在")).toBeNull();
   });
@@ -199,28 +222,37 @@ describe("IssuePage 扁平 key 路由", () => {
 
 describe("IssuePage 标题失焦自动保存", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 200, json: async () => ({ ...detail, title: body.title }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          const body = JSON.parse(String(options.body));
+          return { ok: true, status: 200, json: async () => ({ ...detail, title: body.title }) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   const puts = () =>
-    vi.mocked(fetch).mock.calls.filter(
-      (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT"
-    );
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT",
+      );
 
   it("标题变更后失焦会提交保存，并显示已自动保存", async () => {
     renderIssue();
@@ -247,29 +279,47 @@ const commentAuthor = { id: 1, email: "admin@jira.local", displayName: "陈晓",
 const detailWithComments = {
   ...detail,
   comments: [
-    { id: 101, body: "第一条评论（较早）", author: commentAuthor, createdAtUtc: "2026-12-20T00:00:00Z", updatedAtUtc: null },
-    { id: 102, body: "第二条评论（较新）", author: commentAuthor, createdAtUtc: "2026-12-21T00:00:00Z", updatedAtUtc: null }
-  ]
+    {
+      id: 101,
+      body: "第一条评论（较早）",
+      author: commentAuthor,
+      createdAtUtc: "2026-12-20T00:00:00Z",
+      updatedAtUtc: null,
+    },
+    {
+      id: 102,
+      body: "第二条评论（较新）",
+      author: commentAuthor,
+      createdAtUtc: "2026-12-21T00:00:00Z",
+      updatedAtUtc: null,
+    },
+  ],
 };
 
 describe("IssuePage 评论排序", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detailWithComments };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detailWithComments };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
-  const commentBodies = () =>
-    Array.from(document.querySelectorAll(".comment-body p")).map((node) => node.textContent);
+  const commentBodies = () => Array.from(document.querySelectorAll(".comment-body p")).map((node) => node.textContent);
 
   it("默认最新在前，点击按钮切换为最早在前", async () => {
     renderIssue();
@@ -282,35 +332,41 @@ describe("IssuePage 评论排序", () => {
 });
 
 describe("IssuePage AP-322 评论置顶 / 搜索 / 定位（回归）", () => {
-  let comments: Array<typeof detailWithComments.comments[number] & { isPinned?: boolean }>;
+  let comments: Array<(typeof detailWithComments.comments)[number] & { isPinned?: boolean }>;
   let pinCalls: Array<{ url: string; body: { isPinned: boolean } }>;
 
   beforeEach(() => {
     comments = detailWithComments.comments.map((comment) => ({ ...comment }));
     pinCalls = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && /\/comments\/\d+\/pin$/.test(url)) {
-        const id = Number(url.match(/\/comments\/(\d+)\/pin$/)![1]);
-        const body = JSON.parse(String(options.body));
-        pinCalls.push({ url, body });
-        comments = comments.map((comment) => (comment.id === id ? { ...comment, isPinned: body.isPinned } : comment));
-        return { ok: true, status: 200, json: async () => comments.find((comment) => comment.id === id) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => ({ ...detail, comments }) };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && /\/comments\/\d+\/pin$/.test(url)) {
+          const id = Number(url.match(/\/comments\/(\d+)\/pin$/)![1]);
+          const body = JSON.parse(String(options.body));
+          pinCalls.push({ url, body });
+          comments = comments.map((comment) => (comment.id === id ? { ...comment, isPinned: body.isPinned } : comment));
+          return { ok: true, status: 200, json: async () => comments.find((comment) => comment.id === id) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => ({ ...detail, comments }) };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
-  const commentBodies = () =>
-    Array.from(document.querySelectorAll(".comment-body p")).map((node) => node.textContent);
+  const commentBodies = () => Array.from(document.querySelectorAll(".comment-body p")).map((node) => node.textContent);
 
   it("管理员可点击图钉置顶评论，置顶后始终排在最前并显示置顶徽标", async () => {
     renderIssue("/issues/WORKSPACE-38", commentAuthor);
@@ -338,10 +394,7 @@ describe("IssuePage AP-322 评论置顶 / 搜索 / 定位（回归）", () => {
   });
 
   it("评论卡片显示 #ID 锚点，点击正文里引用的评论 ID 会高亮对应评论", async () => {
-    comments = [
-      { ...comments[0], body: "见管理员评论 102 的说明" },
-      comments[1]
-    ];
+    comments = [{ ...comments[0], body: "见管理员评论 102 的说明" }, comments[1]];
     renderIssue();
     await screen.findByText(/管理员评论 102/);
     const ref = document.querySelector('.comment-body a.comment-ref[data-comment-id="102"]');
@@ -355,30 +408,39 @@ describe("IssuePage AP-322 评论置顶 / 搜索 / 定位（回归）", () => {
 });
 
 describe("IssuePage 评论编辑", () => {
-  let comments: typeof detailWithComments.comments;
+  let comments: Array<
+    Omit<(typeof detailWithComments.comments)[number], "updatedAtUtc"> & { updatedAtUtc?: string | null }
+  >;
 
   beforeEach(() => {
     comments = detailWithComments.comments.map((comment) => ({ ...comment }));
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/comments/")) {
-        const id = Number(url.split("/").pop());
-        const body = JSON.parse(String(options.body));
-        comments = comments.map((comment) =>
-          comment.id === id ? { ...comment, body: body.body, updatedAtUtc: "2026-12-22T00:00:00Z" } : comment
-        );
-        return { ok: true, status: 200, json: async () => comments.find((comment) => comment.id === id) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => ({ ...detail, comments }) };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/comments/")) {
+          const id = Number(url.split("/").pop());
+          const body = JSON.parse(String(options.body));
+          comments = comments.map((comment) =>
+            comment.id === id ? { ...comment, body: body.body, updatedAtUtc: "2026-12-22T00:00:00Z" } : comment,
+          );
+          return { ok: true, status: 200, json: async () => comments.find((comment) => comment.id === id) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => ({ ...detail, comments }) };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   // 描述区也有一个「编辑」按钮，这里只统计评论卡片内的编辑按钮。
@@ -411,18 +473,25 @@ describe("IssuePage 评论编辑", () => {
 
 describe("IssuePage 复制标题按钮", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, _options?: RequestInit) => {
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("标题旁只显示图标按钮，点击后复制带 KEY-NUMBER 前缀的完整标题", async () => {
@@ -471,22 +540,29 @@ describe("IssuePage 复制标题按钮", () => {
 
 describe("IssuePage 自动执行开关", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 200, json: async () => ({ ...detail, autoExecute: body.autoExecute }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          const body = JSON.parse(String(options.body));
+          return { ok: true, status: 200, json: async () => ({ ...detail, autoExecute: body.autoExecute }) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("AP-174: 默认勾选自动执行，取消勾选后立即自动保存 autoExecute=false", async () => {
@@ -498,9 +574,11 @@ describe("IssuePage 自动执行开关", () => {
     expect(checkbox).not.toBeChecked();
 
     await waitFor(() => {
-      const put = vi.mocked(fetch).mock.calls.find(
-        (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT"
-      );
+      const put = vi
+        .mocked(fetch)
+        .mock.calls.find(
+          (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT",
+        );
       expect(put).toBeDefined();
       expect(JSON.parse(String(put![1]?.body)).autoExecute).toBe(false);
     });
@@ -509,35 +587,43 @@ describe("IssuePage 自动执行开关", () => {
 
 describe("IssuePage AP-174 字段编辑完离开焦点即自动保存", () => {
   const project = {
-    key: "WORKSPACE", name: "Workspace", myRole: "Admin",
+    key: "WORKSPACE",
+    name: "Workspace",
+    myRole: "Admin",
     members: [{ user: { id: 2, email: "dev@sso.com", displayName: "开发", avatarColor: "#2563eb" }, role: "Member" }],
     columns: [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 7, name: "To Do", category: "Todo", sortOrder: 0, wipLimit: null }
-    ]
+      { id: 7, name: "To Do", category: "Todo", sortOrder: 0, wipLimit: null },
+    ],
   };
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 200, json: async () => ({ ...detail, ...body }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [{ id: 3, name: "Sprint 1", state: "Active" }] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => project };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          const body = JSON.parse(String(options.body));
+          return { ok: true, status: 200, json: async () => ({ ...detail, ...body }) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [{ id: 3, name: "Sprint 1", state: "Active" }] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return { ok: true, status: 200, json: async () => project };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   const puts = () =>
-    vi.mocked(fetch).mock.calls
-      .filter((call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT")
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        (call) => String(call[0]).includes("/issues/25") && (call[1] as RequestInit | undefined)?.method === "PUT",
+      )
       .map((call) => JSON.parse(String((call[1] as RequestInit).body)));
   const lastPut = async () => {
     await waitFor(() => expect(puts().length).toBeGreaterThan(0));
@@ -617,43 +703,60 @@ describe("IssuePage AP-174 字段编辑完离开焦点即自动保存", () => {
 
 const historyRows = [
   {
-    id: 1, field: "priority", fieldLabel: "优先级", oldValue: "Medium", newValue: "High",
-    actor: commentAuthor, createdAtUtc: "2026-12-22T10:00:00Z"
+    id: 1,
+    field: "priority",
+    fieldLabel: "优先级",
+    oldValue: "Medium",
+    newValue: "High",
+    actor: commentAuthor,
+    createdAtUtc: "2026-12-22T10:00:00Z",
   },
   {
-    id: 2, field: "columnId", fieldLabel: "状态", oldValue: "To Do", newValue: "In Progress",
-    actor: commentAuthor, createdAtUtc: "2026-12-22T09:00:00Z"
-  }
+    id: 2,
+    field: "columnId",
+    fieldLabel: "状态",
+    oldValue: "To Do",
+    newValue: "In Progress",
+    actor: commentAuthor,
+    createdAtUtc: "2026-12-22T09:00:00Z",
+  },
 ];
 
 describe("IssuePage 评论与变更历史双页签", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/issues/25/history")) {
-        const page = Number(new URL(url, "http://localhost").searchParams.get("page") ?? "1");
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            items: page === 1 ? historyRows : [],
-            page: 1,
-            pageSize: 20,
-            total: 2,
-            totalPages: 1
-          })
-        };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detailWithComments };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/25/history")) {
+          const page = Number(new URL(url, "http://localhost").searchParams.get("page") ?? "1");
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: page === 1 ? historyRows : [],
+              page: 1,
+              pageSize: 20,
+              total: 2,
+              totalPages: 1,
+            }),
+          };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detailWithComments };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("默认显示评论页签，切换到变更历史后请求历史接口并渲染字段变更", async () => {
@@ -683,18 +786,25 @@ describe("IssuePage 评论与变更历史双页签", () => {
 
 describe("IssuePage 评论操作区", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("AP-196: 详情页不再渲染右下角悬浮「发表评论」按钮", async () => {
@@ -725,26 +835,40 @@ describe("IssuePage 评论操作区", () => {
   });
 
   it("AP-166: 标题下方状态显示中文并可直接下拉修改，右侧栏不再有状态下拉", async () => {
-    window.localStorage.setItem("jl:status-config", JSON.stringify({
-      labels: { InProgress: "进行中", PendingReview: "待验收" },
-      enabled: { InProgress: true, PendingReview: true }
-    }));
+    window.localStorage.setItem(
+      "jl:status-config",
+      JSON.stringify({
+        labels: { InProgress: "进行中", PendingReview: "待验收" },
+        enabled: { InProgress: true, PendingReview: true },
+      }),
+    );
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 8, name: "Pending Verification", category: "PendingReview", sortOrder: 3, wipLimit: null }
+      { id: 8, name: "Pending Verification", category: "PendingReview", sortOrder: 3, wipLimit: null },
     ];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 200, json: async () => ({ ...detail, column: { ...detail.column, id: body.columnId } }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
-      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          const body = JSON.parse(String(options.body));
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ...detail, column: { ...detail.column, id: body.columnId } }),
+          };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+        if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     const { container } = renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
@@ -753,12 +877,17 @@ describe("IssuePage 评论操作区", () => {
     const statusSelect = badges?.querySelector('select[aria-label="状态"]') as HTMLSelectElement | null;
     expect(statusSelect).not.toBeNull();
     expect(statusSelect?.value).toBe("6");
-    expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(["进行中", "待验收"]);
+    expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual([
+      "进行中",
+      "待验收",
+    ]);
     expect(container.querySelector(".issue-side")?.textContent).not.toContain("状态");
 
     fireEvent.change(statusSelect!, { target: { value: "8" } });
     await waitFor(() => {
-      const putCall = vi.mocked(fetch).mock.calls.find((call) => call[1]?.method === "PUT" && String(call[0]).includes("/issues/25"));
+      const putCall = vi
+        .mocked(fetch)
+        .mock.calls.find((call) => call[1]?.method === "PUT" && String(call[0]).includes("/issues/25"));
       expect(putCall).toBeTruthy();
       expect(JSON.parse(String(putCall![1]?.body)).columnId).toBe(8);
     });
@@ -767,10 +896,21 @@ describe("IssuePage 评论操作区", () => {
 
   it("AP-294: 看板隐藏部分状态列后，详情页状态下拉仍列出全部状态（含待发布、已关闭）", async () => {
     // 复现线上状态配置：待发布、已关闭在看板显示设置中被取消勾选。
-    window.localStorage.setItem("jl:status-config", JSON.stringify({
-      labels: {},
-      enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: false, PendingReview: true, Closed: false }
-    }));
+    window.localStorage.setItem(
+      "jl:status-config",
+      JSON.stringify({
+        labels: {},
+        enabled: {
+          Draft: true,
+          Todo: true,
+          InProgress: true,
+          WaitingReply: true,
+          PendingRelease: false,
+          PendingReview: true,
+          Closed: false,
+        },
+      }),
+    );
     const columns = [
       { id: 127, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
       { id: 14, name: "Todo", category: "Todo", sortOrder: 1, wipLimit: null },
@@ -778,27 +918,42 @@ describe("IssuePage 评论操作区", () => {
       { id: 657, name: "Waiting Reply", category: "WaitingReply", sortOrder: 3, wipLimit: null },
       { id: 644, name: "Pending Release", category: "PendingRelease", sortOrder: 4, wipLimit: null },
       { id: 128, name: "Pending Verification", category: "PendingReview", sortOrder: 5, wipLimit: null },
-      { id: 129, name: "Closed", category: "Closed", sortOrder: 6, wipLimit: null }
+      { id: 129, name: "Closed", category: "Closed", sortOrder: 6, wipLimit: null },
     ];
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
-      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+        if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     const { container } = renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
     const statusSelect = container.querySelector('select[aria-label="状态"]') as HTMLSelectElement | null;
     expect(statusSelect).not.toBeNull();
     expect([...(statusSelect?.options ?? [])].map((option) => option.textContent?.trim())).toEqual([
-      "草稿", "待办", "进行中", "待回复", "待发布", "待验收", "已关闭"
+      "草稿",
+      "待办",
+      "进行中",
+      "待回复",
+      "待发布",
+      "待验收",
+      "已关闭",
     ]);
     fireEvent.change(statusSelect!, { target: { value: "129" } });
     await waitFor(() => {
-      const putCall = vi.mocked(fetch).mock.calls.find((call) => call[1]?.method === "PUT" && String(call[0]).includes("/issues/25"));
+      const putCall = vi
+        .mocked(fetch)
+        .mock.calls.find((call) => call[1]?.method === "PUT" && String(call[0]).includes("/issues/25"));
       expect(putCall).toBeTruthy();
       expect(JSON.parse(String(putCall![1]?.body)).columnId).toBe(129);
     });
@@ -808,16 +963,23 @@ describe("IssuePage 评论操作区", () => {
   it("AP-133: 去掉状态操作功能，详情页不再显示状态操作下拉", async () => {
     const columns = [
       { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-      { id: 8, name: "Pending Verification", category: "PendingReview", sortOrder: 3, wipLimit: null }
+      { id: 8, name: "Pending Verification", category: "PendingReview", sortOrder: 3, wipLimit: null },
     ];
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
-      if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+        if (url.includes("/projects/WORKSPACE/sprints")) return { ok: true, status: 200, json: async () => [] };
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     const { container } = renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
@@ -843,28 +1005,51 @@ describe("IssuePage 评论操作区", () => {
   it("AP-65 返工：复制问题弹出确认框，仅复制标题/描述、可选项目、状态默认 Draft", async () => {
     const columns = [
       { id: 4, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
-      { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null }
+      { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
     ];
     const apColumns = [
       { id: 14, name: "Draft", category: "Draft", sortOrder: 0, wipLimit: null },
-      { id: 15, name: "To Do", category: "Todo", sortOrder: 1, wipLimit: null }
+      { id: 15, name: "To Do", category: "Todo", sortOrder: 1, wipLimit: null },
     ];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "POST" && (url.includes("/projects/WORKSPACE/issues") || url.includes("/projects/AP/issues"))) {
-        const body = JSON.parse(String(options.body));
-        return { ok: true, status: 201, json: async () => ({ id: 99, key: "AP-99", ...body }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
-      if (url.includes("/projects/WORKSPACE/sprints") || url.includes("/projects/AP/sprints")) return { ok: true, status: 200, json: async () => [] };
-      if (url.endsWith("/api/projects")) return { ok: true, status: 200, json: async () => [{ key: "WORKSPACE", name: "Workspace" }, { key: "AP", name: "Agent Pilot" }] };
-      if (url.includes("/projects/AP")) {
-        return { ok: true, status: 200, json: async () => ({ key: "AP", name: "Agent Pilot", myRole: "Admin", members: [], columns: apColumns }) };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (
+          options?.method === "POST" &&
+          (url.includes("/projects/WORKSPACE/issues") || url.includes("/projects/AP/issues"))
+        ) {
+          const body = JSON.parse(String(options.body));
+          return { ok: true, status: 201, json: async () => ({ id: 99, key: "AP-99", ...body }) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) return { ok: true, status: 200, json: async () => detail };
+        if (url.includes("/projects/WORKSPACE/sprints") || url.includes("/projects/AP/sprints"))
+          return { ok: true, status: 200, json: async () => [] };
+        if (url.endsWith("/api/projects"))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              { key: "WORKSPACE", name: "Workspace" },
+              { key: "AP", name: "Agent Pilot" },
+            ],
+          };
+        if (url.includes("/projects/AP")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "AP", name: "Agent Pilot", myRole: "Admin", members: [], columns: apColumns }),
+          };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
@@ -874,15 +1059,19 @@ describe("IssuePage 评论操作区", () => {
     expect(within(dialog).getByDisplayValue("每日备份脚本失败告警 - Copy")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "选择复制目标项目" })).toBeInTheDocument();
     // 未点确认前不得创建
-    expect(vi.mocked(fetch).mock.calls.some(([u, init]) => String(u).endsWith("/issues") && init?.method === "POST")).toBe(false);
+    expect(
+      vi.mocked(fetch).mock.calls.some(([u, init]) => String(u).endsWith("/issues") && init?.method === "POST"),
+    ).toBe(false);
 
     fireEvent.change(within(dialog).getByRole("combobox", { name: "选择复制目标项目" }), { target: { value: "AP" } });
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "创建问题" })).not.toBeDisabled());
     fireEvent.click(within(dialog).getByRole("button", { name: "创建问题" }));
     await waitFor(() => {
-      const post = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/projects/AP/issues") && init?.method === "POST");
+      const post = vi
+        .mocked(fetch)
+        .mock.calls.find(([u, init]) => String(u).endsWith("/api/projects/AP/issues") && init?.method === "POST");
       expect(post).toBeTruthy();
-      const body = JSON.parse(String(post![1].body));
+      const body = JSON.parse(String(post![1]!.body));
       expect(body.columnId).toBe(14);
       expect(body.title).toBe("每日备份脚本失败告警 - Copy");
       expect(body.description).toContain("备份失败时发邮件并写入告警表。");
@@ -901,25 +1090,34 @@ describe("IssuePage AP-96 分配给我", () => {
   const currentUser = { id: 42, email: "agent@sso.com", displayName: "Agent", avatarColor: "#2563eb" };
 
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (options?.method === "PUT" && url.includes("/issues/25")) {
-        return { ok: true, status: 200, json: async () => ({ ...detail, title: "每日备份脚本失败告警" }) };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => detail };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [{ user: currentUser, role: "Admin" }], columns: [] })
-        };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          return { ok: true, status: 200, json: async () => ({ ...detail, title: "每日备份脚本失败告警" }) };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              key: "WORKSPACE",
+              name: "Workspace",
+              myRole: "Admin",
+              members: [{ user: currentUser, role: "Admin" }],
+              columns: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("负责人右侧提供「分配给我」快捷按钮并立即保存", async () => {
@@ -927,9 +1125,11 @@ describe("IssuePage AP-96 分配给我", () => {
     const button = await screen.findByRole("button", { name: "分配给我" });
     fireEvent.click(button);
     await waitFor(() => {
-      const put = vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).includes("/issues/25") && init?.method === "PUT");
+      const put = vi
+        .mocked(fetch)
+        .mock.calls.find(([u, init]) => String(u).includes("/issues/25") && init?.method === "PUT");
       expect(put).toBeTruthy();
-      expect(JSON.parse(String(put![1].body)).assigneeId).toBe(42);
+      expect(JSON.parse(String(put![1]!.body)).assigneeId).toBe(42);
     });
   });
 });
@@ -939,51 +1139,59 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
     const calls: string[] = [];
     const payload = {
       ...detail,
-      column: { id: 8, name: columnName, category: columnCategory, sortOrder: 3, wipLimit: null }
+      column: { id: 8, name: columnName, category: columnCategory, sortOrder: 3, wipLimit: null },
     };
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === "PUT") {
-        calls.push(`${init.method} ${url} ${String(init.body ?? "")}`);
-        return { ok: true, status: 200, json: async () => payload };
-      }
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => payload };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            key: "WORKSPACE",
-            name: "Workspace",
-            myRole: "Admin",
-            members: [],
-            columns: [
-              { id: 8, name: columnName, category: columnCategory, sortOrder: 3, wipLimit: null },
-              { id: 9, name: "Closed", category: "Closed", sortOrder: 4, wipLimit: null }
-            ]
-          })
-        };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          calls.push(`${init.method} ${url} ${String(init.body ?? "")}`);
+          return { ok: true, status: 200, json: async () => payload };
+        }
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => payload };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              key: "WORKSPACE",
+              name: "Workspace",
+              myRole: "Admin",
+              members: [],
+              columns: [
+                { id: 8, name: columnName, category: columnCategory, sortOrder: 3, wipLimit: null },
+                { id: 9, name: "Closed", category: "Closed", sortOrder: 4, wipLimit: null },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
     return calls;
   }
 
   it("设置里显示文字为「待验证」时显示【关闭】按钮，点击后状态改为已关闭", async () => {
     // 模拟系统设置把 PendingReview 的显示文字配置为「待验证」。
-    window.localStorage.setItem("jl:status-config", JSON.stringify({
-      labels: { Draft: "草稿", Todo: "待办", InProgress: "进行中", PendingReview: "待验证", Closed: "已关闭" },
-      enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true }
-    }));
+    window.localStorage.setItem(
+      "jl:status-config",
+      JSON.stringify({
+        labels: { Draft: "草稿", Todo: "待办", InProgress: "进行中", PendingReview: "待验证", Closed: "已关闭" },
+        enabled: { Draft: true, Todo: true, InProgress: true, PendingReview: true, Closed: true },
+      }),
+    );
     const calls = stub("Pending Review", "PendingReview");
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
-    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes('"columnId":9'))).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((call) => call.startsWith("PUT") && call.includes('"columnId":9'))).toBe(true),
+    );
     window.localStorage.removeItem("jl:status-config");
   });
 
@@ -993,7 +1201,9 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
     renderIssue();
     expect(await screen.findByDisplayValue("每日备份脚本失败告警")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
-    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes('"columnId":9'))).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((call) => call.startsWith("PUT") && call.includes('"columnId":9'))).toBe(true),
+    );
   });
 
   it("非待验证状态（InProgress）不显示【关闭】按钮", async () => {
@@ -1005,27 +1215,33 @@ describe("IssuePage AP-172 待验证状态一键关闭", () => {
 });
 
 describe("IssuePage AP-165 已关闭不再提示逾期", () => {
-
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
   function stubIssue(columnCategory: string, columnName: string) {
     const payload = {
       ...detail,
       dueDate: yesterday,
-      column: { id: 9, name: columnName, category: columnCategory, sortOrder: 4, wipLimit: null }
+      column: { id: 9, name: columnName, category: columnCategory, sortOrder: 4, wipLimit: null },
     };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/issues/key/WORKSPACE-38")) {
-        return { ok: true, status: 200, json: async () => payload };
-      }
-      if (url.includes("/projects/WORKSPACE/sprints")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/projects/WORKSPACE")) {
-        return { ok: true, status: 200, json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/key/WORKSPACE-38")) {
+          return { ok: true, status: 200, json: async () => payload };
+        }
+        if (url.includes("/projects/WORKSPACE/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/WORKSPACE")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   }
 
   it("Close 状态的 issue 保留截止日期但不显示「已逾期」", async () => {

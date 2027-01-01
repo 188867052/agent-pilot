@@ -8,10 +8,19 @@ function buildProps(overrides: Partial<GlobalIssueFilterBarProps> = {}): GlobalI
     searchText: "",
     onSearchChange: vi.fn(),
     projectKeys: ["AP", "WS"],
-    statusOptions: [{ value: "Todo", label: "待办" }, { value: "PendingRelease", label: "待发布" }],
+    statusOptions: [
+      { value: "Todo", label: "待办" },
+      { value: "PendingRelease", label: "待发布" },
+    ],
     assigneeOptions: ["Agent", "管理员"],
-    typeOptions: [{ value: "Task", label: "任务" }, { value: "Bug", label: "缺陷" }],
-    priorityOptions: [{ value: "High", label: "高" }, { value: "Medium", label: "中" }],
+    typeOptions: [
+      { value: "Task", label: "任务" },
+      { value: "Bug", label: "缺陷" },
+    ],
+    priorityOptions: [
+      { value: "High", label: "高" },
+      { value: "Medium", label: "中" },
+    ],
     selectedProjects: [],
     onProjectsChange: vi.fn(),
     selectedStatuses: [],
@@ -58,14 +67,18 @@ describe("AP-302 GlobalIssueFilterBar", () => {
   });
 
   it("「更多筛选」按钮显示已选的非常用条件数量", () => {
-    render(<GlobalIssueFilterBar {...buildProps({
-      selectedTypes: ["Bug"],
-      selectedPriorities: ["High", "Medium"],
-      unassignedOnly: true,
-      dateType: "updated",
-      createdFrom: "2026-12-01",
-      createdTo: "2026-12-29",
-    })} />);
+    render(
+      <GlobalIssueFilterBar
+        {...buildProps({
+          selectedTypes: ["Bug"],
+          selectedPriorities: ["High", "Medium"],
+          unassignedOnly: true,
+          dateType: "updated",
+          createdFrom: "2026-12-01",
+          createdTo: "2026-12-29",
+        })}
+      />,
+    );
     expect(screen.getByRole("button", { name: "更多筛选 (7)" })).toBeInTheDocument();
   });
 

@@ -2,10 +2,10 @@
 
 与 `D://repos//agent-pilot`、`D:\repos\quant` 配套的单点登录服务。三个项目统一部署在腾讯云 `agentpilot.ink`：
 
-| 服务 | 端口 | systemd | 数据库 |
-|---|---|---|---|
-| SSO | 8083 | `sso.service` | SQL Server 库 `sso` |
-| Quant Hub | 8080 | `qdcdata.service` | SQL Server 库 `qdcdata` |
+| 服务        | 端口 | systemd               | 数据库                      |
+| ----------- | ---- | --------------------- | --------------------------- |
+| SSO         | 8083 | `sso.service`         | SQL Server 库 `sso`         |
+| Quant Hub   | 8080 | `qdcdata.service`     | SQL Server 库 `qdcdata`     |
 | Agent Pilot | 8082 | `agent-pilot.service` | SQL Server 库 `agent-pilot` |
 
 线上入口：
@@ -41,6 +41,7 @@ ASP.NET Core .NET 10 + SQL Server（EF Core）+ React/Vite/TypeScript。认证�
 ```
 
 关键点：
+
 - `clientSecret` 只存在于服务端配置（`Sso:Clients:<id>:Secret` 与业务系统 env），浏览器永远拿不到。
 - ticket 120 秒内有效、一次性使用、绑定 `clientId` 与 `redirectUri`，重放会被拒绝。
 - 直接打开 SSO `/login`（不带参数）不再报"请求参数有误"：无目标登录只建立会话并跳到 SSO 管理台 `/`，不签发任何业务系统票据。

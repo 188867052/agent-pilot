@@ -1,10 +1,10 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memo, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, toQuery } from "../api";
-import Modal from "./modal";
-import { StatusChip } from "./badges";
 import type { PagedResult, RelatedIssue } from "../lib/types";
+import { StatusChip } from "./badges";
+import Modal from "./modal";
 
 const PAGE_SIZE = 5;
 const CANDIDATE_PAGE_SIZE = 8;
@@ -30,9 +30,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
   const relatedQuery = useQuery({
     queryKey: [...relatedKey, page, PAGE_SIZE],
     queryFn: () =>
-      apiRequest<PagedResult<RelatedIssue>>(
-        `/issues/${issueId}/related?page=${page}&pageSize=${PAGE_SIZE}`
-      )
+      apiRequest<PagedResult<RelatedIssue>>(`/issues/${issueId}/related?page=${page}&pageSize=${PAGE_SIZE}`),
   });
   const result = relatedQuery.data;
 
@@ -56,10 +54,10 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
         `/issues/${issueId}/related/candidates${toQuery({
           search: submittedSearch || undefined,
           page: candidatePage,
-          pageSize: CANDIDATE_PAGE_SIZE
-        })}`
+          pageSize: CANDIDATE_PAGE_SIZE,
+        })}`,
       ),
-    enabled: dialogOpen
+    enabled: dialogOpen,
   });
   const candidates = candidatesQuery.data;
 
@@ -71,14 +69,14 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
     mutationFn: (relatedIssueId: number) =>
       apiRequest<RelatedIssue>(`/issues/${issueId}/related`, {
         method: "POST",
-        body: JSON.stringify({ relatedIssueId, linkType })
+        body: JSON.stringify({ relatedIssueId, linkType }),
       }),
     onSuccess: () => {
       setError("");
       refreshRelated();
       queryClient.invalidateQueries({ queryKey: ["issue", issueId, "related", "candidates"] });
     },
-    onError: (mutationError: Error) => setError(mutationError.message)
+    onError: (mutationError: Error) => setError(mutationError.message),
   });
 
   const removeRelated = useMutation({
@@ -89,7 +87,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
       refreshRelated();
       queryClient.invalidateQueries({ queryKey: ["issue", issueId, "related", "candidates"] });
     },
-    onError: (mutationError: Error) => setError(mutationError.message)
+    onError: (mutationError: Error) => setError(mutationError.message),
   });
 
   const total = result?.total ?? 0;
@@ -140,7 +138,9 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                 <span className="related-title">{item.title}</span>
               </Link>
               {item.isReference ? (
-                <span className="related-ref-badge" title="发布关联工单（在描述或评论中引用了当前工单）">发布</span>
+                <span className="related-ref-badge" title="发布关联工单（在描述或评论中引用了当前工单）">
+                  发布
+                </span>
               ) : null}
               {item.linkType === "Dependency" ? (
                 <span
@@ -236,7 +236,6 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                   className="related-search"
                   aria-label="搜索工单"
                   placeholder="搜索工单 key 或标题，如 AP-227 或 附件"
-                  autoFocus
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   onKeyDown={(event) => {
@@ -261,7 +260,9 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
               </div>
             </div>
             {linkType === "Dependency" ? (
-              <p className="related-link-type-hint muted">依赖为单向关系：本工单依赖所选工单；对方工单会显示「依赖本工单」。</p>
+              <p className="related-link-type-hint muted">
+                依赖为单向关系：本工单依赖所选工单；对方工单会显示「依赖本工单」。
+              </p>
             ) : null}
             {error ? <p className="form-error">{error}</p> : null}
             {candidatesQuery.isLoading ? (
@@ -313,7 +314,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
 const RelatedCandidateList = memo(function RelatedCandidateList({
   items,
   addingId,
-  onAdd
+  onAdd,
 }: {
   items: PagedResult<RelatedIssue>["items"];
   addingId?: number;

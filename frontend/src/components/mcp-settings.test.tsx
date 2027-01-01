@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import McpSettings, { McpCallLogs } from "./mcp-settings";
 import { ConfirmProvider } from "./confirm-provider";
+import McpSettings, { McpCallLogs } from "./mcp-settings";
 
 const TOKEN_KEY = "jl_token";
 
@@ -17,7 +17,7 @@ const LOGS_PAYLOAD = {
       succeeded: true,
       mcpMethod: "tools/call",
       mcpTool: "add_comment",
-      callerIdentity: "Agent (agent@sso.com) · Python-urllib"
+      callerIdentity: "Agent (agent@sso.com) · Python-urllib",
     },
     {
       id: 12,
@@ -28,13 +28,13 @@ const LOGS_PAYLOAD = {
       succeeded: true,
       mcpMethod: "tools/list",
       mcpTool: null,
-      callerIdentity: null
-    }
+      callerIdentity: null,
+    },
   ],
   total: 2,
   page: 1,
   pageSize: 10,
-  totalPages: 1
+  totalPages: 1,
 };
 
 function jsonResponse(status: number, payload: unknown): any {
@@ -67,7 +67,7 @@ const ACTIVE_AGENTS_PAYLOAD = {
       nextHeartbeatDueAtUtc: "2026-12-28T13:34:48Z",
       heartbeatOverdue: false,
       overdueSeconds: 0,
-      pendingCommands: 2
+      pendingCommands: 2,
     },
     {
       id: 3,
@@ -84,9 +84,9 @@ const ACTIVE_AGENTS_PAYLOAD = {
       nextHeartbeatDueAtUtc: "2026-12-28T13:20:00Z",
       heartbeatOverdue: true,
       overdueSeconds: 600,
-      pendingCommands: 0
-    }
-  ]
+      pendingCommands: 0,
+    },
+  ],
 };
 
 function activeAgentsResponse(payload: unknown = ACTIVE_AGENTS_PAYLOAD): any {
@@ -97,7 +97,7 @@ function logsResponse(): any {
   return {
     ok: true,
     status: 200,
-    json: async () => LOGS_PAYLOAD
+    json: async () => LOGS_PAYLOAD,
   };
 }
 
@@ -109,23 +109,49 @@ function rpcResponses(order: string[]) {
 
     const body = JSON.parse(String(init?.body ?? "{}"));
     const method = body.method;
-    if (order.includes("fail_" + method)) {
+    if (order.includes(`fail_${method}`)) {
       return jsonResponse(200, { jsonrpc: "2.0", id: body.id, error: { code: -32603, message: "服务端异常" } });
     }
     if (method === "initialize") {
-      return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { protocolVersion: "2024-11-05", serverInfo: { name: "agent-pilot", version: "1.0" }, capabilities: { tools: {} } } });
+      return jsonResponse(200, {
+        jsonrpc: "2.0",
+        id: body.id,
+        result: {
+          protocolVersion: "2024-11-05",
+          serverInfo: { name: "agent-pilot", version: "1.0" },
+          capabilities: { tools: {} },
+        },
+      });
     }
     if (method === "notifications/initialized") {
       return { status: 202, text: async () => "" };
     }
     if (method === "tools/list") {
-      const tools = ["whoami", "list_projects", "get_project", "get_board", "list_issues", "get_issue", "list_comments", "list_sprints", "get_dashboard", "list_issue_history", "create_issue", "update_issue", "move_issue", "add_comment"]
-        .map((name) => ({ name, description: name, inputSchema: { type: "object" } }));
+      const tools = [
+        "whoami",
+        "list_projects",
+        "get_project",
+        "get_board",
+        "list_issues",
+        "get_issue",
+        "list_comments",
+        "list_sprints",
+        "get_dashboard",
+        "list_issue_history",
+        "create_issue",
+        "update_issue",
+        "move_issue",
+        "add_comment",
+      ].map((name) => ({ name, description: name, inputSchema: { type: "object" } }));
       return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { tools } });
     }
     if (method === "tools/call") {
       const payload = JSON.stringify({ user: { id: 7, email: "agent@sso.com", name: "Agent" } });
-      return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: payload }], isError: false } });
+      return jsonResponse(200, {
+        jsonrpc: "2.0",
+        id: body.id,
+        result: { content: [{ type: "text", text: payload }], isError: false },
+      });
     }
     return { status: 405, text: async () => "" };
   };
@@ -143,7 +169,7 @@ function renderSettings() {
   return render(
     <ConfirmProvider>
       <McpSettings />
-    </ConfirmProvider>
+    </ConfirmProvider>,
   );
 }
 
@@ -152,7 +178,7 @@ function renderLogs() {
   return render(
     <ConfirmProvider>
       <McpCallLogs />
-    </ConfirmProvider>
+    </ConfirmProvider>,
   );
 }
 
@@ -228,9 +254,12 @@ describe("McpSettings 一键测试", () => {
     await waitFor(() => expect(screen.getAllByText("通过")).toHaveLength(4));
     expect(await screen.findByRole("status")).toHaveTextContent("全部通过");
     expect(rpcMethods(fetchMock)).toEqual(["initialize", "notifications/initialized", "tools/list", "tools/call"]);
-    expect(fetchMock).toHaveBeenCalledWith("/api/mcp", expect.objectContaining({
-      headers: expect.objectContaining({ Authorization: "Bearer test-token" })
-    }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/mcp",
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: "Bearer test-token" }),
+      }),
+    );
   });
 
   it("AP-185: initialize 失败时标记该步骤并终止后续", async () => {
@@ -245,15 +274,22 @@ describe("McpSettings 一键测试", () => {
   });
 
   it("AP-185: tools/list 缺少工具时给出缺失说明", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: any, init?: any) => {
-      if (String(input).startsWith("/api/logs")) return logsResponse();
-      const body = JSON.parse(String(init?.body ?? "{}"));
-      if (body.method === "initialize") {
-        return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { serverInfo: { name: "agent-pilot", version: "1.0" } } });
-      }
-      if (body.method === "notifications/initialized") return { status: 202, text: async () => "" };
-      return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { tools: [{ name: "whoami" }] } });
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any, init?: any) => {
+        if (String(input).startsWith("/api/logs")) return logsResponse();
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        if (body.method === "initialize") {
+          return jsonResponse(200, {
+            jsonrpc: "2.0",
+            id: body.id,
+            result: { serverInfo: { name: "agent-pilot", version: "1.0" } },
+          });
+        }
+        if (body.method === "notifications/initialized") return { status: 202, text: async () => "" };
+        return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: { tools: [{ name: "whoami" }] } });
+      }),
+    );
     renderSettings();
 
     fireEvent.click(screen.getByRole("button", { name: "一键测试" }));
@@ -272,10 +308,13 @@ describe("McpSettings MCP 调用日志", () => {
   });
 
   it("AP-192: 展示调用日志表格与解析出的工具名", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
-      if (String(input).startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any) => {
+        if (String(input).startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
 
     expect(screen.getByRole("heading", { name: "MCP 调用日志" })).toBeInTheDocument();
@@ -293,15 +332,16 @@ describe("McpSettings MCP 调用日志", () => {
   it("AP-272: 点击日志行按需加载请求/响应并在弹窗中高亮展示", async () => {
     const fetchMock = vi.fn(async (input: any) => {
       const url = String(input);
-      if (url.includes("/payload")) return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: 11,
-          requestBody: JSON.stringify({ jsonrpc: "2.0", method: "tools/call", params: { name: "add_comment" } }),
-          responseBody: JSON.stringify({ jsonrpc: "2.0", id: 1, result: { isError: false } })
-        })
-      };
+      if (url.includes("/payload"))
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 11,
+            requestBody: JSON.stringify({ jsonrpc: "2.0", method: "tools/call", params: { name: "add_comment" } }),
+            responseBody: JSON.stringify({ jsonrpc: "2.0", id: 1, result: { isError: false } }),
+          }),
+        };
       if (url.startsWith("/api/logs")) return logsResponse();
       return { status: 405, text: async () => "" };
     });
@@ -319,11 +359,14 @@ describe("McpSettings MCP 调用日志", () => {
   });
 
   it("AP-272: 日志详情加载失败时在弹窗内显示错误", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
-      if (String(input).includes("/payload")) throw new Error("详情加载失败");
-      if (String(input).startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any) => {
+        if (String(input).includes("/payload")) throw new Error("详情加载失败");
+        if (String(input).startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
     const table = await screen.findByRole("table", { name: "MCP 调用日志" });
     fireEvent.click(within(table).getAllByRole("button", { name: "查看请求 / 响应" })[0]);
@@ -348,14 +391,19 @@ describe("McpSettings MCP 调用日志", () => {
   });
 
   it("AP-192: 搜索工具名按关键字重新查询", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
-      if (String(input).startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any) => {
+        if (String(input).startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
-    fireEvent.change(screen.getByRole("searchbox", { name: "搜索 MCP 调用日志" }), { target: { value: "add_comment" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "搜索 MCP 调用日志" }), {
+      target: { value: "add_comment" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "搜索" }));
 
     await waitFor(() => {
@@ -367,10 +415,13 @@ describe("McpSettings MCP 调用日志", () => {
   });
 
   it("AP-247: 展示 Response 大小列并按 KB 显示、支持按大小排序", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
-      if (String(input).startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any) => {
+        if (String(input).startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
 
     const table = await screen.findByRole("table", { name: "MCP 调用日志" });
@@ -390,10 +441,13 @@ describe("McpSettings MCP 调用日志", () => {
   });
 
   it("AP-192: 点击表头切换排序字段", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: any) => {
-      if (String(input).startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any) => {
+        if (String(input).startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
@@ -409,14 +463,18 @@ describe("McpSettings MCP 调用日志", () => {
 
   it("AP-198: 清理入口需二次确认，确认后按范围带 mcp=true 调 DELETE 并提示条数", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: any, init?: any) => {
-      const url = String(input);
-      const method = init?.method ?? "GET";
-      calls.push(`${method} ${url}`);
-      if (method === "DELETE") return { ok: true, status: 200, json: async () => ({ range: "7d", deleted: 12, scope: "mcp" }) };
-      if (url.startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any, init?: any) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        calls.push(`${method} ${url}`);
+        if (method === "DELETE")
+          return { ok: true, status: 200, json: async () => ({ range: "7d", deleted: 12, scope: "mcp" }) };
+        if (url.startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 
@@ -436,13 +494,16 @@ describe("McpSettings MCP 调用日志", () => {
 
   it("AP-198: 取消清理确认不会调用删除接口", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: any, init?: any) => {
-      const url = String(input);
-      const method = init?.method ?? "GET";
-      calls.push(`${method} ${url}`);
-      if (url.startsWith("/api/logs")) return logsResponse();
-      return { status: 405, text: async () => "" };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: any, init?: any) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        calls.push(`${method} ${url}`);
+        if (url.startsWith("/api/logs")) return logsResponse();
+        return { status: 405, text: async () => "" };
+      }),
+    );
     renderLogs();
     await screen.findByRole("table", { name: "MCP 调用日志" });
 

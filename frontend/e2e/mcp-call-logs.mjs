@@ -27,7 +27,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -178,11 +178,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap192-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,1600", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,1600",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   try {
@@ -193,9 +202,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "agentpilot",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-192", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "agentpilot",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-192",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -228,7 +241,10 @@ async function main() {
 
     await cdp.navigate(`${BASE}/settings?tab=mcpLogs`);
     await cdp.waitFor("!!document.querySelector('#settings-mcp-logs table')", "独立 MCP 调用日志菜单表格");
-    await cdp.waitFor("document.querySelector('.nav-settings-side-item.active')?.textContent === 'MCP 调用日志'", "MCP 调用日志菜单激活");
+    await cdp.waitFor(
+      "document.querySelector('.nav-settings-side-item.active')?.textContent === 'MCP 调用日志'",
+      "MCP 调用日志菜单激活",
+    );
     await sleep(600);
     const panel = await cdp.eval(`(() => {
       const panel = document.querySelector('#settings-mcp-logs');
@@ -236,7 +252,10 @@ async function main() {
       return { text: panel.innerText.replace(/\\s+/g, ' '), rows, rowCount: rows.length };
     })()`);
     assert(panel.rowCount > 0, "MCP 调用日志表格没有数据行");
-    assert(panel.rows.some((row) => row.includes("whoami")), `表格未展示工具名 whoami，当前行：${panel.rows.slice(0, 3).join(" | ")}`);
+    assert(
+      panel.rows.some((row) => row.includes("whoami")),
+      `表格未展示工具名 whoami，当前行：${panel.rows.slice(0, 3).join(" | ")}`,
+    );
     record("独立菜单展示调用日志", `表格 ${panel.rowCount} 行，含 tools/call + whoami`);
 
     // AP-272：点击 whoami 行，按需读取请求/响应并验证 JSON 高亮与弹窗内容。
@@ -249,7 +268,10 @@ async function main() {
     })()`);
     assert(clicked, "未找到 whoami 日志行");
     await cdp.waitFor("!!document.querySelector('[role=dialog][aria-label=\"MCP 调用详情\"]')", "MCP 调用详情弹窗");
-    await cdp.waitFor("!!document.querySelector('[aria-label=\"MCP 请求正文\"]')?.textContent.includes('whoami')", "请求正文包含 whoami");
+    await cdp.waitFor(
+      "!!document.querySelector('[aria-label=\"MCP 请求正文\"]')?.textContent.includes('whoami')",
+      "请求正文包含 whoami",
+    );
     const detail = await cdp.eval(`(() => {
       const request = document.querySelector('[aria-label="MCP 请求正文"]');
       const response = document.querySelector('[aria-label="MCP 响应正文"]');
@@ -292,10 +314,15 @@ async function main() {
     })()`);
     await cdp.waitFor(
       `Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).every((row) => row.innerText.includes('whoami')) && Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).length > 0`,
-      "按工具名搜索结果"
+      "按工具名搜索结果",
     );
-    const searched = await cdp.eval(`(() => Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).map((row) => row.innerText.replace(/\\s+/g, ' ')))()`);
-    assert(searched.length > 0 && searched.every((row) => row.includes("whoami")), `搜索结果异常：${searched.slice(0, 3).join(" | ")}`);
+    const searched = await cdp.eval(
+      `(() => Array.from(document.querySelectorAll('#settings-mcp-logs tbody tr')).map((row) => row.innerText.replace(/\\s+/g, ' ')))()`,
+    );
+    assert(
+      searched.length > 0 && searched.every((row) => row.includes("whoami")),
+      `搜索结果异常：${searched.slice(0, 3).join(" | ")}`,
+    );
     record("按工具名搜索", `${searched.length} 条结果全部为 whoami`);
 
     await scrollPanelIntoView(cdp);

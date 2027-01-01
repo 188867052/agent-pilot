@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
+import { useActiveTab } from "../lib/active-tab";
+import { ALL_AGENT_PROJECT_ROLES, normalizeAgentRole, useAgentRoles } from "../lib/agent-roles";
 import { formatListTime, parseServerDate } from "../lib/format";
 import { paginate } from "../lib/pagination";
 import { useSettingsPageSize } from "../lib/settings-pagination";
-import { useActiveTab } from "../lib/active-tab";
-import { ALL_AGENT_PROJECT_ROLES, normalizeAgentRole, useAgentRoles } from "../lib/agent-roles";
 import { useConfirm } from "./confirm-provider";
 
 type AgentItem = {
@@ -28,7 +28,7 @@ const AGENT_STATUS_LABEL: Record<string, string> = {
   working: "工作中",
   idle: "空闲",
   stopped: "已停止",
-  offline: "离线"
+  offline: "离线",
 };
 
 function formatDuration(totalSeconds: number): string {
@@ -151,19 +151,26 @@ export default function AgentManagementSettings() {
   };
 
   const purgeOffline = async () => {
-    if (!(await confirm({
-      message: `确定清理 ${offlineCount} 个离线 Agent（心跳超时）？将删除这些 Agent 及其心跳记录，指令记录保留，操作不可恢复。`,
-      danger: true,
-      confirmLabel: "确认清理"
-    }))) return;
+    if (
+      !(await confirm({
+        message: `确定清理 ${offlineCount} 个离线 Agent（心跳超时）？将删除这些 Agent 及其心跳记录，指令记录保留，操作不可恢复。`,
+        danger: true,
+        confirmLabel: "确认清理",
+      }))
+    )
+      return;
     setPurging(true);
     setPurgeNotice("");
     setPurgeError("");
     try {
-      const result = await apiRequest<{ removed: number; agentNames: string[] }>("/agents/purge-offline", { method: "POST" });
-      setPurgeNotice(result.removed > 0
-        ? `已清理 ${result.removed} 个离线 Agent：${result.agentNames.join("、")}`
-        : "没有可清理的离线 Agent。");
+      const result = await apiRequest<{ removed: number; agentNames: string[] }>("/agents/purge-offline", {
+        method: "POST",
+      });
+      setPurgeNotice(
+        result.removed > 0
+          ? `已清理 ${result.removed} 个离线 Agent：${result.agentNames.join("、")}`
+          : "没有可清理的离线 Agent。",
+      );
       setReloadTick((tick) => tick + 1);
     } catch (purgeFailure) {
       setPurgeError((purgeFailure as Error).message || "清理离线 Agent 失败，请稍后重试");
@@ -173,14 +180,25 @@ export default function AgentManagementSettings() {
   };
 
   return (
-    <section className="panel nav-settings-panel agent-management" id="settings-agent-management" aria-label="Agent 状态">
+    <section
+      className="panel nav-settings-panel agent-management"
+      id="settings-agent-management"
+      aria-label="Agent 状态"
+    >
       <div className="api-performance-heading">
         <div>
           <h2>Agent 状态</h2>
           <p className="muted">查看各 Agent 在线状态、当前处理工单/任务、实时处理时长与最后心跳，每 5 秒自动刷新。</p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" disabled={loading} onClick={() => setReloadTick((tick) => tick + 1)}>刷新状态</button>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={loading}
+            onClick={() => setReloadTick((tick) => tick + 1)}
+          >
+            刷新状态
+          </button>
           <button
             type="button"
             className="button danger small agent-mgmt-purge"
@@ -193,18 +211,38 @@ export default function AgentManagementSettings() {
         </div>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      {purgeNotice ? <p className="form-success" role="status">{purgeNotice}</p> : null}
-      {purgeError ? <p className="form-error" role="alert">{purgeError}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {purgeNotice ? (
+        <p className="form-success" role="status">
+          {purgeNotice}
+        </p>
+      ) : null}
+      {purgeError ? (
+        <p className="form-error" role="alert">
+          {purgeError}
+        </p>
+      ) : null}
 
-      <div className="agent-mgmt-summary" aria-label="Agent 状态汇总">
-        <span className="agent-mgmt-chip">Agent 总数 <b>{agents.length}</b></span>
-        <span className="agent-mgmt-chip agent-mgmt-chip-working">工作中 <b>{count("working")}</b></span>
-        <span className="agent-mgmt-chip agent-mgmt-chip-idle">空闲 <b>{count("idle")}</b></span>
-        <span className="agent-mgmt-chip agent-mgmt-chip-offline">离线 / 已停止 <b>{offlineCount + count("stopped")}</b></span>
+      <div className="agent-mgmt-summary" role="group" aria-label="Agent 状态汇总">
+        <span className="agent-mgmt-chip">
+          Agent 总数 <b>{agents.length}</b>
+        </span>
+        <span className="agent-mgmt-chip agent-mgmt-chip-working">
+          工作中 <b>{count("working")}</b>
+        </span>
+        <span className="agent-mgmt-chip agent-mgmt-chip-idle">
+          空闲 <b>{count("idle")}</b>
+        </span>
+        <span className="agent-mgmt-chip agent-mgmt-chip-offline">
+          离线 / 已停止 <b>{offlineCount + count("stopped")}</b>
+        </span>
       </div>
 
-      <div className="agent-mgmt-roles" aria-label="按项目角色统计">
+      <div className="agent-mgmt-roles" role="group" aria-label="按项目角色统计">
         <span className="agent-mgmt-roles-title">项目角色</span>
         <button
           type="button"
@@ -232,22 +270,24 @@ export default function AgentManagementSettings() {
 
       {roleEditorOpen ? (
         <div className="agent-mgmt-role-editor" role="group" aria-label="配置项目角色">
-          <p className="muted tiny">勾选要在「项目角色」中启用的角色（全局共享，保存后同步到数据库界面配置 agent-roles）。</p>
+          <p className="muted tiny">
+            勾选要在「项目角色」中启用的角色（全局共享，保存后同步到数据库界面配置 agent-roles）。
+          </p>
           <div className="agent-mgmt-role-options">
             {ALL_AGENT_PROJECT_ROLES.map((role) => (
               <label key={role} className="agent-mgmt-role-option">
-                <input
-                  type="checkbox"
-                  checked={roleDraft.includes(role)}
-                  onChange={() => toggleRoleDraft(role)}
-                />
+                <input type="checkbox" checked={roleDraft.includes(role)} onChange={() => toggleRoleDraft(role)} />
                 {role}
               </label>
             ))}
           </div>
           <div className="agent-mgmt-role-actions">
-            <button type="button" className="button small" disabled={roleDraft.length === 0} onClick={saveRoleDraft}>保存角色</button>
-            <button type="button" className="button ghost small" onClick={() => setRoleEditorOpen(false)}>取消</button>
+            <button type="button" className="button small" disabled={roleDraft.length === 0} onClick={saveRoleDraft}>
+              保存角色
+            </button>
+            <button type="button" className="button ghost small" onClick={() => setRoleEditorOpen(false)}>
+              取消
+            </button>
             {roleDraft.length === 0 ? <span className="muted tiny">至少保留一个项目角色</span> : null}
           </div>
         </div>
@@ -256,10 +296,16 @@ export default function AgentManagementSettings() {
       <div className="api-performance-table-section">
         <div className="api-performance-table-heading">
           <h3>Agent 状态</h3>
-          <span className="muted tiny">共 {filteredAgents.length} 个 Agent{roleFilter ? `（项目角色：${roleFilter}）` : ""}</span>
+          <span className="muted tiny">
+            共 {filteredAgents.length} 个 Agent{roleFilter ? `（项目角色：${roleFilter}）` : ""}
+          </span>
         </div>
         {loading && agents.length === 0 ? <p className="muted api-performance-loading">正在加载 Agent 状态…</p> : null}
-        {!loading && agents.length === 0 ? <p className="empty-state">暂无 Agent 状态数据。</p> : !loading && filteredAgents.length === 0 ? <p className="empty-state">当前项目角色下暂无 Agent。</p> : (
+        {!loading && agents.length === 0 ? (
+          <p className="empty-state">暂无 Agent 状态数据。</p>
+        ) : !loading && filteredAgents.length === 0 ? (
+          <p className="empty-state">当前项目角色下暂无 Agent。</p>
+        ) : (
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="Agent 状态列表">
               <thead>
@@ -276,17 +322,36 @@ export default function AgentManagementSettings() {
               <tbody>
                 {paged.items.map((agent) => {
                   const startedMs = parseServerDate(agent.workStartedAtUtc)?.getTime() ?? Number.NaN;
-                  const liveSeconds = agent.status === "working" && Number.isFinite(startedMs)
-                    ? Math.max(0, Math.floor((nowMs - startedMs) / 1000))
-                    : agent.durationSeconds;
+                  const liveSeconds =
+                    agent.status === "working" && Number.isFinite(startedMs)
+                      ? Math.max(0, Math.floor((nowMs - startedMs) / 1000))
+                      : agent.durationSeconds;
                   return (
                     <tr key={agent.id} data-testid={`agent-row-${agent.name}`} className="agent-mgmt-row">
-                      <td><strong>{agent.name}</strong></td>
-                      <td><span className={`agent-role-tag agent-role-${roleOf(agent)}`}>{roleOf(agent)}</span></td>
-                      <td><span className={`agent-status agent-status-${agent.status}`}>{AGENT_STATUS_LABEL[agent.status] ?? agent.status}</span></td>
-                      <td>{agent.currentIssueKey ? <Link className="agent-mgmt-issue-link" to={`/issues/${agent.currentIssueKey}`}>{agent.currentIssueKey}</Link> : "—"}</td>
+                      <td>
+                        <strong>{agent.name}</strong>
+                      </td>
+                      <td>
+                        <span className={`agent-role-tag agent-role-${roleOf(agent)}`}>{roleOf(agent)}</span>
+                      </td>
+                      <td>
+                        <span className={`agent-status agent-status-${agent.status}`}>
+                          {AGENT_STATUS_LABEL[agent.status] ?? agent.status}
+                        </span>
+                      </td>
+                      <td>
+                        {agent.currentIssueKey ? (
+                          <Link className="agent-mgmt-issue-link" to={`/issues/${agent.currentIssueKey}`}>
+                            {agent.currentIssueKey}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td>{agent.currentTask || "—"}</td>
-                      <td className="agent-mgmt-mono">{agent.status === "working" ? formatDuration(liveSeconds) : "—"}</td>
+                      <td className="agent-mgmt-mono">
+                        {agent.status === "working" ? formatDuration(liveSeconds) : "—"}
+                      </td>
                       {/* AP-300：最后心跳短时间显示相对时间（刚刚 / xx 分钟前 / xx 小时前 / xx 天前），悬停 title 看完整时间 */}
                       <td title={formatClock(agent.lastHeartbeatAtUtc)}>{formatListTime(agent.lastHeartbeatAtUtc)}</td>
                     </tr>
@@ -298,14 +363,39 @@ export default function AgentManagementSettings() {
         )}
         {filteredAgents.length > 0 ? (
           <div className="api-performance-pagination">
-            <span>第 {paged.page} / {paged.totalPages} 页</span>
-            <label>每页
-              <select aria-label="每页 Agent 数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
-                {AGENT_PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
+            <span>
+              第 {paged.page} / {paged.totalPages} 页
+            </span>
+            <label>
+              每页
+              <select
+                aria-label="每页 Agent 数"
+                value={pageSize}
+                onChange={(event) => changePageSize(Number(event.target.value))}
+              >
+                {AGENT_PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
               </select>
             </label>
-            <button type="button" className="button ghost small" disabled={paged.page <= 1} onClick={() => setPage(Math.max(1, paged.page - 1))}>上一页</button>
-            <button type="button" className="button ghost small" disabled={paged.page >= paged.totalPages} onClick={() => setPage(paged.page + 1)}>下一页</button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={paged.page <= 1}
+              onClick={() => setPage(Math.max(1, paged.page - 1))}
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={paged.page >= paged.totalPages}
+              onClick={() => setPage(paged.page + 1)}
+            >
+              下一页
+            </button>
           </div>
         ) : null}
       </div>

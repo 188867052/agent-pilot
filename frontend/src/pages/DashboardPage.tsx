@@ -1,10 +1,10 @@
 import { Link, useParams } from "react-router-dom";
-import { useDashboard, useProject } from "../hooks/use-project-data";
-import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { daysUntil, formatMonthDay } from "../lib/format";
 import { Avatar } from "../components/avatar";
 import { DashIcon } from "../components/dash-icon";
+import { useDashboard, useProject } from "../hooks/use-project-data";
+import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
+import { daysUntil, formatMonthDay } from "../lib/format";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 
 function percentage(value: number, total: number): number {
   return total === 0 ? 0 : Math.round((value / total) * 100);
@@ -13,7 +13,9 @@ function percentage(value: number, total: number): number {
 /** JIRA-36: 构造跳转到列表页并带上筛选参数的快捷链接。 */
 function listHref(projectKey: string, params: Record<string, string | number> = {}): string {
   const search = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => search.set(key, String(value)));
+  Object.entries(params).forEach(([key, value]) => {
+    search.set(key, String(value));
+  });
   const query = search.toString();
   return `/${projectKey}/list${query ? `?${query}` : ""}`;
 }
@@ -36,7 +38,15 @@ export default function DashboardPage() {
 
   // 按列类别拆分未完成 / 已完成列，供 KPI 卡片跳转携带 columnIds。
   const openColumnIds = dashboard.byStatus
-    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "WaitingReply" || item.category === "PendingRelease" || item.category === "Testing")
+    .filter(
+      (item) =>
+        item.category === "Draft" ||
+        item.category === "Todo" ||
+        item.category === "InProgress" ||
+        item.category === "WaitingReply" ||
+        item.category === "PendingRelease" ||
+        item.category === "Testing",
+    )
     .map((item) => item.columnId)
     .join(",");
   const doneColumnIds = dashboard.byStatus
@@ -64,19 +74,27 @@ export default function DashboardPage() {
 
       <section className="kpi-grid">
         <Link className="kpi-card" to={listHref(projectKey, { columnIds: allColumnIds })} title="查看全部问题">
-          <span className="muted kpi-label"><DashIcon name="total" /> 总问题</span>
+          <span className="muted kpi-label">
+            <DashIcon name="total" /> 总问题
+          </span>
           <strong>{dashboard.totalIssues}</strong>
         </Link>
         <Link className="kpi-card" to={listHref(projectKey, { columnIds: openColumnIds })} title="查看未完成问题">
-          <span className="muted kpi-label"><DashIcon name="open" /> 未完成</span>
+          <span className="muted kpi-label">
+            <DashIcon name="open" /> 未完成
+          </span>
           <strong>{dashboard.openIssues}</strong>
         </Link>
         <Link className="kpi-card" to={listHref(projectKey, { columnIds: doneColumnIds })} title="查看已完成问题">
-          <span className="muted kpi-label"><DashIcon name="done" /> 已完成</span>
+          <span className="muted kpi-label">
+            <DashIcon name="done" /> 已完成
+          </span>
           <strong>{dashboard.doneIssues}</strong>
         </Link>
         <Link className="kpi-card" to={listHref(projectKey, { unassigned: 1 })} title="查看未分配问题">
-          <span className="muted kpi-label"><DashIcon name="unassigned" /> 未分配</span>
+          <span className="muted kpi-label">
+            <DashIcon name="unassigned" /> 未分配
+          </span>
           <strong>{dashboard.unassignedIssues}</strong>
         </Link>
       </section>
@@ -84,7 +102,9 @@ export default function DashboardPage() {
       <div className="dashboard-grid">
         <section className="panel">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="status" /> 状态分布</h2>
+            <h2 className="panel-title">
+              <DashIcon name="status" /> 状态分布
+            </h2>
             <span className="muted tiny">以看板列统计</span>
           </header>
           <ul className="bar-list">
@@ -92,7 +112,8 @@ export default function DashboardPage() {
               <li key={item.columnId}>
                 <div className="bar-label">
                   <Link to={listHref(projectKey, { columnIds: item.columnId })} title={`查看${item.name}的问题`}>
-                    <span className={`column-dot category-${item.category.toLowerCase()}`} /> {resolveDisplayStatusLabel(statusConfig, item.category, item.name)}
+                    <span className={`column-dot category-${item.category.toLowerCase()}`} />{" "}
+                    {resolveDisplayStatusLabel(statusConfig, item.category, item.name)}
                   </Link>
                   <strong>{item.count}</strong>
                 </div>
@@ -109,13 +130,18 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="priority" /> 优先级分布</h2>
+            <h2 className="panel-title">
+              <DashIcon name="priority" /> 优先级分布
+            </h2>
           </header>
           <ul className="bar-list">
             {[...dashboard.byPriority].reverse().map((item) => (
               <li key={item.priority}>
                 <div className="bar-label">
-                  <Link to={listHref(projectKey, { priorities: item.priority })} title={`查看${PRIORITY_LABEL[item.priority]}优先级的问题`}>
+                  <Link
+                    to={listHref(projectKey, { priorities: item.priority })}
+                    title={`查看${PRIORITY_LABEL[item.priority]}优先级的问题`}
+                  >
                     {PRIORITY_LABEL[item.priority]}
                   </Link>
                   <strong>{item.count}</strong>
@@ -133,13 +159,18 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="type" /> 类型分布</h2>
+            <h2 className="panel-title">
+              <DashIcon name="type" /> 类型分布
+            </h2>
           </header>
           <ul className="bar-list">
             {dashboard.byType.map((item) => (
               <li key={item.type}>
                 <div className="bar-label">
-                  <Link to={listHref(projectKey, { types: item.type })} title={`查看${ISSUE_TYPE_LABEL[item.type]}类型的问题`}>
+                  <Link
+                    to={listHref(projectKey, { types: item.type })}
+                    title={`查看${ISSUE_TYPE_LABEL[item.type]}类型的问题`}
+                  >
                     {ISSUE_TYPE_LABEL[item.type]}
                   </Link>
                   <strong>{item.count}</strong>
@@ -157,15 +188,28 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="assignee" /> 负责人负载</h2>
+            <h2 className="panel-title">
+              <DashIcon name="assignee" /> 负责人负载
+            </h2>
           </header>
           <ul className="assignee-list">
             {dashboard.byAssignee.map((item) => (
               <li key={item.userId ?? "unassigned"}>
-                <Avatar user={item.userId == null ? null : { displayName: item.name, email: item.email, avatarColor: item.avatarColor }} size={24} />
+                <Avatar
+                  user={
+                    item.userId == null
+                      ? null
+                      : { displayName: item.name, email: item.email ?? undefined, avatarColor: item.avatarColor }
+                  }
+                  size={24}
+                />
                 <Link
                   className="assignee-name"
-                  to={item.userId == null ? listHref(projectKey, { unassigned: 1 }) : listHref(projectKey, { assigneeIds: item.userId })}
+                  to={
+                    item.userId == null
+                      ? listHref(projectKey, { unassigned: 1 })
+                      : listHref(projectKey, { assigneeIds: item.userId })
+                  }
                   title={`查看${item.name}负责的问题`}
                 >
                   {item.name}
@@ -184,7 +228,9 @@ export default function DashboardPage() {
 
         <section className="panel wide">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>
+            <h2 className="panel-title">
+              <DashIcon name="trend" /> 最近 14 天新建问题
+            </h2>
             <span className="muted tiny">按天统计</span>
           </header>
           <div className="trend-chart">
@@ -206,7 +252,9 @@ export default function DashboardPage() {
 
         <section className="panel">
           <header className="panel-header">
-            <h2 className="panel-title"><DashIcon name="sprint" /> 进行中的迭代</h2>
+            <h2 className="panel-title">
+              <DashIcon name="sprint" /> 进行中的迭代
+            </h2>
           </header>
           {dashboard.activeSprint ? (
             <div className="sprint-progress">

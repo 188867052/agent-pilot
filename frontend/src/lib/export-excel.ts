@@ -10,14 +10,22 @@ const COLUMNS: { header: string; width: number; value: (issue: IssueSummary) => 
   { header: "标题", width: 52, value: (issue) => issue.title },
   { header: "类型", width: 11, value: (issue) => ISSUE_TYPE_LABEL[issue.type] ?? issue.type },
   // AP-204: 状态与页面徽章共用同一解析入口，导出同样显示统一状态名。
-  { header: "状态", width: 16, value: (issue) => resolveDisplayStatusLabel(getStatusConfig(), issue.columnCategory, issue.columnName) },
+  {
+    header: "状态",
+    width: 16,
+    value: (issue) => resolveDisplayStatusLabel(getStatusConfig(), issue.columnCategory, issue.columnName),
+  },
   { header: "优先级", width: 11, value: (issue) => PRIORITY_LABEL[issue.priority] ?? issue.priority },
   { header: "负责人", width: 26, value: (issue) => issue.assignee?.displayName ?? "未分配" },
   { header: "故事点", width: 11, value: (issue) => issue.storyPoints ?? "" },
   { header: "评论数", width: 11, value: (issue) => issue.commentCount },
   { header: "附件数", width: 11, value: (issue) => issue.attachmentCount },
-  { header: "截止日期", width: 16, value: (issue) => (issue.dueDate ? formatDateTime(issue.dueDate).slice(0, 10) : "") },
-  { header: "更新时间", width: 22, value: (issue) => formatDateTime(issue.updatedAtUtc) }
+  {
+    header: "截止日期",
+    width: 16,
+    value: (issue) => (issue.dueDate ? formatDateTime(issue.dueDate).slice(0, 10) : ""),
+  },
+  { header: "更新时间", width: 22, value: (issue) => formatDateTime(issue.updatedAtUtc) },
 ];
 
 /** 计算列字母（0 -> A，10 -> K），避免顶层依赖表格库。 */
@@ -48,7 +56,7 @@ const STATUS_TINT: Record<ColumnCategory, Tint> = {
   PendingRelease: { fill: "FFFEF3C7", color: "FFB45309" },
   Testing: { fill: "FFFEF3C7", color: "FFB45309" },
   PendingReview: { fill: "FFDCFCE7", color: "FF15803D" },
-  Closed: { fill: "FFE2E8F0", color: "FF475569" }
+  Closed: { fill: "FFE2E8F0", color: "FF475569" },
 };
 
 /** 优先级着色，对应页面上的 priority-badge。 */
@@ -57,7 +65,7 @@ const PRIORITY_TINT: Record<IssuePriority, Tint> = {
   High: { fill: "FFFFEDD5", color: "FFC2410C" },
   Medium: { fill: "FFFEF3C7", color: "FFB45309" },
   Low: { fill: "FFE0F2FE", color: "FF0369A1" },
-  Lowest: { fill: "FFF1F5F9", color: "FF64748B" }
+  Lowest: { fill: "FFF1F5F9", color: "FF64748B" },
 };
 
 /** 问题类型着色，对应页面上的 type-badge。 */
@@ -66,7 +74,7 @@ const TYPE_TINT: Record<IssueType, Tint> = {
   Bug: { fill: "FFFEE2E2", color: "FFB91C1C" },
   Story: { fill: "FFDCFCE7", color: "FF15803D" },
   Epic: { fill: "FFEDE9FE", color: "FF7C3AED" },
-  SubTask: { fill: "FFF1F5F9", color: "FF475569" }
+  SubTask: { fill: "FFF1F5F9", color: "FF475569" },
 };
 
 const CELL_BORDER = "FFE2E8F0";
@@ -90,11 +98,11 @@ function makeStyle(options: {
       sz: options.size ?? 10,
       bold: options.bold ?? false,
       italic: options.italic ?? false,
-      color: { rgb: options.color ?? "FF334155" }
+      color: { rgb: options.color ?? "FF334155" },
     },
     fill: options.fill ? { patternType: "solid", fgColor: { rgb: options.fill } } : undefined,
     alignment: { horizontal: options.align ?? "left", vertical: "center", wrapText: options.wrap ?? false },
-    border: { top: side, bottom: side, left: side, right: side }
+    border: { top: side, bottom: side, left: side, right: side },
   };
 }
 
@@ -109,7 +117,7 @@ export function issuesToRows(issues: IssueSummary[]): (string | number)[][] {
 export async function buildWorkbook(
   issues: IssueSummary[],
   sheetName = "问题列表",
-  options: { projectKey?: string; exportDate?: string } = {}
+  options: { projectKey?: string; exportDate?: string } = {},
 ): Promise<XlsxModule.WorkBook> {
   const XLSX = await import("xlsx-js-style");
   const workbook = XLSX.utils.book_new();
@@ -124,7 +132,7 @@ export async function buildWorkbook(
   worksheet["!rows"] = [
     { hpt: 36 }, // 标题
     { hpt: 28 }, // 表头
-    ...issues.map(() => ({ hpt: 24 })) // 数据行
+    ...issues.map(() => ({ hpt: 24 })), // 数据行
   ];
   // 冻结标题行与表头行，滚动时始终可见。
   worksheet["!freeze"] = "A3";
@@ -142,7 +150,14 @@ export async function buildWorkbook(
   }
 
   // 表头行：主色底、白色加粗、居中。
-  const headerStyle = makeStyle({ fill: "FF2563EB", color: "FFFFFFFF", bold: true, size: 11, align: "center", border: "FF1D4ED8" });
+  const headerStyle = makeStyle({
+    fill: "FF2563EB",
+    color: "FFFFFFFF",
+    bold: true,
+    size: 11,
+    align: "center",
+    border: "FF1D4ED8",
+  });
   for (let c = 0; c < COLUMNS.length; c += 1) {
     const cell = worksheet[XLSX.utils.encode_cell({ r: 1, c })];
     if (cell) cell.s = headerStyle;
@@ -185,7 +200,7 @@ export async function buildWorkbook(
     Title: title,
     Subject: "问题列表导出",
     Author: "Agent Pilot",
-    Comments: `导出于 ${options.exportDate ?? ""}，共 ${issues.length} 条问题`
+    Comments: `导出于 ${options.exportDate ?? ""}，共 ${issues.length} 条问题`,
   };
 
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);

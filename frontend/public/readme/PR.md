@@ -73,11 +73,11 @@ run_xml("examples/demo.xml", parameters={"USER": "alice", "PASSWORD": "456"})
 
 根节点 `<playwright>`（或 `<suite>`）属性：
 
-| 属性 | 说明 | 默认值 |
-| --- | --- | --- |
-| `baseUrl` | 相对 URL 的基础地址 | 无 |
-| `timeout` | 默认超时（毫秒） | `10000` |
-| `headless` | 是否无头运行 | `true` |
+| 属性       | 说明                    | 默认值     |
+| ---------- | ----------------------- | ---------- |
+| `baseUrl`  | 相对 URL 的基础地址     | 无         |
+| `timeout`  | 默认超时（毫秒）        | `10000`    |
+| `headless` | 是否无头运行            | `true`     |
 | `viewport` | 视口尺寸，如 `1280x720` | 浏览器默认 |
 
 ### 参数（`<parameter>`）
@@ -94,25 +94,25 @@ run_xml("examples/demo.xml", parameters={"USER": "alice", "PASSWORD": "456"})
 
 ### 支持的 action
 
-| action | 必填属性 | 说明 |
-| --- | --- | --- |
-| `goto` | `url`（或 `value`） | 打开页面，支持相对 `baseUrl` 的路径；可选 `waitUntil` |
-| `click` | `selector` | 点击；可选 `button`、`clickCount` |
-| `dblclick` | `selector` | 双击 |
-| `fill` | `selector`、`value` | 清空并填入文本 |
-| `type` | `selector`、`value` | 逐字输入 |
-| `press` | `key`（或 `value`） | 按键；提供 `selector` 时先聚焦该元素 |
-| `select` | `selector`、`value` | 下拉选择 |
-| `check` / `uncheck` | `selector` | 勾选 / 取消勾选 |
-| `wait` | `ms`（或 `value`） | 等待毫秒，默认 500 |
-| `waitForSelector` | `selector` | 等待元素可见 |
-| `waitForURL` | `value` | 等待 URL 匹配（glob） |
-| `assertText` | `selector`、`value` | 断言文本包含（设 `exact="true"` 时精确匹配） |
-| `assertVisible` | `selector` | 断言元素可见 |
-| `assertTitle` | `value` | 断言页面标题包含 |
-| `assertURL` | `value` | 断言当前 URL 包含或匹配 glob |
-| `screenshot` | 无 | 截图；可选 `path`、`fullPage` |
-| `close` | 无 | 关闭当前页面 |
+| action              | 必填属性            | 说明                                                  |
+| ------------------- | ------------------- | ----------------------------------------------------- |
+| `goto`              | `url`（或 `value`） | 打开页面，支持相对 `baseUrl` 的路径；可选 `waitUntil` |
+| `click`             | `selector`          | 点击；可选 `button`、`clickCount`                     |
+| `dblclick`          | `selector`          | 双击                                                  |
+| `fill`              | `selector`、`value` | 清空并填入文本                                        |
+| `type`              | `selector`、`value` | 逐字输入                                              |
+| `press`             | `key`（或 `value`） | 按键；提供 `selector` 时先聚焦该元素                  |
+| `select`            | `selector`、`value` | 下拉选择                                              |
+| `check` / `uncheck` | `selector`          | 勾选 / 取消勾选                                       |
+| `wait`              | `ms`（或 `value`）  | 等待毫秒，默认 500                                    |
+| `waitForSelector`   | `selector`          | 等待元素可见                                          |
+| `waitForURL`        | `value`             | 等待 URL 匹配（glob）                                 |
+| `assertText`        | `selector`、`value` | 断言文本包含（设 `exact="true"` 时精确匹配）          |
+| `assertVisible`     | `selector`          | 断言元素可见                                          |
+| `assertTitle`       | `value`             | 断言页面标题包含                                      |
+| `assertURL`         | `value`             | 断言当前 URL 包含或匹配 glob                          |
+| `screenshot`        | 无                  | 截图；可选 `path`、`fullPage`                         |
+| `close`             | 无                  | 关闭当前页面                                          |
 
 所有步骤都支持可选 `timeout`（毫秒）覆盖默认值。action 名称忽略大小写、下划线和连字符（例如 `assert_text` 等价于 `assertText`）。
 

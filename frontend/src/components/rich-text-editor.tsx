@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
-import { apiUpload } from "../api";
-import type { AttachmentDto } from "../lib/types";
-import { authStorage } from "../api";
+import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { apiUpload, authStorage } from "../api";
 import { stripAttachmentTokens, withAttachmentTokens } from "../lib/rich-text";
+import type { AttachmentDto } from "../lib/types";
 
 export interface RichTextEditorApi {
   insertAttachment: (attachment: AttachmentDto) => void;
@@ -45,11 +44,10 @@ const AttachmentImage = Image.extend({
       attachmentId: {
         default: null,
         parseHTML: (element) => element.getAttribute("data-attachment-id"),
-        renderHTML: (attributes) =>
-          attributes.attachmentId ? { "data-attachment-id": attributes.attachmentId } : {}
-      }
+        renderHTML: (attributes) => (attributes.attachmentId ? { "data-attachment-id": attributes.attachmentId } : {}),
+      },
     };
-  }
+  },
 });
 
 /** 以附件 id 插入图片节点，编辑态 src 带 token 以便即时预览。 */
@@ -61,7 +59,7 @@ function insertAttachmentImage(editor: Editor, attachment: AttachmentDto) {
     .focus()
     .insertContent({
       type: "image",
-      attrs: { src, alt: attachment.fileName, attachmentId: attachment.id }
+      attrs: { src, alt: attachment.fileName, attachmentId: attachment.id },
     })
     .run();
 }
@@ -71,7 +69,7 @@ function ToolButton({
   title,
   active,
   disabled,
-  onClick
+  onClick,
 }: {
   label: string;
   title: string;
@@ -103,7 +101,7 @@ export function RichTextEditor({
   ariaLabel = "描述编辑器",
   actions,
   readOnly = false,
-  disableImages = false
+  disableImages = false,
 }: RichTextEditorProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -116,12 +114,16 @@ export function RichTextEditor({
     extensions: [
       StarterKit.configure({ codeBlock: {}, heading: { levels: [2, 3] }, link: false }),
       AttachmentImage.configure({ inline: false, allowBase64: false }),
-      Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" } }),
-      Placeholder.configure({ placeholder })
+      Link.configure({
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" },
+      }),
+      Placeholder.configure({ placeholder }),
     ],
     content: withAttachmentTokens(value),
     editorProps: { attributes: { class: "rich-content", "aria-label": ariaLabel } },
-    onUpdate: ({ editor: current }) => onChangeRef.current(stripAttachmentTokens(current.getHTML()))
+    onUpdate: ({ editor: current }) => onChangeRef.current(stripAttachmentTokens(current.getHTML())),
   });
 
   // 服务端内容刷新时同步编辑器（避免覆盖用户正在输入的内容）。
@@ -169,7 +171,11 @@ export function RichTextEditor({
       const url = URL.createObjectURL(file);
       pendingRef.current.push({ url, file });
       setError("");
-      editor.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: file.name } }).run();
+      editor
+        .chain()
+        .focus()
+        .insertContent({ type: "image", attrs: { src: url, alt: file.name } })
+        .run();
       return;
     }
     setUploading(true);
@@ -213,33 +219,70 @@ export function RichTextEditor({
 
   return (
     <div className="rich-editor" onPaste={handlePaste}>
-      {!readOnly ? <div className="rich-toolbar">
-        <ToolButton label="B" title="加粗" active={editor?.isActive("bold")} onClick={() => editor?.chain().focus().toggleBold().run()} />
-        <ToolButton label="I" title="斜体" active={editor?.isActive("italic")} onClick={() => editor?.chain().focus().toggleItalic().run()} />
-        <ToolButton label="H2" title="标题" active={editor?.isActive("heading", { level: 2 })} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} />
-        <ToolButton label="• 列表" title="无序列表" active={editor?.isActive("bulletList")} onClick={() => editor?.chain().focus().toggleBulletList().run()} />
-        <ToolButton label="<> 代码" title="代码块" active={editor?.isActive("codeBlock")} onClick={() => editor?.chain().focus().toggleCodeBlock().run()} />
-        <ToolButton label="🔗 链接" title="插入链接" active={editor?.isActive("link")} onClick={setLink} />
-        {!disableImages ? (
-          <label className={`rich-tool${uploading ? " disabled" : ""}`} title="上传图片">
-            {uploading ? "上传中…" : "🖼 图片"}
-            <input
-              type="file"
-              accept="image/*"
-              hidden
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) uploadImage(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
-        ) : null}
-        <span className="spacer" />
-        <ToolButton label="撤销" title="撤销" disabled={!editor?.can().undo()} onClick={() => editor?.chain().focus().undo().run()} />
-        <ToolButton label="重做" title="重做" disabled={!editor?.can().redo()} onClick={() => editor?.chain().focus().redo().run()} />
-      </div> : null}
+      {!readOnly ? (
+        <div className="rich-toolbar">
+          <ToolButton
+            label="B"
+            title="加粗"
+            active={editor?.isActive("bold")}
+            onClick={() => editor?.chain().focus().toggleBold().run()}
+          />
+          <ToolButton
+            label="I"
+            title="斜体"
+            active={editor?.isActive("italic")}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}
+          />
+          <ToolButton
+            label="H2"
+            title="标题"
+            active={editor?.isActive("heading", { level: 2 })}
+            onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+          />
+          <ToolButton
+            label="• 列表"
+            title="无序列表"
+            active={editor?.isActive("bulletList")}
+            onClick={() => editor?.chain().focus().toggleBulletList().run()}
+          />
+          <ToolButton
+            label="<> 代码"
+            title="代码块"
+            active={editor?.isActive("codeBlock")}
+            onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+          />
+          <ToolButton label="🔗 链接" title="插入链接" active={editor?.isActive("link")} onClick={setLink} />
+          {!disableImages ? (
+            <label className={`rich-tool${uploading ? " disabled" : ""}`} title="上传图片">
+              {uploading ? "上传中…" : "🖼 图片"}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                disabled={uploading}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) uploadImage(file);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+          ) : null}
+          <span className="spacer" />
+          <ToolButton
+            label="撤销"
+            title="撤销"
+            disabled={!editor?.can().undo()}
+            onClick={() => editor?.chain().focus().undo().run()}
+          />
+          <ToolButton
+            label="重做"
+            title="重做"
+            disabled={!editor?.can().redo()}
+            onClick={() => editor?.chain().focus().redo().run()}
+          />
+        </div>
+      ) : null}
       <EditorContent editor={editor} />
       {error ? <p className="form-error">{error}</p> : null}
       <div className="rich-footer">

@@ -21,7 +21,7 @@ export function buildSsoLoginUrl(loginUrl: string, state: string, next: string):
 export async function redirectToSso(next = "/"): Promise<void> {
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
   try {
-    const config = await (await fetch("/api/auth/sso/config")).json() as {
+    const config = (await (await fetch("/api/auth/sso/config")).json()) as {
       enabled?: boolean;
       loginUrl?: string;
     };

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api";
 import { useProject, useRefreshProject, useSprints } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPE_LABEL, ISSUE_TYPES, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { copyTitle } from "../lib/issue-title";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnDto, IssueDetail, IssuePriority, IssueType, MemberDto, SprintDto } from "../lib/types";
@@ -41,7 +41,7 @@ export default function IssueCreateDialog({
   initialDescription,
   selectableProjects,
   onClose,
-  onCreated
+  onCreated,
 }: Props) {
   const isCopyMode = initialTitle !== undefined || initialDescription !== undefined;
   const statusConfig = useStatusConfig();
@@ -60,7 +60,12 @@ export default function IssueCreateDialog({
   const [type, setType] = useState<IssueType>("Task");
   const [priority, setPriority] = useState<IssuePriority>("Medium");
   const [columnId, setColumnId] = useState<number | "">(defaultColumnId ?? "");
-  const resolvedColumnId = columnId === "" ? (isCopyMode || canSelectProject ? draftColumnId(effectiveColumns) : (effectiveColumns[0]?.id ?? "")) : columnId;
+  const resolvedColumnId =
+    columnId === ""
+      ? isCopyMode || canSelectProject
+        ? draftColumnId(effectiveColumns)
+        : (effectiveColumns[0]?.id ?? "")
+      : columnId;
   const [sprintId, setSprintId] = useState<number | "">(defaultSprintId ?? "");
   const [assigneeId, setAssigneeId] = useState<number | "">("");
   const [storyPoints, setStoryPoints] = useState("");
@@ -88,15 +93,15 @@ export default function IssueCreateDialog({
           assigneeId: assigneeId === "" ? null : Number(assigneeId),
           storyPoints: storyPoints === "" ? null : Number(storyPoints),
           dueDate: null,
-          autoExecute
-        })
+          autoExecute,
+        }),
       });
       if (editorApiRef.current?.hasPendingImages()) {
         const finalDescription = await editorApiRef.current.flushPendingImages(created.id);
         if (finalDescription && finalDescription !== cleanDescription) {
           return await apiRequest<IssueDetail>(`/issues/${created.id}`, {
             method: "PUT",
-            body: JSON.stringify({ description: finalDescription })
+            body: JSON.stringify({ description: finalDescription }),
           });
         }
       }
@@ -106,7 +111,7 @@ export default function IssueCreateDialog({
       refreshProject();
       onCreated?.(issue);
       onClose();
-    }
+    },
   });
 
   const submit = (event: React.FormEvent) => {
@@ -153,7 +158,9 @@ export default function IssueCreateDialog({
               }}
             >
               {selectableProjects!.map((item) => (
-                <option key={item.key} value={item.key}>{item.key} · {item.name}</option>
+                <option key={item.key} value={item.key}>
+                  {item.key} · {item.name}
+                </option>
               ))}
             </select>
           </label>
@@ -161,7 +168,6 @@ export default function IssueCreateDialog({
         <label className="field">
           <span>标题</span>
           <input
-            autoFocus
             value={title}
             maxLength={255}
             placeholder="例如：看板卡片支持右键快捷操作"
@@ -175,7 +181,9 @@ export default function IssueCreateDialog({
             value={description}
             issueId={null}
             onChange={setDescription}
-            onReady={(api) => { editorApiRef.current = api; }}
+            onReady={(api) => {
+              editorApiRef.current = api;
+            }}
             placeholder="补充背景、验收标准或复现步骤（可选）"
             ariaLabel="问题描述编辑器"
           />
@@ -204,7 +212,10 @@ export default function IssueCreateDialog({
           </label>
           <label className="field">
             <span>状态</span>
-            <select value={resolvedColumnId} onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}>
+            <select
+              value={resolvedColumnId}
+              onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}
+            >
               {effectiveColumns.map((column) => (
                 <option key={column.id} value={column.id}>
                   {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
@@ -214,7 +225,10 @@ export default function IssueCreateDialog({
           </label>
           <label className="field">
             <span>迭代</span>
-            <select value={sprintId} onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}>
+            <select
+              value={sprintId}
+              onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}
+            >
               <option value="">Backlog</option>
               {effectiveSprints
                 .filter((sprint) => sprint.state !== "Completed")
@@ -227,7 +241,10 @@ export default function IssueCreateDialog({
           </label>
           <label className="field">
             <span>负责人</span>
-            <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}>
+            <select
+              value={assigneeId}
+              onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}
+            >
               <option value="">未分配</option>
               {effectiveMembers.map((member) => (
                 <option key={member.user.id} value={member.user.id}>
@@ -250,11 +267,7 @@ export default function IssueCreateDialog({
           <label className="field field-checkbox">
             <span>自动执行</span>
             <span className="checkbox-line">
-              <input
-                type="checkbox"
-                checked={autoExecute}
-                onChange={(event) => setAutoExecute(event.target.checked)}
-              />
+              <input type="checkbox" checked={autoExecute} onChange={(event) => setAutoExecute(event.target.checked)} />
               <span>自动 merge 代码并部署</span>
             </span>
           </label>

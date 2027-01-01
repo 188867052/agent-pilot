@@ -1,10 +1,8 @@
 using AgentPilot.Api.Contracts;
-using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Primitives;
+using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Tests;
 

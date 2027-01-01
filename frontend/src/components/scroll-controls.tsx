@@ -21,11 +21,10 @@ export default function ScrollControls() {
   if (!scrollable) return null;
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
-  const scrollToBottom = () =>
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+  const scrollToBottom = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
 
   return (
-    <div className="page-scroll-controls" aria-label="页面滚动控制">
+    <div className="page-scroll-controls" role="group" aria-label="页面滚动控制">
       <button
         type="button"
         className="scroll-control-button"
@@ -33,7 +32,17 @@ export default function ScrollControls() {
         title="返回顶部"
         onClick={scrollToTop}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
           <path d="m6 15 6-6 6 6" />
         </svg>
       </button>
@@ -44,7 +53,17 @@ export default function ScrollControls() {
         title="返回底部"
         onClick={scrollToBottom}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>

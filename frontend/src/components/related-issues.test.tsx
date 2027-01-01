@@ -11,19 +11,35 @@ function renderRelated(canWrite = false) {
       <MemoryRouter>
         <RelatedIssues issueId={1} canWrite={canWrite} />
       </MemoryRouter>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 const relatedPayload = {
   items: [
-    { id: 5, key: "SHAREDKIT-2", title: "sso 迁移运行器改为引用 SharedKit", projectName: "SharedKit", columnCategory: "Todo", columnName: "Todo", isReference: true },
-    { id: 6, key: "SHAREDKIT-3", title: "cloud 迁移运行器改为引用 SharedKit", projectName: "SharedKit", columnCategory: "InProgress", columnName: "In Progress", isReference: false }
+    {
+      id: 5,
+      key: "SHAREDKIT-2",
+      title: "sso 迁移运行器改为引用 SharedKit",
+      projectName: "SharedKit",
+      columnCategory: "Todo",
+      columnName: "Todo",
+      isReference: true,
+    },
+    {
+      id: 6,
+      key: "SHAREDKIT-3",
+      title: "cloud 迁移运行器改为引用 SharedKit",
+      projectName: "SharedKit",
+      columnCategory: "InProgress",
+      columnName: "In Progress",
+      isReference: false,
+    },
   ],
   total: 2,
   page: 1,
   pageSize: 5,
-  totalPages: 1
+  totalPages: 1,
 };
 
 describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
@@ -32,7 +48,10 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
   });
 
   it("每行在 issue key 之前渲染中文状态徽章", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => relatedPayload })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => relatedPayload })),
+    );
     renderRelated(false);
 
     await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(2));
@@ -55,16 +74,45 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
   it("AP-360：依赖项按方向分别显示「本工单依赖」「依赖本工单」", async () => {
     const dependencyPayload = {
       items: [
-        { id: 7, key: "AP-100", title: "本工单依赖的工单", projectName: "Agent Pilot", columnCategory: "Todo", columnName: "Todo", linkType: "Dependency", linkDirection: "Outgoing" },
-        { id: 8, key: "AP-200", title: "依赖本工单的工单", projectName: "Agent Pilot", columnCategory: "InProgress", columnName: "In Progress", linkType: "Dependency", linkDirection: "Incoming" },
-        { id: 9, key: "AP-300", title: "普通相关工单", projectName: "Agent Pilot", columnCategory: "Todo", columnName: "Todo", linkType: "Related" }
+        {
+          id: 7,
+          key: "AP-100",
+          title: "本工单依赖的工单",
+          projectName: "Agent Pilot",
+          columnCategory: "Todo",
+          columnName: "Todo",
+          linkType: "Dependency",
+          linkDirection: "Outgoing",
+        },
+        {
+          id: 8,
+          key: "AP-200",
+          title: "依赖本工单的工单",
+          projectName: "Agent Pilot",
+          columnCategory: "InProgress",
+          columnName: "In Progress",
+          linkType: "Dependency",
+          linkDirection: "Incoming",
+        },
+        {
+          id: 9,
+          key: "AP-300",
+          title: "普通相关工单",
+          projectName: "Agent Pilot",
+          columnCategory: "Todo",
+          columnName: "Todo",
+          linkType: "Related",
+        },
       ],
       total: 3,
       page: 1,
       pageSize: 5,
-      totalPages: 1
+      totalPages: 1,
     };
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => dependencyPayload })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => dependencyPayload })),
+    );
     renderRelated(false);
 
     await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(3));
@@ -78,15 +126,34 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
   it("AP-366：引用徽标改为「发布」，已关闭工单行带 is-closed 删除线样式", async () => {
     const payload = {
       items: [
-        { id: 5, key: "RELEASE-16", title: "Release 20261231T073326Z", projectName: "Release", columnCategory: "Closed", columnName: "Closed", isReference: true },
-        { id: 6, key: "AP-100", title: "开放工单", projectName: "Agent Pilot", columnCategory: "Todo", columnName: "Todo", isReference: false }
+        {
+          id: 5,
+          key: "RELEASE-16",
+          title: "Release 20261231T073326Z",
+          projectName: "Release",
+          columnCategory: "Closed",
+          columnName: "Closed",
+          isReference: true,
+        },
+        {
+          id: 6,
+          key: "AP-100",
+          title: "开放工单",
+          projectName: "Agent Pilot",
+          columnCategory: "Todo",
+          columnName: "Todo",
+          isReference: false,
+        },
       ],
       total: 2,
       page: 1,
       pageSize: 5,
-      totalPages: 1
+      totalPages: 1,
     };
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })),
+    );
     renderRelated(false);
 
     await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(2));
@@ -100,9 +167,16 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
     const fetchMock = vi.fn(async (url: string) => ({
       ok: true,
       status: 200,
-      json: async () => String(url).includes("/candidates")
-        ? { items: [{ id: 9, key: "AP-227", title: "候选工单", columnCategory: "Todo", columnName: "Todo" }], total: 1, page: 1, pageSize: 8, totalPages: 1 }
-        : relatedPayload
+      json: async () =>
+        String(url).includes("/candidates")
+          ? {
+              items: [{ id: 9, key: "AP-227", title: "候选工单", columnCategory: "Todo", columnName: "Todo" }],
+              total: 1,
+              page: 1,
+              pageSize: 8,
+              totalPages: 1,
+            }
+          : relatedPayload,
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderRelated(true);
@@ -119,7 +193,11 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
     expect(candidatesAfterTyping).toBe(candidatesBefore);
 
     fireEvent.click(screen.getByRole("button", { name: "搜索相关工单" }));
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/candidates")).length).toBe(candidatesBefore + 1));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/candidates")).length).toBe(
+        candidatesBefore + 1,
+      ),
+    );
     expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("search=AP-227");
   });
 });

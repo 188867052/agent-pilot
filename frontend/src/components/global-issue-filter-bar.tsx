@@ -52,19 +52,30 @@ export interface GlobalIssueFilterBarProps {
  * - < 1280px 时整块折叠为一个带已选条件数的按钮。
  */
 export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
-  const initialMoreCount = props.selectedTypes.length + props.selectedPriorities.length
-    + (props.unassignedOnly ? 1 : 0) + (props.dateType === "updated" ? 1 : 0)
-    + (props.createdFrom ? 1 : 0) + (props.createdTo ? 1 : 0);
+  const initialMoreCount =
+    props.selectedTypes.length +
+    props.selectedPriorities.length +
+    (props.unassignedOnly ? 1 : 0) +
+    (props.dateType === "updated" ? 1 : 0) +
+    (props.createdFrom ? 1 : 0) +
+    (props.createdTo ? 1 : 0);
   // AP-302：URL / 已保存偏好里带有非常用筛选条件时默认展开「更多筛选」，让已选条件可见。
   const [moreOpen, setMoreOpen] = useState(initialMoreCount > 0);
   const [panelOpen, setPanelOpen] = useState(false);
 
-  const moreFilterCount = props.selectedTypes.length + props.selectedPriorities.length
-    + (props.unassignedOnly ? 1 : 0) + (props.dateType === "updated" ? 1 : 0)
-    + (props.createdFrom ? 1 : 0) + (props.createdTo ? 1 : 0);
+  const moreFilterCount =
+    props.selectedTypes.length +
+    props.selectedPriorities.length +
+    (props.unassignedOnly ? 1 : 0) +
+    (props.dateType === "updated" ? 1 : 0) +
+    (props.createdFrom ? 1 : 0) +
+    (props.createdTo ? 1 : 0);
 
   return (
-    <section className={`filter-bar global-filter-bar panel${panelOpen ? " is-open" : ""}`} aria-label="全局 issue 筛选">
+    <section
+      className={`filter-bar global-filter-bar panel${panelOpen ? " is-open" : ""}`}
+      aria-label="全局 issue 筛选"
+    >
       <button
         type="button"
         className="filter-collapse-toggle"
@@ -74,7 +85,9 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
         onClick={() => setPanelOpen((open) => !open)}
       >
         <span>筛选</span>
-        <span className="filter-count" aria-hidden="true">{props.activeFilterCount}</span>
+        <span className="filter-count" aria-hidden="true">
+          {props.activeFilterCount}
+        </span>
       </button>
       <div className="filter-bar-body" id="global-filter-body">
         <div className="filter-row filter-row-primary">
@@ -92,12 +105,7 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
             }}
           />
           {props.onSearchSubmit ? (
-            <button
-              type="button"
-              className="button primary small"
-              aria-label="提交搜索"
-              onClick={props.onSearchSubmit}
-            >
+            <button type="button" className="button primary small" aria-label="提交搜索" onClick={props.onSearchSubmit}>
               搜索
             </button>
           ) : null}
@@ -128,7 +136,9 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
           >
             更多筛选{moreFilterCount > 0 ? ` (${moreFilterCount})` : ""}
           </button>
-          <button type="button" className="button ghost small" onClick={props.onClear}>清空筛选</button>
+          <button type="button" className="button ghost small" onClick={props.onClear}>
+            清空筛选
+          </button>
         </div>
         {moreOpen ? (
           <div className="filter-row filter-row-more" id="global-filter-more">
@@ -161,7 +171,11 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
               <option value="created">创建时间</option>
               <option value="updated">更新时间</option>
             </select>
-            <div className="date-range-filter" role="group" aria-label={props.dateType === "updated" ? "更新时间范围" : "创建时间范围"}>
+            <div
+              className="date-range-filter"
+              role="group"
+              aria-label={props.dateType === "updated" ? "更新时间范围" : "创建时间范围"}
+            >
               <label className="date-range-field">
                 <span>From</span>
                 <input
@@ -186,11 +200,13 @@ export default function GlobalIssueFilterBar(props: GlobalIssueFilterBarProps) {
           </div>
         ) : null}
         {props.chips.length > 0 ? (
-          <div className="filter-chips" aria-label="已选筛选条件">
+          <div className="filter-chips" role="group" aria-label="已选筛选条件">
             {props.chips.map((chip) => (
               <span className="filter-chip" key={chip.key}>
                 <span>{chip.label}</span>
-                <button type="button" aria-label={`移除筛选 ${chip.label}`} onClick={chip.onRemove}>×</button>
+                <button type="button" aria-label={`移除筛选 ${chip.label}`} onClick={chip.onRemove}>
+                  ×
+                </button>
               </span>
             ))}
           </div>

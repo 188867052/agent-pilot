@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_BOARD_COLUMN_PAGE_SIZE,
+  getBoardColumnPageSize,
   MAX_BOARD_COLUMN_PAGE_SIZE,
   MIN_BOARD_COLUMN_PAGE_SIZE,
-  getBoardColumnPageSize,
   normalizeBoardColumnPageSize,
-  saveBoardColumnPageSize
+  saveBoardColumnPageSize,
 } from "./board-column-pagination";
 
 describe("AP-363 看板每页状态数配置", () => {

@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { apiRequest } from "../api";
 import { useProject, useSprints } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { ISSUE_TYPE_LABEL, ISSUE_TYPES, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
 import { formatDateInput } from "../lib/format";
 import { stripTitlePrefix } from "../lib/issue-title";
 import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
@@ -48,10 +48,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
 
   // AP-212：未改项目时完整保留预填值；只有用户主动切换项目才清空列 / 迭代 / 负责人，
   // 由用户按目标项目重新选择（后端也会把不属于目标项目的值归一化清空，双保险）。
-  const resolvedColumnId = columnId === "" ? (columns[0]?.id ?? "") : columnId;
-  const sprintOptions = sprints.filter(
-    (sprint) => sprint.state !== "Completed" || sprint.id === issue.sprintId
-  );
+  const resolvedColumnId: number | "" = columnId === "" ? (columns.length > 0 ? columns[0].id : "") : columnId;
+  const sprintOptions = sprints.filter((sprint) => sprint.state !== "Completed" || sprint.id === issue.sprintId);
 
   const saveIssue = useMutation({
     mutationFn: () =>
@@ -68,10 +66,10 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           storyPoints: storyPoints === "" ? null : Number(storyPoints),
           dueDate: dueDate || null,
           autoExecute,
-          targetProjectKey: projectChanged ? selectedKey : null
-        })
+          targetProjectKey: projectChanged ? selectedKey : null,
+        }),
       }),
-    onSuccess: (saved) => onSaved(saved)
+    onSuccess: (saved) => onSaved(saved),
   });
 
   const submit = (event: React.FormEvent) => {
@@ -96,11 +94,7 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
             type="submit"
             form="edit-issue-form"
             className="button primary"
-            disabled={
-              saveIssue.isPending ||
-              !title.trim() ||
-              (projectChanged && selectedProjectLoading)
-            }
+            disabled={saveIssue.isPending || !title.trim() || (projectChanged && selectedProjectLoading)}
           >
             {saveIssue.isPending ? "保存中…" : "保存修改"}
           </button>
@@ -128,13 +122,14 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
             ))}
           </select>
           {projectChanged ? (
-            <span className="muted">迁移后状态将重置为目标项目的{columns[0] ? `「${columns[0].name}」` : "首个状态"}，迭代与负责人需重新选择。</span>
+            <span className="muted">
+              迁移后状态将重置为目标项目的{columns[0] ? `「${columns[0].name}」` : "首个状态"}，迭代与负责人需重新选择。
+            </span>
           ) : null}
         </label>
         <label className="field">
           <span>标题</span>
           <input
-            autoFocus
             value={title}
             maxLength={255}
             placeholder="例如：看板卡片支持右键快捷操作"
@@ -176,7 +171,10 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           </label>
           <label className="field">
             <span>状态</span>
-            <select value={resolvedColumnId} onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}>
+            <select
+              value={resolvedColumnId}
+              onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}
+            >
               {columns.map((column) => (
                 <option key={column.id} value={column.id}>
                   {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
@@ -186,7 +184,10 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           </label>
           <label className="field">
             <span>迭代</span>
-            <select value={sprintId} onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}>
+            <select
+              value={sprintId}
+              onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}
+            >
               <option value="">Backlog</option>
               {sprintOptions.map((sprint) => (
                 <option key={sprint.id} value={sprint.id}>
@@ -197,7 +198,10 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           </label>
           <label className="field">
             <span>负责人</span>
-            <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}>
+            <select
+              value={assigneeId}
+              onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}
+            >
               <option value="">未分配</option>
               {members.map((member) => (
                 <option key={member.user.id} value={member.user.id}>
@@ -224,11 +228,7 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           <label className="field field-checkbox">
             <span>自动执行</span>
             <span className="checkbox-line">
-              <input
-                type="checkbox"
-                checked={autoExecute}
-                onChange={(event) => setAutoExecute(event.target.checked)}
-              />
+              <input type="checkbox" checked={autoExecute} onChange={(event) => setAutoExecute(event.target.checked)} />
               <span>自动 merge 代码并部署</span>
             </span>
           </label>

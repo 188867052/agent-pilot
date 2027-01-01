@@ -46,7 +46,10 @@ export default function SingleSelect({ value, options, onChange, className = "",
       onToggle={handleToggle}
       aria-label={ariaLabel}
     >
-      <summary title={summary}>{summary}<span aria-hidden="true">▾</span></summary>
+      <summary title={summary}>
+        {summary}
+        <span aria-hidden="true">▾</span>
+      </summary>
       <div className="multi-select-menu" ref={menuRef}>
         {options.map((option) => (
           <button

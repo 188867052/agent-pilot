@@ -1,4 +1,3 @@
-using AgentPilot.Api.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgentPilot.Api.Tests;

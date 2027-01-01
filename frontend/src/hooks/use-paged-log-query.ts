@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 
 export type SortDirection = "asc" | "desc";
@@ -59,7 +59,7 @@ export interface PagedLogQuery<TPage> {
  */
 export function usePagedLogQuery<TPage extends PagedMeta>(
   endpoint: string,
-  options: PagedLogQueryOptions
+  options: PagedLogQueryOptions,
 ): PagedLogQuery<TPage> {
   const {
     defaultSortDir,
@@ -68,7 +68,7 @@ export function usePagedLogQuery<TPage extends PagedMeta>(
     initialPageSize = 20,
     fixedPageSize,
     onPageSizeChange,
-    filters
+    filters,
   } = options;
 
   const [search, setSearch] = useState("");
@@ -160,6 +160,6 @@ export function usePagedLogQuery<TPage extends PagedMeta>(
     changeSortBy,
     sortIndicator,
     submitSearch,
-    reload
+    reload,
   };
 }

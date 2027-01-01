@@ -11,12 +11,12 @@
 
 ## 项目结构
 
-| 目录 | 说明 |
-|---|---|
-| `server/` | ASP.NET Core Web API、EF Core Migrations（`Tables/` 与 `once/`） |
-| `web/` | React / Vite 前端 |
-| `publish/` | 发布产物 |
-| `deploy.sh` / `migrate.sh` | 部署与迁移脚本 |
+| 目录                       | 说明                                                             |
+| -------------------------- | ---------------------------------------------------------------- |
+| `server/`                  | ASP.NET Core Web API、EF Core Migrations（`Tables/` 与 `once/`） |
+| `web/`                     | React / Vite 前端                                                |
+| `publish/`                 | 发布产物                                                         |
+| `deploy.sh` / `migrate.sh` | 部署与迁移脚本                                                   |
 
 ## 本地运行
 

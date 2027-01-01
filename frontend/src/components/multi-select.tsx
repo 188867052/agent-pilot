@@ -29,15 +29,19 @@ export default function MultiSelect({ label, options, selected, onChange }: Mult
     }
   };
 
-  const summary = selected.length === 0
-    ? `全部${label}`
-    : selected.length === 1
-      ? options.find((option) => option.value === selected[0])?.label ?? `已选 1 项`
-      : `${label} · 已选 ${selected.length} 项`;
+  const summary =
+    selected.length === 0
+      ? `全部${label}`
+      : selected.length === 1
+        ? (options.find((option) => option.value === selected[0])?.label ?? `已选 1 项`)
+        : `${label} · 已选 ${selected.length} 项`;
 
   return (
     <details className="multi-select" ref={detailsRef} onToggle={handleToggle}>
-      <summary title={summary}>{summary}<span aria-hidden="true">▾</span></summary>
+      <summary title={summary}>
+        {summary}
+        <span aria-hidden="true">▾</span>
+      </summary>
       <div className="multi-select-menu" ref={menuRef}>
         <label className="multi-select-option all">
           <input
@@ -49,11 +53,7 @@ export default function MultiSelect({ label, options, selected, onChange }: Mult
         </label>
         {options.map((option) => (
           <label className="multi-select-option" key={option.value}>
-            <input
-              type="checkbox"
-              checked={selected.includes(option.value)}
-              onChange={() => toggle(option.value)}
-            />
+            <input type="checkbox" checked={selected.includes(option.value)} onChange={() => toggle(option.value)} />
             {option.label}
           </label>
         ))}

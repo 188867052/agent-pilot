@@ -17,7 +17,9 @@ describe("AP-234 项目页（/AP/board）顶栏左上角显示 icon 和文字", 
   it("顶栏不再隐藏站点品牌文字与面包屑分隔符", () => {
     expect(css).not.toMatch(/\.site-switcher\s*>\s*\.brand\s*>\s*\.brand-text\s*[,{]/);
     // 项目页顶栏仍保留面包屑分隔符规则，但没有任何针对项目页的 display:none 覆盖
-    const projectOverride = css.match(/\.app-header:has\(>\s*\.project-tabs:not\(\.issue-project-tabs\):not\(\.global-tabs\)\)\s*\.crumb-divider\s*\{([^}]*)\}/);
+    const projectOverride = css.match(
+      /\.app-header:has\(>\s*\.project-tabs:not\(\.issue-project-tabs\):not\(\.global-tabs\)\)\s*\.crumb-divider\s*\{([^}]*)\}/,
+    );
     expect(projectOverride).toBeNull();
   });
 
@@ -27,12 +29,15 @@ describe("AP-234 项目页（/AP/board）顶栏左上角显示 icon 和文字", 
   });
 
   it("站点切换器左上角渲染机器人 icon 与 Agent Pilot 文字", () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })),
+    );
     resetSsoSitesCache();
     render(
       <MemoryRouter>
         <SiteSwitcher />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
     const brand = document.querySelector(".site-switcher .brand") as HTMLElement;
     expect(brand).toBeTruthy();

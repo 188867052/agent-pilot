@@ -2,10 +2,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using AgentPilot.Api.Data;
-using AgentPilot.Api.Contracts;
 
 namespace AgentPilot.Api.Monitoring;
 
@@ -52,6 +52,12 @@ public sealed class SystemMetricsService : BackgroundService
             new NetworkMetrics(0, 0, 0, 0, []),
             [],
             []);
+    }
+
+    public override void Dispose()
+    {
+        _process.Dispose();
+        base.Dispose();
     }
 
     public MetricsSnapshot GetSnapshot()
@@ -572,17 +578,6 @@ public sealed class SystemMetricsService : BackgroundService
 
     private static double Round(double value) => Math.Round(value, 1);
 
-    private static long FileSize(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? new FileInfo(path).Length : 0;
-        }
-        catch
-        {
-            return 0;
-        }
-    }
 
     private static string ResolveCpuSource(bool systemLevel = true)
     {
@@ -788,9 +783,11 @@ public sealed class SystemMetricsService : BackgroundService
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool GetSystemTimes(out FileTime idleTime, out FileTime kernelTime, out FileTime userTime);
 
     [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
 
     [StructLayout(LayoutKind.Sequential)]

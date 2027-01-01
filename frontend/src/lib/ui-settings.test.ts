@@ -1,26 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getStatusConfig, saveStatusConfig } from "./status-config";
 import { DEFAULT_NAV_VISIBILITY, saveNavVisibility } from "./nav-visibility";
+import { getStatusConfig, saveStatusConfig } from "./status-config";
 import { loadColumnConfig, saveColumnConfig } from "./table-columns";
 import {
   __resetUiSettingsForTests,
   loadUiSettings,
   persistUiSetting,
   readListFilterPrefs,
-  saveListFilterPrefs
+  saveListFilterPrefs,
 } from "./ui-settings";
 
 function stubServer(rows: Record<string, string>) {
   const calls: { url: string; method: string; body?: string }[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-    const url = String(input);
-    calls.push({ url, method: init?.method ?? "GET", body: init?.body ? String(init.body) : undefined });
-    if (init?.method === "PUT") {
-      const key = url.split("/api/ui-settings/").pop();
-      return { ok: true, status: 200, json: async () => ({ key, value: JSON.parse(String(init.body)).value }) };
-    }
-    return { ok: true, status: 200, json: async () => rows };
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, method: init?.method ?? "GET", body: init?.body ? String(init.body) : undefined });
+      if (init?.method === "PUT") {
+        const key = url.split("/api/ui-settings/").pop();
+        return { ok: true, status: 200, json: async () => ({ key, value: JSON.parse(String(init.body)).value }) };
+      }
+      return { ok: true, status: 200, json: async () => rows };
+    }),
+  );
   return calls;
 }
 
@@ -36,7 +39,7 @@ describe("AP-253 界面展示配置落库", () => {
     stubServer({
       "status-config": JSON.stringify({ labels: { Todo: "待处理" }, enabled: { Closed: false } }),
       "nav-visibility": JSON.stringify({ ...DEFAULT_NAV_VISIBILITY, "global:issues": false }),
-      "list-filters": JSON.stringify({ AP: { search: "缓存" }, __global__: { types: "Bug" } })
+      "list-filters": JSON.stringify({ AP: { search: "缓存" }, __global__: { types: "Bug" } }),
     });
 
     await loadUiSettings();
@@ -50,16 +53,27 @@ describe("AP-253 界面展示配置落库", () => {
   it("首次加载前页面挂载时的保存不会覆盖服务端配置，加载后修改才会 PUT", async () => {
     vi.useFakeTimers();
     let resolveFetch: (value: unknown) => void = () => undefined;
-    const pending = new Promise((resolve) => { resolveFetch = resolve; });
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      await pending;
-      return { ok: true, status: 200, json: async () => ({ "status-config": JSON.stringify({ labels: { Todo: "服务端待办" }, enabled: {} }) }) };
-    }));
+    const pending = new Promise((resolve) => {
+      resolveFetch = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await pending;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ "status-config": JSON.stringify({ labels: { Todo: "服务端待办" }, enabled: {} }) }),
+        };
+      }),
+    );
 
     const loading = loadUiSettings();
     // 加载尚未完成：挂载时的保存只写本地，不提交服务端（不会被默认值覆盖）。
     saveStatusConfig(getStatusConfig());
-    expect(vi.mocked(fetch).mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === "PUT")).toHaveLength(0);
+    expect(
+      vi.mocked(fetch).mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === "PUT"),
+    ).toHaveLength(0);
     resolveFetch(undefined);
     await loading;
     expect(getStatusConfig().labels.Todo).toBe("服务端待办");
@@ -95,7 +109,9 @@ describe("AP-253 界面展示配置落库", () => {
     saveListFilterPrefs("AP", { search: "登录" });
     saveListFilterPrefs("__global__", { types: "Bug" });
 
-    const putCall = calls.filter((call) => call.url.endsWith("/api/ui-settings/list-filters") && call.method === "PUT").pop();
+    const putCall = calls
+      .filter((call) => call.url.endsWith("/api/ui-settings/list-filters") && call.method === "PUT")
+      .pop();
     expect(putCall).toBeDefined();
     const sent = JSON.parse(JSON.parse(putCall!.body!).value);
     expect(sent.AP).toEqual({ search: "登录" });

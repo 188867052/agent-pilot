@@ -4,7 +4,7 @@ import {
   getBoardColumnsConfig,
   isBoardColumnVisible,
   normalizeBoardColumnsConfig,
-  saveBoardColumnsConfig
+  saveBoardColumnsConfig,
 } from "./board-columns";
 import { DEFAULT_STATUS_CONFIG, saveStatusConfig } from "./status-config";
 
@@ -24,14 +24,17 @@ describe("AP-284 board-columns 配置", () => {
   });
 
   it("不允许隐藏全部状态列，至少保留最后一个", () => {
-    expect(normalizeBoardColumnsConfig({ hidden: ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview", "Closed"] }).hidden)
-      .toEqual(["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"]);
+    expect(
+      normalizeBoardColumnsConfig({
+        hidden: ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview", "Closed"],
+      }).hidden,
+    ).toEqual(["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"]);
   });
 
   it("无本地缓存时从旧版 status-config.enabled 迁移隐藏列", () => {
     saveStatusConfig({
       ...DEFAULT_STATUS_CONFIG,
-      enabled: { ...DEFAULT_STATUS_CONFIG.enabled, PendingRelease: false, Closed: false }
+      enabled: { ...DEFAULT_STATUS_CONFIG.enabled, PendingRelease: false, Closed: false },
     });
     expect(getBoardColumnsConfig().hidden).toEqual(["PendingRelease", "Closed"]);
   });

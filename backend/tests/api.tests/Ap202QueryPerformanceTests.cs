@@ -1,5 +1,4 @@
 using System.Net;
-using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseIssueKey } from "./issue-key";
 import { issueDetailPath } from "../hooks/use-open-issue";
+import { parseIssueKey } from "./issue-key";
 
 describe("parseIssueKey", () => {
   it("解析标准 issue key", () => {

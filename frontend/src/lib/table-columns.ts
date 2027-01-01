@@ -2,7 +2,10 @@ import type { SortField } from "./sort-issues";
 import { persistUiSetting } from "./ui-settings";
 
 /** AP-108: 全局 issue 列表可自定义显示字段与顺序。 */
-export type IssueColumnKey = Extract<SortField, "project" | "key" | "title" | "type" | "priority" | "column" | "assignee" | "points" | "created" | "updated">;
+export type IssueColumnKey = Extract<
+  SortField,
+  "project" | "key" | "title" | "type" | "priority" | "column" | "assignee" | "points" | "created" | "updated"
+>;
 
 export interface IssueColumnDef {
   key: IssueColumnKey;
@@ -19,12 +22,19 @@ export const ISSUE_COLUMNS: IssueColumnDef[] = [
   { key: "assignee", label: "负责人" },
   { key: "points", label: "故事点" },
   { key: "created", label: "创建时间" },
-  { key: "updated", label: "更新时间" }
+  { key: "updated", label: "更新时间" },
 ];
 
 export const DEFAULT_COLUMN_ORDER: IssueColumnKey[] = ISSUE_COLUMNS.map((col) => col.key);
 export const DEFAULT_VISIBLE_COLUMNS: IssueColumnKey[] = [
-  "project", "key", "title", "type", "priority", "column", "assignee", "created"
+  "project",
+  "key",
+  "title",
+  "type",
+  "priority",
+  "column",
+  "assignee",
+  "created",
 ];
 export const COLUMN_CONFIG_KEY = "jl:global-list-columns";
 

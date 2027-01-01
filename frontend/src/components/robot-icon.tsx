@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from "react";
+import { type CSSProperties, useId } from "react";
 
 /** AP-107: 与站点 favicon 一致的机器人图标，用于 AP 项目所有徽标位置。 */
 export function RobotIcon({ size = 20, label = "AP 机器人" }: { size?: number; label?: string }) {
@@ -36,10 +36,17 @@ export function ApProjectIcon({ size = 20 }: { size?: number }) {
 /** AP-107: AP 项目的 Key 徽章统一渲染机器人图标，其他项目沿用原有字母配色徽章。 */
 export function ApKeyBadge({ projectKey, accentStyle }: { projectKey: string; accentStyle?: CSSProperties }) {
   if (projectKey.toUpperCase() !== "AP") {
-    return <span className="project-key accent" style={accentStyle}>{projectKey}</span>;
+    return (
+      <span className="project-key accent" style={accentStyle}>
+        {projectKey}
+      </span>
+    );
   }
   return (
-    <span className="project-key accent ap-robot-badge" style={{ ...accentStyle, background: "transparent", padding: 0 }}>
+    <span
+      className="project-key accent ap-robot-badge"
+      style={{ ...accentStyle, background: "transparent", padding: 0 }}
+    >
       <ApProjectIcon size={22} />
     </span>
   );

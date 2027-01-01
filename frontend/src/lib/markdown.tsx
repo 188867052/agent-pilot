@@ -24,7 +24,11 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
       } else if (match[1].startsWith("!")) {
         nodes.push(<img key={key} src={url} alt={label} />);
       } else {
-        nodes.push(<a key={key} href={url} target="_blank" rel="noopener noreferrer">{inline(label, key)}</a>);
+        nodes.push(
+          <a key={key} href={url} target="_blank" rel="noopener noreferrer">
+            {inline(label, key)}
+          </a>,
+        );
       }
     } else if (match[3] != null) {
       nodes.push(<code key={key}>{match[3]}</code>);
@@ -65,7 +69,11 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
         i += 1;
       }
       i += 1;
-      blocks.push(<pre key={key++}><code>{code.join("\n")}</code></pre>);
+      blocks.push(
+        <pre key={key++}>
+          <code>{code.join("\n")}</code>
+        </pre>,
+      );
       continue;
     }
 
@@ -93,7 +101,13 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
         quote.push(lines[i].replace(/^>\s?/, ""));
         i += 1;
       }
-      blocks.push(<blockquote key={key++}>{quote.map((text, index) => <p key={index}>{inline(text, `q${key}-${index}`)}</p>)}</blockquote>);
+      blocks.push(
+        <blockquote key={key++}>
+          {quote.map((text, index) => (
+            <p key={index}>{inline(text, `q${key}-${index}`)}</p>
+          ))}
+        </blockquote>,
+      );
       continue;
     }
 
@@ -104,7 +118,13 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
         items.push(lines[i].replace(/^\s*[-*+]\s+/, ""));
         i += 1;
       }
-      blocks.push(<ul key={key++}>{items.map((text, index) => <li key={index}>{inline(text, `ul${key}-${index}`)}</li>)}</ul>);
+      blocks.push(
+        <ul key={key++}>
+          {items.map((text, index) => (
+            <li key={index}>{inline(text, `ul${key}-${index}`)}</li>
+          ))}
+        </ul>,
+      );
       continue;
     }
 
@@ -115,7 +135,13 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
         items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ""));
         i += 1;
       }
-      blocks.push(<ol key={key++}>{items.map((text, index) => <li key={index}>{inline(text, `ol${key}-${index}`)}</li>)}</ol>);
+      blocks.push(
+        <ol key={key++}>
+          {items.map((text, index) => (
+            <li key={index}>{inline(text, `ol${key}-${index}`)}</li>
+          ))}
+        </ol>,
+      );
       continue;
     }
 

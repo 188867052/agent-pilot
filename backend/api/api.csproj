@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>agent-pilot</AssemblyName>
     <RootNamespace>AgentPilot.Api</RootNamespace>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -26,13 +26,14 @@
     </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="AutoMapper" Version="15.1.4" />
-    <PackageReference Include="Dapper" Version="2.1.89" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+    <PackageReference Include="AutoMapper" Version="17.0.0" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
     <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.117.0" />
     <PackageReference Include="StackExchange.Redis" Version="3.6.0" />
-    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.0.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Migrations\**\*">
@@ -64,8 +65,8 @@
   </Target>
   <ItemGroup>
     <!-- AP-376：显式锁定安全补丁版本，消除 NuGet Audit NU1902/NU1903 -->
+    <!-- AP-370：升级到 net11.0 后 System.Security.Cryptography.Pkcs 已由运行时提供（NU1510），显式引用必须移除 -->
     <PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageReference Include="SharedKit" Version="1.5.0" />
   </ItemGroup>
 </Project>

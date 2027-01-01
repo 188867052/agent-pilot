@@ -13,7 +13,7 @@ const payload = {
       startedAtUtc: "2026-12-26T03:00:00Z",
       finishedAtUtc: "2026-12-26T03:29:00Z",
       summary: "新增 Agent 处理日志模块",
-      createdAtUtc: "2026-12-26T03:30:01Z"
+      createdAtUtc: "2026-12-26T03:30:01Z",
     },
     {
       id: 1,
@@ -24,18 +24,21 @@ const payload = {
       startedAtUtc: "2026-12-26T00:30:00Z",
       finishedAtUtc: "2026-12-26T00:59:00Z",
       summary: "Release 日志模块",
-      createdAtUtc: "2026-12-26T01:00:01Z"
-    }
+      createdAtUtc: "2026-12-26T01:00:01Z",
+    },
   ],
   total: 2,
   page: 1,
   pageSize: 20,
-  totalPages: 1
+  totalPages: 1,
 };
 
 describe("AgentActivityLogSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => payload })),
+    );
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -73,7 +76,9 @@ describe("AgentActivityLogSettings", () => {
     render(<AgentActivityLogSettings />);
     await screen.findByText("Work Buddy");
 
-    fireEvent.change(screen.getByRole("searchbox", { name: "搜索 Agent 处理日志" }), { target: { value: "Work Buddy" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "搜索 Agent 处理日志" }), {
+      target: { value: "Work Buddy" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "搜索" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     expect(String(vi.mocked(fetch).mock.calls[1][0])).toContain("search=Work+Buddy");

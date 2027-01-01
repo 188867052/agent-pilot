@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ALL_AGENT_PROJECT_ROLES,
   AGENT_ROLES_STORAGE_KEY,
+  ALL_AGENT_PROJECT_ROLES,
   getAgentRoles,
   normalizeAgentRole,
-  saveAgentRoles
+  saveAgentRoles,
 } from "./agent-roles";
-import { loadUiSettings, __resetUiSettingsForTests } from "./ui-settings";
+import { __resetUiSettingsForTests, loadUiSettings } from "./ui-settings";
 
 describe("AP-364 Agent 项目角色", () => {
   beforeEach(() => {
@@ -31,11 +31,14 @@ describe("AP-364 Agent 项目角色", () => {
 
     // 服务端全局配置覆盖本地缓存。
     window.localStorage.setItem("jl_token", "test-token");
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ "agent-roles": JSON.stringify(["开发 Agent", "测试 Agent"]) })
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ "agent-roles": JSON.stringify(["开发 Agent", "测试 Agent"]) }),
+      })),
+    );
     await loadUiSettings();
     expect(getAgentRoles()).toEqual(["开发 Agent", "测试 Agent"]);
 

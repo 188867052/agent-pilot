@@ -24,15 +24,14 @@ const EMAIL = process.env.E2E_EMAIL ?? "agent@sso.com";
 const PASSWORD = process.env.E2E_PASSWORD ?? "123";
 const OLD_KEY = process.env.E2E_OLD_KEY ?? "TANKBATTLE";
 const NEW_KEY = process.env.E2E_NEW_KEY ?? "TB";
-const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR
-  ?? join(REPO_ROOT, "artifacts/ui-evidence/TANKBATTLE-30");
+const EVIDENCE_DIR = process.env.E2E_EVIDENCE_DIR ?? join(REPO_ROOT, "artifacts/ui-evidence/TANKBATTLE-30");
 
 const CHROME_CANDIDATES = [
   process.env.E2E_CHROME,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -147,11 +146,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-tb30-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,900", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,900",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   try {
@@ -163,9 +171,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-tb30", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-tb30",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -181,8 +193,10 @@ async function main() {
     })()`);
 
     const alreadyRenamed = !projectKeys.includes(OLD_KEY) && projectKeys.includes(NEW_KEY);
-    assert(alreadyRenamed || projectKeys.includes(OLD_KEY),
-      `项目 ${OLD_KEY} 与 ${NEW_KEY} 都不存在，无法校验：${projectKeys.join(",")}`);
+    assert(
+      alreadyRenamed || projectKeys.includes(OLD_KEY),
+      `项目 ${OLD_KEY} 与 ${NEW_KEY} 都不存在，无法校验：${projectKeys.join(",")}`,
+    );
 
     if (!alreadyRenamed) {
       // 2) 打开设置页，确认「项目标识」可编辑
@@ -217,7 +231,9 @@ async function main() {
       await cdp.waitFor(
         `document.querySelectorAll('.project-crumb .project-key').length === 1
           && document.querySelector('.project-crumb .project-key').textContent.trim() === '${NEW_KEY}'`,
-        "面包屑显示新标识", 15000);
+        "面包屑显示新标识",
+        15000,
+      );
       const savedValue = await cdp.eval(`document.querySelector('.form-grid .field input').value`);
       assert(savedValue === NEW_KEY, `保存后输入框仍显示 ${savedValue}`);
       const afterShot = await cdp.screenshot("01-after-rename.png");
@@ -237,8 +253,10 @@ async function main() {
       return (await res.json()).map((item) => item.key);
     })()`);
     assert(issueKeys.length > 0, `项目 ${NEW_KEY} 下没有 issue，无法校验编号前缀`);
-    assert(issueKeys.every((key) => key.startsWith(`${NEW_KEY}-`)),
-      `issue 编号未跟随新标识：${issueKeys.slice(0, 5).join(",")}`);
+    assert(
+      issueKeys.every((key) => key.startsWith(`${NEW_KEY}-`)),
+      `issue 编号未跟随新标识：${issueKeys.slice(0, 5).join(",")}`,
+    );
     await cdp.navigate(`${BASE}/p/${NEW_KEY}/list`);
     await cdp.waitFor("document.querySelectorAll('.issue-key, .project-key').length > 0", "列表页渲染");
     await sleep(400);
@@ -250,7 +268,9 @@ async function main() {
     if (OLD_KEY !== NEW_KEY) {
       await cdp.waitFor(
         `document.body.innerText.includes('无法打开项目 ${OLD_KEY}')`,
-        "旧标识地址提示项目不存在", 20000);
+        "旧标识地址提示项目不存在",
+        20000,
+      );
       const oldShot = await cdp.screenshot("03-old-key-gone.png");
       console.log(`[PASS] 旧地址 /p/${OLD_KEY}/settings 提示无法打开项目，截图 ${oldShot}`);
     }

@@ -1,13 +1,13 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api";
-import { projectQueryKey, useProject, useRefreshProject } from "../hooks/use-project-data";
-import { defaultStatusDisplayName, STATUS_CATEGORIES } from "../lib/status-config";
 import { useConfirm } from "../components/confirm-provider";
 import { RichTextEditor } from "../components/rich-text-editor-loader";
-import { MembersPanel } from "../pages/MembersPage";
+import { projectQueryKey, useProject, useRefreshProject } from "../hooks/use-project-data";
+import { defaultStatusDisplayName, STATUS_CATEGORIES } from "../lib/status-config";
 import type { ColumnCategory, ColumnDto } from "../lib/types";
+import { MembersPanel } from "../pages/MembersPage";
 
 /** AP-264：默认 release 环境的常用候选项（输入框支持自由填写其他环境名）。 */
 const RELEASE_ENVIRONMENT_SUGGESTIONS = ["生产环境", "预发环境", "测试环境", "开发环境"];
@@ -63,7 +63,7 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
     project?.lead?.id,
     project?.autoMergeAndDeploy,
     project?.defaultReleaseEnvironment,
-    project?.documentationUrl
+    project?.documentationUrl,
   ]);
 
   const nextKey = keyDraft.trim().toUpperCase();
@@ -78,8 +78,8 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
           name,
           description: description || null,
           leadUserId: leadId === "" ? null : Number(leadId),
-          autoMergeAndDeploy
-        })
+          autoMergeAndDeploy,
+        }),
       }),
     onSuccess: () => {
       // TANKBATTLE-30: 项目标识变更后 URL 里的 key 同步切换，避免停留在已失效的旧地址。
@@ -96,7 +96,7 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
       }
       setNotice("项目信息已保存");
       refreshProject();
-    }
+    },
   });
 
   const saveAutoExecute = useMutation({
@@ -109,8 +109,8 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
           name: project?.name,
           description: project?.description ?? null,
           leadUserId: project?.lead?.id ?? null,
-          autoMergeAndDeploy: enabled
-        })
+          autoMergeAndDeploy: enabled,
+        }),
       }),
     onSuccess: (saved) => {
       // 用服务端回包直接确认开关状态，避免刷新往返期间界面闪回旧值。
@@ -119,7 +119,7 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
       refreshProject();
     },
     // 保存失败回滚到服务端真实值，界面不留假的开关状态。
-    onError: () => setAutoMergeAndDeploy(project?.autoMergeAndDeploy ?? true)
+    onError: () => setAutoMergeAndDeploy(project?.autoMergeAndDeploy ?? true),
   });
 
   // AP-264：默认 release 环境（项目级），显式点击保存；提交服务端当前值，不带上其他未保存的草稿。
@@ -132,59 +132,64 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
           description: project?.description ?? null,
           leadUserId: project?.lead?.id ?? null,
           autoMergeAndDeploy: project?.autoMergeAndDeploy ?? true,
-          defaultReleaseEnvironment: releaseEnvironment.trim()
-        })
+          defaultReleaseEnvironment: releaseEnvironment.trim(),
+        }),
       }),
     onSuccess: (saved) => {
       setReleaseEnvironment(saved?.defaultReleaseEnvironment ?? releaseEnvironment.trim());
       setEnvironmentNotice("默认 release 环境已保存");
       refreshProject();
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-    }
+    },
   });
 
   const createColumn = useMutation({
     mutationFn: () =>
       apiRequest(`/projects/${projectKey}/columns`, {
         method: "POST",
-        body: JSON.stringify({ name: newColumn.trim(), category: newCategory, wipLimit: newWip === "" ? null : Number(newWip) })
+        body: JSON.stringify({
+          name: newColumn.trim(),
+          category: newCategory,
+          wipLimit: newWip === "" ? null : Number(newWip),
+        }),
       }),
     onSuccess: () => {
       setNewColumn("");
       setNewWip("");
       refreshProject();
-    }
+    },
   });
 
   const removeColumn = useMutation({
     mutationFn: (columnId: number) => apiRequest(`/projects/${projectKey}/columns/${columnId}`, { method: "DELETE" }),
-    onSuccess: refreshProject
+    onSuccess: refreshProject,
   });
 
   const reorderColumns = useMutation({
     mutationFn: (orderedIds: number[]) =>
       apiRequest(`/projects/${projectKey}/columns/reorder`, { method: "POST", body: JSON.stringify({ orderedIds }) }),
-    onSuccess: refreshProject
+    onSuccess: refreshProject,
   });
 
   const saveDocumentationUrl = useMutation({
-    mutationFn: () => apiRequest<{ documentationUrl?: string | null }>(`/projects/${projectKey}`, {
-      method: "PUT",
-      body: JSON.stringify({
-        name: project?.name,
-        description: project?.description ?? null,
-        leadUserId: project?.lead?.id ?? null,
-        autoMergeAndDeploy: project?.autoMergeAndDeploy ?? true,
-        defaultReleaseEnvironment: project?.defaultReleaseEnvironment ?? "",
-        documentationUrl: documentationUrl.trim()
-      })
-    }),
+    mutationFn: () =>
+      apiRequest<{ documentationUrl?: string | null }>(`/projects/${projectKey}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: project?.name,
+          description: project?.description ?? null,
+          leadUserId: project?.lead?.id ?? null,
+          autoMergeAndDeploy: project?.autoMergeAndDeploy ?? true,
+          defaultReleaseEnvironment: project?.defaultReleaseEnvironment ?? "",
+          documentationUrl: documentationUrl.trim(),
+        }),
+      }),
     onSuccess: (saved) => {
       setDocumentationUrl(saved?.documentationUrl ?? documentationUrl.trim());
       setDocumentationNotice("项目文档链接已保存");
       refreshProject();
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-    }
+    },
   });
   const documentationDirty = documentationUrl.trim() !== (project?.documentationUrl ?? "");
 
@@ -219,7 +224,7 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
             <label className="field">
               <span>项目标识</span>
               <input
-                value={isAdmin ? keyDraft : project?.key ?? ""}
+                value={isAdmin ? keyDraft : (project?.key ?? "")}
                 readOnly={!isAdmin}
                 maxLength={10}
                 placeholder="1-10 位大写字母或数字"
@@ -233,7 +238,11 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
             </label>
             <label className="field">
               <span>负责人</span>
-              <select value={leadId} disabled={!isAdmin} onChange={(event) => setLeadId(event.target.value === "" ? "" : Number(event.target.value))}>
+              <select
+                value={leadId}
+                disabled={!isAdmin}
+                onChange={(event) => setLeadId(event.target.value === "" ? "" : Number(event.target.value))}
+              >
                 <option value="">未设置</option>
                 {project?.members.map((member) => (
                   <option key={member.user.id} value={member.user.id}>
@@ -256,7 +265,9 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
                 disableImages
               />
             ) : (
-              <div className="rich-editor"><p className="muted rich-hint">正在加载项目描述…</p></div>
+              <div className="rich-editor">
+                <p className="muted rich-hint">正在加载项目描述…</p>
+              </div>
             )}
           </div>
           {saveProject.isError ? <p className="form-error">{(saveProject.error as Error).message}</p> : null}
@@ -292,7 +303,9 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
             />
             <span>自动 merge 代码并部署</span>
           </label>
-          <p className="muted tiny">关闭时，agent 只把代码留在分支上，不自动合并与部署。修改后立即保存，无需点击按钮。</p>
+          <p className="muted tiny">
+            关闭时，agent 只把代码留在分支上，不自动合并与部署。修改后立即保存，无需点击按钮。
+          </p>
           {saveAutoExecute.isPending ? <p className="muted tiny">保存中…</p> : null}
           {saveAutoExecute.isError ? <p className="form-error">{(saveAutoExecute.error as Error).message}</p> : null}
           {autoNotice ? <p className="form-success">{autoNotice}</p> : null}
@@ -300,20 +313,38 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
       </section>
 
       <section className="panel" id="project-documentation" aria-label="项目文档链接">
-        <header className="panel-header"><h2>项目文档</h2></header>
+        <header className="panel-header">
+          <h2>项目文档</h2>
+        </header>
         <div className="form-stack">
           <label className="field">
             <span>文档链接</span>
-            <input type="url" value={documentationUrl} readOnly={!isAdmin} maxLength={2000}
+            <input
+              type="url"
+              value={documentationUrl}
+              readOnly={!isAdmin}
+              maxLength={2000}
               placeholder="https://docs.example.com/project"
-              onChange={(event) => setDocumentationUrl(event.target.value)} />
+              onChange={(event) => setDocumentationUrl(event.target.value)}
+            />
             <span className="muted tiny">显示在本项目所有工单的描述上方，Agent 输出的设计文档可统一链接到这里。</span>
           </label>
-          {saveDocumentationUrl.isError ? <p className="form-error">{(saveDocumentationUrl.error as Error).message}</p> : null}
+          {saveDocumentationUrl.isError ? (
+            <p className="form-error">{(saveDocumentationUrl.error as Error).message}</p>
+          ) : null}
           {documentationNotice ? <p className="form-success">{documentationNotice}</p> : null}
-          {isAdmin ? <div className="form-actions"><button type="button" className="button primary"
-            disabled={saveDocumentationUrl.isPending || !documentationDirty}
-            onClick={() => saveDocumentationUrl.mutate()}>{saveDocumentationUrl.isPending ? "保存中…" : "保存文档链接"}</button></div> : null}
+          {isAdmin ? (
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button primary"
+                disabled={saveDocumentationUrl.isPending || !documentationDirty}
+                onClick={() => saveDocumentationUrl.mutate()}
+              >
+                {saveDocumentationUrl.isPending ? "保存中…" : "保存文档链接"}
+              </button>
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -341,9 +372,14 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
                 <option key={option} value={option} />
               ))}
             </datalist>
-            <span className="muted tiny">本项目创建 release 工单、执行发布时默认使用的环境名称；可从候选项选择或直接填写（最多 64 字），留空表示未设置。</span>
+            <span className="muted tiny">
+              本项目创建 release 工单、执行发布时默认使用的环境名称；可从候选项选择或直接填写（最多 64
+              字），留空表示未设置。
+            </span>
           </label>
-          {saveReleaseEnvironment.isError ? <p className="form-error">{(saveReleaseEnvironment.error as Error).message}</p> : null}
+          {saveReleaseEnvironment.isError ? (
+            <p className="form-error">{(saveReleaseEnvironment.error as Error).message}</p>
+          ) : null}
           {environmentNotice ? <p className="form-success">{environmentNotice}</p> : null}
           {isAdmin ? (
             <div className="form-actions">
@@ -377,7 +413,13 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
               isLast={index === columns.length - 1}
               onMove={(direction) => moveColumn(index, direction)}
               onRemove={async () => {
-                if (await confirm({ message: `删除列「${column.name}」？该列的问题会移动到第一列。`, danger: true, confirmLabel: "删除列" })) {
+                if (
+                  await confirm({
+                    message: `删除列「${column.name}」？该列的问题会移动到第一列。`,
+                    danger: true,
+                    confirmLabel: "删除列",
+                  })
+                ) {
                   removeColumn.mutate(column.id);
                 }
               }}
@@ -394,7 +436,11 @@ export function ProjectSettingsPanel({ projectKey, onProjectKeyChange }: Project
               if (newColumn.trim()) createColumn.mutate();
             }}
           >
-            <input value={newColumn} placeholder="新列名称，例如 QA 验证" onChange={(event) => setNewColumn(event.target.value)} />
+            <input
+              value={newColumn}
+              placeholder="新列名称，例如 QA 验证"
+              onChange={(event) => setNewColumn(event.target.value)}
+            />
             <select value={newCategory} onChange={(event) => setNewCategory(event.target.value as ColumnCategory)}>
               {STATUS_CATEGORIES.map((category) => (
                 <option key={category} value={category}>
@@ -454,26 +500,45 @@ function ColumnRow({ projectKey, column, canEdit, isFirst, isLast, onMove, onRem
         body: JSON.stringify({
           name,
           category,
-          wipLimit: wip === "" ? null : Number(wip)
-        })
+          wipLimit: wip === "" ? null : Number(wip),
+        }),
       }),
-    onSuccess: onSaved
+    onSuccess: onSaved,
   });
 
-  const dirty = name !== column.name || category !== column.category || wip !== (column.wipLimit == null ? "" : String(column.wipLimit));
+  const dirty =
+    name !== column.name ||
+    category !== column.category ||
+    wip !== (column.wipLimit == null ? "" : String(column.wipLimit));
 
   return (
     <div className="column-row">
       <div className="column-row-order">
-        <button type="button" className="icon-button" disabled={!canEdit || isFirst} title="上移" onClick={() => onMove(-1)}>
+        <button
+          type="button"
+          className="icon-button"
+          disabled={!canEdit || isFirst}
+          title="上移"
+          onClick={() => onMove(-1)}
+        >
           ↑
         </button>
-        <button type="button" className="icon-button" disabled={!canEdit || isLast} title="下移" onClick={() => onMove(1)}>
+        <button
+          type="button"
+          className="icon-button"
+          disabled={!canEdit || isLast}
+          title="下移"
+          onClick={() => onMove(1)}
+        >
           ↓
         </button>
       </div>
       <input value={name} readOnly={!canEdit} onChange={(event) => setName(event.target.value)} />
-      <select value={category} disabled={!canEdit} onChange={(event) => setCategory(event.target.value as ColumnCategory)}>
+      <select
+        value={category}
+        disabled={!canEdit}
+        onChange={(event) => setCategory(event.target.value as ColumnCategory)}
+      >
         {STATUS_CATEGORIES.map((item) => (
           <option key={item} value={item}>
             {defaultStatusDisplayName(item)}
@@ -491,7 +556,12 @@ function ColumnRow({ projectKey, column, canEdit, isFirst, isLast, onMove, onRem
       />
       {canEdit ? (
         <>
-          <button type="button" className="button small" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+          <button
+            type="button"
+            className="button small"
+            disabled={!dirty || save.isPending}
+            onClick={() => save.mutate()}
+          >
             {save.isPending ? "保存中…" : "保存"}
           </button>
           <button type="button" className="button ghost small danger" onClick={onRemove}>

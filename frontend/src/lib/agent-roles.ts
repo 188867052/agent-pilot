@@ -17,19 +17,19 @@ export const LEGACY_AGENT_TYPE_ALIASES: Record<string, string> = {
   general: "开发 Agent",
   ai: "开发 Agent",
   "ai agent": "开发 Agent",
-  "千问go": "开发 Agent",
+  千问go: "开发 Agent",
   cloud: "开发 Agent",
-  "开发": "开发 Agent",
+  开发: "开发 Agent",
   development: "开发 Agent",
-  "releaseagent": "Release Agent",
-  "release": "Release Agent",
+  releaseagent: "Release Agent",
+  release: "Release Agent",
   "release agent": "Release Agent",
-  "架构评审": "架构评审 Agent",
+  架构评审: "架构评审 Agent",
   "架构评审 agent": "架构评审 Agent",
   architecturereview: "架构评审 Agent",
-  "测试": "测试 Agent",
+  测试: "测试 Agent",
   "测试 agent": "测试 Agent",
-  testing: "测试 Agent"
+  testing: "测试 Agent",
 };
 
 export const AGENT_ROLES_STORAGE_KEY = "jl:agent-roles";

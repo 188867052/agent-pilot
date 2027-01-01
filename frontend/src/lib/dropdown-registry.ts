@@ -20,7 +20,7 @@ function cancelScheduledClose(): void {
 
 function closeOpenDetails(): void {
   cancelScheduledClose();
-  if (!openDetails || !openDetails.open) return;
+  if (!openDetails?.open) return;
   const target = openDetails;
   openDetails = null;
   target.open = false;

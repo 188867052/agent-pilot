@@ -1,18 +1,18 @@
+import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
-import { projectQueryKey, useProjects } from "../hooks/use-project-data";
-import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { formatMonthDay } from "../lib/format";
-import { SiteSwitcher } from "../components/site-switcher";
-import GlobalHeaderCenter from "../components/global-header-center";
-import UserBadge from "../components/user-badge";
-import ScrollControls from "../components/scroll-controls";
 import { Avatar } from "../components/avatar";
 import { DashIcon } from "../components/dash-icon";
+import GlobalHeaderCenter from "../components/global-header-center";
+import ScrollControls from "../components/scroll-controls";
+import { SiteSwitcher } from "../components/site-switcher";
+import UserBadge from "../components/user-badge";
+import { projectQueryKey, useProjects } from "../hooks/use-project-data";
+import { ISSUE_TYPE_LABEL, PRIORITY_LABEL } from "../lib/enums";
+import { formatMonthDay } from "../lib/format";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
 import type { ColumnCategory, Dashboard } from "../lib/types";
 
 function percentage(value: number, total: number): number {
@@ -21,7 +21,9 @@ function percentage(value: number, total: number): number {
 
 function listHref(params: Record<string, string | number> = {}): string {
   const search = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => search.set(key, String(value)));
+  Object.entries(params).forEach(([key, value]) => {
+    search.set(key, String(value));
+  });
   const query = search.toString();
   return `/issues${query ? `?${query}` : ""}`;
 }
@@ -36,21 +38,35 @@ export default function GlobalDashboardPage() {
     queries: projectKeys.map((key) => ({
       queryKey: [...projectQueryKey(key), "dashboard"],
       queryFn: () => apiRequest<Dashboard>(`/projects/${key}/dashboard`),
-      enabled: Boolean(key)
-    }))
+      enabled: Boolean(key),
+    })),
   });
 
   const loading = results.some((item) => item.isLoading);
   const failed = results.find((item) => item.isError);
-  const dashboards = useMemo(() => results.map((item) => item.data).filter((item): item is Dashboard => Boolean(item)), [results]);
+  const dashboards = useMemo(
+    () => results.map((item) => item.data).filter((item): item is Dashboard => Boolean(item)),
+    [results],
+  );
 
   const summary = useMemo(() => {
     const byStatus = new Map<string, { columnId: number; name: string; category: ColumnCategory; count: number }>();
     const byPriority = new Map<string, { priority: string; count: number }>();
     const byType = new Map<string, { type: string; count: number }>();
-    const byAssignee = new Map<string, { userId: number | null; name: string; email: string | null; avatarColor: string; count: number }>();
+    const byAssignee = new Map<
+      string,
+      { userId: number | null; name: string; email: string | null; avatarColor: string; count: number }
+    >();
     const byDay = new Map<string, number>();
-    const activeSprints: Array<{ projectKey: string; name: string; total: number; done: number; totalPoints: number; donePoints: number; endDate: string | null }> = [];
+    const activeSprints: Array<{
+      projectKey: string;
+      name: string;
+      total: number;
+      done: number;
+      totalPoints: number;
+      donePoints: number;
+      endDate: string | null;
+    }> = [];
     let totalIssues = 0;
     let openIssues = 0;
     let doneIssues = 0;
@@ -63,7 +79,12 @@ export default function GlobalDashboardPage() {
       unassignedIssues += dashboard.unassignedIssues;
       dashboard.byStatus.forEach((item) => {
         const key = `${item.name}|${item.category}`;
-        const current = byStatus.get(key) ?? { columnId: item.columnId, name: item.name, category: item.category, count: 0 };
+        const current = byStatus.get(key) ?? {
+          columnId: item.columnId,
+          name: item.name,
+          category: item.category,
+          count: 0,
+        };
         current.count += item.count;
         byStatus.set(key, current);
       });
@@ -79,11 +100,19 @@ export default function GlobalDashboardPage() {
       });
       dashboard.byAssignee.forEach((item) => {
         const key = item.userId == null ? "unassigned" : String(item.userId);
-        const current = byAssignee.get(key) ?? { userId: item.userId, name: item.name, email: item.email, avatarColor: item.avatarColor, count: 0 };
+        const current = byAssignee.get(key) ?? {
+          userId: item.userId,
+          name: item.name,
+          email: item.email,
+          avatarColor: item.avatarColor,
+          count: 0,
+        };
         current.count += item.count;
         byAssignee.set(key, current);
       });
-      dashboard.createdLast14Days.forEach((day) => byDay.set(day.date, (byDay.get(day.date) ?? 0) + day.count));
+      dashboard.createdLast14Days.forEach((day) => {
+        byDay.set(day.date, (byDay.get(day.date) ?? 0) + day.count);
+      });
       if (dashboard.activeSprint) {
         activeSprints.push({ projectKey: projectKeys[index], ...dashboard.activeSprint });
       }
@@ -99,14 +128,24 @@ export default function GlobalDashboardPage() {
       byPriority: [...byPriority.values()],
       byType: [...byType.values()],
       byAssignee: [...byAssignee.values()].sort((a, b) => b.count - a.count),
-      createdLast14Days: [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, count })),
-      activeSprints
+      createdLast14Days: [...byDay.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, count]) => ({ date, count })),
+      activeSprints,
     };
   }, [dashboards, projectKeys]);
 
   const maxTrend = Math.max(1, ...summary.createdLast14Days.map((day) => day.count));
   const openStatusNames = summary.byStatus
-    .filter((item) => item.category === "Draft" || item.category === "Todo" || item.category === "InProgress" || item.category === "WaitingReply" || item.category === "PendingRelease" || item.category === "Testing")
+    .filter(
+      (item) =>
+        item.category === "Draft" ||
+        item.category === "Todo" ||
+        item.category === "InProgress" ||
+        item.category === "WaitingReply" ||
+        item.category === "PendingRelease" ||
+        item.category === "Testing",
+    )
     .map((item) => item.name)
     .join(",");
   const doneStatusNames = summary.byStatus
@@ -145,19 +184,27 @@ export default function GlobalDashboardPage() {
 
           <section className="kpi-grid">
             <Link className="kpi-card" to={listHref({ statuses: allStatusNames })} title="查看全部问题">
-              <span className="muted kpi-label"><DashIcon name="total" /> 总问题</span>
+              <span className="muted kpi-label">
+                <DashIcon name="total" /> 总问题
+              </span>
               <strong>{summary.totalIssues}</strong>
             </Link>
             <Link className="kpi-card" to={listHref({ statuses: openStatusNames })} title="查看未完成问题">
-              <span className="muted kpi-label"><DashIcon name="open" /> 未完成</span>
+              <span className="muted kpi-label">
+                <DashIcon name="open" /> 未完成
+              </span>
               <strong>{summary.openIssues}</strong>
             </Link>
             <Link className="kpi-card" to={listHref({ statuses: doneStatusNames })} title="查看已完成问题">
-              <span className="muted kpi-label"><DashIcon name="done" /> 已完成</span>
+              <span className="muted kpi-label">
+                <DashIcon name="done" /> 已完成
+              </span>
               <strong>{summary.doneIssues}</strong>
             </Link>
             <Link className="kpi-card" to={listHref({ unassigned: 1 })} title="查看未分配问题">
-              <span className="muted kpi-label"><DashIcon name="unassigned" /> 未分配</span>
+              <span className="muted kpi-label">
+                <DashIcon name="unassigned" /> 未分配
+              </span>
               <strong>{summary.unassignedIssues}</strong>
             </Link>
           </section>
@@ -165,7 +212,9 @@ export default function GlobalDashboardPage() {
           <div className="dashboard-grid">
             <section className="panel">
               <header className="panel-header">
-                <h2 className="panel-title"><DashIcon name="status" /> 状态分布</h2>
+                <h2 className="panel-title">
+                  <DashIcon name="status" /> 状态分布
+                </h2>
                 <span className="muted tiny">汇总全部项目列</span>
               </header>
               <ul className="bar-list">
@@ -173,12 +222,16 @@ export default function GlobalDashboardPage() {
                   <li key={`${item.name}-${item.category}`}>
                     <div className="bar-label">
                       <Link to={listHref({ statuses: item.name })} title={`查看${item.name}的问题`}>
-                        <span className={`column-dot category-${item.category.toLowerCase()}`} /> {resolveDisplayStatusLabel(statusConfig, item.category, item.name)}
+                        <span className={`column-dot category-${item.category.toLowerCase()}`} />{" "}
+                        {resolveDisplayStatusLabel(statusConfig, item.category, item.name)}
                       </Link>
                       <strong>{item.count}</strong>
                     </div>
                     <div className="bar-track">
-                      <div className={`bar-fill category-${item.category.toLowerCase()}`} style={{ width: `${percentage(item.count, summary.totalIssues)}%` }} />
+                      <div
+                        className={`bar-fill category-${item.category.toLowerCase()}`}
+                        style={{ width: `${percentage(item.count, summary.totalIssues)}%` }}
+                      />
                     </div>
                   </li>
                 ))}
@@ -186,16 +239,25 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2 className="panel-title"><DashIcon name="priority" /> 优先级分布</h2></header>
+              <header className="panel-header">
+                <h2 className="panel-title">
+                  <DashIcon name="priority" /> 优先级分布
+                </h2>
+              </header>
               <ul className="bar-list">
                 {[...summary.byPriority].reverse().map((item) => (
                   <li key={item.priority}>
                     <div className="bar-label">
-                      <Link to={listHref({ priorities: item.priority })}>{PRIORITY_LABEL[item.priority as keyof typeof PRIORITY_LABEL] ?? item.priority}</Link>
+                      <Link to={listHref({ priorities: item.priority })}>
+                        {PRIORITY_LABEL[item.priority as keyof typeof PRIORITY_LABEL] ?? item.priority}
+                      </Link>
                       <strong>{item.count}</strong>
                     </div>
                     <div className="bar-track">
-                      <div className={`bar-fill priority-${item.priority.toLowerCase()}`} style={{ width: `${percentage(item.count, summary.totalIssues)}%` }} />
+                      <div
+                        className={`bar-fill priority-${item.priority.toLowerCase()}`}
+                        style={{ width: `${percentage(item.count, summary.totalIssues)}%` }}
+                      />
                     </div>
                   </li>
                 ))}
@@ -203,16 +265,25 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2 className="panel-title"><DashIcon name="type" /> 类型分布</h2></header>
+              <header className="panel-header">
+                <h2 className="panel-title">
+                  <DashIcon name="type" /> 类型分布
+                </h2>
+              </header>
               <ul className="bar-list">
                 {summary.byType.map((item) => (
                   <li key={item.type}>
                     <div className="bar-label">
-                      <Link to={listHref({ types: item.type })}>{ISSUE_TYPE_LABEL[item.type as keyof typeof ISSUE_TYPE_LABEL] ?? item.type}</Link>
+                      <Link to={listHref({ types: item.type })}>
+                        {ISSUE_TYPE_LABEL[item.type as keyof typeof ISSUE_TYPE_LABEL] ?? item.type}
+                      </Link>
                       <strong>{item.count}</strong>
                     </div>
                     <div className="bar-track">
-                      <div className={`bar-fill type-${item.type.toLowerCase()}`} style={{ width: `${percentage(item.count, summary.totalIssues)}%` }} />
+                      <div
+                        className={`bar-fill type-${item.type.toLowerCase()}`}
+                        style={{ width: `${percentage(item.count, summary.totalIssues)}%` }}
+                      />
                     </div>
                   </li>
                 ))}
@@ -220,16 +291,33 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2 className="panel-title"><DashIcon name="assignee" /> 负责人负载</h2></header>
+              <header className="panel-header">
+                <h2 className="panel-title">
+                  <DashIcon name="assignee" /> 负责人负载
+                </h2>
+              </header>
               <ul className="assignee-list">
                 {summary.byAssignee.map((item) => (
                   <li key={item.userId ?? "unassigned"}>
-                    <Avatar user={item.userId == null ? null : { displayName: item.name, email: item.email, avatarColor: item.avatarColor }} size={24} />
-                    <Link className="assignee-name" to={item.userId == null ? listHref({ unassigned: 1 }) : listHref({ assignees: item.name })}>
+                    <Avatar
+                      user={
+                        item.userId == null
+                          ? null
+                          : { displayName: item.name, email: item.email ?? undefined, avatarColor: item.avatarColor }
+                      }
+                      size={24}
+                    />
+                    <Link
+                      className="assignee-name"
+                      to={item.userId == null ? listHref({ unassigned: 1 }) : listHref({ assignees: item.name })}
+                    >
                       {item.name}
                     </Link>
                     <div className="bar-track slim">
-                      <div className="bar-fill neutral" style={{ width: `${percentage(item.count, summary.totalIssues)}%` }} />
+                      <div
+                        className="bar-fill neutral"
+                        style={{ width: `${percentage(item.count, summary.totalIssues)}%` }}
+                      />
                     </div>
                     <strong>{item.count}</strong>
                   </li>
@@ -239,7 +327,9 @@ export default function GlobalDashboardPage() {
 
             <section className="panel wide">
               <header className="panel-header">
-                <h2 className="panel-title"><DashIcon name="trend" /> 最近 14 天新建问题</h2>
+                <h2 className="panel-title">
+                  <DashIcon name="trend" /> 最近 14 天新建问题
+                </h2>
                 <span className="muted tiny">按天汇总</span>
               </header>
               <div className="trend-chart">
@@ -260,7 +350,11 @@ export default function GlobalDashboardPage() {
             </section>
 
             <section className="panel">
-              <header className="panel-header"><h2 className="panel-title"><DashIcon name="sprint" /> 进行中的迭代</h2></header>
+              <header className="panel-header">
+                <h2 className="panel-title">
+                  <DashIcon name="sprint" /> 进行中的迭代
+                </h2>
+              </header>
               {summary.activeSprints.length === 0 ? (
                 <p className="muted">当前没有进行中的迭代，可以去项目 Backlog 开始一个。</p>
               ) : (
@@ -272,15 +366,17 @@ export default function GlobalDashboardPage() {
                           {sprint.projectKey} · {sprint.name}
                         </Link>
                       </h3>
-                      <p className="muted tiny">
-                        截止 {sprint.endDate ? formatMonthDay(sprint.endDate) : "未设置"}
-                      </p>
+                      <p className="muted tiny">截止 {sprint.endDate ? formatMonthDay(sprint.endDate) : "未设置"}</p>
                       <div className="progress-track">
                         <div className="progress-fill" style={{ width: `${percentage(sprint.done, sprint.total)}%` }} />
                       </div>
                       <div className="sprint-progress-facts">
-                        <span>{sprint.done}/{sprint.total} 完成</span>
-                        <span>{sprint.donePoints}/{sprint.totalPoints} 故事点</span>
+                        <span>
+                          {sprint.done}/{sprint.total} 完成
+                        </span>
+                        <span>
+                          {sprint.donePoints}/{sprint.totalPoints} 故事点
+                        </span>
                       </div>
                     </li>
                   ))}

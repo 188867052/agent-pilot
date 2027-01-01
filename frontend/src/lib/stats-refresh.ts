@@ -33,5 +33,9 @@ export function saveStatsRefreshMs(ms: number): number {
 }
 
 export function useStatsRefreshMs(): number {
-  return useSyncExternalStore(subscribeSystemVariables, () => readStatsRefreshMs(), () => DEFAULT_STATS_REFRESH_MS);
+  return useSyncExternalStore(
+    subscribeSystemVariables,
+    () => readStatsRefreshMs(),
+    () => DEFAULT_STATS_REFRESH_MS,
+  );
 }

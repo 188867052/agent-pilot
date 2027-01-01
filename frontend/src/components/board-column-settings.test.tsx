@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import BoardColumnSettings from "./board-column-settings";
+import { getBoardColumnPageSize } from "../lib/board-column-pagination";
 import { getBoardColumnsConfig, isBoardColumnVisible, saveBoardColumnsConfig } from "../lib/board-columns";
 import { DEFAULT_STATUS_CONFIG, getStatusConfig, saveStatusConfig } from "../lib/status-config";
-import { getBoardColumnPageSize } from "../lib/board-column-pagination";
+import BoardColumnSettings from "./board-column-settings";
 
 const categories = [
   { category: "Todo" as const, name: "Todo" },
   { category: "InProgress" as const, name: "In Progress" },
-  { category: "Closed" as const, name: "Closed" }
+  { category: "Closed" as const, name: "Closed" },
 ];
 
 describe("AP-284 看板状态卡片显示设置", () => {
@@ -40,7 +40,9 @@ describe("AP-284 看板状态卡片显示设置", () => {
   });
 
   it("至少保留一个显示的状态列，最后一个不可取消", () => {
-    saveBoardColumnsConfig({ hidden: ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"] });
+    saveBoardColumnsConfig({
+      hidden: ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"],
+    });
     render(<BoardColumnSettings categories={categories} />);
     fireEvent.click(screen.getByRole("button", { name: "状态卡片显示设置" }));
     const closed = screen.getByRole("checkbox", { name: "显示状态：已关闭" }) as HTMLInputElement;
@@ -64,7 +66,7 @@ describe("AP-284 看板状态卡片显示设置", () => {
     localStorage.removeItem("jl:board-columns");
     saveStatusConfig({
       ...DEFAULT_STATUS_CONFIG,
-      enabled: { ...DEFAULT_STATUS_CONFIG.enabled, PendingRelease: false, Closed: false }
+      enabled: { ...DEFAULT_STATUS_CONFIG.enabled, PendingRelease: false, Closed: false },
     });
     expect(getBoardColumnsConfig().hidden).toEqual(["PendingRelease", "Closed"]);
   });

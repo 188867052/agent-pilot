@@ -1,15 +1,26 @@
-import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ProjectsPage from "./ProjectsPage";
 import { AuthContext } from "../app-context";
+import ProjectsPage from "./ProjectsPage";
 
 function makeProject(id: number) {
   return {
-    id, key: `P${id}`, name: `项目 ${id}`, description: "描述",
-    issueCount: 1, openIssueCount: 1, todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 0,
-    memberCount: 1, myRole: "Admin", lead: null, sortOrder: id * 10
+    id,
+    key: `P${id}`,
+    name: `项目 ${id}`,
+    description: "描述",
+    issueCount: 1,
+    openIssueCount: 1,
+    todoCount: 1,
+    inProgressCount: 0,
+    doneCount: 0,
+    closeCount: 0,
+    memberCount: 1,
+    myRole: "Admin",
+    lead: null,
+    sortOrder: id * 10,
   };
 }
 
@@ -24,18 +35,21 @@ function renderProjects() {
           <ProjectsPage />
         </MemoryRouter>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 describe("AP-267 首页项目分页（每页最多 12 个）", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).includes("/api/projects")) {
-        return { ok: true, status: 200, json: async () => Array.from({ length: 14 }, (_, i) => makeProject(i + 1)) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/api/projects")) {
+          return { ok: true, status: 200, json: async () => Array.from({ length: 14 }, (_, i) => makeProject(i + 1)) };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("14 个项目时第一页只显示 12 个，支持翻页与页码跳转", async () => {
@@ -60,12 +74,15 @@ describe("AP-267 首页项目分页（每页最多 12 个）", () => {
   });
 
   it("不超过 12 个项目时不显示分页控件", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).includes("/api/projects")) {
-        return { ok: true, status: 200, json: async () => Array.from({ length: 12 }, (_, i) => makeProject(i + 1)) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/api/projects")) {
+          return { ok: true, status: 200, json: async () => Array.from({ length: 12 }, (_, i) => makeProject(i + 1)) };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
     const { container } = renderProjects();
     await screen.findByText("P12");
     expect(container.querySelectorAll(".project-card")).toHaveLength(12);

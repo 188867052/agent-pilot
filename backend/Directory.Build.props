@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    AP-370：后端 C# 最佳实践与代码规范门禁。
+    通过 .editorconfig + Roslyn 内置分析器在 build 时强制检查；违规直接产生 build error。
+    仅将代码规范/可空性相关诊断升为错误，NuGet 漏洞公告（NU19xx）仍保留为告警提示。
+  -->
+  <PropertyGroup>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Default</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- IDE0005（删除不必要的 using）在 build 期生效需要开启文档文件生成；XML 注释缺失不作为错误 -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1570;CS1571;CS1572;CS1573;CS1574;CS1591</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);CS0168;CS0219;CS0414;CS0649;CS8019;CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8606;CS8607;CS8618;CS8625</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

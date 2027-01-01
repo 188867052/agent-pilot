@@ -28,7 +28,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -182,11 +182,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap174-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,900", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,900",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   let tempIssueId = null;
@@ -199,9 +208,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-174", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-174",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -214,7 +227,7 @@ async function main() {
       title: "[E2E] AP-174 详情页自动保存校验",
       description: "<p>AP-174 自动保存初始描述</p>",
       type: "Task",
-      priority: "Medium"
+      priority: "Medium",
     });
     assert(created.status === 200 || created.status === 201, `创建临时 issue 失败：${created.status}`);
     tempIssueId = created.body.id;
@@ -239,7 +252,10 @@ async function main() {
     assert(!layout.hasFooterBack, "详情页仍存在底部「返回」按钮");
     assert(layout.hasTopBack, "顶部 ← 返回 导航按钮丢失");
     assert(layout.floatComment, "悬浮「发表评论」按钮丢失");
-    record("底部「返回 / 保存修改」操作栏已移除", "无 .issue-actions、无 保存修改 / 返回 按钮；顶部 ← 返回 与悬浮评论按钮保留");
+    record(
+      "底部「返回 / 保存修改」操作栏已移除",
+      "无 .issue-actions、无 保存修改 / 返回 按钮；顶部 ← 返回 与悬浮评论按钮保留",
+    );
 
     // 4) 标题：改值 + 失焦即保存（模拟真实操作：输入与失焦分两步，中间让 React 完成一次渲染）
     await cdp.eval(`(() => {
@@ -332,7 +348,10 @@ async function main() {
       edit.click();
       return true;
     })()`);
-    await cdp.waitFor("!!document.querySelector('.description-editor-wrap [contenteditable=\"true\"]')", "描述编辑器出现");
+    await cdp.waitFor(
+      "!!document.querySelector('.description-editor-wrap [contenteditable=\"true\"]')",
+      "描述编辑器出现",
+    );
     const descButtons = await cdp.eval(`(() => ({
       hasSave: [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === '保存'),
       hasFinish: [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === '完成'),
@@ -351,7 +370,12 @@ async function main() {
       document.querySelector('.description-editor-wrap [contenteditable="true"]').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.querySelector('.issue-badges') }));
       return true;
     })()`);
-    await waitIssue(cdp, tempIssueId, (issue) => String(issue.description ?? "").includes("AP-174 失焦自动保存补充说明"), "描述");
+    await waitIssue(
+      cdp,
+      tempIssueId,
+      (issue) => String(issue.description ?? "").includes("AP-174 失焦自动保存补充说明"),
+      "描述",
+    );
     record("描述离开编辑器自动保存", "描述输入后焦点移出即落库，没有点击保存按钮");
 
     // 12) 截图（页面停留在详情页，展示编辑后的字段）

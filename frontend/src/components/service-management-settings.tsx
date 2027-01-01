@@ -104,7 +104,7 @@ export default function ServiceManagementSettings() {
     try {
       const next = await apiRequest<TaskState>(ENDPOINT, {
         method: "PUT",
-        body: JSON.stringify({ enabled, thresholdHours: hours })
+        body: JSON.stringify({ enabled, thresholdHours: hours }),
       });
       applyState(next);
       setNotice(successText);
@@ -149,7 +149,7 @@ export default function ServiceManagementSettings() {
     const ok = await confirm({
       message: `确定清理全部 ${logTotal} 条运行日志？清理后不可恢复。`,
       danger: true,
-      confirmLabel: "确认清理"
+      confirmLabel: "确认清理",
     });
     if (!ok) return;
     setCleaning(true);
@@ -179,14 +179,22 @@ export default function ServiceManagementSettings() {
         </div>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      {notice ? <p className="form-success" role="status">{notice}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="form-success" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       {loading && !task ? <p className="muted">正在加载定时任务配置…</p> : null}
 
       {task ? (
         <>
-          <div className="stale-task-card" aria-label="超时未更新工单自动回退">
+          <div className="stale-task-card" role="group" aria-label="超时未更新工单自动回退">
             <div className="stale-task-head">
               <div>
                 <strong>超时未更新工单自动回退</strong>
@@ -248,8 +256,10 @@ export default function ServiceManagementSettings() {
               </div>
             </div>
 
-            <div className="stale-task-summary" aria-label="定时任务状态">
-              <span>当前符合条件：<strong>{task.staleCount}</strong> 个工单</span>
+            <div className="stale-task-summary" role="group" aria-label="定时任务状态">
+              <span>
+                当前符合条件：<strong>{task.staleCount}</strong> 个工单
+              </span>
               <span>
                 上次运行：{task.lastRunAtUtc ? formatDateTime(task.lastRunAtUtc) : "尚未运行"}
                 {task.lastRunAtUtc ? `（处理 ${task.lastAffectedCount ?? 0} 个工单）` : ""}
@@ -272,7 +282,11 @@ export default function ServiceManagementSettings() {
                 </button>
               </div>
             </div>
-            {logError ? <p className="form-error" role="alert">{logError}</p> : null}
+            {logError ? (
+              <p className="form-error" role="alert">
+                {logError}
+              </p>
+            ) : null}
             {logLoading && logs.length === 0 ? <p className="muted">正在加载运行日志…</p> : null}
             {!logLoading && !logError && logTotal === 0 ? <p className="muted">暂无运行记录</p> : null}
             {logs.length > 0 ? (
@@ -287,8 +301,10 @@ export default function ServiceManagementSettings() {
               </ul>
             ) : null}
             {logTotal > 0 ? (
-              <div className="service-log-pagination" aria-label="运行日志分页">
-                <span>第 {logPage} / {logTotalPages} 页 · 共 {logTotal} 条</span>
+              <div className="service-log-pagination" role="group" aria-label="运行日志分页">
+                <span>
+                  第 {logPage} / {logTotalPages} 页 · 共 {logTotal} 条
+                </span>
                 <button
                   type="button"
                   className="button ghost small"

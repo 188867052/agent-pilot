@@ -3,7 +3,9 @@ import { toQuery } from "./api";
 
 describe("toQuery", () => {
   it("跳过空值、false 与空字符串", () => {
-    expect(toQuery({ search: "", type: undefined, unassigned: false, sprintId: null, priority: "High" })).toBe("?priority=High");
+    expect(toQuery({ search: "", type: undefined, unassigned: false, sprintId: null, priority: "High" })).toBe(
+      "?priority=High",
+    );
   });
 
   it("保留数字与 true", () => {

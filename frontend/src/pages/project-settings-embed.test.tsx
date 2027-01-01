@@ -1,25 +1,49 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import GlobalSettingsPage from "./GlobalSettingsPage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
+import GlobalSettingsPage from "./GlobalSettingsPage";
 
 const calls: string[] = [];
 
 function makeProjects(defaultReleaseEnvironment: string | null) {
   return [
     {
-      id: 1, key: "AP", name: "Agent Pilot", description: null, lead: null, issueCount: 10, openIssueCount: 4,
-      todoCount: 1, inProgressCount: 3, doneCount: 1, closeCount: 5, memberCount: 2, myRole: "Admin",
-      autoMergeAndDeploy: true, defaultReleaseEnvironment
+      id: 1,
+      key: "AP",
+      name: "Agent Pilot",
+      description: null,
+      lead: null,
+      issueCount: 10,
+      openIssueCount: 4,
+      todoCount: 1,
+      inProgressCount: 3,
+      doneCount: 1,
+      closeCount: 5,
+      memberCount: 2,
+      myRole: "Admin",
+      autoMergeAndDeploy: true,
+      defaultReleaseEnvironment,
     },
     {
-      id: 2, key: "QUANT", name: "Quant Hub", description: null, lead: null, issueCount: 3, openIssueCount: 1,
-      todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 2, memberCount: 1, myRole: "Viewer",
-      autoMergeAndDeploy: false, defaultReleaseEnvironment: null
-    }
+      id: 2,
+      key: "QUANT",
+      name: "Quant Hub",
+      description: null,
+      lead: null,
+      issueCount: 3,
+      openIssueCount: 1,
+      todoCount: 1,
+      inProgressCount: 0,
+      doneCount: 0,
+      closeCount: 2,
+      memberCount: 1,
+      myRole: "Viewer",
+      autoMergeAndDeploy: false,
+      defaultReleaseEnvironment: null,
+    },
   ];
 }
 
@@ -31,7 +55,15 @@ function renderAt(path: string, element: React.ReactNode) {
   return render(
     <ConfirmProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
+        <AuthContext.Provider
+          value={{
+            isAuthenticated: true,
+            accountEmail: "agent@sso.com",
+            user: null,
+            signIn: vi.fn(),
+            signOut: vi.fn(),
+          }}
+        >
           <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path="/settings" element={element} />
@@ -40,7 +72,7 @@ function renderAt(path: string, element: React.ReactNode) {
           </MemoryRouter>
         </AuthContext.Provider>
       </QueryClientProvider>
-    </ConfirmProvider>
+    </ConfirmProvider>,
   );
 }
 
@@ -49,45 +81,66 @@ describe("AP-264 项目设置内嵌与默认 release 环境", () => {
     calls.length = 0;
     storedEnvironment = "生产环境";
     lastPutBody = null;
-    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-      const url = String(input);
-      calls.push(`${init?.method ?? "GET"} ${url}` + (init?.body ? " " + String(init.body) : ""));
-      if (url.endsWith("/api/ui-settings")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/api/system-variables")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/api/projects/AP/members")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/api/projects/AP") && init?.method === "PUT") {
-        lastPutBody = JSON.parse(String(init.body));
-        if (typeof lastPutBody?.defaultReleaseEnvironment === "string") {
-          storedEnvironment = lastPutBody.defaultReleaseEnvironment.trim() || null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const url = String(input);
+        calls.push(`${init?.method ?? "GET"} ${url}${init?.body ? ` ${String(init.body)}` : ""}`);
+        if (url.endsWith("/api/ui-settings")) {
+          return { ok: true, status: 200, json: async () => [] };
         }
-        return {
-          ok: true, status: 200,
-          json: async () => ({
-            id: 1, key: "AP", name: "Agent Pilot", description: null, lead: null, myRole: "Admin",
-            columns: [], members: [], autoMergeAndDeploy: true, defaultReleaseEnvironment: storedEnvironment
-          })
-        };
-      }
-      if (url.includes("/api/projects/AP")) {
-        return {
-          ok: true, status: 200,
-          json: async () => ({
-            id: 1, key: "AP", name: "Agent Pilot", description: null, lead: null, myRole: "Admin",
-            columns: [], members: [], autoMergeAndDeploy: true, defaultReleaseEnvironment: storedEnvironment
-          })
-        };
-      }
-      if (url.endsWith("/api/projects")) {
-        return { ok: true, status: 200, json: async () => makeProjects(storedEnvironment) };
-      }
-      return { ok: true, status: 200, json: async () => [] };
-    }));
+        if (url.includes("/api/system-variables")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/api/projects/AP/members")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/api/projects/AP") && init?.method === "PUT") {
+          lastPutBody = JSON.parse(String(init.body));
+          if (typeof lastPutBody?.defaultReleaseEnvironment === "string") {
+            storedEnvironment = lastPutBody.defaultReleaseEnvironment.trim() || null;
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 1,
+              key: "AP",
+              name: "Agent Pilot",
+              description: null,
+              lead: null,
+              myRole: "Admin",
+              columns: [],
+              members: [],
+              autoMergeAndDeploy: true,
+              defaultReleaseEnvironment: storedEnvironment,
+            }),
+          };
+        }
+        if (url.includes("/api/projects/AP")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 1,
+              key: "AP",
+              name: "Agent Pilot",
+              description: null,
+              lead: null,
+              myRole: "Admin",
+              columns: [],
+              members: [],
+              autoMergeAndDeploy: true,
+              defaultReleaseEnvironment: storedEnvironment,
+            }),
+          };
+        }
+        if (url.endsWith("/api/projects")) {
+          return { ok: true, status: 200, json: async () => makeProjects(storedEnvironment) };
+        }
+        return { ok: true, status: 200, json: async () => [] };
+      }),
+    );
   });
 
   it("项目设置总览展示默认 release 环境，点击「项目设置」在当前页签内展开完整设置而不跳转页面", async () => {
@@ -97,7 +150,7 @@ describe("AP-264 项目设置内嵌与默认 release 环境", () => {
     expect(within(table).getByText("默认 release 环境")).toBeInTheDocument();
     expect(await within(table).findByText("生产环境")).toBeInTheDocument();
     expect(within(table).getAllByText("未设置").length).toBe(1);
-    expect(container.querySelector('#settings-project-detail')).toBeNull();
+    expect(container.querySelector("#settings-project-detail")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "AP 项目设置" }));
 

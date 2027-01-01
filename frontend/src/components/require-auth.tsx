@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../app-context";
-import { redirectToSso } from "../lib/sso";
 import { isProjectPagePath } from "../lib/project-routes";
-import { loadUiSettings } from "../lib/ui-settings";
+import { redirectToSso } from "../lib/sso";
 import { loadStatusDictionary } from "../lib/status-config";
+import { loadUiSettings } from "../lib/ui-settings";
 
 /**
  * 受保护路由的登录守卫：未登录时直接跳转 SSO 登录（不再展示站内登录页），
@@ -47,9 +47,11 @@ export default function RequireAuth() {
   }, [isAuthenticated, signingOut, location.pathname, location.search, location.hash]);
 
   if (!isAuthenticated) {
-    return <div className="page-shell route-loading">
-      {signingOut ? "正在退出所有系统…" : (redirecting ? "正在跳转统一身份认证…" : "正在检查登录状态…")}
-    </div>;
+    return (
+      <div className="page-shell route-loading">
+        {signingOut ? "正在退出所有系统…" : redirecting ? "正在跳转统一身份认证…" : "正在检查登录状态…"}
+      </div>
+    );
   }
 
   if (!settingsReady) {

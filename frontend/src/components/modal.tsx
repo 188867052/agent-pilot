@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 
 interface ModalProps {
   title: string;
@@ -18,11 +18,19 @@ const FOCUSABLE_SELECTOR = [
   "textarea:not([disabled])",
   "input:not([disabled])",
   "select:not([disabled])",
-  '[tabindex]:not([tabindex="-1"])'
+  '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
 /** AP-306：弹窗无障碍——Esc 关闭、focus trap（Tab 循环）、打开时聚焦弹窗内首个可聚焦元素、关闭后恢复焦点。 */
-export default function Modal({ title, subtitle, onClose, children, footer, wide = false, extraWide = false }: ModalProps) {
+export default function Modal({
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer,
+  wide = false,
+  extraWide = false,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,7 +49,7 @@ export default function Modal({ title, subtitle, onClose, children, footer, wide
       }
       if (event.key !== "Tab" || !dialog) return;
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (node) => node.offsetParent !== null || node === document.activeElement
+        (node) => node.offsetParent !== null || node === document.activeElement,
       );
       if (focusable.length === 0) {
         event.preventDefault();
@@ -67,7 +75,11 @@ export default function Modal({ title, subtitle, onClose, children, footer, wide
   }, [onClose]);
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
       <div
         ref={dialogRef}
         className={`modal ${wide ? "modal-wide" : ""}${extraWide ? " modal-xwide" : ""}`}

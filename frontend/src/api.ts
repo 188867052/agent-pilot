@@ -1,5 +1,5 @@
-import { notifyApiError } from "./lib/error-notifications";
 import { reportClientError } from "./lib/client-errors";
+import { notifyApiError } from "./lib/error-notifications";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
@@ -16,7 +16,7 @@ export const authStorage = {
   clear: () => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(EMAIL_KEY);
-  }
+  },
 };
 
 export interface ApiRequestOptions {
@@ -58,8 +58,7 @@ async function toRequestError(response: Response, path: string): Promise<ApiRequ
   const body = await response.json().catch(() => null);
   const correlationId = correlationIdOf(response);
   const message =
-    body?.message ??
-    (response.status === 401 ? "登录状态已失效，请重新登录。" : `请求失败 (${response.status})`);
+    body?.message ?? (response.status === 401 ? "登录状态已失效，请重新登录。" : `请求失败 (${response.status})`);
   // AP-306：接口失败统一通知（全局 Toast 展示 + 可复制 correlationId），5xx 额外上报客户端错误。
   if (response.status !== 401) {
     notifyApiError({ message, status: response.status, correlationId, path });
@@ -68,7 +67,7 @@ async function toRequestError(response: Response, path: string): Promise<ApiRequ
         source: "api",
         message: `${response.status} ${path}: ${message}`,
         correlationId,
-        statusCode: response.status
+        statusCode: response.status,
       });
     }
   }
@@ -84,7 +83,7 @@ async function fetchOrNotify(input: string, init: RequestInit, path: string): Pr
       reportClientError({
         source: "network",
         message: `${path}: ${(error as Error | null)?.message ?? "fetch failed"}`,
-        statusCode: 0
+        statusCode: 0,
       });
     }
     throw error;
@@ -93,14 +92,18 @@ async function fetchOrNotify(input: string, init: RequestInit, path: string): Pr
 
 export async function apiRequest<T = any>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const token = authStorage.token();
-  const response = await fetchOrNotify(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers ?? {})
-    }
-  }, path);
+  const response = await fetchOrNotify(
+    `${API_BASE}${path}`,
+    {
+      ...options,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers ?? {}),
+      },
+    },
+    path,
+  );
 
   if (!response.ok) {
     handleUnauthorized(response);
@@ -113,11 +116,15 @@ export async function apiRequest<T = any>(path: string, options: ApiRequestOptio
 /** multipart 上传：不要手动设置 Content-Type，交给浏览器拼 boundary。 */
 export async function apiUpload<T = any>(path: string, formData: FormData): Promise<T> {
   const token = authStorage.token();
-  const response = await fetchOrNotify(`${API_BASE}${path}`, {
-    method: "POST",
-    body: formData,
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
-  }, path);
+  const response = await fetchOrNotify(
+    `${API_BASE}${path}`,
+    {
+      method: "POST",
+      body: formData,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+    path,
+  );
 
   if (!response.ok) {
     handleUnauthorized(response);
@@ -144,16 +151,20 @@ function fileNameFromDisposition(header: string | null): string {
 /** 带登录令牌下载二进制文件（附件），返回内容与文件名。 */
 export async function apiDownload(path: string): Promise<{ blob: Blob; fileName: string }> {
   const token = authStorage.token();
-  const response = await fetchOrNotify(`${API_BASE}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
-  }, path);
+  const response = await fetchOrNotify(
+    `${API_BASE}${path}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+    path,
+  );
   if (!response.ok) {
     handleUnauthorized(response);
     throw await toRequestError(response, path);
   }
   return {
     blob: await response.blob(),
-    fileName: fileNameFromDisposition(response.headers.get("Content-Disposition"))
+    fileName: fileNameFromDisposition(response.headers.get("Content-Disposition")),
   };
 }
 

@@ -1,6 +1,7 @@
 export type IssueType = "Task" | "Bug" | "Story" | "Epic" | "SubTask";
 export type IssuePriority = "Lowest" | "Low" | "Medium" | "High" | "Highest";
-export type ColumnCategory = "Draft" | "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "Testing" | "PendingReview" | "Closed";
+export type ColumnCategory =
+  "Draft" | "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "Testing" | "PendingReview" | "Closed";
 export type SprintState = "Future" | "Active" | "Completed";
 export type ProjectRole = "Viewer" | "Member" | "Admin";
 
@@ -269,4 +270,3 @@ export interface IssueFilters {
   createdDate?: string;
   sort?: string;
 }
-

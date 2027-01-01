@@ -36,7 +36,7 @@ function enqueue(input: ClientErrorInput): void {
     message: message.slice(0, 500),
     stack: input.stack?.slice(0, 4000),
     route: (input.route ?? currentRoute())?.slice(0, 300),
-    userAgent: input.userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : undefined)
+    userAgent: input.userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : undefined),
   });
   if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE);
   scheduleFlush();
@@ -61,9 +61,9 @@ export async function flushClientErrors(): Promise<boolean> {
       keepalive: true,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ errors: batch })
+      body: JSON.stringify({ errors: batch }),
     });
     if (!response.ok) {
       // 服务端不可用时丢弃本批，避免无限重试拖垮页面。
@@ -94,7 +94,7 @@ export function installGlobalErrorReporting(): void {
     reportClientError({
       source: "window.error",
       message: error?.message || event.message || "Unknown script error",
-      stack: error?.stack
+      stack: error?.stack,
     });
   });
   window.addEventListener("unhandledrejection", (event) => {
@@ -103,7 +103,7 @@ export function installGlobalErrorReporting(): void {
     reportClientError({
       source: "unhandledrejection",
       message: error?.message || String(reason ?? "Unhandled rejection"),
-      stack: error?.stack
+      stack: error?.stack,
     });
   });
 }

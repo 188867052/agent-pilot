@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import IssuePage from "./IssuePage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
+import IssuePage from "./IssuePage";
 
 const detail = {
   id: 25,
@@ -29,7 +29,7 @@ const detail = {
   rank: 0,
   autoExecute: true,
   comments: [],
-  attachments: []
+  attachments: [],
 };
 
 function renderIssue() {
@@ -37,7 +37,13 @@ function renderIssue() {
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider
-        value={{ isAuthenticated: true, accountEmail: "admin@jira.local", user: null, signIn: vi.fn(), signOut: vi.fn() }}
+        value={{
+          isAuthenticated: true,
+          accountEmail: "admin@jira.local",
+          user: null,
+          signIn: vi.fn(),
+          signOut: vi.fn(),
+        }}
       >
         <ConfirmProvider>
           <MemoryRouter initialEntries={["/issues/WORKSPACE-38"]}>
@@ -47,28 +53,31 @@ function renderIssue() {
           </MemoryRouter>
         </ConfirmProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 function stubDescription(description: string) {
   const current = { ...detail, description };
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url.includes("/issues/key/WORKSPACE-38")) {
-      return { ok: true, status: 200, json: async () => current };
-    }
-    if (url.includes("/projects/WORKSPACE/sprints")) {
-      return { ok: true, status: 200, json: async () => [] };
-    }
-    if (url.includes("/projects/WORKSPACE")) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] })
-      };
-    }
-    return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/issues/key/WORKSPACE-38")) {
+        return { ok: true, status: 200, json: async () => current };
+      }
+      if (url.includes("/projects/WORKSPACE/sprints")) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes("/projects/WORKSPACE")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ key: "WORKSPACE", name: "Workspace", myRole: "Admin", members: [], columns: [] }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+    }),
+  );
 }
 
 /** jsdom 没有布局：按描述正文的滚动高度模拟真实渲染高度。 */

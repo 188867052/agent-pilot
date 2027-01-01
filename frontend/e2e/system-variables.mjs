@@ -28,7 +28,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -165,11 +165,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap176-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,900", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,900",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   let originalRefresh = null;
@@ -182,9 +191,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-176", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-176",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -205,14 +218,19 @@ async function main() {
       max: document.querySelector('#recent-issues-limit').value,
       section: document.querySelector('#settings-system')?.innerText ?? ''
     }))()`);
-    assert(initial.refresh === originalRefresh, `输入框刷新间隔 ${initial.refresh} 与系统变量表 ${originalRefresh} 不一致`);
+    assert(
+      initial.refresh === originalRefresh,
+      `输入框刷新间隔 ${initial.refresh} 与系统变量表 ${originalRefresh} 不一致`,
+    );
     assert(initial.max === originalMax, `输入框最近访问条数 ${initial.max} 与系统变量表 ${originalMax} 不一致`);
     assert(initial.section.includes("系统设置"), "缺少「系统设置」区块");
     record("系统设置回显系统变量表", `刷新间隔 ${initial.refresh} 秒 / 最近访问 ${initial.max} 条与后端一致`);
 
     // 修改刷新间隔 → 自动 PUT 系统变量表
     const nextRefresh = originalRefresh === "4" ? "6" : "4";
-    await cdp.eval(`(() => { (${nativeSet})(document.querySelector('#stats-refresh-seconds'), '${nextRefresh}'); return true; })()`);
+    await cdp.eval(
+      `(() => { (${nativeSet})(document.querySelector('#stats-refresh-seconds'), '${nextRefresh}'); return true; })()`,
+    );
     await waitVariable(cdp, "stats.refreshSeconds", nextRefresh, "修改刷新间隔");
     record("修改后写入系统变量表", `stats.refreshSeconds → ${nextRefresh}`);
 
@@ -220,14 +238,22 @@ async function main() {
     await cdp.eval(`(() => { localStorage.removeItem('jl:system-variables'); return true; })()`);
     await cdp.navigate(`${BASE}/settings`);
     await cdp.waitFor("!!document.querySelector('#stats-refresh-seconds')", "刷新后系统设置输入框");
-    await cdp.waitFor(`document.querySelector('#stats-refresh-seconds').value === '${nextRefresh}'`, "刷新后输入框回显新值");
-    record("刷新页面后仍为新值", "清掉本地缓存 jl:system-variables 并刷新，输入框仍回显 " + nextRefresh + "，说明值来自后端系统变量表");
+    await cdp.waitFor(
+      `document.querySelector('#stats-refresh-seconds').value === '${nextRefresh}'`,
+      "刷新后输入框回显新值",
+    );
+    record(
+      "刷新页面后仍为新值",
+      `清掉本地缓存 jl:system-variables 并刷新，输入框仍回显 ${nextRefresh}，说明值来自后端系统变量表`,
+    );
 
     const shot = await cdp.screenshot("system-variables.png");
     record("AP-176 截图", `系统设置读取系统变量表截图 ${shot}`);
 
     // 还原原始值
-    await cdp.eval(`(() => { (${nativeSet})(document.querySelector('#stats-refresh-seconds'), '${originalRefresh}'); return true; })()`);
+    await cdp.eval(
+      `(() => { (${nativeSet})(document.querySelector('#stats-refresh-seconds'), '${originalRefresh}'); return true; })()`,
+    );
     await waitVariable(cdp, "stats.refreshSeconds", originalRefresh, "还原刷新间隔");
     record("还原原始值", `stats.refreshSeconds 恢复为 ${originalRefresh}`);
 

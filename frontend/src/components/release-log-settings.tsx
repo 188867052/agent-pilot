@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { formatDateTime, parseServerDate } from "../lib/format";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
+import { formatDateTime, parseServerDate } from "../lib/format";
 
 type ReleaseLogItem = {
   id: number;
@@ -35,11 +35,17 @@ const COLUMNS: { key: string; label: string }[] = [
   { key: "duration", label: "耗时" },
   { key: "unavailable", label: "网站不可用时间" },
   { key: "startedAt", label: "开始时间" },
-  { key: "finishedAt", label: "结束时间" }
+  { key: "finishedAt", label: "结束时间" },
 ];
 
 function defaultSortDir(key: string): "asc" | "desc" {
-  return key === "startedAt" || key === "finishedAt" || key === "packageSize" || key === "duration" || key === "unavailable" ? "desc" : "asc";
+  return key === "startedAt" ||
+    key === "finishedAt" ||
+    key === "packageSize" ||
+    key === "duration" ||
+    key === "unavailable"
+    ? "desc"
+    : "asc";
 }
 
 /** AP-254：毫秒时长格式化为易读文本（如「3 秒」「1 分 5 秒」「850 毫秒」），耗时列与网站不可用时间列共用。 */
@@ -91,25 +97,48 @@ export function formatPackageSize(bytes: number): string {
 export default function ReleaseLogSettings() {
   // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery。
   const {
-    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
-    sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload
+    data,
+    loading,
+    error,
+    search,
+    setSearch,
+    page,
+    setPage,
+    pageSize,
+    changePageSize,
+    sortBy,
+    sortDir,
+    toggleSort,
+    sortIndicator,
+    submitSearch,
+    reload,
   } = usePagedLogQuery<ReleaseLogPage>("/release-logs", {
     defaultSortDir,
     initialSortBy: "startedAt",
-    initialPageSize: 20
+    initialPageSize: 20,
   });
 
   const items = data?.items ?? [];
 
   return (
-    <section className="panel nav-settings-panel api-performance release-logs" id="settings-release-logs" aria-label="Release 日志列表">
+    <section
+      className="panel nav-settings-panel api-performance release-logs"
+      id="settings-release-logs"
+      aria-label="Release 日志列表"
+    >
       <div className="api-performance-heading">
         <div>
           <h2>Release 日志</h2>
-          <p className="muted">记录各项目发布包的发布环境、对应 Release 工单、包大小、发布耗时与网站不可用时间（发布重启到健康检查通过的实测停机时长），可按项目名称、环境、Release 工单或 Release 编号搜索，并点击表头排序。</p>
+          <p className="muted">
+            记录各项目发布包的发布环境、对应 Release
+            工单、包大小、发布耗时与网站不可用时间（发布重启到健康检查通过的实测停机时长），可按项目名称、环境、Release
+            工单或 Release 编号搜索，并点击表头排序。
+          </p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新日志</button>
+          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>
+            刷新日志
+          </button>
         </div>
       </div>
 
@@ -122,13 +151,21 @@ export default function ReleaseLogSettings() {
             placeholder="搜索项目名称 / 环境 / Release 工单 / Release 编号"
             onChange={(event) => setSearch(event.target.value)}
           />
-          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+          <button type="submit" className="button ghost small" disabled={loading}>
+            搜索
+          </button>
         </form>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loading ? <p className="muted api-performance-loading">正在加载 Release 日志…</p> : null}
-      {!loading && !error && items.length === 0 ? <p className="empty-state api-performance-empty">当前条件下暂无 Release 日志。</p> : null}
+      {!loading && !error && items.length === 0 ? (
+        <p className="empty-state api-performance-empty">当前条件下暂无 Release 日志。</p>
+      ) : null}
 
       {items.length > 0 ? (
         <div className="api-performance-table-section">
@@ -141,7 +178,10 @@ export default function ReleaseLogSettings() {
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
-                    <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <th
+                      key={column.key}
+                      aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+                    >
                       <button
                         type="button"
                         className={`th-sort${sortBy === column.key ? " active" : ""}`}
@@ -160,22 +200,37 @@ export default function ReleaseLogSettings() {
                   <tr key={item.id} className="release-log-row">
                     <td>
                       {item.projectName}
-                      {item.releaseId ? <code className="release-log-id" title={item.releaseId}>{item.releaseId}</code> : null}
+                      {item.releaseId ? (
+                        <code className="release-log-id" title={item.releaseId}>
+                          {item.releaseId}
+                        </code>
+                      ) : null}
                     </td>
-                    <td className="release-log-environment" title={item.environment ?? "未记录（AP-266 之前的历史发布没有环境信息）"}>
+                    <td
+                      className="release-log-environment"
+                      title={item.environment ?? "未记录（AP-266 之前的历史发布没有环境信息）"}
+                    >
                       {item.environment ? <span className="release-log-env-badge">{item.environment}</span> : "—"}
                     </td>
                     <td className="release-log-ticket">
-                      {item.releaseTicketKey
-                        ? <Link className="release-log-ticket-link" to={`/issues/${item.releaseTicketKey}`}>{item.releaseTicketKey}</Link>
-                        : "—"}
+                      {item.releaseTicketKey ? (
+                        <Link className="release-log-ticket-link" to={`/issues/${item.releaseTicketKey}`}>
+                          {item.releaseTicketKey}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td title={`${item.packageSizeBytes} 字节`}>{formatPackageSize(item.packageSizeBytes)}</td>
-                    <td title={`${item.startedAtUtc} → ${item.finishedAtUtc}`} className="release-log-duration">{formatReleaseDuration(item.startedAtUtc, item.finishedAtUtc)}</td>
+                    <td title={`${item.startedAtUtc} → ${item.finishedAtUtc}`} className="release-log-duration">
+                      {formatReleaseDuration(item.startedAtUtc, item.finishedAtUtc)}
+                    </td>
                     <td
-                      title={item.unavailableMs === null || item.unavailableMs === undefined
-                        ? "未记录（AP-254 之前的历史发布没有实测停机时长）"
-                        : `发布重启服务至健康检查通过期间网站不可用，共 ${item.unavailableMs} 毫秒`}
+                      title={
+                        item.unavailableMs === null || item.unavailableMs === undefined
+                          ? "未记录（AP-254 之前的历史发布没有实测停机时长）"
+                          : `发布重启服务至健康检查通过期间网站不可用，共 ${item.unavailableMs} 毫秒`
+                      }
                       className="release-log-unavailable"
                     >
                       {formatUnavailableDuration(item.unavailableMs)}
@@ -188,14 +243,37 @@ export default function ReleaseLogSettings() {
             </table>
           </div>
           <div className="api-performance-pagination">
-            <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
-            <label>每页
-              <select aria-label="每页 Release 日志数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
-                <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
+            <span>
+              第 {data?.page ?? page} / {data?.totalPages ?? 1} 页
+            </span>
+            <label>
+              每页
+              <select
+                aria-label="每页 Release 日志数"
+                value={pageSize}
+                onChange={(event) => changePageSize(Number(event.target.value))}
+              >
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
               </select>
             </label>
-            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>上一页</button>
-            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)} onClick={() => setPage((current) => current + 1)}>下一页</button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={loading || (data?.page ?? page) <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              下一页
+            </button>
           </div>
         </div>
       ) : null}

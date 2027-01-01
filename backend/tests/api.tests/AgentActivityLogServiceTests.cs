@@ -1,5 +1,4 @@
 using AgentPilot.Api.Contracts;
-using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 
 namespace AgentPilot.Api.Tests;

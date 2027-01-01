@@ -8,9 +8,16 @@ function renderFilters() {
   return render(
     <div>
       <MultiSelect label="状态" options={[{ value: "To Do", label: "To Do" }]} selected={[]} onChange={vi.fn()} />
-      <SingleSelect value="" options={[{ value: "", label: "按原顺序" }, { value: "key", label: "按编号" }]} onChange={vi.fn()} />
+      <SingleSelect
+        value=""
+        options={[
+          { value: "", label: "按原顺序" },
+          { value: "key", label: "按编号" },
+        ]}
+        onChange={vi.fn()}
+      />
       <button type="button">其他区域</button>
-    </div>
+    </div>,
   );
 }
 

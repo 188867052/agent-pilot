@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "../lib/clipboard";
 import { subscribeApiErrors } from "../lib/error-notifications";
 
@@ -56,7 +56,12 @@ function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number
           </span>
         ) : null}
       </div>
-      <button type="button" className="icon-button toast-close" aria-label="关闭提示" onClick={() => onDismiss(item.id)}>
+      <button
+        type="button"
+        className="icon-button toast-close"
+        aria-label="关闭提示"
+        onClick={() => onDismiss(item.id)}
+      >
         ×
       </button>
     </div>
@@ -80,7 +85,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (duration > 0) window.setTimeout(() => dismiss(id), duration);
       return id;
     },
-    [dismiss]
+    [dismiss],
   );
 
   useEffect(
@@ -88,10 +93,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       subscribeApiErrors((notice) => {
         pushToast(notice.message || `请求失败 (${notice.status})`, {
           kind: "error",
-          correlationId: notice.correlationId
+          correlationId: notice.correlationId,
         });
       }),
-    [pushToast]
+    [pushToast],
   );
 
   const value = useMemo(() => ({ pushToast }), [pushToast]);

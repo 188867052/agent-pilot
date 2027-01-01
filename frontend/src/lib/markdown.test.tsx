@@ -13,7 +13,7 @@ describe("MarkdownContent", () => {
           "> 引用说明\n\n" +
           "```bash\necho hello\n```"
         }
-      />
+      />,
     );
     expect(screen.getByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
     expect(screen.getByText("加粗").tagName).toBe("STRONG");

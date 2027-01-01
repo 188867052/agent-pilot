@@ -20,8 +20,8 @@ export function useOpenIssue() {
   return useCallback(
     (issueKey: string) =>
       navigate(issueDetailPath(issueKey), {
-        state: { from: `${location.pathname}${location.search}` } satisfies IssueLocationState
+        state: { from: `${location.pathname}${location.search}` } satisfies IssueLocationState,
       }),
-    [location.pathname, location.search, navigate]
+    [location.pathname, location.search, navigate],
   );
 }

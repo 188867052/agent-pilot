@@ -1,9 +1,9 @@
 using System.Text.Json;
-using AutoMapper;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;
@@ -63,7 +63,7 @@ public sealed class CommentService(
         if (db.Database.IsSqlServer())
         {
             var payload = JsonSerializer.Serialize(missing.Select(id => new { Id = id, ReadAtUtc = readAt }));
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 MERGE [automation].[AgentCommentReads] WITH (HOLDLOCK) AS target
                 USING (
                     SELECT CAST(item.[Id] AS INT) AS [CommentId],

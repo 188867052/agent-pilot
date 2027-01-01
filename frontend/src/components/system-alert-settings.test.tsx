@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SystemAlertSettings from "./system-alert-settings";
 
@@ -8,7 +8,7 @@ function renderPanel() {
   return render(
     <QueryClientProvider client={client}>
       <SystemAlertSettings />
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -23,14 +23,35 @@ describe("SystemAlertSettings (AP-296)", () => {
       const url = String(input);
       calls.push({ url, method: init?.method ?? "GET" });
       if (url.includes("/alerts/7/ack")) {
-        return new Response(JSON.stringify({ id: 7, status: "acknowledged" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ id: 7, status: "acknowledged" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
-      return new Response(JSON.stringify({
-        items: [
-          { id: 7, type: "slow_calls", severity: "warning", title: "慢调用数量超过阈值", message: "最近 5 分钟出现 6 次慢调用", status: "open", createdAtUtc: "2026-12-29T05:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null }
-        ],
-        total: 1, page: 1, pageSize: 50, totalPages: 1, openCount: 1, lastEvaluatedAtUtc: null
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: 7,
+              type: "slow_calls",
+              severity: "warning",
+              title: "慢调用数量超过阈值",
+              message: "最近 5 分钟出现 6 次慢调用",
+              status: "open",
+              createdAtUtc: "2026-12-29T05:00:00Z",
+              acknowledgedAtUtc: null,
+              acknowledgedBy: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 50,
+          totalPages: 1,
+          openCount: 1,
+          lastEvaluatedAtUtc: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
     });
 
     renderPanel();
@@ -43,18 +64,56 @@ describe("SystemAlertSettings (AP-296)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "确认" }));
 
-    await waitFor(() => expect(calls.some((call) => call.url.includes("/alerts/7/ack") && call.method === "POST")).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((call) => call.url.includes("/alerts/7/ack") && call.method === "POST")).toBe(true),
+    );
     expect(await screen.findByText("已确认该告警。")).toBeInTheDocument();
   });
 
   it("AP-347: 已恢复告警显示已恢复徽章与发生次数，不提供确认按钮", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      items: [
-        { id: 11, type: "database_growth", severity: "warning", title: "数据库增长告警", message: "日志占比 324.8%", status: "resolved", createdAtUtc: "2026-12-30T00:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null, occurrenceCount: 12, lastOccurredAtUtc: "2026-12-30T08:00:00Z", resolvedAtUtc: "2026-12-30T08:10:00Z" },
-        { id: 12, type: "slow_calls", severity: "warning", title: "慢调用告警", message: "6 次", status: "open", createdAtUtc: "2026-12-30T00:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null, occurrenceCount: 3, lastOccurredAtUtc: "2026-12-30T09:00:00Z", resolvedAtUtc: null }
-      ],
-      total: 2, page: 1, pageSize: 50, totalPages: 1, openCount: 1, lastEvaluatedAtUtc: null
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: 11,
+              type: "database_growth",
+              severity: "warning",
+              title: "数据库增长告警",
+              message: "日志占比 324.8%",
+              status: "resolved",
+              createdAtUtc: "2026-12-30T00:00:00Z",
+              acknowledgedAtUtc: null,
+              acknowledgedBy: null,
+              occurrenceCount: 12,
+              lastOccurredAtUtc: "2026-12-30T08:00:00Z",
+              resolvedAtUtc: "2026-12-30T08:10:00Z",
+            },
+            {
+              id: 12,
+              type: "slow_calls",
+              severity: "warning",
+              title: "慢调用告警",
+              message: "6 次",
+              status: "open",
+              createdAtUtc: "2026-12-30T00:00:00Z",
+              acknowledgedAtUtc: null,
+              acknowledgedBy: null,
+              occurrenceCount: 3,
+              lastOccurredAtUtc: "2026-12-30T09:00:00Z",
+              resolvedAtUtc: null,
+            },
+          ],
+          total: 2,
+          page: 1,
+          pageSize: 50,
+          totalPages: 1,
+          openCount: 1,
+          lastEvaluatedAtUtc: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
 
     renderPanel();
 
@@ -66,7 +125,12 @@ describe("SystemAlertSettings (AP-296)", () => {
   });
 
   it("AP-296: 接口失败展示错误信息", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ message: "加载失败" }), { status: 500, headers: { "Content-Type": "application/json" } }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ message: "加载失败" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
     renderPanel();
     expect(await screen.findByRole("alert")).toHaveTextContent("加载失败");
   });
@@ -78,12 +142,30 @@ describe("SystemAlertSettings (AP-296)", () => {
       urls.push(String(input));
       const page = Number(new URL(String(input), "http://localhost").searchParams.get("page") ?? "1");
       const pageSize = Number(new URL(String(input), "http://localhost").searchParams.get("pageSize") ?? "20");
-      return new Response(JSON.stringify({
-        items: [
-          { id: page, type: "slow_calls", severity: "warning", title: `告警 ${page}`, message: "m", status: "open", createdAtUtc: "2026-12-29T05:00:00Z", acknowledgedAtUtc: null, acknowledgedBy: null }
-        ],
-        total: 45, page, pageSize, totalPages: Math.ceil(45 / pageSize), openCount: 45, lastEvaluatedAtUtc: null
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: page,
+              type: "slow_calls",
+              severity: "warning",
+              title: `告警 ${page}`,
+              message: "m",
+              status: "open",
+              createdAtUtc: "2026-12-29T05:00:00Z",
+              acknowledgedAtUtc: null,
+              acknowledgedBy: null,
+            },
+          ],
+          total: 45,
+          page,
+          pageSize,
+          totalPages: Math.ceil(45 / pageSize),
+          openCount: 45,
+          lastEvaluatedAtUtc: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
     });
 
     renderPanel();

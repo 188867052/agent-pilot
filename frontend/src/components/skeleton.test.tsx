@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { BoardSkeleton, ListSkeleton } from "./skeleton";
 
 describe("AP-306 骨架屏", () => {

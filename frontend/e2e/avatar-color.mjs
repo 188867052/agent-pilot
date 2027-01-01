@@ -8,8 +8,7 @@
  * 断言「不同邮箱颜色不同」「同一邮箱颜色一致」→ 截图存 artifacts/ui-evidence/AP-123/。
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +26,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -147,11 +146,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap123-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,900", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,900",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   try {
@@ -163,9 +171,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-123", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-123",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -216,11 +228,11 @@ async function main() {
     assert(distinctEmails.length >= 2, `详情页只出现 1 个用户（${distinctEmails.join(",")}），无法验证区分度`);
     assert(
       distinctColors.size === distinctEmails.length,
-      `不同用户头像颜色没有区分开：${JSON.stringify([...byEmail.entries()])}`
+      `不同用户头像颜色没有区分开：${JSON.stringify([...byEmail.entries()])}`,
     );
     record(
       "AP-123 不同用户头像颜色不同",
-      `${distinctEmails.length} 位用户（${distinctEmails.join("、")}）分别对应 ${distinctColors.size} 种颜色：${JSON.stringify([...byEmail.entries()])}`
+      `${distinctEmails.length} 位用户（${distinctEmails.join("、")}）分别对应 ${distinctColors.size} 种颜色：${JSON.stringify([...byEmail.entries()])}`,
     );
 
     // 截图前滚到评论区，保证证据图里能直接看到不同用户的头像配色
@@ -247,10 +259,13 @@ async function main() {
     const dashboardColorSet = new Set(dashboardColors.map((row) => row.color));
     assert(
       dashboardEmails.size < 2 || dashboardColorSet.size === dashboardEmails.size,
-      `仪表盘负责人头像颜色未按用户区分：${JSON.stringify(dashboardColors)}`
+      `仪表盘负责人头像颜色未按用户区分：${JSON.stringify(dashboardColors)}`,
     );
     const dashShot = await cdp.screenshot("dashboard-assignee-colors.png");
-    record("AP-123 仪表盘负责人头像", `${dashboardEmails.size} 位负责人 / ${dashboardColorSet.size} 种颜色，截图 ${dashShot}`);
+    record(
+      "AP-123 仪表盘负责人头像",
+      `${dashboardEmails.size} 位负责人 / ${dashboardColorSet.size} 种颜色，截图 ${dashShot}`,
+    );
 
     console.log(`\nAP-123 自动 UI 测试通过（${results.length} 项）`);
   } finally {

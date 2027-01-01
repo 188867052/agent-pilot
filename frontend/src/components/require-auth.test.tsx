@@ -2,11 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../app-context";
-import RequireAuth from "./require-auth";
 import { redirectToSso } from "../lib/sso";
+import RequireAuth from "./require-auth";
 
 vi.mock("../lib/sso", () => ({
-  redirectToSso: vi.fn(async () => undefined)
+  redirectToSso: vi.fn(async () => undefined),
 }));
 
 function renderGuard(isAuthenticated: boolean, initialPath = "/DEMO/board", signingOut = false) {
@@ -18,7 +18,7 @@ function renderGuard(isAuthenticated: boolean, initialPath = "/DEMO/board", sign
         user: null,
         signingOut,
         signIn: vi.fn(),
-        signOut: vi.fn()
+        signOut: vi.fn(),
       }}
     >
       <MemoryRouter initialEntries={[initialPath]}>
@@ -28,7 +28,7 @@ function renderGuard(isAuthenticated: boolean, initialPath = "/DEMO/board", sign
           </Route>
         </Routes>
       </MemoryRouter>
-    </AuthContext.Provider>
+    </AuthContext.Provider>,
   );
 }
 

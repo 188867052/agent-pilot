@@ -1,12 +1,11 @@
 using System.Globalization;
-using AutoMapper;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Mapping;
 using AgentPilot.Api.Models;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace AgentPilot.Api.Services;

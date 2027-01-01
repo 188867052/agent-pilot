@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_PAGE_SIZE,
-  clampPage,
-  normalizePage,
-  normalizePageSize,
-  pageNumbers,
-  paginate
-} from "./pagination";
+import { clampPage, DEFAULT_PAGE_SIZE, normalizePage, normalizePageSize, pageNumbers, paginate } from "./pagination";
 
 describe("pagination", () => {
   it("normalizes page and pageSize from query strings", () => {
