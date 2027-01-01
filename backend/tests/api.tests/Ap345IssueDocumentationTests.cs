@@ -56,6 +56,43 @@ public sealed class Ap345IssueDocumentationTests
     }
 
     [Fact]
+    public async Task RequirementDocument_DefaultsEmpty_InlineEdit_KeepClear_AndHistory()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var adminId = await SetupAsync(context);
+        var issues = new IssueService(context, new ProjectAccessService(context), TestDatabase.CreateMapper());
+        var todoCol = await context.BoardColumns.AsNoTracking()
+            .Where(column => column.Project!.Key == "A345" && column.Category == ColumnCategory.Todo)
+            .Select(column => column.Id)
+            .FirstAsync();
+
+        var created = await issues.CreateAsync("A345", adminId,
+            new CreateIssueRequest("需求文档测试", null, null, null, todoCol, null, null, null, null, null),
+            CancellationToken.None);
+        Assert.Null(created.RequirementDocument);
+
+        var edited = await issues.UpdateAsync(created.Id, adminId,
+            new UpdateIssueRequest(null, null, null, null, null, null, null, null, null, null, null, null, "  需求文档正文  "),
+            CancellationToken.None);
+        Assert.Equal("需求文档正文", edited.RequirementDocument);
+
+        var untouched = await issues.UpdateAsync(created.Id, adminId,
+            new UpdateIssueRequest("需求文档测试-改名", null, null, null, null, null, null, null, null, null),
+            CancellationToken.None);
+        Assert.Equal("需求文档正文", untouched.RequirementDocument);
+
+        var cleared = await issues.UpdateAsync(created.Id, adminId,
+            new UpdateIssueRequest(null, null, null, null, null, null, null, null, null, null, null, null, "  "),
+            CancellationToken.None);
+        Assert.Null(cleared.RequirementDocument);
+        Assert.True(await context.IssueHistories.AsNoTracking()
+            .AnyAsync(item => item.IssueId == created.Id && item.Field == "requirementDocument"));
+        var list = await issues.QueryAsync("A345", adminId, new IssueQuery(), CancellationToken.None);
+        Assert.Null(Assert.Single(list).RequirementDocument);
+    }
+
+    [Fact]
     public async Task DocumentationUrl_RejectsNonHttpScheme()
     {
         await using var database = await TestDatabase.CreateAsync();
