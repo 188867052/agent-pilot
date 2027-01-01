@@ -8,6 +8,7 @@ import { formatListTime, parseServerDate } from "../lib/format";
 import { paginate } from "../lib/pagination";
 import { useSettingsPageSize } from "../lib/settings-pagination";
 import { useConfirm } from "./confirm-provider";
+import Modal from "./modal";
 
 type AgentItem = {
   id: number;
@@ -393,7 +394,7 @@ export default function AgentManagementSettings() {
           <p className="muted">查看各 Agent 在线状态、当前处理工单/任务、实时处理时长与最后心跳，每 5 秒自动刷新。</p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button small" onClick={() => openEditor()}>
+          <button type="button" className="button small" onClick={() => openEditor(undefined, "add")}>
             新增 Agent
           </button>
           <button
@@ -666,15 +667,28 @@ export default function AgentManagementSettings() {
       </div>
 
       {rolePromptEditing ? (
-        <div className="modal-overlay" role="presentation" onClick={() => setRolePromptEditing(null)}>
-          <div
-            className="modal-card agent-mgmt-role-prompt-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`编辑默认提示词（${rolePromptEditing}）`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h3>编辑默认提示词</h3>
+        <Modal
+          title={`编辑默认提示词（${rolePromptEditing}）`}
+          subtitle={`项目角色：${rolePromptEditing}`}
+          wide
+          onClose={() => setRolePromptEditing(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                className="button small"
+                disabled={savingRolePrompt === rolePromptEditing}
+                onClick={() => void saveRolePrompt()}
+              >
+                保存角色提示词
+              </button>
+              <button type="button" className="button ghost small" onClick={() => setRolePromptEditing(null)}>
+                取消
+              </button>
+            </>
+          }
+        >
+          <div className="agent-mgmt-editor-form">
             <label className="agent-mgmt-field">
               项目角色
               <input value={rolePromptEditing} readOnly />
@@ -688,41 +702,34 @@ export default function AgentManagementSettings() {
                 onChange={(event) => setRolePromptDraft(event.target.value)}
               />
             </label>
-            <div className="agent-mgmt-actions">
-              <button
-                type="button"
-                className="button small"
-                disabled={savingRolePrompt === rolePromptEditing}
-                onClick={() => void saveRolePrompt()}
-              >
-                保存角色提示词
-              </button>
-              <button type="button" className="button ghost small" onClick={() => setRolePromptEditing(null)}>
-                取消
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {editorOpen ? (
-        <div className="modal-overlay" role="presentation" onClick={() => setEditorOpen(false)}>
-          <div
-            className="modal-card agent-mgmt-editor-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              editorMode === "copy"
-                ? "复制新增 Agent 配置"
-                : editorMode === "add"
-                  ? "新增 Agent 配置"
-                  : "编辑 Agent 配置"
-            }
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h3>
-              {editorMode === "copy" ? "复制新增 Agent" : editorMode === "add" ? "新增 Agent" : "编辑 Agent 配置"}
-            </h3>
+        <Modal
+          title={
+            editorMode === "copy" ? "复制新增 Agent 配置" : editorMode === "add" ? "新增 Agent 配置" : "编辑 Agent 配置"
+          }
+          wide
+          onClose={() => setEditorOpen(false)}
+          footer={
+            <>
+              <button
+                type="button"
+                className="button small"
+                disabled={savingConfig || (editorMode !== "edit" && !draftName.trim())}
+                onClick={() => void saveConfig()}
+              >
+                保存配置
+              </button>
+              <button type="button" className="button ghost small" onClick={() => setEditorOpen(false)}>
+                取消
+              </button>
+            </>
+          }
+        >
+          <div className="agent-mgmt-editor-form">
             <label className="agent-mgmt-field">
               Agent 名称
               <input
@@ -780,21 +787,8 @@ export default function AgentManagementSettings() {
               />
               继承角色默认提示词
             </label>
-            <div className="agent-mgmt-actions">
-              <button
-                type="button"
-                className="button small"
-                disabled={savingConfig || (editorMode !== "edit" && !draftName.trim())}
-                onClick={() => void saveConfig()}
-              >
-                保存配置
-              </button>
-              <button type="button" className="button ghost small" onClick={() => setEditorOpen(false)}>
-                取消
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </section>
   );
