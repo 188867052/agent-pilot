@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
 import { AuthContext } from "../app-context";
@@ -42,6 +42,23 @@ type RolePromptItem = {
   prompt: string;
 };
 
+/** AP-384 返工：配置与实时状态合并后的单一表格行。 */
+type ManagedAgentRow = {
+  name: string;
+  displayName: string;
+  role: string;
+  promptSource: string;
+  status: string;
+  currentIssueKey: string | null;
+  currentTask: string | null;
+  workStartedAtUtc: string | null;
+  durationSeconds: number;
+  lastHeartbeatAtUtc: string;
+  configId: number | null;
+  prompt: string;
+  useRoleDefaultPrompt: boolean;
+};
+
 const AGENT_PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 const AGENT_STATUS_LABEL: Record<string, string> = {
@@ -68,11 +85,8 @@ function formatClock(iso: string | null): string {
 
 /**
  * AP-211 / AP-295：全局设置「Agent 状态」。
- * 仅保留 Agent 实时状态列表（Agent、项目角色、状态、当前工单、当前任务、已处理时长、最后心跳），
- * 登记 Agent、发送指令、WorkBuddy 本机任务、Agent 指令记录等区块以及「待处理指令」「操作」列已下线（AP-295）。
- * AP-354：列表加分页（每页条数存入数据库界面配置 settings-pagination），并支持清理心跳超时的离线 Agent。
- * AP-364：「类型」列收敛为「项目角色」（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent），
- * 角色标签 + 角色统计 chips + 角色筛选，并提供「配置项目角色」入口（全局共享配置项 agent-roles）。
+ * AP-384（管理员评论 #3378）：Agent 配置与实时状态合并为一张表，编辑与复制新增均在弹窗中完成，
+ * 并列出全部默认项目角色的默认提示词；MCP 服务页的「活跃 Agent」表已移除（#3379）。
  */
 export default function AgentManagementSettings() {
   const tabActive = useActiveTab();
@@ -95,22 +109,22 @@ export default function AgentManagementSettings() {
   const [roleEditorOpen, setRoleEditorOpen] = useState(false);
   const [roleDraft, setRoleDraft] = useState<string[]>([]);
   // AP-384：Agent 配置与角色默认提示词。
-  const [configOpen, setConfigOpen] = useState(false);
   const [configs, setConfigs] = useState<AgentConfigItem[]>([]);
-  const [rolePrompts, setRolePrompts] = useState<RolePromptItem[]>([]);
+  const [, setRolePrompts] = useState<RolePromptItem[]>([]);
   const [configNotice, setConfigNotice] = useState("");
   const [configError, setConfigError] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editorMode, setEditorMode] = useState<"edit" | "add" | "copy">("edit");
   const [editorId, setEditorId] = useState<number | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftDisplayName, setDraftDisplayName] = useState("");
-  const [draftRole, setDraftRole] = useState("开发 Agent");
+  const [draftRole, setDraftRole] = useState<string>(ALL_AGENT_PROJECT_ROLES[2]);
   const [draftPrompt, setDraftPrompt] = useState("");
   const [draftUseDefault, setDraftUseDefault] = useState(false);
   const [draftCopyFrom, setDraftCopyFrom] = useState("");
   const [savingConfig, setSavingConfig] = useState(false);
-  const [rolePromptRole, setRolePromptRole] = useState("开发 Agent");
-  const [rolePromptDraft, setRolePromptDraft] = useState("");
+  const [rolePromptDrafts, setRolePromptDrafts] = useState<Record<string, string>>({});
+  const [savingRolePrompt, setSavingRolePrompt] = useState("");
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -151,18 +165,70 @@ export default function AgentManagementSettings() {
     };
   }, [reloadTick, tabActive]);
 
+  useEffect(() => {
+    void loadConfigs();
+  }, [reloadTick]);
+
   const count = (status: string) => agents.filter((agent) => agent.status === status).length;
   const offlineCount = count("offline");
-  // AP-364：每条 Agent 的角色按项目角色归一（旧类型若仍出现在响应里也展示为项目角色）。
   const roleOf = (agent: AgentItem) => normalizeAgentRole(agent.agentType);
   const roleCount = (role: string) => agents.filter((agent) => roleOf(agent) === role).length;
-  const filteredAgents = roleFilter ? agents.filter((agent) => roleOf(agent) === roleFilter) : agents;
-  const paged = paginate(filteredAgents, page, pageSize);
 
-  // AP-364：角色筛选变化后回到第 1 页。
+  // 合并 Agent 配置与实时状态为同一张表，以配置为主、补充仅有心跳的 Agent，避免遗漏。
+  const mergedRows = useMemo<ManagedAgentRow[]>(() => {
+    const liveByName = new Map(agents.map((agent) => [agent.name, agent]));
+    const rows = configs.map<ManagedAgentRow>((config) => {
+      const live = liveByName.get(config.name);
+      return {
+        name: config.name,
+        displayName: config.displayName || config.name,
+        role: normalizeAgentRole(config.agentType),
+        promptSource: config.useRoleDefaultPrompt
+          ? `角色默认（${normalizeAgentRole(config.agentType)}）`
+          : "专属提示词",
+        status: live?.status ?? "offline",
+        currentIssueKey: live?.currentIssueKey ?? null,
+        currentTask: live?.currentTask ?? null,
+        workStartedAtUtc: live?.workStartedAtUtc ?? null,
+        durationSeconds: live?.durationSeconds ?? 0,
+        lastHeartbeatAtUtc: live?.lastHeartbeatAtUtc ?? "",
+        configId: config.id,
+        prompt: config.prompt ?? "",
+        useRoleDefaultPrompt: config.useRoleDefaultPrompt,
+      };
+    });
+    const configured = new Set(configs.map((config) => config.name));
+    for (const agent of agents) {
+      if (configured.has(agent.name)) continue;
+      rows.push({
+        name: agent.name,
+        displayName: agent.displayName || agent.name,
+        role: roleOf(agent),
+        promptSource: agent.useRoleDefaultPrompt === false ? "专属提示词" : `角色默认（${roleOf(agent)}）`,
+        status: agent.status,
+        currentIssueKey: agent.currentIssueKey,
+        currentTask: agent.currentTask,
+        workStartedAtUtc: agent.workStartedAtUtc,
+        durationSeconds: agent.durationSeconds,
+        lastHeartbeatAtUtc: agent.lastHeartbeatAtUtc,
+        configId: null,
+        prompt: agent.prompt ?? "",
+        useRoleDefaultPrompt: agent.useRoleDefaultPrompt ?? true,
+      });
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+  }, [agents, configs]);
+
+  const filteredRows = roleFilter ? mergedRows.filter((row) => row.role === roleFilter) : mergedRows;
+  const paged = paginate(filteredRows, page, pageSize);
+
   useEffect(() => {
     setPage(1);
   }, [roleFilter]);
+
+  useEffect(() => {
+    if (paged.page !== page) setPage(paged.page);
+  }, [paged.page, page]);
 
   const openRoleEditor = () => {
     setRoleDraft(ALL_AGENT_PROJECT_ROLES.filter((role) => enabledRoles.includes(role)));
@@ -179,55 +245,39 @@ export default function AgentManagementSettings() {
     setRoleEditorOpen(false);
   };
 
-  useEffect(() => {
-    // 数据减少（如清理离线 Agent）导致当前页越界时回到最后一页。
-    if (paged.page !== page) setPage(paged.page);
-  }, [paged.page, page]);
-
-  useEffect(() => {
-    if (configOpen) void loadConfigs();
-  }, [configOpen, reloadTick]);
-
-  useEffect(() => {
-    const found = rolePrompts.find((item) => item.role === rolePromptRole);
-    if (found) setRolePromptDraft(found.prompt);
-  }, [rolePrompts, rolePromptRole]);
-
   const changePageSize = (value: number) => {
     savePageSize(value);
     setPage(1);
   };
 
-  const loadConfigs = async (signal?: AbortSignal) => {
+  const loadConfigs = async () => {
     try {
       const [configList, promptList] = await Promise.all([
-        apiRequest<AgentConfigItem[]>("/agents/configs", { signal }),
-        apiRequest<RolePromptItem[]>("/agents/role-prompts", { signal }),
+        apiRequest<AgentConfigItem[]>("/agents/configs"),
+        apiRequest<RolePromptItem[]>("/agents/role-prompts"),
       ]);
       setConfigs(configList ?? []);
       setRolePrompts(promptList ?? []);
+      const drafts: Record<string, string> = {};
+      for (const role of ALL_AGENT_PROJECT_ROLES) {
+        drafts[role] = promptList?.find((item) => item.role === role)?.prompt ?? "";
+      }
+      setRolePromptDrafts(drafts);
       setConfigError("");
     } catch (configFailure) {
-      if ((configFailure as Error).name === "AbortError") return;
       setConfigError((configFailure as Error).message || "加载 Agent 配置失败");
     }
   };
 
-  const toggleConfigPanel = () => {
-    const next = !configOpen;
-    setConfigOpen(next);
-    setConfigNotice("");
-    setConfigError("");
-  };
-
-  const openEditor = (config?: AgentConfigItem) => {
-    setEditorId(config?.id ?? null);
-    setDraftName(config?.name ?? "");
+  const openEditor = (config?: AgentConfigItem, mode: "edit" | "add" | "copy" = "edit") => {
+    setEditorMode(mode);
+    setEditorId(mode === "edit" ? (config?.id ?? null) : null);
+    setDraftName(mode === "copy" && config ? `${config.name}-副本` : (config?.name ?? ""));
     setDraftDisplayName(config?.displayName ?? "");
-    setDraftRole(config?.agentType ?? ALL_AGENT_PROJECT_ROLES[0]);
+    setDraftRole(config ? normalizeAgentRole(config.agentType) : ALL_AGENT_PROJECT_ROLES[2]);
     setDraftPrompt(config?.prompt ?? "");
-    setDraftUseDefault(config?.useRoleDefaultPrompt ?? false);
-    setDraftCopyFrom("");
+    setDraftUseDefault(config?.useRoleDefaultPrompt ?? true);
+    setDraftCopyFrom(mode === "copy" && config ? config.name : "");
     setConfigNotice("");
     setConfigError("");
     setEditorOpen(true);
@@ -238,19 +288,7 @@ export default function AgentManagementSettings() {
     setConfigError("");
     setConfigNotice("");
     try {
-      if (editorId === null) {
-        await apiRequest("/agents/configs", {
-          method: "POST",
-          body: JSON.stringify({
-            name: draftName.trim(),
-            displayName: draftDisplayName.trim() || undefined,
-            agentType: draftRole,
-            prompt: draftUseDefault ? undefined : draftPrompt.trim() || undefined,
-            copyFrom: draftCopyFrom || undefined,
-          }),
-        });
-        setConfigNotice(`已新增 Agent「${draftName.trim()}」`);
-      } else {
+      if (editorMode === "edit" && editorId !== null) {
         await apiRequest(`/agents/configs/${editorId}`, {
           method: "PUT",
           body: JSON.stringify({
@@ -261,6 +299,22 @@ export default function AgentManagementSettings() {
           }),
         });
         setConfigNotice(`已更新 Agent「${draftName.trim()}」配置`);
+      } else {
+        await apiRequest("/agents/configs", {
+          method: "POST",
+          body: JSON.stringify({
+            name: draftName.trim(),
+            displayName: draftDisplayName.trim() || undefined,
+            agentType: draftRole,
+            prompt: draftUseDefault ? undefined : draftPrompt.trim() || undefined,
+            copyFrom: draftCopyFrom || undefined,
+          }),
+        });
+        setConfigNotice(
+          editorMode === "copy"
+            ? `已复制 Agent「${draftCopyFrom}」为「${draftName.trim()}」`
+            : `已新增 Agent「${draftName.trim()}」`,
+        );
       }
       setEditorOpen(false);
       await loadConfigs();
@@ -272,36 +326,21 @@ export default function AgentManagementSettings() {
     }
   };
 
-  const duplicateConfig = async (config: AgentConfigItem) => {
-    const suggested = `${config.name}-副本`;
-    const newName = window.prompt("输入复制后的新 Agent 名称（唯一）：", suggested)?.trim();
-    if (!newName) return;
-    setConfigError("");
-    setConfigNotice("");
-    try {
-      await apiRequest(`/agents/configs/${config.id}/duplicate?newName=${encodeURIComponent(newName)}`, {
-        method: "POST",
-      });
-      setConfigNotice(`已复制 Agent「${config.name}」为「${newName}」`);
-      await loadConfigs();
-      setReloadTick((tick) => tick + 1);
-    } catch (configFailure) {
-      setConfigError((configFailure as Error).message || "复制 Agent 失败");
-    }
-  };
-
-  const saveRolePrompt = async () => {
+  const saveRolePrompt = async (role: string) => {
+    setSavingRolePrompt(role);
     setConfigError("");
     setConfigNotice("");
     try {
       await apiRequest("/agents/role-prompts", {
         method: "PUT",
-        body: JSON.stringify({ role: rolePromptRole, prompt: rolePromptDraft }),
+        body: JSON.stringify({ role, prompt: rolePromptDrafts[role] ?? "" }),
       });
-      setConfigNotice(`已保存「${rolePromptRole}」默认提示词，未配置专属提示词的 Agent 将自动继承`);
+      setConfigNotice(`已保存「${role}」默认提示词，未配置专属提示词的 Agent 将自动继承`);
       await loadConfigs();
     } catch (configFailure) {
       setConfigError((configFailure as Error).message || "保存角色默认提示词失败");
+    } finally {
+      setSavingRolePrompt("");
     }
   };
 
@@ -346,8 +385,8 @@ export default function AgentManagementSettings() {
           <p className="muted">查看各 Agent 在线状态、当前处理工单/任务、实时处理时长与最后心跳，每 5 秒自动刷新。</p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" onClick={toggleConfigPanel} aria-expanded={configOpen}>
-            {configOpen ? "收起 Agent 配置" : "Agent 配置"}
+          <button type="button" className="button small" onClick={() => openEditor()}>
+            新增 Agent
           </button>
           <button
             type="button"
@@ -386,180 +425,15 @@ export default function AgentManagementSettings() {
           {purgeError}
         </p>
       ) : null}
-
-      {configOpen ? (
-        <div className="agent-mgmt-config" role="group" aria-label="Agent 配置">
-          <div className="api-performance-table-heading">
-            <h3>Agent 配置</h3>
-            <span className="muted tiny">配置显示名称、项目角色与提示词；Agent 自动获取生效提示词并按角色执行任务</span>
-          </div>
-          {configNotice ? (
-            <p className="form-success" role="status">
-              {configNotice}
-            </p>
-          ) : null}
-          {configError ? (
-            <p className="form-error" role="alert">
-              {configError}
-            </p>
-          ) : null}
-
-          <div className="agent-mgmt-toolbar">
-            <button type="button" className="button small" onClick={() => openEditor()}>
-              新增 Agent
-            </button>
-            <button type="button" className="button ghost small" onClick={() => void loadConfigs()}>
-              刷新配置
-            </button>
-          </div>
-
-          {editorOpen ? (
-            <div className="agent-mgmt-toolbar" role="group" aria-label="编辑 Agent 配置">
-              <label className="agent-mgmt-field">
-                Agent 名称
-                <input
-                  value={draftName}
-                  disabled={editorId !== null}
-                  maxLength={120}
-                  onChange={(event) => setDraftName(event.target.value)}
-                />
-              </label>
-              <label className="agent-mgmt-field">
-                显示名称
-                <input
-                  value={draftDisplayName}
-                  maxLength={120}
-                  onChange={(event) => setDraftDisplayName(event.target.value)}
-                />
-              </label>
-              <label className="agent-mgmt-field">
-                项目角色
-                <select value={draftRole} onChange={(event) => setDraftRole(event.target.value)}>
-                  {ALL_AGENT_PROJECT_ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {editorId === null ? (
-                <label className="agent-mgmt-field">
-                  复制来源
-                  <select value={draftCopyFrom} onChange={(event) => setDraftCopyFrom(event.target.value)}>
-                    <option value="">不复制</option>
-                    {configs.map((config) => (
-                      <option key={config.id} value={config.name}>
-                        {config.displayName || config.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              <label className="agent-mgmt-field agent-mgmt-message-field">
-                专属提示词
-                <textarea
-                  rows={3}
-                  value={draftPrompt}
-                  disabled={draftUseDefault}
-                  onChange={(event) => setDraftPrompt(event.target.value)}
-                />
-              </label>
-              <label className="agent-mgmt-role-option">
-                <input
-                  type="checkbox"
-                  checked={draftUseDefault}
-                  onChange={(event) => setDraftUseDefault(event.target.checked)}
-                />
-                继承角色默认提示词
-              </label>
-              <div className="agent-mgmt-actions">
-                <button
-                  type="button"
-                  className="button small"
-                  disabled={savingConfig || (editorId === null && !draftName.trim())}
-                  onClick={() => void saveConfig()}
-                >
-                  保存配置
-                </button>
-                <button type="button" className="button ghost small" onClick={() => setEditorOpen(false)}>
-                  取消
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="table-wrap">
-            <table className="all-issues-table api-performance-table" aria-label="Agent 配置列表">
-              <thead>
-                <tr>
-                  <th>显示名称</th>
-                  <th>Agent 名称</th>
-                  <th>项目角色</th>
-                  <th>提示词来源</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {configs.map((config) => (
-                  <tr key={config.id}>
-                    <td>
-                      <strong>{config.displayName || config.name}</strong>
-                    </td>
-                    <td>{config.name}</td>
-                    <td>
-                      <span className={`agent-role-tag agent-role-${config.agentType}`}>{config.agentType}</span>
-                    </td>
-                    <td className="muted tiny">
-                      {config.useRoleDefaultPrompt ? `角色默认（${config.agentType}）` : "专属提示词"}
-                      {config.sourceAgentName ? ` · 复制自 ${config.sourceAgentName}` : ""}
-                    </td>
-                    <td>
-                      <div className="agent-mgmt-actions">
-                        <button type="button" className="button ghost small" onClick={() => openEditor(config)}>
-                          编辑
-                        </button>
-                        <button
-                          type="button"
-                          className="button ghost small"
-                          onClick={() => void duplicateConfig(config)}
-                        >
-                          复制新增
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="agent-mgmt-toolbar" role="group" aria-label="角色默认提示词">
-            <label className="agent-mgmt-field">
-              项目角色
-              <select
-                value={rolePromptRole}
-                onChange={(event) => {
-                  const role = event.target.value;
-                  setRolePromptRole(role);
-                  setRolePromptDraft(rolePrompts.find((item) => item.role === role)?.prompt ?? "");
-                }}
-              >
-                {ALL_AGENT_PROJECT_ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="agent-mgmt-field agent-mgmt-message-field">
-              默认提示词
-              <textarea rows={3} value={rolePromptDraft} onChange={(event) => setRolePromptDraft(event.target.value)} />
-            </label>
-            <button type="button" className="button small" onClick={() => void saveRolePrompt()}>
-              保存角色提示词
-            </button>
-          </div>
-        </div>
+      {configNotice ? (
+        <p className="form-success" role="status">
+          {configNotice}
+        </p>
+      ) : null}
+      {configError ? (
+        <p className="form-error" role="alert">
+          {configError}
+        </p>
       ) : null}
 
       <div className="agent-mgmt-summary" role="group" aria-label="Agent 状态汇总">
@@ -630,65 +504,88 @@ export default function AgentManagementSettings() {
 
       <div className="api-performance-table-section">
         <div className="api-performance-table-heading">
-          <h3>Agent 状态</h3>
+          <h3>Agent 管理</h3>
           <span className="muted tiny">
-            共 {filteredAgents.length} 个 Agent{roleFilter ? `（项目角色：${roleFilter}）` : ""}
+            共 {filteredRows.length} 个 Agent{roleFilter ? `（项目角色：${roleFilter}）` : ""}；配置与实时状态合并展示
           </span>
         </div>
-        {loading && agents.length === 0 ? <p className="muted api-performance-loading">正在加载 Agent 状态…</p> : null}
-        {!loading && agents.length === 0 ? (
+        {loading && mergedRows.length === 0 ? (
+          <p className="muted api-performance-loading">正在加载 Agent 状态…</p>
+        ) : null}
+        {!loading && mergedRows.length === 0 ? (
           <p className="empty-state">暂无 Agent 状态数据。</p>
-        ) : !loading && filteredAgents.length === 0 ? (
+        ) : !loading && filteredRows.length === 0 ? (
           <p className="empty-state">当前项目角色下暂无 Agent。</p>
         ) : (
           <div className="table-wrap">
-            <table className="all-issues-table api-performance-table" aria-label="Agent 状态列表">
+            <table className="all-issues-table api-performance-table" aria-label="Agent 管理列表">
               <thead>
                 <tr>
+                  <th>显示名称</th>
                   <th>Agent</th>
                   <th>项目角色</th>
+                  <th>提示词来源</th>
                   <th>状态</th>
                   <th>当前工单</th>
                   <th>当前任务</th>
-                  <th>已处理时长</th>
-                  <th>最后心跳</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
-                {paged.items.map((agent) => {
-                  const startedMs = parseServerDate(agent.workStartedAtUtc)?.getTime() ?? Number.NaN;
+                {paged.items.map((row) => {
+                  const startedMs = parseServerDate(row.workStartedAtUtc)?.getTime() ?? Number.NaN;
                   const liveSeconds =
-                    agent.status === "working" && Number.isFinite(startedMs)
+                    row.status === "working" && Number.isFinite(startedMs)
                       ? Math.max(0, Math.floor((nowMs - startedMs) / 1000))
-                      : agent.durationSeconds;
+                      : row.durationSeconds;
+                  const config = configs.find((item) => item.name === row.name);
                   return (
-                    <tr key={agent.id} data-testid={`agent-row-${agent.name}`} className="agent-mgmt-row">
+                    <tr key={row.name} data-testid={`agent-row-${row.name}`} className="agent-mgmt-row">
                       <td>
-                        <strong>{agent.name}</strong>
+                        <strong>{row.displayName}</strong>
+                      </td>
+                      <td>{row.name}</td>
+                      <td>
+                        <span className={`agent-role-tag agent-role-${row.role}`}>{row.role}</span>
+                      </td>
+                      <td className="muted tiny">
+                        {row.promptSource}
+                        {row.lastHeartbeatAtUtc ? ` · 心跳 ${formatListTime(row.lastHeartbeatAtUtc)}` : ""}
+                        {row.status === "working" ? ` · ${formatDuration(liveSeconds)}` : ""}
                       </td>
                       <td>
-                        <span className={`agent-role-tag agent-role-${roleOf(agent)}`}>{roleOf(agent)}</span>
-                      </td>
-                      <td>
-                        <span className={`agent-status agent-status-${agent.status}`}>
-                          {AGENT_STATUS_LABEL[agent.status] ?? agent.status}
+                        <span className={`agent-status agent-status-${row.status}`}>
+                          {AGENT_STATUS_LABEL[row.status] ?? row.status}
                         </span>
                       </td>
                       <td>
-                        {agent.currentIssueKey ? (
-                          <Link className="agent-mgmt-issue-link" to={`/issues/${agent.currentIssueKey}`}>
-                            {agent.currentIssueKey}
+                        {row.currentIssueKey ? (
+                          <Link className="agent-mgmt-issue-link" to={`/issues/${row.currentIssueKey}`}>
+                            {row.currentIssueKey}
                           </Link>
                         ) : (
                           "—"
                         )}
                       </td>
-                      <td>{agent.currentTask || "—"}</td>
-                      <td className="agent-mgmt-mono">
-                        {agent.status === "working" ? formatDuration(liveSeconds) : "—"}
+                      <td title={formatClock(row.workStartedAtUtc)}>{row.currentTask || "—"}</td>
+                      <td>
+                        <div className="agent-mgmt-actions">
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => openEditor(config, config ? "edit" : "add")}
+                          >
+                            编辑
+                          </button>
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => openEditor(config, "copy")}
+                          >
+                            复制新增
+                          </button>
+                        </div>
                       </td>
-                      {/* AP-300：最后心跳短时间显示相对时间（刚刚 / xx 分钟前 / xx 小时前 / xx 天前），悬停 title 看完整时间 */}
-                      <td title={formatClock(agent.lastHeartbeatAtUtc)}>{formatListTime(agent.lastHeartbeatAtUtc)}</td>
                     </tr>
                   );
                 })}
@@ -696,7 +593,7 @@ export default function AgentManagementSettings() {
             </table>
           </div>
         )}
-        {filteredAgents.length > 0 ? (
+        {filteredRows.length > 0 ? (
           <div className="api-performance-pagination">
             <span>
               第 {paged.page} / {paged.totalPages} 页
@@ -734,6 +631,127 @@ export default function AgentManagementSettings() {
           </div>
         ) : null}
       </div>
+
+      <div className="api-performance-table-section" role="group" aria-label="角色默认提示词">
+        <div className="api-performance-table-heading">
+          <h3>默认角色提示词</h3>
+          <span className="muted tiny">默认项目角色全部列出；未配置专属提示词的 Agent 自动继承对应角色提示词</span>
+        </div>
+        {ALL_AGENT_PROJECT_ROLES.map((role) => (
+          <div className="agent-mgmt-toolbar" key={role}>
+            <strong className="agent-role-tag">{role}</strong>
+            <label className="agent-mgmt-field agent-mgmt-message-field">
+              默认提示词
+              <textarea
+                rows={2}
+                aria-label={`默认提示词（${role}）`}
+                value={rolePromptDrafts[role] ?? ""}
+                onChange={(event) => setRolePromptDrafts((drafts) => ({ ...drafts, [role]: event.target.value }))}
+              />
+            </label>
+            <button
+              type="button"
+              className="button small"
+              disabled={savingRolePrompt === role}
+              onClick={() => void saveRolePrompt(role)}
+            >
+              保存角色提示词
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {editorOpen ? (
+        <div className="modal-overlay" role="presentation" onClick={() => setEditorOpen(false)}>
+          <div
+            className="modal-card agent-mgmt-editor-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              editorMode === "copy"
+                ? "复制新增 Agent 配置"
+                : editorMode === "add"
+                  ? "新增 Agent 配置"
+                  : "编辑 Agent 配置"
+            }
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3>
+              {editorMode === "copy" ? "复制新增 Agent" : editorMode === "add" ? "新增 Agent" : "编辑 Agent 配置"}
+            </h3>
+            <label className="agent-mgmt-field">
+              Agent 名称
+              <input
+                value={draftName}
+                disabled={editorMode === "edit"}
+                maxLength={120}
+                onChange={(event) => setDraftName(event.target.value)}
+              />
+            </label>
+            <label className="agent-mgmt-field">
+              显示名称
+              <input
+                value={draftDisplayName}
+                maxLength={120}
+                onChange={(event) => setDraftDisplayName(event.target.value)}
+              />
+            </label>
+            <label className="agent-mgmt-field">
+              项目角色
+              <select value={draftRole} onChange={(event) => setDraftRole(event.target.value)}>
+                {ALL_AGENT_PROJECT_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {editorMode !== "edit" ? (
+              <label className="agent-mgmt-field">
+                复制来源
+                <select value={draftCopyFrom} onChange={(event) => setDraftCopyFrom(event.target.value)}>
+                  <option value="">不复制</option>
+                  {configs.map((config) => (
+                    <option key={config.id} value={config.name}>
+                      {config.displayName || config.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label className="agent-mgmt-field agent-mgmt-message-field">
+              专属提示词
+              <textarea
+                rows={4}
+                value={draftPrompt}
+                disabled={draftUseDefault}
+                onChange={(event) => setDraftPrompt(event.target.value)}
+              />
+            </label>
+            <label className="agent-mgmt-role-option">
+              <input
+                type="checkbox"
+                checked={draftUseDefault}
+                onChange={(event) => setDraftUseDefault(event.target.checked)}
+              />
+              继承角色默认提示词
+            </label>
+            <div className="agent-mgmt-actions">
+              <button
+                type="button"
+                className="button small"
+                disabled={savingConfig || (editorMode !== "edit" && !draftName.trim())}
+                onClick={() => void saveConfig()}
+              >
+                保存配置
+              </button>
+              <button type="button" className="button ghost small" onClick={() => setEditorOpen(false)}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
