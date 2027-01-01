@@ -34,6 +34,7 @@ export interface ProjectSummary {
   defaultReleaseEnvironment?: string | null;
   /** AP-345：项目文档链接。 */
   documentationUrl?: string | null;
+  requirementDocument?: string | null;
   sortOrder?: number;
 }
 
@@ -65,6 +66,7 @@ export interface ProjectDetail {
   defaultReleaseEnvironment?: string | null;
   /** AP-345：项目文档链接。 */
   documentationUrl?: string | null;
+  requirementDocument?: string | null;
 }
 
 export interface IssueSummary {
@@ -172,6 +174,7 @@ export interface IssueDetail {
   autoExecute: boolean;
   isHotfix?: boolean;
   documentationUrl?: string | null;
+  requirementDocument?: string | null;
   comments: CommentDto[];
   attachments: AttachmentDto[];
 }

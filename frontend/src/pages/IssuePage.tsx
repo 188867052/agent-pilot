@@ -234,12 +234,12 @@ export default function IssuePage() {
     onError: (mutationError: Error) => setFormError(mutationError.message)
   });
 
-  // AP-345：只提交工单文档链接，避免整单快照覆盖描述或其他字段。
+  // AP-345：只提交需求文档正文，避免整单快照覆盖描述或其他字段。
   const saveDocumentation = useMutation({
-    mutationFn: (url: string | null) =>
+    mutationFn: (text: string | null) =>
       apiRequest(`/issues/${issueId}`, {
         method: "PUT",
-        body: JSON.stringify({ documentationUrl: url })
+        body: JSON.stringify({ requirementDocument: text })
       }),
     onSuccess: () => {
       setEditingDocumentation(false);
@@ -649,27 +649,27 @@ export default function IssuePage() {
             <div className="issue-main">
               <section className="issue-doc-section">
                 <div className="section-heading">
-                  <h3>需求/总结文档</h3>
+                  <h3>需求文档</h3>
                   {canWrite && !editingDocumentation ? (
                     <button
                       type="button"
                       className="link-button"
                       onClick={() => {
-                        setDocumentationDraft(issue.documentationUrl ?? "");
+                        setDocumentationDraft(issue.requirementDocument ?? "");
                         setDocumentationError("");
                         setEditingDocumentation(true);
                       }}
                     >
-                      {issue.documentationUrl ? "编辑链接" : "添加链接"}
+                      {issue.requirementDocument ? "编辑" : "添加需求文档"}
                     </button>
                   ) : null}
                 </div>
                 {canWrite && editingDocumentation ? (
                   <div className="issue-doc-editor">
-                    <input
-                      type="url"
-                      aria-label="需求/总结文档链接"
-                      placeholder="https://...（本工单的需求/总结文档链接）"
+                    <textarea
+                      aria-label="需求文档"
+                      placeholder="在此 inline 编辑本工单的需求文档（默认为空）"
+                      rows={6}
                       value={documentationDraft}
                       onChange={(event) => setDocumentationDraft(event.target.value)}
                       onKeyDown={(event) => {
@@ -683,14 +683,7 @@ export default function IssuePage() {
                       type="button"
                       className="button primary small"
                       disabled={saveDocumentation.isPending}
-                      onClick={() => {
-                        const url = documentationDraft.trim();
-                        if (url && !/^https?:\/\//i.test(url)) {
-                          setDocumentationError("请输入有效的 HTTP/HTTPS 链接");
-                          return;
-                        }
-                        saveDocumentation.mutate(url || null);
-                      }}
+                      onClick={() => saveDocumentation.mutate(documentationDraft.trim() || null)}
                     >
                       保存
                     </button>
@@ -706,13 +699,17 @@ export default function IssuePage() {
                     </button>
                     {documentationError ? <span className="form-error inline">{documentationError}</span> : null}
                   </div>
-                ) : issue.documentationUrl ? (
+                ) : issue.requirementDocument ? (
+                  <div className="issue-requirement-document">{issue.requirementDocument}</div>
+                ) : (
+                  <p className="muted">暂无需求文档</p>
+                )}
+                {issue.documentationUrl ? (
                   <div className="issue-documentation-link">
+                    <span>需求/总结文档链接</span>
                     <a href={issue.documentationUrl} target="_blank" rel="noreferrer">{issue.documentationUrl}</a>
                   </div>
-                ) : (
-                  <p className="muted">暂未设置本工单的需求/总结文档链接</p>
-                )}
+                ) : null}
                 {project?.documentationUrl ? (
                   <div className="issue-documentation-link">
                     <span>项目文档</span>

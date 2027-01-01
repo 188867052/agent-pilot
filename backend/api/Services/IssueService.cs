@@ -214,6 +214,7 @@ public sealed class IssueService(
             AutoExecute = request.AutoExecute ?? project.AutoMergeAndDeploy,
             // AP-345：工单级需求/总结文档链接，只接受 HTTP/HTTPS 绝对地址。
             DocumentationUrl = ValidateDocumentationUrl(request.DocumentationUrl),
+            RequirementDocument = ValidateRequirementDocument(request.RequirementDocument),
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             CompletedAtUtc = column.Category.IsDone() ? now : null
@@ -315,6 +316,8 @@ public sealed class IssueService(
         // AP-345：null = 本次未携带该字段（保持不变）；空字符串 = 显式清空。
         if (request.DocumentationUrl is not null)
             issue.DocumentationUrl = ValidateDocumentationUrl(request.DocumentationUrl);
+        if (request.RequirementDocument is not null)
+            issue.RequirementDocument = ValidateRequirementDocument(request.RequirementDocument);
         issue.SprintId = await ResolveSprintIdAsync(project.Id, effectiveSprintId, cancellationToken);
         newSprintName = issue.SprintId is int resolvedSprintId
             ? await db.Sprints.AsNoTracking()
@@ -458,7 +461,8 @@ public sealed class IssueService(
             ["dueDate"] = issue.DueDate?.ToString("yyyy-MM-dd") ?? "—",
             ["autoExecute"] = issue.AutoExecute ? "开启" : "关闭",
             ["isHotfix"] = issue.IsHotfix ? "是" : "否",
-            ["documentationUrl"] = Truncate(issue.DocumentationUrl)
+            ["documentationUrl"] = Truncate(issue.DocumentationUrl),
+            ["requirementDocument"] = Truncate(issue.RequirementDocument)
         };
 
     /// <summary>对比改动前后的显示值，只把真正变化的字段写成历史。</summary>
@@ -499,7 +503,8 @@ public sealed class IssueService(
         ("dueDate", "截止日期"),
         ("autoExecute", "自动执行"),
         ("isHotfix", "Hotfix"),
-        ("documentationUrl", "需求/总结文档")
+        ("documentationUrl", "需求/总结文档"),
+        ("requirementDocument", "需求文档")
     ];
 
     /// <summary>AP-345：工单文档链接只允许 HTTP/HTTPS 绝对地址（最多 2000 字符），空白视为清除。</summary>
@@ -510,6 +515,15 @@ public sealed class IssueService(
             (url.Length > 2000 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
             throw new DomainException("工单文档链接必须是有效的 HTTP/HTTPS 地址（最多 2000 字符）。");
         return url;
+    }
+
+    /// <summary>AP-345：需求文档正文最多 20000 字符，空白视为清空；默认空。</summary>
+    private static string? ValidateRequirementDocument(string? raw)
+    {
+        var text = TextValue.OrNull(raw);
+        if (text is not null && text.Length > 20000)
+            throw new DomainException("需求文档最多 20000 字符。");
+        return text;
     }
 
     private string? Truncate(string? value)

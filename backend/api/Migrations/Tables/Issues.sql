@@ -16,6 +16,7 @@ CREATE TABLE [issues].[Issues] (
     [AutoExecute] BIT NOT NULL DEFAULT (1),
     [IsHotfix] BIT NOT NULL CONSTRAINT [DF_Issues_IsHotfix] DEFAULT (0),
     [DocumentationUrl] NVARCHAR(2000) NULL,
+    [RequirementDocument] NVARCHAR(MAX) NULL,
     [CreatedAtUtc] DATETIME2(7) NOT NULL,
     [UpdatedAtUtc] DATETIME2(7) NOT NULL,
     [CompletedAtUtc] DATETIME2(7) NULL,
