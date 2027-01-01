@@ -1,5 +1,4 @@
 using AgentPilot.Api.Data;
-using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
