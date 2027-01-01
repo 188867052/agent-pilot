@@ -134,10 +134,6 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
   const pendingSaveRef = useRef<{ snapshot: FormState; onSaved?: () => void } | null>(null);
   // 描述默认只读展示（issue key 自动链接），可写成员点「编辑描述」才进入编辑器。
   const [editingDescription, setEditingDescription] = useState(false);
-  // AP-345：每个工单自己的需求/总结文档链接，在详情页直接编辑。
-  const [editingDocumentation, setEditingDocumentation] = useState(false);
-  const [documentationDraft, setDocumentationDraft] = useState("");
-  const [documentationError, setDocumentationError] = useState("");
   // AP-383：需求/总结文档链接改为图标标签 + textbox + 框内图标按钮 + tooltip。
   const [editingDocLink, setEditingDocLink] = useState(false);
   const [docLinkDraft, setDocLinkDraft] = useState("");
@@ -250,22 +246,6 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
       refreshIssue();
     },
     onError: (mutationError: Error) => setFormError(mutationError.message),
-  });
-
-  // AP-345：只提交需求文档正文，避免整单快照覆盖描述或其他字段。
-  const saveDocumentation = useMutation({
-    mutationFn: (text: string | null) =>
-      apiRequest(`/issues/${issueId}`, {
-        method: "PUT",
-        body: JSON.stringify({ requirementDocument: text }),
-      }),
-    onSuccess: () => {
-      setEditingDocumentation(false);
-      setDocumentationError("");
-      setFormError("");
-      refreshIssue();
-    },
-    onError: (mutationError: Error) => setDocumentationError(mutationError.message),
   });
 
   // AP-383：只提交需求/总结文档链接，避免整单快照覆盖描述或其他字段。
@@ -694,189 +674,89 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
               <div className="issue-layout">
                 <div className="issue-main">
                   <section className="issue-doc-section">
-                    <div className="section-heading">
-                      <h3>需求文档</h3>
-                      {canWrite && !editingDocumentation ? (
-                        <button
-                          type="button"
-                          className="link-button"
-                          onClick={() => {
-                            setDocumentationDraft(issue.requirementDocument ?? "");
-                            setDocumentationError("");
-                            setEditingDocumentation(true);
-                          }}
+                    {/* AP-383：只保留需求/总结文档链接一行——文档图标标签 + textbox + 框内图标按钮 + tooltip，可编辑。 */}
+                    <div className="issue-doc-links">
+                      <div className="issue-doc-link-row">
+                        <span
+                          className="issue-doc-link-label"
+                          role="img"
+                          title="需求/总结文档链接"
+                          aria-label="需求/总结文档链接"
                         >
-                          {issue.requirementDocument ? "编辑" : "添加需求文档"}
-                        </button>
-                      ) : null}
-                    </div>
-                    {canWrite && editingDocumentation ? (
-                      <div className="issue-doc-editor">
-                        <textarea
-                          aria-label="需求文档"
-                          placeholder="在此 inline 编辑本工单的需求文档（默认为空）"
-                          rows={6}
-                          value={documentationDraft}
-                          onChange={(event) => setDocumentationDraft(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Escape") {
-                              setEditingDocumentation(false);
-                              setDocumentationError("");
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="button primary small"
-                          disabled={saveDocumentation.isPending}
-                          onClick={() => saveDocumentation.mutate(documentationDraft.trim() || null)}
-                        >
-                          保存
-                        </button>
-                        <button
-                          type="button"
-                          className="button small"
-                          onClick={() => {
-                            setEditingDocumentation(false);
-                            setDocumentationError("");
-                          }}
-                        >
-                          取消
-                        </button>
-                        {documentationError ? <span className="form-error inline">{documentationError}</span> : null}
-                      </div>
-                    ) : issue.requirementDocument ? (
-                      <div className="issue-requirement-document">{issue.requirementDocument}</div>
-                    ) : (
-                      <p className="muted">暂无需求文档</p>
-                    )}
-                    {/* AP-383：按描述改造两个文档链接行——文档图标标签 + textbox + 框内图标编辑按钮 + tooltip。 */}
-                    {issue.documentationUrl || project?.documentationUrl ? (
-                      <div className="issue-doc-links">
-                        <div className="issue-doc-link-row">
-                          <span
-                            className="issue-doc-link-label"
-                            role="img"
-                            title="需求/总结文档链接"
-                            aria-label="需求/总结文档链接"
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
                           >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                              <polyline points="14 2 14 8 20 8" />
-                              <line x1="8" y1="13" x2="16" y2="13" />
-                              <line x1="8" y1="17" x2="14" y2="17" />
-                            </svg>
-                          </span>
-                          <div className="issue-doc-link-box">
-                            <input
-                              type="text"
-                              className="issue-doc-link-input"
-                              aria-label="需求/总结文档链接"
-                              title={issue.documentationUrl || "需求/总结文档链接"}
-                              placeholder="填入需求/总结文档链接"
-                              value={editingDocLink ? docLinkDraft : (issue.documentationUrl ?? "")}
-                              readOnly={!canWrite || !editingDocLink}
-                              onChange={(event) => setDocLinkDraft(event.target.value)}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter" && editingDocLink) {
-                                  saveDocLink.mutate(docLinkDraft.trim() || null);
-                                } else if (event.key === "Escape" && editingDocLink) {
-                                  setEditingDocLink(false);
-                                  setDocLinkError("");
-                                }
-                              }}
-                            />
-                            {canWrite ? (
-                              <>
-                                {editingDocLink ? (
-                                  <button
-                                    type="button"
-                                    className="issue-doc-link-icon-button"
-                                    title="保存需求/总结文档链接"
-                                    aria-label="保存需求/总结文档链接"
-                                    disabled={saveDocLink.isPending}
-                                    onClick={() => saveDocLink.mutate(docLinkDraft.trim() || null)}
-                                  >
-                                    <span aria-hidden="true">✓</span>
-                                  </button>
-                                ) : null}
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="14" y2="17" />
+                          </svg>
+                        </span>
+                        <div className="issue-doc-link-box">
+                          <input
+                            type="text"
+                            className="issue-doc-link-input"
+                            aria-label="需求/总结文档链接"
+                            title={issue.documentationUrl || "需求/总结文档链接"}
+                            placeholder="填入需求/总结文档链接"
+                            value={editingDocLink ? docLinkDraft : (issue.documentationUrl ?? "")}
+                            readOnly={!canWrite || !editingDocLink}
+                            onChange={(event) => setDocLinkDraft(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" && editingDocLink) {
+                                saveDocLink.mutate(docLinkDraft.trim() || null);
+                              } else if (event.key === "Escape" && editingDocLink) {
+                                setEditingDocLink(false);
+                                setDocLinkError("");
+                              }
+                            }}
+                          />
+                          {canWrite ? (
+                            <>
+                              {editingDocLink ? (
                                 <button
                                   type="button"
                                   className="issue-doc-link-icon-button"
-                                  title={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
-                                  aria-label={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
-                                  onClick={() => {
-                                    if (editingDocLink) {
-                                      setEditingDocLink(false);
-                                      setDocLinkError("");
-                                    } else {
-                                      setDocLinkDraft(issue.documentationUrl ?? "");
-                                      setDocLinkError("");
-                                      setEditingDocLink(true);
-                                    }
-                                  }}
+                                  title="保存需求/总结文档链接"
+                                  aria-label="保存需求/总结文档链接"
+                                  disabled={saveDocLink.isPending}
+                                  onClick={() => saveDocLink.mutate(docLinkDraft.trim() || null)}
                                 >
-                                  <span aria-hidden="true">×</span>
+                                  <span aria-hidden="true">✓</span>
                                 </button>
-                              </>
-                            ) : null}
-                          </div>
-                        </div>
-                        {project?.documentationUrl ? (
-                          <div className="issue-doc-link-row">
-                            <span className="issue-doc-link-label" role="img" title="项目文档" aria-label="项目文档">
-                              <svg
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
-                              >
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                                <line x1="8" y1="13" x2="16" y2="13" />
-                                <line x1="8" y1="17" x2="14" y2="17" />
-                              </svg>
-                            </span>
-                            <div className="issue-doc-link-box">
-                              <input
-                                type="text"
-                                className="issue-doc-link-input"
-                                aria-label="项目文档"
-                                title={project.documentationUrl}
-                                value={project.documentationUrl}
-                                readOnly
-                              />
-                              <a
+                              ) : null}
+                              <button
+                                type="button"
                                 className="issue-doc-link-icon-button"
-                                href={project.documentationUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                title="打开项目文档"
-                                aria-label="打开项目文档"
+                                title={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
+                                aria-label={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
+                                onClick={() => {
+                                  if (editingDocLink) {
+                                    setEditingDocLink(false);
+                                    setDocLinkError("");
+                                  } else {
+                                    setDocLinkDraft(issue.documentationUrl ?? "");
+                                    setDocLinkError("");
+                                    setEditingDocLink(true);
+                                  }
+                                }}
                               >
-                                <span>↗</span>
-                              </a>
-                            </div>
-                          </div>
-                        ) : null}
-                        {docLinkError ? <span className="form-error inline">{docLinkError}</span> : null}
+                                <span aria-hidden="true">×</span>
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
                       </div>
-                    ) : null}
+                      {docLinkError ? <span className="form-error inline">{docLinkError}</span> : null}
+                    </div>
                   </section>
                   <section>
                     <div className="section-heading">
