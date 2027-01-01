@@ -986,7 +986,9 @@ describe("IssuePage 评论操作区", () => {
 
     expect(screen.queryByText(/状态操作/)).not.toBeInTheDocument();
     expect(container.querySelector(".status-action-dropdown")).toBeNull();
-    expect(screen.getByRole("button", { name: /复制问题/ })).toBeInTheDocument();
+    // AP-385 返工：复制问题收进「更多」下拉，展开后可见。
+    fireEvent.click(screen.getByRole("button", { name: "更多" }));
+    expect(screen.getByRole("menuitem", { name: /复制问题/ })).toBeInTheDocument();
   });
 
   it("AP-70 / AP-91 / AP-174: 编辑描述时「完成」位于富文本编辑器右下角，失焦自动保存不再有「保存」按钮", async () => {
@@ -1054,7 +1056,9 @@ describe("IssuePage 评论操作区", () => {
     renderIssue();
     await screen.findByDisplayValue("每日备份脚本失败告警");
 
-    fireEvent.click(screen.getByRole("button", { name: /复制问题/ }));
+    // AP-385 返工：复制问题收进「更多」下拉，需先展开菜单再点击菜单项。
+    fireEvent.click(screen.getByRole("button", { name: "更多" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /复制问题/ }));
     const dialog = await screen.findByRole("dialog", { name: "复制问题" });
     expect(within(dialog).getByDisplayValue("每日备份脚本失败告警 - Copy")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "选择复制目标项目" })).toBeInTheDocument();
