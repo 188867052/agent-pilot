@@ -14,6 +14,10 @@
       "sha256": "de6596ba4a476fbb1871f748ec44f0aee8b4bccb7b17cb20b60686998c7f2af7",
       "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
     },
+    "AddIssueDocumentationUrl_AP345_once.sql": {
+      "sha256": "54a81836e570039642e6610b21a6a1c7e22b3c92ab99b8d36ac9325b34e7bba6",
+      "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
+    },
     "AddIssueHotfix_AP326_once.sql": {
       "sha256": "7febb9220d19870de338f67a7f37bbe8933bfcffaaae5376f9f515f27bb1b6ff",
       "reason": "AP-355 规则生效前已合并并已在线上执行的存量 once 脚本（受 __MigrationLogs 校验和锁定不可修改）"
