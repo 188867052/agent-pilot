@@ -5552,12 +5552,20 @@ a.related-link:hover .related-title {
   font-size: 13px;
 }
 .board-column-page-size-field select { min-width: 72px; }
-/* AP-363：看板状态栏左右翻页箭头条 */
+/* AP-363：看板状态卡片上方的左右箭头，水平居中，每次点击滑动一格 */
 .board-column-pagination {
-  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
   margin: 0 0 10px;
 }
-.board-column-pagination .button.small { min-width: auto; }
+.board-column-arrow {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.board-column-arrow:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.board-column-arrow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.board-column-arrow:disabled { opacity: 0.38; cursor: not-allowed; }
 
 /* AP-289: 「看板 → 列表 → Backlog → 仪表盘」靠近居中状态统计，从右往左排列 */
 .app-header-left:has(.global-tabs) { flex: 1; min-width: 0; }

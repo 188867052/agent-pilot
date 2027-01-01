@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -225,7 +225,7 @@ describe("BoardPage 列内分页", () => {
     expect(document.querySelector(".count-pill")!.textContent).toBe("45");
   });
 
-  it("AP-363: 状态栏默认显示 5 个状态，点击左右箭头翻页并可按配置调整每页状态数", async () => {
+  it("AP-363: 状态栏默认显示 5 个状态，左右箭头位于状态卡片上方中间且每次点击滑动一格，可按配置调整每页状态数", async () => {
     localStorage.clear();
     const categories = [
       { category: "Draft", name: "Draft" },
@@ -254,21 +254,35 @@ describe("BoardPage 列内分页", () => {
     }));
 
     renderBoard();
-    await screen.findByRole("navigation", { name: "状态栏翻页" });
-    expect(document.querySelectorAll(".board-column")).toHaveLength(5);
-    expect(screen.getByText("状态 1 / 2 · 每页 5 个状态")).toBeInTheDocument();
-    expect((screen.getByRole("button", { name: "上一组状态" }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole("group", { name: "状态栏左右滑动" });
+    const columnNames = () =>
+      Array.from(document.querySelectorAll(".board-column strong")).map((node) => node.textContent);
+    const leftArrow = () => screen.getByRole("button", { name: "向左滑动一个状态" }) as HTMLButtonElement;
+    const rightArrow = () => screen.getByRole("button", { name: "向右滑动一个状态" }) as HTMLButtonElement;
 
-    fireEvent.click(screen.getByRole("button", { name: "下一组状态" }));
-    expect(document.querySelectorAll(".board-column")).toHaveLength(2);
-    expect(screen.getByText("状态 2 / 2 · 每页 5 个状态")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "上一组状态" }));
-    expect(document.querySelectorAll(".board-column")).toHaveLength(5);
+    // 默认每页 5 个状态，位于状态卡片上方中间，左箭头在起点禁用。
+    await waitFor(() => expect(document.querySelectorAll(".board-column")).toHaveLength(5));
+    expect(columnNames()).toEqual(["草稿", "待办", "进行中", "待回复", "待发布"]);
+    expect(leftArrow().disabled).toBe(true);
+    expect(rightArrow().disabled).toBe(false);
 
+    // 每次点击右箭头滑动一格（仍展示 5 列），直到末尾。
+    fireEvent.click(rightArrow());
+    expect(columnNames()).toEqual(["待办", "进行中", "待回复", "待发布", "待测试"]);
+    expect(leftArrow().disabled).toBe(false);
+    fireEvent.click(rightArrow());
+    expect(columnNames()).toEqual(["进行中", "待回复", "待发布", "待测试", "已关闭"]);
+    expect(rightArrow().disabled).toBe(true);
+
+    // 左箭头同样每次滑动一格。
+    fireEvent.click(leftArrow());
+    expect(columnNames()).toEqual(["待办", "进行中", "待回复", "待发布", "待测试"]);
+
+    // 调整每页状态数后立即按新数量展示，滑动位置保持并自动收敛在合法范围内。
     localStorage.setItem("jl:board-column-pagination", JSON.stringify({ pageSize: 3 }));
     fireEvent.click(screen.getByRole("button", { name: "状态卡片显示设置" }));
     fireEvent.change(screen.getByRole("combobox", { name: "每页显示状态数" }), { target: { value: "4" } });
     expect(document.querySelectorAll(".board-column")).toHaveLength(4);
-    expect(screen.getByText("状态 1 / 2 · 每页 4 个状态")).toBeInTheDocument();
+    expect(columnNames()).toEqual(["待办", "进行中", "待回复", "待发布"]);
   });
 });

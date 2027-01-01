@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
@@ -46,23 +46,19 @@ export default function BoardPage() {
   const boardPageSize = useBoardPageSize();
   const statusConfig = useStatusConfig();
   const boardColumns = useBoardColumnsConfig();
-  /** AP-363：状态栏水平翻页（每页状态数默认 5，可在右上角设置按钮调整）。 */
+  /** AP-363：状态栏水平翻页（默认展示 5 个状态，右上角设置按钮可调整；左右箭头每次点击滑动一格）。 */
   const columnPageSize = useBoardColumnPageSize();
-  const [statusPage, setStatusPage] = useState(1);
+  const [statusStart, setStatusStart] = useState(0);
 
   const visibleColumns = useMemo(
     () => (board?.columns ?? []).filter(({ column }) => isBoardColumnVisible(boardColumns, column.category)),
     [board, boardColumns]
   );
-  const statusTotalPages = Math.max(1, Math.ceil(visibleColumns.length / columnPageSize));
-  const currentStatusPage = Math.min(statusPage, statusTotalPages);
-  useEffect(() => {
-    if (statusPage > statusTotalPages) setStatusPage(statusTotalPages);
-  }, [statusPage, statusTotalPages]);
-  const pagedColumns = visibleColumns.slice(
-    (currentStatusPage - 1) * columnPageSize,
-    currentStatusPage * columnPageSize
-  );
+  const maxStatusStart = Math.max(0, visibleColumns.length - columnPageSize);
+  const currentStatusStart = Math.min(statusStart, maxStatusStart);
+  const canScrollStatusLeft = currentStatusStart > 0;
+  const canScrollStatusRight = currentStatusStart < maxStatusStart;
+  const pagedColumns = visibleColumns.slice(currentStatusStart, currentStatusStart + columnPageSize);
 
   /** JIRA-52: 看板快捷搜索栏（参考列表页筛选栏），在前端按列实时过滤卡片。 */
   const [searchText, setSearchText] = useState("");
@@ -218,32 +214,33 @@ export default function BoardPage() {
         ) : null}
       </section>
 
-      {/* AP-363：状态栏翻页箭头（每页默认 5 个状态，可在设置按钮配置）。 */}
-      {statusTotalPages > 1 ? (
-        <nav className="board-column-pagination" aria-label="状态栏翻页">
-          <button
-            type="button"
-            className="button ghost small"
-            aria-label="上一组状态"
-            disabled={currentStatusPage <= 1}
-            onClick={() => setStatusPage(currentStatusPage - 1)}
-          >
-            ‹ 上一页
-          </button>
-          <span className="muted tiny">
-            状态 {currentStatusPage} / {statusTotalPages} · 每页 {columnPageSize} 个状态
-          </span>
-          <button
-            type="button"
-            className="button ghost small"
-            aria-label="下一组状态"
-            disabled={currentStatusPage >= statusTotalPages}
-            onClick={() => setStatusPage(currentStatusPage + 1)}
-          >
-            下一页 ›
-          </button>
-        </nav>
-      ) : null}
+      {/* AP-363：状态卡片上方的左右箭头，每次点击滑动一格。 */}
+      <div className="board-column-pagination" role="group" aria-label="状态栏左右滑动">
+        <button
+          type="button"
+          className="board-column-arrow"
+          aria-label="向左滑动一个状态"
+          title="向左滑动一个状态"
+          disabled={!canScrollStatusLeft}
+          onClick={() => setStatusStart(Math.max(0, currentStatusStart - 1))}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="board-column-arrow"
+          aria-label="向右滑动一个状态"
+          title="向右滑动一个状态"
+          disabled={!canScrollStatusRight}
+          onClick={() => setStatusStart(Math.min(maxStatusStart, currentStatusStart + 1))}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
 
       <div className="board">
         {pagedColumns
