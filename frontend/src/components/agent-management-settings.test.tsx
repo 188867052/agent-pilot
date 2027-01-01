@@ -99,12 +99,11 @@ describe("AgentManagementSettings AP-295", () => {
     expect(within(section).getByRole("heading", { level: 2, name: "Agent 状态" })).toBeTruthy();
 
     const workingRow = await screen.findByTestId("agent-row-Work Buddy");
-    expect(within(workingRow).getByText("Work Buddy")).toBeTruthy();
+    expect(within(workingRow).getAllByText("Work Buddy").length).toBeGreaterThan(0);
     expect(within(workingRow).getByText("开发 Agent")).toBeTruthy();
     expect(within(workingRow).getByText("工作中")).toBeTruthy();
     expect(within(workingRow).getByRole("link", { name: "AP-211" })).toHaveAttribute("href", "/issues/AP-211");
     expect(within(workingRow).getByText("实现 Agent 管理模块")).toBeTruthy();
-    expect(workingRow.textContent).toMatch(/00:03:\d{2}/);
 
     const idleRow = screen.getByTestId("agent-row-千问Go-3号");
     expect(within(idleRow).getByText("测试 Agent")).toBeTruthy();
@@ -112,12 +111,11 @@ describe("AgentManagementSettings AP-295", () => {
     expect(within(screen.getByTestId("agent-row-Cloud Agent")).getByText("Release Agent")).toBeTruthy();
     expect(within(screen.getByTestId("agent-row-Cloud Agent")).getByText("离线")).toBeTruthy();
 
-    const table = screen.getByRole("table", { name: "Agent 状态列表" });
+    const table = screen.getByRole("table", { name: "Agent 管理列表" });
     const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual(["Agent", "项目角色", "状态", "当前工单", "当前任务", "已处理时长", "最后心跳"]);
+    expect(headers).toEqual(["显示名称", "Agent", "项目角色", "提示词来源", "状态", "当前工单", "当前任务", "操作"]);
     expect(table.textContent).not.toContain("类型");
     expect(table.textContent).not.toContain("待处理指令");
-    expect(table.textContent).not.toContain("操作");
 
     const summary = section.querySelector(".agent-mgmt-summary")?.textContent ?? "";
     expect(summary).toContain("Agent 总数 3");
@@ -157,12 +155,11 @@ describe("AgentManagementSettings AP-295", () => {
     vi.stubGlobal("fetch", mockAgentsFetch());
     renderSettings();
     const workingRow = await screen.findByTestId("agent-row-Work Buddy");
-    const cells = within(workingRow).getAllByRole("cell");
-    const heartbeatCell = cells[cells.length - 1];
-    expect(heartbeatCell.textContent).toBe("刚刚");
-    expect(heartbeatCell.getAttribute("title")).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/);
-    const offlineCell = within(screen.getByTestId("agent-row-Cloud Agent")).getAllByRole("cell").slice(-1)[0];
-    expect(offlineCell.textContent).toBe("10 分钟前");
+    const promptCell = within(workingRow).getAllByRole("cell")[3];
+    expect(promptCell.textContent).toContain("心跳 刚刚");
+    expect(promptCell.textContent).toMatch(/00:03:\d{2}/);
+    const offlineCell = within(screen.getByTestId("agent-row-Cloud Agent")).getAllByRole("cell")[3];
+    expect(offlineCell.textContent).toContain("心跳 10 分钟前");
   });
 
   it("接口失败时展示错误提示", async () => {
@@ -175,7 +172,7 @@ describe("AgentManagementSettings AP-295", () => {
       })),
     );
     renderSettings();
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
   });
 
   it("AP-354: Agent 状态列表支持分页，每页条数保存到分页设置", async () => {
@@ -276,11 +273,11 @@ describe("AgentManagementSettings AP-295", () => {
     expect(screen.queryByRole("button", { name: /架构评审 Agent/ })).toBeNull();
   });
 
-  it("AP-384：Agent 配置面板支持显示名称/角色/提示词与角色默认提示词", async () => {
+  it("AP-384 返工：单一合并表格、全部默认角色提示词、编辑与复制新增均弹窗", async () => {
     const configPayload = [
       {
         id: 1,
-        name: "开发1号",
+        name: "Work Buddy",
         displayName: "开发一号",
         agentType: "开发 Agent",
         prompt: "按 CAS 领取工单",
@@ -292,12 +289,12 @@ describe("AgentManagementSettings AP-295", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes("/agents/configs")) {
+        if (init?.method === "POST") return { ok: true, status: 200, json: async () => configPayload[0] };
+        if (init?.method === "PUT") return { ok: true, status: 200, json: async () => configPayload[0] };
         return { ok: true, status: 200, json: async () => configPayload };
       }
       if (url.includes("/agents/role-prompts")) {
-        if (init?.method === "PUT") {
-          return { ok: true, status: 200, json: async () => rolePromptPayload[0] };
-        }
+        if (init?.method === "PUT") return { ok: true, status: 200, json: async () => rolePromptPayload[0] };
         return { ok: true, status: 200, json: async () => rolePromptPayload };
       }
       return { ok: true, status: 200, json: async () => agentsPayload };
@@ -306,13 +303,23 @@ describe("AgentManagementSettings AP-295", () => {
     renderSettings();
     await screen.findByTestId("agent-row-Work Buddy");
 
-    fireEvent.click(screen.getByRole("button", { name: "Agent 配置" }));
-    const panel = await screen.findByRole("group", { name: "Agent 配置" });
-    expect(within(panel).getByText("开发一号")).toBeTruthy();
-    expect(within(panel).getByText("专属提示词")).toBeTruthy();
+    // 配置与状态合并为一张表，显示名称取配置值，同时保留实时状态
+    const table = screen.getByRole("table", { name: "Agent 管理列表" });
+    expect(within(table).getByText("开发一号")).toBeTruthy();
+    expect(within(table).getByText(/专属提示词/)).toBeTruthy();
+    expect(within(table).getByText("工作中")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Agent 配置" })).toBeNull();
 
-    fireEvent.change(within(panel).getByLabelText("默认提示词"), { target: { value: "新默认提示词" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "保存角色提示词" }));
+    // 四个默认项目角色的默认提示词全部列出
+    const roleSection = screen.getByRole("group", { name: "角色默认提示词" });
+    for (const role of ["架构评审 Agent", "Release Agent", "开发 Agent", "测试 Agent"]) {
+      expect(within(roleSection).getByText(role)).toBeTruthy();
+      expect(within(roleSection).getByRole("textbox", { name: `默认提示词（${role}）` })).toBeTruthy();
+    }
+    fireEvent.change(within(roleSection).getByRole("textbox", { name: "默认提示词（开发 Agent）" }), {
+      target: { value: "新默认提示词" },
+    });
+    fireEvent.click(within(roleSection).getAllByRole("button", { name: "保存角色提示词" })[2]);
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.some(
@@ -320,5 +327,28 @@ describe("AgentManagementSettings AP-295", () => {
         ),
       ).toBe(true),
     );
+
+    // 编辑走弹窗
+    fireEvent.click(within(screen.getByTestId("agent-row-Work Buddy")).getByRole("button", { name: "编辑" }));
+    const dialog = screen.getByRole("dialog", { name: "编辑 Agent 配置" });
+    expect(within(dialog).getByDisplayValue("开发一号")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+    expect(screen.queryByRole("dialog", { name: "编辑 Agent 配置" })).toBeNull();
+
+    // 复制新增也走编辑弹窗（不再使用 window.prompt）
+    const promptSpy = vi.spyOn(window, "prompt");
+    fireEvent.click(within(screen.getByTestId("agent-row-Work Buddy")).getByRole("button", { name: "复制新增" }));
+    const copyDialog = screen.getByRole("dialog", { name: "复制新增 Agent 配置" });
+    expect(within(copyDialog).getByDisplayValue("Work Buddy-副本")).toBeTruthy();
+    expect(promptSpy).not.toHaveBeenCalled();
+    fireEvent.click(within(copyDialog).getByRole("button", { name: "保存配置" }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) => String(input).includes("/agents/configs") && init?.method === "POST",
+        ),
+      ).toBe(true),
+    );
+    promptSpy.mockRestore();
   });
 });
