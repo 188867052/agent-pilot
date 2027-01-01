@@ -731,22 +731,6 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                     ) : (
                       <p className="muted">暂无需求文档</p>
                     )}
-                    {issue.documentationUrl ? (
-                      <div className="issue-documentation-link">
-                        <span>需求/总结文档链接</span>
-                        <a href={issue.documentationUrl} target="_blank" rel="noreferrer">
-                          {issue.documentationUrl}
-                        </a>
-                      </div>
-                    ) : null}
-                    {project?.documentationUrl ? (
-                      <div className="issue-documentation-link">
-                        <span>项目文档</span>
-                        <a href={project.documentationUrl} target="_blank" rel="noreferrer">
-                          {project.documentationUrl}
-                        </a>
-                      </div>
-                    ) : null}
                   </section>
                   <section>
                     <div className="section-heading">
@@ -794,6 +778,24 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                   <section className="issue-attachments-section">
                     <div className="section-heading">
                       <h3>附件 · {issue.attachments.length}</h3>
+                      {canWrite ? (
+                        <label
+                          className="upload-button upload-icon-button"
+                          title={uploadAttachment.isPending ? "上传中…" : "上传附件（≤ 10 MB）"}
+                          aria-label="上传附件（≤ 10 MB）"
+                        >
+                          <input
+                            type="file"
+                            hidden
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              if (file) uploadAttachment.mutate(file);
+                              event.target.value = "";
+                            }}
+                          />
+                          <span aria-hidden="true">📎</span>
+                        </label>
+                      ) : null}
                     </div>
                     <ul className="attachment-list">
                       {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
@@ -840,20 +842,6 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                         );
                       })}
                     </ul>
-                    {canWrite ? (
-                      <label className="upload-button">
-                        <input
-                          type="file"
-                          hidden
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) uploadAttachment.mutate(file);
-                            event.target.value = "";
-                          }}
-                        />
-                        {uploadAttachment.isPending ? "上传中…" : "+ 上传附件（≤ 10 MB）"}
-                      </label>
-                    ) : null}
                   </section>
 
                   {/* AP-227：相关工单显示在附件下方、评论上方。 */}
