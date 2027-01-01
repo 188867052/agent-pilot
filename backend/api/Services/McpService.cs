@@ -80,6 +80,7 @@ public sealed class McpService(
         "Agent Pilot MCP 服务：通过工具查看项目、看板、迭代与 issue，创建/更新 issue，移动状态列，追加评论与查看变更历史。" +
         "处理工单时可用 report_agent_activity 登记 Agent 处理日志（项目名称、Agent 名称、起止时间、关联工单与说明），用 list_agent_activities 查询日志。" +
         "Agent 管理：register_agent / heartbeat / report_agent_status 的 agentType 为项目角色（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent，AP-364），可用 register_agent 登记、heartbeat / report_agent_status 上报在线状态、当前工单/任务与处理时长（AP-281：要求每 5 分钟上报一次工作状态），用 check_agent_heartbeat 检测各 Agent 是否按时上报心跳（最后心跳时间、距上次心跳秒数、是否超时与下次应上报时间），用 list_agents 查看 Agent 状态，用 list_agent_commands 拉取页面下发的开始/结束/指令命令并用 ack_agent_command 确认执行结果。" +
+        "AP-384 Agent 配置与防重复领取：用 get_agent_config / list_agent_configs 获取 Agent 显示名称、项目角色与生效提示词（专属提示词优先，否则继承角色默认提示词，Agent 自动按提示词执行任务）；用 create_agent / update_agent / duplicate_agent 配置、修改或复制 Agent；用 list_agent_role_prompts / save_agent_role_prompt 维护各角色默认提示词；用 claim_issue 原子领取「待办」工单（先排除其他 working 且 currentIssueKey 相同的 Agent，再 CAS 移动并上报心跳），避免重复领取。" +
         "相关工单与依赖（AP-362）：用 list_related 查看工单的关联工单与依赖（含方向），用 add_related 建立相关/依赖关系（linkType=Related 或 Dependency），用 remove_related 删除关联；处理工单前可先检查依赖是否已完成。" +
         "所有操作以当前 Bearer JWT 用户身份执行，权限与项目角色（Viewer < Member < Admin）一致。";
 
@@ -324,13 +325,57 @@ public sealed class McpService(
                         token => issues.ListHistoryAsync(target.IssueId, userId, page, pageSize, token),
                         cancellationToken);
                 }
+            case "get_agent_config":
+                return await AgentService.GetConfigAsync(RequireString(args, "name"), cancellationToken);
+            case "list_agent_configs":
+                return await AgentService.ListConfigsAsync(GetString(args, "search"), cancellationToken);
+            case "create_agent":
+                return await AgentService.CreateAsync(
+                    new CreateAgentRequest(
+                        RequireString(args, "name"),
+                        GetString(args, "displayName"),
+                        GetString(args, "agentType"),
+                        GetString(args, "prompt"),
+                        GetString(args, "copyFrom")),
+                    userId, cancellationToken);
+            case "update_agent":
+                {
+                    var id = GetInt(args, "id")
+                        ?? throw new McpToolException("缺少必填参数 id。");
+                    return await AgentService.UpdateAsync(
+                        id,
+                        new UpdateAgentRequest(
+                            GetString(args, "displayName"),
+                            GetString(args, "agentType"),
+                            GetString(args, "prompt"),
+                            GetBool(args, "useRoleDefaultPrompt")),
+                        userId, cancellationToken);
+                }
+            case "duplicate_agent":
+                {
+                    var id = GetInt(args, "id")
+                        ?? throw new McpToolException("缺少必填参数 id。");
+                    return await AgentService.DuplicateAsync(id, RequireString(args, "newName"), userId, cancellationToken);
+                }
+            case "list_agent_role_prompts":
+                return await AgentService.ListRolePromptsAsync(cancellationToken);
+            case "save_agent_role_prompt":
+                return await AgentService.SaveRolePromptAsync(
+                    new SaveAgentRolePromptRequest(RequireString(args, "role"), RequireString(args, "prompt")),
+                    cancellationToken);
+            case "claim_issue":
+                return await ClaimIssueAsync(args, userId, cancellationToken);
             case "report_agent_activity":
                 return await ReportAgentActivityAsync(args, userId, cancellationToken);
             case "list_agent_activities":
                 return await ListAgentActivitiesAsync(args, cancellationToken);
             case "register_agent":
                 return await AgentService.RegisterAsync(
-                    new RegisterAgentRequest(RequireString(args, "name"), GetString(args, "agentType")),
+                    new RegisterAgentRequest(
+                        RequireString(args, "name"),
+                        GetString(args, "agentType"),
+                        GetString(args, "displayName"),
+                        GetString(args, "prompt")),
                     userId, cancellationToken);
             case "heartbeat":
                 return await AgentService.HeartbeatAsync(
@@ -340,7 +385,9 @@ public sealed class McpService(
                         GetString(args, "status"),
                         GetString(args, "currentIssueKey"),
                         GetString(args, "currentTask"),
-                        GetDate(args, "startedAt")),
+                        GetDate(args, "startedAt"),
+                        GetString(args, "displayName"),
+                        GetString(args, "prompt")),
                     userId, cancellationToken);
             case "report_agent_status":
                 return await AgentService.HeartbeatAsync(
@@ -350,7 +397,9 @@ public sealed class McpService(
                         GetString(args, "status"),
                         GetString(args, "currentIssueKey"),
                         GetString(args, "currentTask"),
-                        GetDate(args, "startedAt")),
+                        GetDate(args, "startedAt"),
+                        GetString(args, "displayName"),
+                        GetString(args, "prompt")),
                     userId, cancellationToken);
             case "check_agent_heartbeat":
                 return await AgentService.CheckHeartbeatsAsync(GetString(args, "name"), cancellationToken);
@@ -463,6 +512,44 @@ public sealed class McpService(
             DocumentationUrl: documentationUrl,
             RequirementDocument: requirementDocument);
         return await issues.UpdateAsync(current.Id, userId, request, cancellationToken);
+    }
+
+    /// <summary>
+    /// AP-384：原子领取「待办」工单。先按心跳排除其他 working 且 currentIssueKey 相同的 Agent，
+    /// 再以 expectedFromColumnId CAS 移入「进行中」，成功后上报本 Agent 心跳（working + 当前工单）。
+    /// </summary>
+    private async Task<object?> ClaimIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
+    {
+        var issueKey = RequireString(args, "issueKey");
+        var agentName = GetString(args, "name");
+        var currentTask = GetString(args, "currentTask");
+        var allAgents = await AgentService.ListAsync(null, cancellationToken);
+        var conflict = allAgents.FirstOrDefault(item =>
+            item.Status == AgentManagementService.StatusWorking
+            && string.Equals(item.CurrentIssueKey, issueKey, StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrWhiteSpace(agentName) || !string.Equals(item.Name, agentName, StringComparison.OrdinalIgnoreCase)));
+        if (conflict is not null)
+            throw new McpToolException($"工单 {issueKey} 已由 Agent「{conflict.Name}」处理中，不可重复领取。");
+
+        var target = await ResolveIssueTargetAsync(args, userId, ProjectRole.Member, cancellationToken);
+        var project = await projects.GetAsync(target.ProjectKey, userId, cancellationToken);
+        var todo = project.Columns.FirstOrDefault(item => item.Category == ColumnCategory.Todo)
+            ?? throw new McpToolException($"项目 {target.ProjectKey} 缺少待办状态列。");
+        var inProgress = project.Columns.FirstOrDefault(item => item.Category == ColumnCategory.InProgress)
+            ?? throw new McpToolException($"项目 {target.ProjectKey} 缺少进行中状态列。");
+
+        var issue = await issues.MoveAsync(
+            target.IssueId, userId,
+            new MoveIssueRequest(inProgress.Id, null, todo.Id),
+            cancellationToken);
+        if (!string.IsNullOrWhiteSpace(agentName))
+        {
+            await AgentService.HeartbeatAsync(
+                new HeartbeatRequest(agentName, null, AgentManagementService.StatusWorking, issueKey, currentTask, DateTime.UtcNow),
+                userId, cancellationToken);
+        }
+        var config = string.IsNullOrWhiteSpace(agentName) ? null : await AgentService.GetConfigAsync(agentName, cancellationToken);
+        return new { issue, agentConfig = config };
     }
 
     private async Task<object?> MoveIssueAsync(JsonElement args, int userId, CancellationToken cancellationToken)
@@ -992,6 +1079,85 @@ public sealed class McpService(
                 ["page"] = Prop("integer", "可选，页码，默认 1。"),
                 ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
             })));
+
+        tools.Add(Tool(
+            "get_agent_config",
+            "AP-384：按 Agent 名称获取配置与生效提示词（显示名称、项目角色、专属或角色默认提示词、实时状态），Agent 自动据此执行任务。",
+            new JsonObject
+            {
+                ["name"] = Prop("string", "Agent 名称（必填）。")
+            },
+            "name"));
+
+        tools.Add(Tool(
+            "list_agent_configs",
+            "AP-384：查询全部 Agent 配置与生效提示词，可按名称/角色/工单搜索。",
+            new JsonObject
+            {
+                ["search"] = Prop("string", "可选，关键词。")
+            }));
+
+        tools.Add(Tool(
+            "create_agent",
+            "AP-384：新增 Agent 配置（显示名称、项目角色、提示词）；传 copyFrom 时复制已有 Agent 的角色与提示词。",
+            new JsonObject
+            {
+                ["name"] = Prop("string", "唯一 Agent 名称（必填）。"),
+                ["displayName"] = Prop("string", "可选，页面显示名称；缺省取名称或来源 Agent 副本名。"),
+                ["agentType"] = Prop("string", "可选，项目角色。", AgentProjectRoles.All),
+                ["prompt"] = Prop("string", "可选，专属提示词；为空时自动继承角色默认提示词。"),
+                ["copyFrom"] = Prop("string", "可选，复制来源 Agent 名称。")
+            },
+            "name"));
+
+        tools.Add(Tool(
+            "update_agent",
+            "AP-384：修改 Agent 显示名称、项目角色与提示词；useRoleDefaultPrompt=true 时清空专属提示词并继承角色默认提示词。",
+            new JsonObject
+            {
+                ["id"] = Prop("integer", "Agent id（必填）。"),
+                ["displayName"] = Prop("string", "可选，显示名称。"),
+                ["agentType"] = Prop("string", "可选，项目角色。", AgentProjectRoles.All),
+                ["prompt"] = Prop("string", "可选，专属提示词（最多 4000 字符）。"),
+                ["useRoleDefaultPrompt"] = Prop("boolean", "可选，是否切回角色默认提示词。")
+            },
+            "id"));
+
+        tools.Add(Tool(
+            "duplicate_agent",
+            "AP-384：复制已有 Agent 新增配置（复制角色、显示名称与提示词）。",
+            new JsonObject
+            {
+                ["id"] = Prop("integer", "来源 Agent id（必填）。"),
+                ["newName"] = Prop("string", "新 Agent 唯一名称（必填）。")
+            },
+            "id", "newName"));
+
+        tools.Add(Tool(
+            "list_agent_role_prompts",
+            "AP-384：查看各项目角色的默认提示词（未落库时返回内置默认）。",
+            new JsonObject()));
+
+        tools.Add(Tool(
+            "save_agent_role_prompt",
+            "AP-384：保存项目角色的默认提示词；Agent 未配置专属提示词时自动继承。",
+            new JsonObject
+            {
+                ["role"] = Prop("string", "项目角色（必填）。", AgentProjectRoles.All),
+                ["prompt"] = Prop("string", "默认提示词（必填，最多 4000 字符）。")
+            },
+            "role", "prompt"));
+
+        tools.Add(Tool(
+            "claim_issue",
+            "AP-384：原子领取「待办」工单，先排除其他 working 且 currentIssueKey 相同的 Agent，再以 CAS 移入「进行中」并上报心跳，避免重复领取。",
+            new JsonObject
+            {
+                ["issueKey"] = Prop("string", "工单编号（必填，如 AP-384）。"),
+                ["name"] = Prop("string", "可选，领取 Agent 名称；传入后同步上报 working 心跳并返回生效提示词。"),
+                ["currentTask"] = Prop("string", "可选，当前任务描述。")
+            },
+            "issueKey"));
 
         tools.Add(Tool(
             "report_agent_activity",

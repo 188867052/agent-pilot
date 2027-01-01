@@ -75,8 +75,8 @@ flowchart LR
 ### 0.1.3 批次发布（Release Train，AP-298，仅 Release Agent 执行）
 **硬约束**：只有 Release Agent 部署、登记 Release 日志、建 Release 工单、把批次内 issue 由 `待发布` → `待测试`；开发 Agent 一律不部署、不建 Release 工单、不写「已部署/已上线」。触发条件（队列 ≥3 / 最早等待 ≥30 分钟 / 工作日 11:00·15:00·18:00 / Admin 要求或 hotfix·P0）、单批上限 8、发布互斥、Release 工单规范、失败回滚与 hotfix 单发细则见 `docs/rules/release-agent.md`。
 
-### 0.1.4 多 Agent 并发处理（AP-313）
-**硬约束**：所有开发 Agent 使用统一提示词（`docs/AP-313-multi-agent-concurrency-prompt.md` §2，只替换 `{{AGENT_NAME}}` / `{{AGENT_TYPE}}`）；**原子 CAS 领单 `move_issue(columnId=15, expectedFromColumnId=14)` 成功才算拥有**，冲突立即换单；领取前 `list_agents` 排除他人 `working` 且 `currentIssueKey` 相同的工单；建分支前检查远端分支占用；处理中每 5 秒复核，被移出 `进行中` 立即停止；每次写操作前复核持有权，收尾用 `expectedFromColumnId=15` CAS；心跳每 ≤5 分钟一次，`currentTask` 中「批次发布中」「hotfix 部署」字样只属于 Release Agent；冲突以看板为准。细则见 `docs/rules/dev-agent.md`。
+### 0.1.4 多 Agent 并发处理（AP-313 / AP-384）
+**硬约束**：所有开发 Agent 使用统一提示词（`docs/AP-313-multi-agent-concurrency-prompt.md` §2，只替换 `{{AGENT_NAME}}` / `{{AGENT_TYPE}}`）；**原子 CAS 领单 `move_issue(columnId=15, expectedFromColumnId=14)`（或 AP-384 MCP `claim_issue` 一次完成「排除冲突 + CAS + 心跳」）成功才算拥有**，冲突立即换单；领取前 `list_agents` 排除他人 `working` 且 `currentIssueKey` 相同的工单；建分支前检查远端分支占用；处理中每 5 秒复核，被移出 `进行中` 立即停止；每次写操作前复核持有权，收尾用 `expectedFromColumnId=15` CAS；心跳每 ≤5 分钟一次，`currentTask` 中「批次发布中」「hotfix 部署」字样只属于 Release Agent；冲突以看板为准。细则见 `docs/rules/dev-agent.md`。
 
 ### 0.1.5 发布职责交接：开发 Agent 到 PR 合并为止
 **硬约束**：开发 Agent 必须做「建分支 → PR → squash merge → 删分支 → 置 `待发布` → comment 附 PR 链接与『已并入待发布队列，交由 Release Agent 发布』」；禁止执行 `deploy/deploy.sh`、登记 Release 日志、建/改 Release 工单、把 `待发布` 改到 `待测试`/`待验收`、以「已部署/已上线」措辞写 comment、在心跳里声明「批次发布中」。`hotfix` 同样先置 `待发布` 交 Release Agent 立即单发。依赖工单「上线」以 Release Agent 推到 `待测试` 为准。
@@ -97,11 +97,12 @@ flowchart LR
 **硬约束**：Agent 对看板 / issue / comment 的一切读写一律通过 MCP，**禁止手写 REST 拼 body 操作 `/api/issues`、`/api/comments`**（附件上传除外）。
 - **端点**：`POST https://117.62.207.234:8482/api/mcp`（Streamable HTTP，JSON-RPC 2.0）；说明页 <https://117.62.207.234:8482/settings?tab=mcp>；认证 `Authorization: Bearer <accessToken>`，comment 作者须为 Agent 账号。
 - **握手顺序**：`initialize` → `notifications/initialized`（202）→ `tools/list` → `tools/call`；未实现 `resources/*`、`prompts/*`（-32601），不要依赖。
-- **全部 26 个业务工具**（与 `McpService` 的 `tools/list` 一致，AP-378 补齐此前未记载的 10 个）：
+- **全部 34 个业务工具**（与 `McpService` 的 `tools/list` 一致，AP-378 补齐此前未记载的 10 个，AP-384 新增 8 个 Agent 配置与原子领取工具）：
   - 身份与项目：`whoami`、`list_projects`、`get_project`、`get_board`（列 id）、`list_sprints`、`get_dashboard`
   - 工单与评论：`get_issue`、`list_issues`、`create_issue`、`update_issue`、`move_issue`（含 `expectedFromColumnId` CAS）、`add_comment`、`list_comments`、`list_issue_history`
   - 相关工单：`list_related`、`add_related`、`remove_related`（AP-360 依赖方向）
   - Agent 协作：`register_agent`、`heartbeat`、`report_agent_status`、`check_agent_heartbeat`、`list_agents`、`report_agent_activity`、`list_agent_activities`、`list_agent_commands`、`ack_agent_command`
+  - Agent 配置与防重复领取（AP-384）：`get_agent_config` / `list_agent_configs` 获取显示名称、项目角色与生效提示词（专属提示词优先，否则继承角色默认提示词），Agent 自动据此执行任务；`create_agent` / `update_agent` / `duplicate_agent` 配置、修改或复制 Agent；`list_agent_role_prompts` / `save_agent_role_prompt` 维护角色默认提示词；`claim_issue` 先排除其他 `working` 且 `currentIssueKey` 相同的 Agent，再以 CAS 移入「进行中」并上报心跳，避免重复领取同一工单。
 - **收尾校验**：`move_issue` 后须 `get_issue` / `list_comments` 读回，校验状态与评论正文无 `????` 乱码、真实换行未被压平。
 - **例外**：截图附件上传用 `POST /api/issues/<IssueId>/attachments`（multipart），返回的附件 id 在 comment 中内嵌。
 

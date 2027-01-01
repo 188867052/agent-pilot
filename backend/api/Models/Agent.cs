@@ -11,6 +11,15 @@ public sealed class Agent
     /// <summary>AP-364：Agent 的项目角色（白名单见 <see cref="AgentProjectRoles"/>：架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent），沿用 AgentType 列存储。</summary>
     public string AgentType { get; set; } = AgentProjectRoles.Default;
 
+    /// <summary>AP-384：Agent 显示名称（页面展示用，缺省回退到 Name）。</summary>
+    public string? DisplayName { get; set; }
+
+    /// <summary>AP-384：Agent 专属提示词；为空时自动继承角色默认提示词。</summary>
+    public string? Prompt { get; set; }
+
+    /// <summary>AP-384：复制新增时的来源 Agent Id。</summary>
+    public long? SourceAgentId { get; set; }
+
     /// <summary>最近一次上报的状态：idle / working / stopped；离线由心跳时间在查询时计算。</summary>
     public string Status { get; set; } = "idle";
 
