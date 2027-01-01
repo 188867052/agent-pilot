@@ -319,6 +319,25 @@ public sealed class RelatedIssueService(
     public async Task RemoveAsync(int issueId, int relatedIssueId, int userId, CancellationToken cancellationToken)
     {
         var (_, projectKey) = await access.RequireIssueTargetAsync(issueId, null, userId, ProjectRole.Member, cancellationToken);
+        // AP-381：Dependency 为单向关系（A→B），删除侧与写入侧对称收紧：
+        // 仅依赖发起方 A 或项目 Admin 可撤掉依赖，被依赖方普通成员不能替 A 删除。
+        var links = await db.IssueLinks
+            .Where(link => (link.IssueId == issueId && link.RelatedIssueId == relatedIssueId)
+                        || (link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
+            .ToListAsync(cancellationToken);
+        if (links.Any(link => IsDependency(link.LinkType)))
+        {
+            var isInitiator = links.Any(link => IsDependency(link.LinkType)
+                && link.IssueId == issueId && link.RelatedIssueId == relatedIssueId);
+            if (!isInitiator)
+            {
+                // 项目 Admin 指依赖两端任一项目的 Admin（跨项目依赖时发起方或被依赖方项目的 Admin 均可介入）。
+                var (_, membership) = await access.RequireIssueAsync(issueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Auth);
+                var (_, otherMembership) = await access.RequireIssueAsync(relatedIssueId, userId, ProjectRole.Viewer, cancellationToken, IssueLoad.Auth);
+                if (membership.Role != ProjectRole.Admin && otherMembership.Role != ProjectRole.Admin)
+                    throw new DomainException("只有依赖发起方或项目 Admin 可以删除依赖关系。", StatusCodes.Status403Forbidden);
+            }
+        }
         await db.IssueLinks
             .Where(link => (link.IssueId == issueId && link.RelatedIssueId == relatedIssueId)
                         || (link.IssueId == relatedIssueId && link.RelatedIssueId == issueId))
