@@ -39,7 +39,6 @@ AddCommentPin_AP322_once.sql
 AddIssueHotfix_AP326_once.sql
 AddReleaseLogEnvironmentAndTicket_once.sql
 AddProjectDocumentationUrl_once.sql
-AddIssueDocumentationUrl_AP345_once.sql
 NormalizeDependencyLinks_AP360_once.sql
 FixDependencyDirection_AP318_once.sql
 SeedPlatformAdmin_AP374_once.sql

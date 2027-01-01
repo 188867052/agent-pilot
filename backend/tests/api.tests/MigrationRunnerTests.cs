@@ -198,6 +198,22 @@ public sealed class MigrationRunnerTests
     }
 
     /// <summary>
+    /// AP-372 回归：once 目录不得出现违反 AP-355 once 守卫的结构变更脚本
+    /// （AddIssueDocumentationUrl_AP345_once.sql 已删除，DocumentationUrl 列由 Tables/Issues.sql 声明并自动对齐）。
+    /// </summary>
+    [Fact]
+    public void OnceOrder_ExcludesGuardViolatingAddColumnScript()
+    {
+        var migrations = TestDatabase.ResolveMigrationsPath();
+        var onceDirectory = Path.Combine(migrations, "once");
+        Assert.False(File.Exists(Path.Combine(onceDirectory, "AddIssueDocumentationUrl_AP345_once.sql")));
+        var order = ReadOrder(Path.Combine(onceDirectory, "_Order.txt"));
+        Assert.DoesNotContain("AddIssueDocumentationUrl_AP345_once.sql", order);
+        var issues = File.ReadAllText(Path.Combine(migrations, "Tables", "Issues.sql"));
+        Assert.Contains("DocumentationUrl", issues);
+    }
+
+    /// <summary>
     /// AP-360 回归：once 归一脚本把存量双写 Dependency（(A,B)+(B,A) 各一行）折成单向单行 ——
     /// 保留 Id 较小的一行（依赖方→被依赖方），删除反向重复行；Related 与单行依赖不受影响，重复执行幂等。
     /// </summary>
