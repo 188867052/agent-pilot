@@ -5311,6 +5311,29 @@ a.related-link:hover .related-title {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+  /* AP-386：弹窗内容区高度稳定，翻页/搜索时不再上下抖动 */
+  min-height: 420px;
+}
+
+/* AP-386：候选区固定最小高度并禁止因内容替换改变滚动位置 */
+.related-candidates-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 316px;
+  min-width: 0;
+}
+
+.related-candidates-panel[aria-busy="true"] .related-candidates {
+  opacity: 0.72;
+  transition: opacity 0.12s ease;
+}
+
+.related-status {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-size: 13px;
 }
 
 /* AP-366：关联类型与搜索框/搜索按钮同一行；候选搜索需按 Enter 或点击「搜索」触发 */
@@ -5333,6 +5356,7 @@ a.related-link:hover .related-title {
 .related-search {
   flex: 1 1 auto;
   min-width: 0;
+  width: auto;
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -7175,9 +7199,23 @@ a.related-link:hover .related-title {
   gap: 8px;
 }
 
+/* AP-386：按管理员评论 #3411 / 截图 #1407 统一工具条与下拉菜单样式 —— 扁平灰底按钮、深蓝「更多」主按钮、圆角 8px 的下拉面板（浅灰高亮项） */
 .issue-jira-toolbar .button.ghost {
-  border: 1px solid var(--border-strong);
-  background: var(--surface-muted);
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #ecedf0;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.issue-jira-toolbar .button.ghost:hover {
+  border-color: transparent;
+  background: #e0e3e8;
+  color: #0f172a;
 }
 
 /* AP-385 返工：「更多」下拉按钮与弹出菜单（复制问题收进菜单，参照截图） */
@@ -7188,15 +7226,22 @@ a.related-link:hover .related-title {
 }
 
 .issue-jira-toolbar .button.ghost.issue-more-trigger {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--surface);
+  height: 38px;
+  min-width: 84px;
+  padding: 0 16px;
+  border-color: #344563;
+  border-radius: 8px;
+  background: #344563;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
 }
 
 .issue-jira-toolbar .button.ghost.issue-more-trigger:hover {
-  background: var(--text-soft);
-  border-color: var(--text-soft);
-  color: var(--surface);
+  border-color: #28374f;
+  background: #28374f;
+  color: #ffffff;
 }
 
 .issue-more-caret {
@@ -7208,14 +7253,14 @@ a.related-link:hover .related-title {
   top: calc(100% + 8px);
   left: 0;
   z-index: 60;
-  min-width: 168px;
-  padding: 6px;
+  min-width: 191px;
+  padding: 2px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
 }
 
 .issue-more-popover button {
@@ -7223,18 +7268,21 @@ a.related-link:hover .related-title {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px 10px;
+  height: 40px;
+  padding: 0 14px;
   border: 0;
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
 }
 
-.issue-more-popover button:hover {
-  background: var(--surface-muted);
+.issue-more-popover button:hover,
+.issue-more-popover button:focus-visible {
+  background: #ecedf0;
+  outline: none;
 }
 
 .comment-hotkey-hint {
