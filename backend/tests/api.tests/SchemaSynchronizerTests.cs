@@ -77,6 +77,51 @@ public sealed class SchemaSynchronizerTests
         Assert.True(columnCount >= 255, $"仅解析到 {columnCount} 列");
     }
 
+    /// <summary>
+    /// AP-384 返工（管理员评论 3341）：Tables 目录业务 DDL 只能是纯 CREATE TABLE / CREATE INDEX，
+    /// 不允许「判断对象是否存在」的条件语句或 ALTER TABLE 补列；存量库列对齐由 SchemaSynchronizer 负责。
+    /// __MigrationLogs.sql / __Schemas.sql 为历史引导脚本，不在本约束范围内。
+    /// </summary>
+    [Fact]
+    public void TableScripts_OnlyContainCreateTableAndIndex()
+    {
+        var tablesDirectory = Path.Combine(TestDatabase.ResolveMigrationsPath(), "Tables");
+        var scripts = Directory.GetFiles(tablesDirectory, "*.sql")
+            .Where(path => !Path.GetFileName(path).StartsWith("__", StringComparison.Ordinal))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToList();
+        Assert.NotEmpty(scripts);
+
+        foreach (var path in scripts)
+        {
+            var sql = File.ReadAllText(path);
+            var statements = sql.Split(';', StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => string.Join(" ", part.Split('\n')
+                    .Where(line => !line.TrimStart().StartsWith("--", StringComparison.Ordinal))
+                    .Select(line => line.Trim())))
+                .Where(part => part.Length > 0)
+                .ToList();
+            foreach (var statement in statements)
+            {
+                var trimmedStatement = statement.TrimStart();
+                if (trimmedStatement.Length == 0) continue;
+                Assert.True(
+                    trimmedStatement.StartsWith("CREATE TABLE ", StringComparison.OrdinalIgnoreCase)
+                    || trimmedStatement.StartsWith("CREATE UNIQUE INDEX ", StringComparison.OrdinalIgnoreCase)
+                    || trimmedStatement.StartsWith("CREATE INDEX ", StringComparison.OrdinalIgnoreCase),
+                    $"{Path.GetFileName(path)} 含非纯 CREATE 语句：{trimmedStatement[..Math.Min(120, trimmedStatement.Length)]}");
+            }
+            Assert.DoesNotContain("IF ", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("COL_LENGTH", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("ALTER TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var agents = File.ReadAllText(Path.Combine(tablesDirectory, "Agents.sql"));
+        Assert.Contains("[DisplayName] NVARCHAR(120) NULL", agents);
+        Assert.Contains("[Prompt] NVARCHAR(MAX) NULL", agents);
+        Assert.Contains("[SourceAgentId] BIGINT NULL", agents);
+    }
+
     [Fact]
     public async Task SynchronizeAsync_AddsMissingColumnAndIndex()
     {
