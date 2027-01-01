@@ -2,3 +2,4 @@
 spApiPerformance_GetOverview.sql
 spBusinessMetrics_GetStatusDwell.sql
 spBusinessMetrics_GetAgentTrend.sql
+spSqlPerformance_GetOverview.sql
