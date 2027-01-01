@@ -356,4 +356,61 @@ describe("AgentManagementSettings AP-295", () => {
     );
     promptSpy.mockRestore();
   });
+
+  it("AP-387：Agent 配置编辑 / 新增 / 复制新增与默认提示词编辑均为遮罩弹窗", async () => {
+    const configPayload = [
+      {
+        id: 1,
+        name: "Work Buddy",
+        displayName: "开发一号",
+        agentType: "开发 Agent",
+        prompt: "按 CAS 领取工单",
+        useRoleDefaultPrompt: false,
+        sourceAgentName: null,
+      },
+    ];
+    const rolePromptPayload = [{ role: "开发 Agent", prompt: "默认开发提示词" }];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/agents/configs")) {
+        if (init?.method === "POST") return { ok: true, status: 200, json: async () => configPayload[0] };
+        if (init?.method === "PUT") return { ok: true, status: 200, json: async () => configPayload[0] };
+        return { ok: true, status: 200, json: async () => configPayload };
+      }
+      if (url.includes("/agents/role-prompts")) {
+        if (init?.method === "PUT") return { ok: true, status: 200, json: async () => rolePromptPayload[0] };
+        return { ok: true, status: 200, json: async () => rolePromptPayload };
+      }
+      return { ok: true, status: 200, json: async () => agentsPayload };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSettings();
+    await screen.findByTestId("agent-row-Work Buddy");
+
+    // 编辑：遮罩 + 弹窗卡片（.modal-backdrop > .modal），不再是页面内联块
+    fireEvent.click(within(screen.getByTestId("agent-row-Work Buddy")).getByRole("button", { name: "编辑" }));
+    const editDialog = screen.getByRole("dialog", { name: "编辑 Agent 配置" });
+    expect(editDialog.closest(".modal-backdrop")).toBeTruthy();
+    expect(editDialog.className).toContain("modal");
+    expect(document.querySelector(".modal-card")).toBeNull();
+    // 弹窗内有保存配置 / 取消按钮
+    expect(within(editDialog).getByRole("button", { name: "保存配置" })).toBeTruthy();
+    expect(within(editDialog).getByRole("button", { name: "取消" })).toBeTruthy();
+    fireEvent.click(within(editDialog).getByRole("button", { name: "取消" }));
+    expect(screen.queryByRole("dialog", { name: "编辑 Agent 配置" })).toBeNull();
+
+    // 新增：同样走遮罩弹窗
+    fireEvent.click(screen.getByRole("button", { name: "新增 Agent" }));
+    const addDialog = screen.getByRole("dialog", { name: "新增 Agent 配置" });
+    expect(addDialog.closest(".modal-backdrop")).toBeTruthy();
+    fireEvent.click(within(addDialog).getByRole("button", { name: "取消" }));
+    expect(screen.queryByRole("dialog", { name: "新增 Agent 配置" })).toBeNull();
+
+    // 默认提示词编辑：遮罩弹窗
+    const roleSection = screen.getByRole("group", { name: "角色默认提示词" });
+    fireEvent.click(within(roleSection).getByRole("button", { name: "编辑默认提示词（开发 Agent）" }));
+    const roleDialog = screen.getByRole("dialog", { name: "编辑默认提示词（开发 Agent）" });
+    expect(roleDialog.closest(".modal-backdrop")).toBeTruthy();
+    expect(document.querySelector(".modal-card")).toBeNull();
+  });
 });

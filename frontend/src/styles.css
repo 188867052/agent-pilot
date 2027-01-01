@@ -5910,6 +5910,17 @@ a.related-link:hover .related-title {
   border-radius: 12px;
   background: var(--surface);
 }
+/* AP-387：Agent 配置编辑 / 新增 / 复制新增与默认提示词编辑均在弹窗中展示，表单纵向排列。 */
+.agent-mgmt-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agent-mgmt-editor-form .agent-mgmt-field input,
+.agent-mgmt-editor-form .agent-mgmt-field select {
+  width: 100%;
+  min-width: 0;
+}
 .agent-mgmt-role-options {
   display: flex;
   flex-wrap: wrap;
