@@ -154,11 +154,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                         : "依赖工单"
                   }
                 >
-                  {item.linkDirection === "Incoming"
-                    ? "依赖本工单"
-                    : item.linkDirection === "Outgoing"
-                      ? "本工单依赖"
-                      : "依赖"}
+                  {item.linkDirection === "Incoming" ? "←" : item.linkDirection === "Outgoing" ? "→" : "⇅"}
                 </span>
               ) : null}
               {!item.isReference && canWrite ? (

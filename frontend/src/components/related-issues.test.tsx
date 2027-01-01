@@ -118,7 +118,10 @@ describe("RelatedIssues (AP-243 相关工单 issue id 前显示状态)", () => {
     await waitFor(() => expect(document.querySelectorAll(".related-item").length).toBe(3));
     const rows = Array.from(document.querySelectorAll(".related-item"));
     const badges = rows.map((row) => row.querySelector(".related-ref-badge")?.textContent ?? null);
-    expect(badges).toEqual(["本工单依赖", "依赖本工单", null]);
+    // AP-383：依赖徽标改为方向图标，完整含义在 title tooltip
+    expect(badges).toEqual(["→", "←", null]);
+    expect(rows[0].querySelector(".related-ref-badge")?.getAttribute("title")).toBe("本工单依赖该工单");
+    expect(rows[1].querySelector(".related-ref-badge")?.getAttribute("title")).toBe("该工单依赖本工单");
     expect(rows[0].querySelector(".related-ref-badge.dependency.incoming")).toBeNull();
     expect(rows[1].querySelector(".related-ref-badge.dependency.incoming")).toBeTruthy();
   });
