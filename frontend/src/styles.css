@@ -7001,3 +7001,31 @@ a.related-link:hover .related-title {
   line-height: 1.6;
   margin-bottom: 12px;
 }
+
+/* ---------------- AP-383：详情页 UI 紧凑化 ---------------- */
+/* 添加相关工单：仅图标按钮 */
+.related-add-icon-button {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* 上传附件：标题后的图标按钮，悬停 tooltip 提示 */
+.upload-icon-button {
+  margin-top: 0;
+  padding: 3px 8px;
+  border-style: solid;
+  border-color: transparent;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.upload-icon-button:hover {
+  border-color: var(--primary);
+}

@@ -101,8 +101,9 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
         {canWrite ? (
           <button
             type="button"
-            className="button ghost small"
+            className="button ghost small related-add-icon-button"
             aria-label="添加相关工单"
+            title="添加相关工单"
             onClick={() => {
               setError("");
               setSearch("");
@@ -111,7 +112,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
               setDialogOpen(true);
             }}
           >
-            ＋ 添加相关工单
+            ＋
           </button>
         ) : null}
       </div>

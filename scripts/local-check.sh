@@ -6,7 +6,7 @@
 # 应急跳过 once 守卫：SKIP_ONCE_GUARD=1 bash scripts/local-check.sh
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}/.." )" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 PY="${PYTHON:-python3}"
