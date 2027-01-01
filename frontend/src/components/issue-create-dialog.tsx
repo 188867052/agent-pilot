@@ -76,6 +76,8 @@ export default function IssueCreateDialog({
     setAutoExecute(projectAutoExecute);
   }, [projectAutoExecute, effectiveKey]);
   const editorApiRef = useRef<RichTextEditorApi | null>(null);
+  // AP-385: Jira 风格——「创建另一个」勾选后提交成功不关弹窗，清空标题/描述继续创建下一个。
+  const [createAnother, setCreateAnother] = useState(false);
 
   const createIssue = useMutation({
     mutationFn: async () => {
@@ -109,6 +111,13 @@ export default function IssueCreateDialog({
     },
     onSuccess: (issue) => {
       refreshProject();
+      if (createAnother) {
+        // 保留弹窗继续创建下一个：通知调用方刷新列表，但清空本次输入（描述为受控组件，置空即重置编辑器）。
+        onCreated?.(issue);
+        setTitle("");
+        setDescription("");
+        return;
+      }
       onCreated?.(issue);
       onClose();
     },
@@ -129,24 +138,36 @@ export default function IssueCreateDialog({
       extraWide
       footer={
         <>
-          <button type="button" className="button ghost" onClick={onClose}>
-            取消
-          </button>
-          <button
-            type="submit"
-            form="create-issue-form"
-            className="button primary"
-            disabled={createIssue.isPending || !title.trim() || (canSelectProject && selectedProjectLoading)}
-          >
-            {createIssue.isPending ? "创建中…" : "创建问题"}
-          </button>
+          {/* AP-385: 对齐 Jira 创建弹窗——左下角「创建另一个」，右下角主按钮在前、取消在后。 */}
+          <label className="jira-create-another">
+            <input
+              type="checkbox"
+              checked={createAnother}
+              onChange={(event) => setCreateAnother(event.target.checked)}
+            />
+            <span>创建另一个</span>
+          </label>
+          <span className="jira-footer-actions">
+            <button
+              type="submit"
+              form="create-issue-form"
+              className="button primary"
+              disabled={createIssue.isPending || !title.trim() || (canSelectProject && selectedProjectLoading)}
+            >
+              {createIssue.isPending ? "创建中…" : "创建问题"}
+            </button>
+            <button type="button" className="button ghost" onClick={onClose}>
+              取消
+            </button>
+          </span>
         </>
       }
     >
-      <form id="create-issue-form" className="form-stack" onSubmit={submit}>
+      {/* AP-385: Jira 风格行式布局——label 右对齐在左、控件在右，必填字段带红色 *。 */}
+      <form id="create-issue-form" className="jira-form" onSubmit={submit}>
         {canSelectProject ? (
-          <label className="field">
-            <span>项目</span>
+          <label className="field jira-row">
+            <span className="jira-label required">项目</span>
             <select
               aria-label="选择复制目标项目"
               value={selectedKey}
@@ -165,8 +186,8 @@ export default function IssueCreateDialog({
             </select>
           </label>
         ) : null}
-        <label className="field">
-          <span>标题</span>
+        <label className="field jira-row">
+          <span className="jira-label required">标题</span>
           <input
             value={title}
             maxLength={255}
@@ -175,8 +196,8 @@ export default function IssueCreateDialog({
           />
         </label>
 
-        <div className="field">
-          <span>描述</span>
+        <div className="field jira-row">
+          <span className="jira-label">描述</span>
           <RichTextEditor
             value={description}
             issueId={null}
@@ -189,9 +210,9 @@ export default function IssueCreateDialog({
           />
         </div>
 
-        <div className="form-grid">
-          <label className="field">
-            <span>类型</span>
+        <div className="jira-grid">
+          <label className="field jira-row">
+            <span className="jira-label required">类型</span>
             <select value={type} onChange={(event) => setType(event.target.value as IssueType)}>
               {ISSUE_TYPES.map((item) => (
                 <option key={item} value={item}>
@@ -200,8 +221,8 @@ export default function IssueCreateDialog({
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>优先级</span>
+          <label className="field jira-row">
+            <span className="jira-label required">优先级</span>
             <select value={priority} onChange={(event) => setPriority(event.target.value as IssuePriority)}>
               {PRIORITIES.map((item) => (
                 <option key={item} value={item}>
@@ -210,8 +231,8 @@ export default function IssueCreateDialog({
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>状态</span>
+          <label className="field jira-row">
+            <span className="jira-label required">状态</span>
             <select
               value={resolvedColumnId}
               onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}
@@ -223,8 +244,8 @@ export default function IssueCreateDialog({
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>迭代</span>
+          <label className="field jira-row">
+            <span className="jira-label">迭代</span>
             <select
               value={sprintId}
               onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}
@@ -239,8 +260,8 @@ export default function IssueCreateDialog({
                 ))}
             </select>
           </label>
-          <label className="field">
-            <span>负责人</span>
+          <label className="field jira-row">
+            <span className="jira-label">负责人</span>
             <select
               value={assigneeId}
               onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}
@@ -253,8 +274,8 @@ export default function IssueCreateDialog({
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>故事点</span>
+          <label className="field jira-row">
+            <span className="jira-label">故事点</span>
             <input
               type="number"
               min={0}
@@ -264,8 +285,8 @@ export default function IssueCreateDialog({
               onChange={(event) => setStoryPoints(event.target.value)}
             />
           </label>
-          <label className="field field-checkbox">
-            <span>自动执行</span>
+          <label className="field field-checkbox jira-row">
+            <span className="jira-label">自动执行</span>
             <span className="checkbox-line">
               <input type="checkbox" checked={autoExecute} onChange={(event) => setAutoExecute(event.target.checked)} />
               <span>自动 merge 代码并部署</span>

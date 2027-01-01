@@ -7132,3 +7132,154 @@ a.related-link:hover .related-title {
   color: var(--primary);
   background: var(--hover-bg, rgba(0, 0, 0, 0.04));
 }
+
+/* ===== AP-385: Jira 风格详情页工具条 / 右栏分组 / 弹窗行式表单 ===== */
+.issue-jira-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.issue-jira-toolbar .button.ghost {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+}
+
+.comment-hotkey-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 2px 0;
+  font-size: 12px;
+}
+
+.hotkey-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.issue-side .jira-side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.issue-side .jira-side-group:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.jira-side-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.jira-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.jira-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.jira-form .jira-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.jira-form .jira-row > .jira-label {
+  padding-top: 7px;
+  color: var(--text-soft);
+  font-size: 13px;
+  text-align: right;
+}
+
+.jira-form .jira-row > .jira-label.required::after {
+  content: " *";
+  color: var(--danger);
+}
+
+.jira-form .jira-row > input,
+.jira-form .jira-row > select {
+  width: 100%;
+}
+
+.jira-form .jira-row > .checkbox-line {
+  padding-top: 7px;
+}
+
+.jira-form .jira-hint {
+  grid-column: 2;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.jira-form .jira-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.jira-create-another {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--text-soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jira-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .jira-form .jira-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .jira-form .jira-row > .jira-label {
+    padding-top: 0;
+    text-align: left;
+  }
+
+  .jira-form .jira-row > .jira-label.required::after {
+    content: " *";
+  }
+
+  .jira-form .jira-hint {
+    grid-column: 1;
+  }
+}

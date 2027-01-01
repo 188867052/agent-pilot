@@ -101,9 +101,10 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
         </>
       }
     >
-      <form id="edit-issue-form" className="form-stack" onSubmit={submit}>
-        <label className="field">
-          <span>项目</span>
+      {/* AP-385: Jira 风格行式布局——label 右对齐在左、控件在右，必填字段带红色 *。 */}
+      <form id="edit-issue-form" className="jira-form" onSubmit={submit}>
+        <label className="field jira-row">
+          <span className="jira-label required">项目</span>
           <select
             aria-label="修改所属项目"
             value={selectedKey}
@@ -122,13 +123,13 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
             ))}
           </select>
           {projectChanged ? (
-            <span className="muted">
+            <span className="muted jira-hint">
               迁移后状态将重置为目标项目的{columns[0] ? `「${columns[0].name}」` : "首个状态"}，迭代与负责人需重新选择。
             </span>
           ) : null}
         </label>
-        <label className="field">
-          <span>标题</span>
+        <label className="field jira-row">
+          <span className="jira-label required">标题</span>
           <input
             value={title}
             maxLength={255}
@@ -137,8 +138,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           />
         </label>
 
-        <div className="field">
-          <span>描述</span>
+        <div className="field jira-row">
+          <span className="jira-label">描述</span>
           <RichTextEditor
             value={description}
             issueId={issue.id}
@@ -148,9 +149,9 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
           />
         </div>
 
-        <div className="form-grid">
-          <label className="field">
-            <span>类型</span>
+        <div className="jira-grid">
+          <label className="field jira-row">
+            <span className="jira-label required">类型</span>
             <select value={type} onChange={(event) => setType(event.target.value as IssueType)}>
               {ISSUE_TYPES.map((item) => (
                 <option key={item} value={item}>
@@ -159,8 +160,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>优先级</span>
+          <label className="field jira-row">
+            <span className="jira-label required">优先级</span>
             <select value={priority} onChange={(event) => setPriority(event.target.value as IssuePriority)}>
               {PRIORITIES.map((item) => (
                 <option key={item} value={item}>
@@ -169,8 +170,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>状态</span>
+          <label className="field jira-row">
+            <span className="jira-label required">状态</span>
             <select
               value={resolvedColumnId}
               onChange={(event) => setColumnId(event.target.value === "" ? "" : Number(event.target.value))}
@@ -182,8 +183,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>迭代</span>
+          <label className="field jira-row">
+            <span className="jira-label">迭代</span>
             <select
               value={sprintId}
               onChange={(event) => setSprintId(event.target.value === "" ? "" : Number(event.target.value))}
@@ -196,8 +197,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>负责人</span>
+          <label className="field jira-row">
+            <span className="jira-label">负责人</span>
             <select
               value={assigneeId}
               onChange={(event) => setAssigneeId(event.target.value === "" ? "" : Number(event.target.value))}
@@ -210,8 +211,8 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>故事点</span>
+          <label className="field jira-row">
+            <span className="jira-label">故事点</span>
             <input
               type="number"
               min={0}
@@ -221,12 +222,12 @@ export default function IssueEditDialog({ issue, selectableProjects, onClose, on
               onChange={(event) => setStoryPoints(event.target.value)}
             />
           </label>
-          <label className="field">
-            <span>截止日期</span>
+          <label className="field jira-row">
+            <span className="jira-label">截止日期</span>
             <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
           </label>
-          <label className="field field-checkbox">
-            <span>自动执行</span>
+          <label className="field field-checkbox jira-row">
+            <span className="jira-label">自动执行</span>
             <span className="checkbox-line">
               <input type="checkbox" checked={autoExecute} onChange={(event) => setAutoExecute(event.target.checked)} />
               <span>自动 merge 代码并部署</span>
