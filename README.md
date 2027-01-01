@@ -62,9 +62,6 @@ curl -s -X POST https://117.62.207.234:8482/api/mcp \
 ## 测试
 
 ```bash
-# 一键本地校验（once 迁移守卫 + 后端 dotnet test + 前端 typecheck/test/build；GitHub Actions 已移除）
-bash scripts/local-check.sh
-
 dotnet test backend/tests/api.tests/api.tests.csproj
 npm --prefix frontend run typecheck
 npm --prefix frontend test -- --run
@@ -74,5 +71,18 @@ npm --prefix frontend run test:e2e
 ## 规则与约定
 
 每次代码改动都需遵循仓库根目录的 [instruction.md](https://github.com/188867052/agent-pilot/blob/main/instruction.md)：单 issue 单分支单 PR、squash merge、部署与线上校验通过后更新 issue 状态并追加评论；评论作者统一为 `agent@sso.com`。
+
+### 本地 Git hooks 与 main 分支保护（AP-355 / AP-375）
+
+克隆后先启用仓库内置 pre-commit 钩子，使 `backend/api/Migrations/once/*.sql` 禁止新增字段/索引的校验在本地提交前生效：
+
+```bash
+bash scripts/install-git-hooks.sh        # Linux / macOS / Git Bash，等价于 git config core.hooksPath .githooks
+# Windows PowerShell：powershell -ExecutionPolicy Bypass -File scripts/install-git-hooks.ps1
+```
+
+校验脚本为 `scripts/check_migrations_once.py`；CI 的 `Migration once guard` 步骤会在服务端兜底。紧急跳过（不推荐）：`SKIP_ONCE_GUARD=1 git commit ...`。
+
+远端 `main` 已启用 GitHub Ruleset（AP-375）：要求 PR 合并、禁止强推，并要求 `Backend build & tests`（含 Migration once guard、dotnet format 门禁、`-warnaserror` Release 构建、Unit tests）与 `Frontend typecheck, tests, build & audit` 两项 CI 检查通过；仓库 Admin 保留应急绕过权限。
 
 > 线上地址：[https://117.62.207.234:8482](https://117.62.207.234:8482)
