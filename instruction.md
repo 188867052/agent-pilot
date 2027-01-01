@@ -81,7 +81,11 @@
 **硬约束**：Agent 对看板 / issue / comment 的一切读写一律通过 MCP，**禁止手写 REST 拼 body 操作 `/api/issues`、`/api/comments`**（附件上传除外）。
 - **端点**：`POST https://117.62.207.234:8482/api/mcp`（Streamable HTTP，JSON-RPC 2.0）；说明页 <https://117.62.207.234:8482/settings?tab=mcp>；认证 `Authorization: Bearer <accessToken>`，comment 作者须为 Agent 账号。
 - **握手顺序**：`initialize` → `notifications/initialized`（202）→ `tools/list` → `tools/call`；未实现 `resources/*`、`prompts/*`（-32601），不要依赖。
-- **常用工具**：`whoami`、`list_projects`、`get_project` / `get_board`（列 id）、`get_issue`、`list_issues`、`move_issue`（含 `expectedFromColumnId` CAS）、`add_comment`、`list_comments`、`create_issue`、`update_issue`、`report_agent_activity`、`list_agent_activities`、`register_agent`、`heartbeat`、`report_agent_status`、`check_agent_heartbeat`。
+- **全部 26 个业务工具**（与 `McpService` 的 `tools/list` 一致，AP-378 补齐此前未记载的 10 个）：
+  - 身份与项目：`whoami`、`list_projects`、`get_project`、`get_board`（列 id）、`list_sprints`、`get_dashboard`
+  - 工单与评论：`get_issue`、`list_issues`、`create_issue`、`update_issue`、`move_issue`（含 `expectedFromColumnId` CAS）、`add_comment`、`list_comments`、`list_issue_history`
+  - 相关工单：`list_related`、`add_related`、`remove_related`（AP-360 依赖方向）
+  - Agent 协作：`register_agent`、`heartbeat`、`report_agent_status`、`check_agent_heartbeat`、`list_agents`、`report_agent_activity`、`list_agent_activities`、`list_agent_commands`、`ack_agent_command`
 - **收尾校验**：`move_issue` 后须 `get_issue` / `list_comments` 读回，校验状态与评论正文无 `????` 乱码、真实换行未被压平。
 - **例外**：截图附件上传用 `POST /api/issues/<IssueId>/attachments`（multipart），返回的附件 id 在 comment 中内嵌。
 
