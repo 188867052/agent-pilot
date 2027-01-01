@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +10,13 @@ namespace AgentPilot.Api.Tests;
 
 public sealed class MigrationRunnerTests
 {
+    private static readonly Regex BlockComment = new(@"/\*.*?\*/", RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex LineComment = new(@"--[^\n]*", RegexOptions.Compiled);
+    private static readonly Regex StringLiteral = new(@"'(?:''|[^'])*'", RegexOptions.Compiled);
+    private static readonly Regex AlterTableAdd = new(@"\bALTER\s+TABLE\b[^;]*?\bADD\b", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex CreateIndex = new(@"\bCREATE\s+(?:UNIQUE\s+)?(?:(?:CLUSTERED|NONCLUSTERED)\s+)?INDEX\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex AlterIndex = new(@"\bALTER\s+INDEX\b[^;]*?\b(?:ADD|REBUILD|REORGANIZE)\b", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+
     [Fact]
     public async Task ApplyAsync_CreatesSchemaAndSeedsDemoWorkspace()
     {
@@ -211,6 +222,58 @@ public sealed class MigrationRunnerTests
         Assert.DoesNotContain("AddIssueDocumentationUrl_AP345_once.sql", order);
         var issues = File.ReadAllText(Path.Combine(migrations, "Tables", "Issues.sql"));
         Assert.Contains("DocumentationUrl", issues);
+    }
+
+    /// <summary>
+    /// AP-372（管理员评论 3350）：once 目录下的脚本不允许出现新增字段 / 索引（ADD COLUMN / ADD INDEX）等结构变更，
+    /// 与 scripts/check_migrations_once.py 口径一致；历史遗留脚本按 scripts/migrations_once_allowlist.json
+    /// 的文件名 + sha256 精确豁免（内容一旦变化仍按违规处理）。
+    /// </summary>
+    [Fact]
+    public void OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist()
+    {
+        var migrations = TestDatabase.ResolveMigrationsPath();
+        var onceDirectory = Path.Combine(migrations, "once");
+        string? allowlistPath = null;
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, "scripts", "migrations_once_allowlist.json");
+            if (File.Exists(candidate))
+            {
+                allowlistPath = candidate;
+                break;
+            }
+        }
+        Assert.NotNull(allowlistPath);
+
+        using var allowDoc = JsonDocument.Parse(File.ReadAllText(allowlistPath));
+        var exempt = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in allowDoc.RootElement.GetProperty("allow").EnumerateObject())
+        {
+            var sha = property.Value.TryGetProperty("sha256", out var shaProperty) ? shaProperty.GetString() : null;
+            if (!string.IsNullOrEmpty(sha))
+                exempt[property.Name] = sha;
+        }
+
+        var scripts = Directory.GetFiles(onceDirectory, "*.sql");
+        Assert.NotEmpty(scripts);
+        foreach (var path in scripts)
+        {
+            var name = Path.GetFileName(path);
+            var raw = File.ReadAllBytes(path);
+            var sql = Encoding.UTF8.GetString(raw).TrimStart('\uFEFF');
+            var cleaned = StringLiteral.Replace(LineComment.Replace(BlockComment.Replace(sql, " "), " "), "''");
+            var violations = new List<string>();
+            if (AlterTableAdd.IsMatch(cleaned)) violations.Add("ALTER TABLE ... ADD");
+            if (CreateIndex.IsMatch(cleaned)) violations.Add("CREATE INDEX");
+            if (AlterIndex.IsMatch(cleaned)) violations.Add("ALTER INDEX ... ADD/REBUILD");
+            if (violations.Count == 0) continue;
+
+            var sha = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
+            Assert.True(
+                exempt.TryGetValue(name, out var baseline) && baseline == sha,
+                $"{name} 含新增字段/索引 DDL（{string.Join("、", violations)}）且不在 once 守卫豁免清单内（或内容已变化）。");
+        }
     }
 
     /// <summary>
