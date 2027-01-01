@@ -4,6 +4,7 @@ CREATE TABLE [auth].[Users] (
     [DisplayName] NVARCHAR(120) NOT NULL,
     [PasswordHash] NVARCHAR(256) NOT NULL,
     [AvatarColor] NVARCHAR(16) NOT NULL DEFAULT (N'#2563eb'),
+    [IsPlatformAdmin] BIT NOT NULL CONSTRAINT [DF_Users_IsPlatformAdmin] DEFAULT (0),
     [CreatedAtUtc] DATETIME2(7) NOT NULL
 );
 

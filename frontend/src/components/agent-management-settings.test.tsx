@@ -1,15 +1,36 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuthContext } from "../app-context";
+import type { UserDto } from "../lib/types";
 import AgentManagementSettings from "./agent-management-settings";
 import { ConfirmProvider } from "./confirm-provider";
 
-function renderSettings() {
+const platformAdmin: UserDto = {
+  id: 1,
+  email: "admin@sso.com",
+  displayName: "Admin",
+  avatarColor: "#2563eb",
+  isPlatformAdmin: true,
+};
+const normalUser: UserDto = {
+  id: 2,
+  email: "dev@sso.com",
+  displayName: "Dev",
+  avatarColor: "#2563eb",
+  isPlatformAdmin: false,
+};
+
+function renderSettings(user: UserDto = platformAdmin) {
   return render(
     <MemoryRouter>
-      <ConfirmProvider>
-        <AgentManagementSettings />
-      </ConfirmProvider>
+      <AuthContext.Provider
+        value={{ isAuthenticated: true, accountEmail: user.email, user, signIn: vi.fn(), signOut: vi.fn() }}
+      >
+        <ConfirmProvider>
+          <AgentManagementSettings />
+        </ConfirmProvider>
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
@@ -183,6 +204,13 @@ describe("AgentManagementSettings AP-295", () => {
     expect(screen.getAllByTestId(/^agent-row-/)).toHaveLength(10);
     expect(screen.getByText("第 1 / 3 页")).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem("jl:settings-pagination")!).agentManagement).toBe(10);
+  });
+
+  it("AP-374: 非平台管理员看不到「清理离线 Agent」入口", async () => {
+    vi.stubGlobal("fetch", mockAgentsFetch());
+    renderSettings(normalUser);
+    await screen.findByTestId("agent-row-Cloud Agent");
+    expect(screen.queryByRole("button", { name: "清理离线 Agent" })).toBeNull();
   });
 
   it("AP-354: 清理离线 Agent 需二次确认，调用接口并刷新列表", async () => {

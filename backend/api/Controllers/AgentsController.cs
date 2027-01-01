@@ -10,7 +10,7 @@ namespace AgentPilot.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/agents")]
-public sealed class AgentsController(AgentManagementService agents, IServiceScopeFactory scopeFactory, ILogger<AgentsController> logger) : ControllerBase
+public sealed class AgentsController(AgentManagementService agents, PlatformAdminService platformAdmins, IServiceScopeFactory scopeFactory, ILogger<AgentsController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<AgentDto>>> Get(
@@ -97,8 +97,11 @@ public sealed class AgentsController(AgentManagementService agents, IServiceScop
         CancellationToken cancellationToken)
         => Ok(await agents.AckCommandAsync(id, request, User.RequireUserId(), cancellationToken));
 
-    /// <summary>AP-354：清理离线 Agent（删除心跳超时的离线 Agent 及其心跳历史记录）。</summary>
+    /// <summary>AP-354：清理离线 Agent（删除心跳超时的离线 Agent 及其心跳历史记录）。AP-374：仅平台管理员可调用。</summary>
     [HttpPost("purge-offline")]
     public async Task<ActionResult<PurgeOfflineAgentsResultDto>> PurgeOffline(CancellationToken cancellationToken)
-        => Ok(await agents.PurgeOfflineAsync(cancellationToken));
+    {
+        await platformAdmins.RequirePlatformAdminAsync(User.RequireUserId(), cancellationToken);
+        return Ok(await agents.PurgeOfflineAsync(cancellationToken));
+    }
 }

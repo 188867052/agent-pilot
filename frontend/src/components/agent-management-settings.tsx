@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
+import { AuthContext } from "../app-context";
 import { useActiveTab } from "../lib/active-tab";
 import { ALL_AGENT_PROJECT_ROLES, normalizeAgentRole, useAgentRoles } from "../lib/agent-roles";
 import { formatListTime, parseServerDate } from "../lib/format";
@@ -57,6 +58,8 @@ function formatClock(iso: string | null): string {
 export default function AgentManagementSettings() {
   const tabActive = useActiveTab();
   const confirm = useConfirm();
+  // AP-374：清理离线 Agent 是平台级写操作，仅平台管理员可见入口（后端同样校验，非管理员返回 403）。
+  const isPlatformAdmin = useContext(AuthContext)?.user?.isPlatformAdmin === true;
   const [agents, setAgents] = useState<AgentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -199,15 +202,17 @@ export default function AgentManagementSettings() {
           >
             刷新状态
           </button>
-          <button
-            type="button"
-            className="button danger small agent-mgmt-purge"
-            disabled={loading || purging || offlineCount === 0}
-            title={offlineCount === 0 ? "当前没有离线 Agent" : "删除心跳超时的离线 Agent"}
-            onClick={() => void purgeOffline()}
-          >
-            {purging ? "清理中…" : "清理离线 Agent"}
-          </button>
+          {isPlatformAdmin ? (
+            <button
+              type="button"
+              className="button danger small agent-mgmt-purge"
+              disabled={loading || purging || offlineCount === 0}
+              title={offlineCount === 0 ? "当前没有离线 Agent" : "删除心跳超时的离线 Agent"}
+              onClick={() => void purgeOffline()}
+            >
+              {purging ? "清理中…" : "清理离线 Agent"}
+            </button>
+          ) : null}
         </div>
       </div>
 
