@@ -62,6 +62,9 @@ curl -s -X POST https://117.62.207.234:8482/api/mcp \
 ## 测试
 
 ```bash
+# 一键本地校验（once 迁移守卫 + 后端 dotnet test + 前端 typecheck/test/build；GitHub Actions 已移除）
+bash scripts/local-check.sh
+
 dotnet test backend/tests/api.tests/api.tests.csproj
 npm --prefix frontend run typecheck
 npm --prefix frontend test -- --run

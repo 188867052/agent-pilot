@@ -134,13 +134,19 @@ class HttpIntegrationTests(unittest.TestCase):
 
 
 class WorkflowAndScriptTests(unittest.TestCase):
-    def test_deploy_workflow_exists_and_gates(self):
-        yml = (DEPLOY.parent / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
-        for needle in ("workflow_dispatch", "environment:", "verify_release.py snapshot", "verify_release.py compare",
-                       "DEPLOY_KNOWN_HOSTS", "deploy/deploy.sh", "permissions:", "concurrency:"):
-            if needle == "permissions:":
-                continue  # 权限在仓库级配置；不在本工作流强制声明
-            self.assertIn(needle, yml)
+    def test_github_actions_workflows_removed(self):
+        # AP-373：管理员决定简化流程、不再使用 GitHub Actions，工作流文件应已移除。
+        workflows = DEPLOY.parent / ".github" / "workflows"
+        self.assertFalse((workflows / "ci.yml").exists())
+        self.assertFalse((workflows / "deploy.yml").exists())
+
+    def test_local_check_script_covers_ci_steps(self):
+        # AP-373：原 CI 校验能力收敛到本地一键脚本（once 守卫 + 后端测试 + 前端 typecheck/test/build）。
+        script = (DEPLOY.parent / "scripts" / "local-check.sh").read_text(encoding="utf-8")
+        for needle in ("check_migrations_once.py", "dotnet test backend/tests/api.tests/api.tests.csproj",
+                       "npm --prefix frontend run typecheck", "npm --prefix frontend test",
+                       "npm --prefix frontend run build"):
+            self.assertIn(needle, script)
 
     def test_install_server_maintains_previous_and_rolls_back(self):
         sh = (DEPLOY / "install-server.sh").read_text(encoding="utf-8")
