@@ -170,6 +170,29 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
     }
   };
 
+  /** AP-385: 「添加评论」按钮与 m 快捷键——滚动并聚焦到评论输入框。 */
+  const focusCommentBox = () => {
+    const box = commentFormRef.current;
+    if (!box) return;
+    box.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    box.querySelector<HTMLElement>(".rich-editor [contenteditable], .rich-editor textarea, textarea")?.focus();
+  };
+
+  // AP-385: Jira 习惯——在非输入场景按 m 直达评论框。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "m" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) return;
+      event.preventDefault();
+      focusCommentBox();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issue?.id]);
+
   // AP-174: 标题失焦自动保存：仅在可写、标题非空且确实变更时提交，避免无谓请求。
   const handleTitleBlur = () => {
     if (!canWrite || !form || !issue) return;
@@ -527,28 +550,6 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                   <button type="button" className="button ghost small issue-back-button" onClick={goBack}>
                     ← 返回
                   </button>
-                  {canWrite ? (
-                    <div className="issue-action-toolbar">
-                      {/* AP-212：编辑按钮放在复制问题旁边，点击弹出整单编辑框（含迁移项目）。 */}
-                      <button
-                        type="button"
-                        className="button ghost small"
-                        aria-label="编辑工单"
-                        onClick={() => setEditDialogOpen(true)}
-                        title="编辑该问题的全部字段，并可迁移到其他项目"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        className="button ghost small"
-                        onClick={() => setCopyDialogOpen(true)}
-                        title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
-                      >
-                        ＋ 复制问题
-                      </button>
-                    </div>
-                  ) : null}
                 </div>
 
                 <div className="issue-title-row">
@@ -587,6 +588,37 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                     </svg>
                   </button>
                 </div>
+
+                {/* AP-385: Jira 风格工具条——标题下方一行描边按钮：编辑 / 添加评论 / 复制问题。 */}
+                {canWrite ? (
+                  <div className="issue-jira-toolbar">
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      aria-label="编辑工单"
+                      onClick={() => setEditDialogOpen(true)}
+                      title="编辑该问题的全部字段，并可迁移到其他项目"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={focusCommentBox}
+                      title="定位到评论输入框"
+                    >
+                      添加评论
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => setCopyDialogOpen(true)}
+                      title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
+                    >
+                      ＋ 复制问题
+                    </button>
+                  </div>
+                ) : null}
 
                 <div className="issue-badges">
                   <TypeBadge type={form.type} />
@@ -1079,14 +1111,20 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                         </div>
 
                         {canWrite ? (
-                          <CommentComposer
-                            value={commentBody}
-                            issueId={issueId}
-                            pending={addComment.isPending}
-                            onChange={setCommentBody}
-                            onSubmit={() => addComment.mutate()}
-                            formRef={commentFormRef}
-                          />
+                          <>
+                            <CommentComposer
+                              value={commentBody}
+                              issueId={issueId}
+                              pending={addComment.isPending}
+                              onChange={setCommentBody}
+                              onSubmit={() => addComment.mutate()}
+                              formRef={commentFormRef}
+                            />
+                            {/* AP-385: Jira 风格快捷键提示（参考图「专家提示：按 m 添加评论」）。 */}
+                            <p className="muted comment-hotkey-hint">
+                              专家提示：按 <kbd className="hotkey-kbd">m</kbd> 添加评论
+                            </p>
+                          </>
                         ) : null}
 
                         {pagedComments.total > 0 ? (
@@ -1217,146 +1255,153 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
 
                 <aside className="issue-side">
                   {/* AP-166: 右侧栏「状态」下拉已移除，状态改为在标题下方直接修改 */}
-                  <div className="field">
-                    <div className="field-label-row">
-                      <span>负责人</span>
-                      {canWrite && user && project?.members.some((member) => member.user.id === user.id) ? (
-                        <button
-                          type="button"
-                          className="link-button tiny"
-                          disabled={!form || form.assigneeId === user.id || saveIssue.isPending}
-                          onClick={() => {
-                            // AP-96 打回：分配给我后立即保存完整表单快照；AP-174 起走统一自动保存队列。
-                            autoSave({ assigneeId: user.id });
-                          }}
-                        >
-                          分配给我
-                        </button>
-                      ) : null}
-                    </div>
-                    <select
-                      aria-label="负责人"
-                      value={form.assigneeId}
-                      disabled={!canWrite}
-                      // AP-174: 选择负责人后立即自动保存。
-                      onChange={(event) =>
-                        autoSave({ assigneeId: event.target.value === "" ? "" : Number(event.target.value) })
-                      }
-                    >
-                      <option value="">未分配</option>
-                      {project?.members.map((member) => (
-                        <option key={member.user.id} value={member.user.id}>
-                          {member.user.displayName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <label className="field">
-                    <span>迭代</span>
-                    <select
-                      value={form.sprintId}
-                      disabled={!canWrite}
-                      onChange={(event) =>
-                        autoSave({ sprintId: event.target.value === "" ? "" : Number(event.target.value) })
-                      }
-                    >
-                      <option value="">Backlog</option>
-                      {sprintOptions.map((sprint) => (
-                        <option key={sprint.id} value={sprint.id}>
-                          {sprint.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="field">
-                    <span>类型</span>
-                    <select
-                      value={form.type}
-                      disabled={!canWrite}
-                      onChange={(event) => autoSave({ type: event.target.value as IssueType })}
-                    >
-                      {ISSUE_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {ISSUE_TYPE_LABEL[type]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="field">
-                    <span>故事点</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={form.storyPoints}
-                      readOnly={!canWrite}
-                      onChange={(event) => update("storyPoints", event.target.value)}
-                      // AP-174: 故事点编辑完离开输入框即自动保存；非法值（非 0~100）回退到服务端值。
-                      onBlur={() => {
-                        const raw = form.storyPoints.trim();
-                        if (raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100)) {
-                          setDraft(null);
-                          return;
-                        }
-                        autoSave();
-                      }}
-                    />
-                  </label>
-
-                  <label className="field">
-                    <span>截止日期</span>
-                    <input
-                      type="date"
-                      value={form.dueDate}
-                      readOnly={!canWrite}
-                      // AP-174: 截止日期选定后立即自动保存。
-                      onChange={(event) => autoSave({ dueDate: event.target.value })}
-                    />
-                  </label>
-
-                  <label className="field field-checkbox">
-                    <span>自动执行</span>
-                    <span className="checkbox-line">
-                      <input
-                        type="checkbox"
-                        checked={form.autoExecute}
+                  {/* AP-385: 右栏按 Jira 风格分为 人员 / 规划 / 详情 三组。 */}
+                  <div className="jira-side-group">
+                    <h4 className="jira-side-title">人员</h4>
+                    <div className="field">
+                      <div className="field-label-row">
+                        <span>负责人</span>
+                        {canWrite && user && project?.members.some((member) => member.user.id === user.id) ? (
+                          <button
+                            type="button"
+                            className="link-button tiny"
+                            disabled={!form || form.assigneeId === user.id || saveIssue.isPending}
+                            onClick={() => {
+                              // AP-96 打回：分配给我后立即保存完整表单快照；AP-174 起走统一自动保存队列。
+                              autoSave({ assigneeId: user.id });
+                            }}
+                          >
+                            分配给我
+                          </button>
+                        ) : null}
+                      </div>
+                      <select
+                        aria-label="负责人"
+                        value={form.assigneeId}
                         disabled={!canWrite}
-                        // AP-174: 勾选/取消后立即自动保存。
-                        onChange={(event) => autoSave({ autoExecute: event.target.checked })}
-                      />
-                      <span>自动 merge 代码并部署</span>
-                    </span>
-                    <small className="muted">关闭时，agent 只把代码留在分支上，不自动合并与部署。</small>
-                  </label>
-
-                  <div className="issue-facts">
-                    <div>
-                      <span className="muted">问题编号</span>
-                      <span>{issue.key}</span>
+                        // AP-174: 选择负责人后立即自动保存。
+                        onChange={(event) =>
+                          autoSave({ assigneeId: event.target.value === "" ? "" : Number(event.target.value) })
+                        }
+                      >
+                        <option value="">未分配</option>
+                        {project?.members.map((member) => (
+                          <option key={member.user.id} value={member.user.id}>
+                            {member.user.displayName}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <div>
-                      <span className="muted">所属项目</span>
-                      <span>{issue.projectName}</span>
-                    </div>
-                    <div>
+                    <div className="jira-line">
                       <span className="muted">报告人</span>
                       <span className="fact-value">
                         <Avatar user={issue.reporter} size={18} /> {issue.reporter.displayName}
                       </span>
                     </div>
-                    <div>
+                  </div>
+
+                  <div className="jira-side-group">
+                    <h4 className="jira-side-title">规划</h4>
+                    <label className="field">
+                      <span>迭代</span>
+                      <select
+                        value={form.sprintId}
+                        disabled={!canWrite}
+                        onChange={(event) =>
+                          autoSave({ sprintId: event.target.value === "" ? "" : Number(event.target.value) })
+                        }
+                      >
+                        <option value="">Backlog</option>
+                        {sprintOptions.map((sprint) => (
+                          <option key={sprint.id} value={sprint.id}>
+                            {sprint.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="field">
+                      <span>故事点</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={form.storyPoints}
+                        readOnly={!canWrite}
+                        onChange={(event) => update("storyPoints", event.target.value)}
+                        // AP-174: 故事点编辑完离开输入框即自动保存；非法值（非 0~100）回退到服务端值。
+                        onBlur={() => {
+                          const raw = form.storyPoints.trim();
+                          if (raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100)) {
+                            setDraft(null);
+                            return;
+                          }
+                          autoSave();
+                        }}
+                      />
+                    </label>
+
+                    <label className="field">
+                      <span>截止日期</span>
+                      <input
+                        type="date"
+                        value={form.dueDate}
+                        readOnly={!canWrite}
+                        // AP-174: 截止日期选定后立即自动保存。
+                        onChange={(event) => autoSave({ dueDate: event.target.value })}
+                      />
+                    </label>
+
+                    <label className="field field-checkbox">
+                      <span>自动执行</span>
+                      <span className="checkbox-line">
+                        <input
+                          type="checkbox"
+                          checked={form.autoExecute}
+                          disabled={!canWrite}
+                          // AP-174: 勾选/取消后立即自动保存。
+                          onChange={(event) => autoSave({ autoExecute: event.target.checked })}
+                        />
+                        <span>自动 merge 代码并部署</span>
+                      </span>
+                      <small className="muted">关闭时，agent 只把代码留在分支上，不自动合并与部署。</small>
+                    </label>
+                  </div>
+
+                  <div className="jira-side-group">
+                    <h4 className="jira-side-title">详情</h4>
+                    <label className="field">
+                      <span>类型</span>
+                      <select
+                        value={form.type}
+                        disabled={!canWrite}
+                        onChange={(event) => autoSave({ type: event.target.value as IssueType })}
+                      >
+                        {ISSUE_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {ISSUE_TYPE_LABEL[type]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="jira-line">
+                      <span className="muted">问题编号</span>
+                      <span>{issue.key}</span>
+                    </div>
+                    <div className="jira-line">
+                      <span className="muted">所属项目</span>
+                      <span>{issue.projectName}</span>
+                    </div>
+                    <div className="jira-line">
                       <span className="muted">创建于</span>
                       <span>{formatDateTime(issue.createdAtUtc)}</span>
                     </div>
-                    <div>
+                    <div className="jira-line">
                       <span className="muted">更新于</span>
                       <span>{formatRelative(issue.updatedAtUtc)}</span>
                     </div>
                     {issue.completedAtUtc ? (
-                      <div>
+                      <div className="jira-line">
                         <span className="muted">完成于</span>
                         <span>{formatDateTime(issue.completedAtUtc)}</span>
                       </div>

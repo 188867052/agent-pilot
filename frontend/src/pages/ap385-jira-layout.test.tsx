@@ -1,0 +1,146 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthContext } from "../app-context";
+import { ConfirmProvider } from "../components/confirm-provider";
+import IssuePage from "./IssuePage";
+
+const detail = {
+  id: 26,
+  key: "AP-385",
+  title: "详情页和创建/编辑页面UI调整",
+  description: "<p>布局改成 Jira 风格</p>",
+  documentationUrl: null,
+  requirementDocument: null,
+  type: "Task",
+  priority: "Medium",
+  projectId: 5,
+  projectKey: "AP",
+  projectName: "Agent Pilot",
+  column: { id: 15, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
+  sprintId: null,
+  sprintName: null,
+  assignee: null,
+  reporter: { id: 1, email: "admin@jira.local", displayName: "陈晓", avatarColor: "#2563eb" },
+  storyPoints: null,
+  dueDate: null,
+  createdAtUtc: "2026-12-01T00:00:00Z",
+  updatedAtUtc: "2027-01-01T00:00:00Z",
+  completedAtUtc: null,
+  rank: 0,
+  autoExecute: true,
+  comments: [],
+  attachments: [],
+};
+
+function renderIssue() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider
+        value={{
+          isAuthenticated: true,
+          accountEmail: "admin@jira.local",
+          user: detail.reporter,
+          signIn: vi.fn(),
+          signOut: vi.fn(),
+        }}
+      >
+        <ConfirmProvider>
+          <MemoryRouter initialEntries={["/issues/AP-385"]}>
+            <Routes>
+              <Route path="/issues/:issueKey" element={<IssuePage />} />
+            </Routes>
+          </MemoryRouter>
+        </ConfirmProvider>
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("AP-385 详情页与创建/编辑页面 Jira 风格布局", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/issues/key/AP-385")) {
+          return { ok: true, status: 200, json: async () => detail };
+        }
+        if (url.includes("/projects/AP/sprints")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/projects/AP")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              key: "AP",
+              name: "Agent Pilot",
+              myRole: "Admin",
+              members: [],
+              columns: [{ id: 15, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null }],
+            }),
+          };
+        }
+        if (url.includes("/issues/26/related")) {
+          return { ok: true, status: 200, json: async () => ({ items: [], total: 0, page: 1, pageSize: 10 }) };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
+  });
+
+  it("标题下方有 Jira 风格工具条：编辑 / 添加评论 / 复制问题", async () => {
+    const { container } = renderIssue();
+    await screen.findByRole("heading", { name: "附件 · 0" });
+    const toolbar = container.querySelector(".issue-jira-toolbar");
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.querySelectorAll("button")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "编辑工单" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "添加评论" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /复制问题/ })).toBeInTheDocument();
+    // 编辑/复制/添加评论都在同一工具条内，不再散落在返回按钮旁。
+    expect(toolbar?.querySelector('[aria-label="编辑工单"]')).not.toBeNull();
+    expect(toolbar?.querySelector('[aria-label="复制问题"], button[title*="复制标题与描述"]')).not.toBeNull();
+  });
+
+  it("右侧栏分为 人员 / 规划 / 详情 三个分组", async () => {
+    const { container } = renderIssue();
+    await screen.findByLabelText("负责人");
+    const side = container.querySelector(".issue-side");
+    const titles = Array.from(side?.querySelectorAll(".jira-side-title") ?? []).map((el) => el.textContent);
+    expect(titles).toEqual(["人员", "规划", "详情"]);
+    // 人员组含负责人与报告人；规划组含迭代/故事点/截止日期/自动执行；详情组含类型与日期信息。
+    expect(side?.textContent).toContain("报告人");
+    expect(side?.textContent).toContain("创建于");
+  });
+
+  it("评论区显示「专家提示：按 m 添加评论」，且 m 快捷键不报错", async () => {
+    const { container } = renderIssue();
+    await screen.findByRole("button", { name: "发布评论" });
+    const hint = container.querySelector(".comment-hotkey-hint");
+    expect(hint?.textContent).toContain("专家提示：按");
+    expect(hint?.querySelector("kbd")?.textContent).toBe("m");
+    // 非输入区按 m：定位评论框（jsdom 下仅要求不抛异常）。
+    expect(() => fireEvent.keyDown(window, { key: "m" })).not.toThrow();
+    // 输入框内按 m 不应被拦截：事件目标为 input 时直接放行。
+    const input = document.createElement("input");
+    document.body.append(input);
+    expect(() => fireEvent.keyDown(input, { key: "m" })).not.toThrow();
+    input.remove();
+  });
+
+  it("创建/编辑弹窗使用 Jira 行式表单并含「创建另一个」", () => {
+    const createDialog = readFileSync(resolve(process.cwd(), "src/components/issue-create-dialog.tsx"), "utf-8");
+    const editDialog = readFileSync(resolve(process.cwd(), "src/components/issue-edit-dialog.tsx"), "utf-8");
+    expect(createDialog).toContain('className="jira-form"');
+    expect(editDialog).toContain('className="jira-form"');
+    expect(createDialog).toContain("创建另一个");
+    expect(createDialog).toContain("jira-label required");
+    expect(createDialog).toContain("<RichTextEditor");
+    expect(createDialog).not.toContain("<textarea");
+  });
+});
