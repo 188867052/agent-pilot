@@ -5238,11 +5238,21 @@ a.related-link:hover .related-title {
   min-width: 0;
 }
 
-/* AP-366：候选搜索需按 Enter 或点击「搜索」触发，避免逐字输入刷新列表 */
+/* AP-366：关联类型与搜索框/搜索按钮同一行；候选搜索需按 Enter 或点击「搜索」触发 */
+.related-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
 .related-search-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .related-search {
@@ -5266,7 +5276,8 @@ a.related-link:hover .related-title {
 .related-item.is-closed .related-title,
 .issue-card.is-closed h3,
 .issue-card.is-closed .issue-key,
-.closed-issue-title {
+.closed-issue-title,
+.all-issues-table a.closed-issue-title {
   text-decoration: line-through;
   opacity: 0.72;
 }
@@ -5401,11 +5412,14 @@ a.related-link:hover .related-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text-soft);
 }
 
 .related-link-type select {
+  flex: 0 0 auto;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -5552,20 +5566,12 @@ a.related-link:hover .related-title {
   font-size: 13px;
 }
 .board-column-page-size-field select { min-width: 72px; }
-/* AP-363：看板状态卡片上方的左右箭头，水平居中，每次点击滑动一格 */
+/* AP-363：看板状态栏左右翻页箭头条 */
 .board-column-pagination {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   margin: 0 0 10px;
 }
-.board-column-arrow {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; padding: 0; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
-}
-.board-column-arrow:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
-.board-column-arrow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.board-column-arrow:disabled { opacity: 0.38; cursor: not-allowed; }
+.board-column-pagination .button.small { min-width: auto; }
 
 /* AP-289: 「看板 → 列表 → Backlog → 仪表盘」靠近居中状态统计，从右往左排列 */
 .app-header-left:has(.global-tabs) { flex: 1; min-width: 0; }
