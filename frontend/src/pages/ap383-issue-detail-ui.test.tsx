@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../app-context";
@@ -73,7 +73,11 @@ describe("AP-383 issue 详情页 UI 调整", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) => {
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PUT" && url.includes("/issues/25")) {
+          const body = JSON.parse(String(options.body));
+          return { ok: true, status: 200, json: async () => ({ ...detail, documentationUrl: body.documentationUrl }) };
+        }
         if (url.includes("/issues/key/AP-383")) {
           return { ok: true, status: 200, json: async () => detail };
         }
@@ -102,12 +106,41 @@ describe("AP-383 issue 详情页 UI 调整", () => {
     );
   });
 
-  it("需求文档区块只显示文档正文，不再渲染文档链接卡片", async () => {
+  it("需求文档区块：文档图标标签 + textbox + 框内图标编辑按钮与 tooltip", async () => {
     renderIssue();
     expect(await screen.findByText("本工单需求文档正文")).toBeInTheDocument();
-    expect(screen.queryByText("需求/总结文档链接")).not.toBeInTheDocument();
-    expect(screen.queryByText("项目文档")).not.toBeInTheDocument();
-    expect(screen.queryByText("http://117.62.207.234:8085/doc/301")).not.toBeInTheDocument();
+    const issueLinkInput = screen.getByRole("textbox", { name: "需求/总结文档链接" }) as HTMLInputElement;
+    const projectLinkInput = screen.getByRole("textbox", { name: "项目文档" }) as HTMLInputElement;
+    expect(issueLinkInput.value).toBe("http://117.62.207.234:8085/doc/301");
+    expect(projectLinkInput.value).toBe("https://117.62.207.234:8482/issues/AP-345");
+    expect(issueLinkInput.readOnly).toBe(true);
+    expect(
+      screen.getByLabelText("需求/总结文档链接", { selector: ".issue-doc-link-label" }).getAttribute("title"),
+    ).toBe("需求/总结文档链接");
+    expect(screen.getByLabelText("项目文档", { selector: ".issue-doc-link-label" }).getAttribute("title")).toBe(
+      "项目文档",
+    );
+    const editButton = screen.getByRole("button", { name: "编辑需求/总结文档链接" });
+    expect(editButton.textContent).toBe("×");
+    expect(editButton.getAttribute("title")).toBe("编辑需求/总结文档链接");
+    expect(editButton.closest(".issue-doc-link-box")).not.toBeNull();
+  });
+
+  it("点击框内图标按钮进入编辑并只提交 documentationUrl", async () => {
+    renderIssue();
+    fireEvent.click(await screen.findByRole("button", { name: "编辑需求/总结文档链接" }));
+    const input = screen.getByRole("textbox", { name: "需求/总结文档链接" }) as HTMLInputElement;
+    expect(input.readOnly).toBe(false);
+    fireEvent.change(input, { target: { value: "https://example.com/ap383-doc" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存需求/总结文档链接" }));
+    await waitFor(() => {
+      const put = vi
+        .mocked(fetch)
+        .mock.calls.find((call) => String(call[0]).includes("/issues/25") && call[1]?.method === "PUT");
+      expect(put).toBeDefined();
+      expect(Object.keys(JSON.parse(String(put![1]?.body)))).toEqual(["documentationUrl"]);
+      expect(JSON.parse(String(put![1]?.body)).documentationUrl).toBe("https://example.com/ap383-doc");
+    });
   });
 
   it("上传附件入口在「附件 · N」标题后，仅为图标并带 tooltip", async () => {

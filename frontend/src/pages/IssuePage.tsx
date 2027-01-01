@@ -138,6 +138,10 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
   const [editingDocumentation, setEditingDocumentation] = useState(false);
   const [documentationDraft, setDocumentationDraft] = useState("");
   const [documentationError, setDocumentationError] = useState("");
+  // AP-383：需求/总结文档链接改为图标标签 + textbox + 框内图标按钮 + tooltip。
+  const [editingDocLink, setEditingDocLink] = useState(false);
+  const [docLinkDraft, setDocLinkDraft] = useState("");
+  const [docLinkError, setDocLinkError] = useState("");
   // 评论默认按时间倒序（最新在前），用户可切换为正序。
   const [commentOrder, setCommentOrder] = useState<"desc" | "asc">("desc");
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
@@ -262,6 +266,21 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
       refreshIssue();
     },
     onError: (mutationError: Error) => setDocumentationError(mutationError.message),
+  });
+
+  // AP-383：只提交需求/总结文档链接，避免整单快照覆盖描述或其他字段。
+  const saveDocLink = useMutation({
+    mutationFn: (url: string | null) =>
+      apiRequest(`/issues/${issueId}`, {
+        method: "PUT",
+        body: JSON.stringify({ documentationUrl: url }),
+      }),
+    onSuccess: () => {
+      setEditingDocLink(false);
+      setDocLinkError("");
+      refreshIssue();
+    },
+    onError: (mutationError: Error) => setDocLinkError(mutationError.message),
   });
 
   // AP-174: 字段保存串行化。上一次保存还没结束时，新的快照排队等待，避免并发 PUT 相互覆盖。
@@ -731,6 +750,133 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                     ) : (
                       <p className="muted">暂无需求文档</p>
                     )}
+                    {/* AP-383：按描述改造两个文档链接行——文档图标标签 + textbox + 框内图标编辑按钮 + tooltip。 */}
+                    {issue.documentationUrl || project?.documentationUrl ? (
+                      <div className="issue-doc-links">
+                        <div className="issue-doc-link-row">
+                          <span
+                            className="issue-doc-link-label"
+                            role="img"
+                            title="需求/总结文档链接"
+                            aria-label="需求/总结文档链接"
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                              <polyline points="14 2 14 8 20 8" />
+                              <line x1="8" y1="13" x2="16" y2="13" />
+                              <line x1="8" y1="17" x2="14" y2="17" />
+                            </svg>
+                          </span>
+                          <div className="issue-doc-link-box">
+                            <input
+                              type="text"
+                              className="issue-doc-link-input"
+                              aria-label="需求/总结文档链接"
+                              title={issue.documentationUrl || "需求/总结文档链接"}
+                              placeholder="填入需求/总结文档链接"
+                              value={editingDocLink ? docLinkDraft : (issue.documentationUrl ?? "")}
+                              readOnly={!canWrite || !editingDocLink}
+                              onChange={(event) => setDocLinkDraft(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" && editingDocLink) {
+                                  saveDocLink.mutate(docLinkDraft.trim() || null);
+                                } else if (event.key === "Escape" && editingDocLink) {
+                                  setEditingDocLink(false);
+                                  setDocLinkError("");
+                                }
+                              }}
+                            />
+                            {canWrite ? (
+                              <>
+                                {editingDocLink ? (
+                                  <button
+                                    type="button"
+                                    className="issue-doc-link-icon-button"
+                                    title="保存需求/总结文档链接"
+                                    aria-label="保存需求/总结文档链接"
+                                    disabled={saveDocLink.isPending}
+                                    onClick={() => saveDocLink.mutate(docLinkDraft.trim() || null)}
+                                  >
+                                    <span aria-hidden="true">✓</span>
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="issue-doc-link-icon-button"
+                                  title={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
+                                  aria-label={editingDocLink ? "取消编辑需求/总结文档链接" : "编辑需求/总结文档链接"}
+                                  onClick={() => {
+                                    if (editingDocLink) {
+                                      setEditingDocLink(false);
+                                      setDocLinkError("");
+                                    } else {
+                                      setDocLinkDraft(issue.documentationUrl ?? "");
+                                      setDocLinkError("");
+                                      setEditingDocLink(true);
+                                    }
+                                  }}
+                                >
+                                  <span aria-hidden="true">×</span>
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+                        {project?.documentationUrl ? (
+                          <div className="issue-doc-link-row">
+                            <span className="issue-doc-link-label" role="img" title="项目文档" aria-label="项目文档">
+                              <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="8" y1="13" x2="16" y2="13" />
+                                <line x1="8" y1="17" x2="14" y2="17" />
+                              </svg>
+                            </span>
+                            <div className="issue-doc-link-box">
+                              <input
+                                type="text"
+                                className="issue-doc-link-input"
+                                aria-label="项目文档"
+                                title={project.documentationUrl}
+                                value={project.documentationUrl}
+                                readOnly
+                              />
+                              <a
+                                className="issue-doc-link-icon-button"
+                                href={project.documentationUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="打开项目文档"
+                                aria-label="打开项目文档"
+                              >
+                                <span>↗</span>
+                              </a>
+                            </div>
+                          </div>
+                        ) : null}
+                        {docLinkError ? <span className="form-error inline">{docLinkError}</span> : null}
+                      </div>
+                    ) : null}
                   </section>
                   <section>
                     <div className="section-heading">
