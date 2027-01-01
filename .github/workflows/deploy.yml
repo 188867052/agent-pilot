@@ -39,7 +39,7 @@ jobs:
           npm run build
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
       - name: Backend tests
         run: dotnet test backend/tests/api.tests/api.tests.csproj -c Release
 
@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Configure SSH (dedicated low-privilege deploy key + pinned known_hosts)
         env:
