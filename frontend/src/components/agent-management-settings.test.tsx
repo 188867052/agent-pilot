@@ -252,11 +252,12 @@ describe("AgentManagementSettings AP-295", () => {
     await screen.findByTestId("agent-row-Work Buddy");
 
     // 点击角色 chip 筛选：只剩测试 Agent 的 idle 行。
-    fireEvent.click(screen.getByRole("button", { name: /测试 Agent/ }));
+    const roleStats = screen.getByRole("group", { name: "按项目角色统计" });
+    fireEvent.click(within(roleStats).getByRole("button", { name: /测试 Agent/ }));
     expect(screen.getByTestId("agent-row-千问Go-3号")).toBeTruthy();
     expect(screen.queryByTestId("agent-row-Work Buddy")).toBeNull();
     expect(screen.queryByTestId("agent-row-Cloud Agent")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /全部/ }));
+    fireEvent.click(within(roleStats).getByRole("button", { name: /全部/ }));
     expect(screen.getByTestId("agent-row-Work Buddy")).toBeTruthy();
 
     // 打开「配置项目角色」：取消勾选「架构评审 Agent」后保存，写入 localStorage 全局配置键。
@@ -270,7 +271,7 @@ describe("AgentManagementSettings AP-295", () => {
       "测试 Agent",
     ]);
     expect(screen.queryByRole("group", { name: "配置项目角色" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /架构评审 Agent/ })).toBeNull();
+    expect(within(roleStats).queryByRole("button", { name: /架构评审 Agent/ })).toBeNull();
   });
 
   it("AP-384 返工：单一合并表格、全部默认角色提示词、编辑与复制新增均弹窗", async () => {
@@ -310,16 +311,19 @@ describe("AgentManagementSettings AP-295", () => {
     expect(within(table).getByText("工作中")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Agent 配置" })).toBeNull();
 
-    // 四个默认项目角色的默认提示词全部列出
+    // 四个默认项目角色的默认提示词全部列出（只读预览），点「编辑」在弹出框中修改
     const roleSection = screen.getByRole("group", { name: "角色默认提示词" });
     for (const role of ["架构评审 Agent", "Release Agent", "开发 Agent", "测试 Agent"]) {
       expect(within(roleSection).getByText(role)).toBeTruthy();
-      expect(within(roleSection).getByRole("textbox", { name: `默认提示词（${role}）` })).toBeTruthy();
+      expect(within(roleSection).getByRole("button", { name: `编辑默认提示词（${role}）` })).toBeTruthy();
     }
-    fireEvent.change(within(roleSection).getByRole("textbox", { name: "默认提示词（开发 Agent）" }), {
+    expect(within(roleSection).queryByRole("textbox")).toBeNull();
+    fireEvent.click(within(roleSection).getByRole("button", { name: "编辑默认提示词（开发 Agent）" }));
+    const roleDialog = screen.getByRole("dialog", { name: "编辑默认提示词（开发 Agent）" });
+    fireEvent.change(within(roleDialog).getByRole("textbox", { name: "默认提示词（开发 Agent）" }), {
       target: { value: "新默认提示词" },
     });
-    fireEvent.click(within(roleSection).getAllByRole("button", { name: "保存角色提示词" })[2]);
+    fireEvent.click(within(roleDialog).getByRole("button", { name: "保存角色提示词" }));
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.some(
@@ -327,6 +331,7 @@ describe("AgentManagementSettings AP-295", () => {
         ),
       ).toBe(true),
     );
+    expect(screen.queryByRole("dialog", { name: "编辑默认提示词（开发 Agent）" })).toBeNull();
 
     // 编辑走弹窗
     fireEvent.click(within(screen.getByTestId("agent-row-Work Buddy")).getByRole("button", { name: "编辑" }));

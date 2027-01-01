@@ -5984,6 +5984,21 @@ a.related-link:hover .related-title {
   color: var(--text);
   font-size: 13px;
 }
+.agent-mgmt-role-prompt-row {
+  align-items: center;
+}
+.agent-mgmt-role-prompt-preview {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-mgmt-role-prompt-modal {
+  max-width: 640px;
+  width: min(92vw, 640px);
+}
 .agent-mgmt-message-field {
   flex: 1;
   min-width: 220px;
