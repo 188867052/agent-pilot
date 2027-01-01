@@ -1,4 +1,5 @@
 using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace AgentPilot.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/alerts")]
-public sealed class AlertsController(SystemAlertQueryService alerts) : ControllerBase
+public sealed class AlertsController(SystemAlertQueryService alerts, PlatformAdminService platformAdmins) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<SystemAlertPageResponse>> Get(
@@ -19,17 +20,21 @@ public sealed class AlertsController(SystemAlertQueryService alerts) : Controlle
         CancellationToken cancellationToken = default)
         => Ok(await alerts.GetAsync(status, page, pageSize, cancellationToken));
 
+    /// <summary>AP-374：确认单条告警仅平台管理员可操作。</summary>
     [HttpPost("{id:long}/ack")]
     public async Task<ActionResult<SystemAlertDto>> Ack(long id, CancellationToken cancellationToken)
     {
+        await platformAdmins.RequirePlatformAdminAsync(User.RequireUserId(), cancellationToken);
         var user = User.Identity?.Name ?? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
         var alert = await alerts.AcknowledgeAsync(id, user, cancellationToken);
         return alert is null ? NotFound() : Ok(alert);
     }
 
+    /// <summary>AP-374：确认全部告警仅平台管理员可操作。</summary>
     [HttpPost("ack-all")]
     public async Task<ActionResult<object>> AckAll(CancellationToken cancellationToken)
     {
+        await platformAdmins.RequirePlatformAdminAsync(User.RequireUserId(), cancellationToken);
         var user = User.Identity?.Name ?? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
         var count = await alerts.AcknowledgeAllAsync(user, cancellationToken);
         return Ok(new { acknowledged = count });

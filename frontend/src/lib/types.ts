@@ -10,6 +10,8 @@ export interface UserDto {
   email: string;
   displayName: string;
   avatarColor: string;
+  /** AP-374：是否为平台管理员（可执行 purge-offline、修改全局 UI 配置等全局写操作，由后端 /auth/me 返回）。 */
+  isPlatformAdmin?: boolean;
 }
 
 export interface ProjectSummary {

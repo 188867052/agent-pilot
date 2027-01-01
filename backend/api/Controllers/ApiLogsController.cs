@@ -1,4 +1,5 @@
 using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ namespace AgentPilot.Api.Controllers;
 
 [ApiController]
 [Authorize]
-public sealed class ApiLogsController(ApiLogService logs) : ControllerBase
+public sealed class ApiLogsController(ApiLogService logs, PlatformAdminService platformAdmins) : ControllerBase
 {
     [HttpGet("api/logs")]
     public async Task<ActionResult<ApiLogPageResponse>> Get(
@@ -38,5 +39,8 @@ public sealed class ApiLogsController(ApiLogService logs) : ControllerBase
         [FromQuery] string? range,
         [FromQuery] string? mcp,
         CancellationToken cancellationToken = default)
-        => Ok(await logs.ClearAsync(range, cancellationToken, mcp));
+    {
+        await platformAdmins.RequirePlatformAdminAsync(User.RequireUserId(), cancellationToken);
+        return Ok(await logs.ClearAsync(range, cancellationToken, mcp));
+    }
 }

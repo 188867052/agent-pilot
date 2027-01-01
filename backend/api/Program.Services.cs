@@ -218,6 +218,8 @@ public partial class Program
     private static void AddDomainServices(WebApplicationBuilder builder)
     {
         builder.Services.AddScoped<ProjectAccessService>();
+        // AP-374：平台管理员判定与全局写接口鉴权。
+        builder.Services.AddScoped<PlatformAdminService>();
         builder.Services.AddScoped<ProjectService>();
         builder.Services.AddScoped<WorkflowService>();
         builder.Services.AddScoped<IssueService>();

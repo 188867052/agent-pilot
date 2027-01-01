@@ -61,7 +61,7 @@ public sealed class AuthController(
         return Ok(Dto(user));
     }
 
-    private static UserDto Dto(User user) => new(user.Id, user.Email, user.DisplayName, user.AvatarColor);
+    private static UserDto Dto(User user) => new(user.Id, user.Email, user.DisplayName, user.AvatarColor, user.IsPlatformAdmin);
 }
 
 [ApiController]
@@ -76,7 +76,7 @@ public sealed class UsersController(AppDbContext db) : ControllerBase
         var users = await db.Users
             .AsNoTracking()
             .OrderBy(user => user.DisplayName)
-            .Select(user => new UserDto(user.Id, user.Email, user.DisplayName, user.AvatarColor))
+            .Select(user => new UserDto(user.Id, user.Email, user.DisplayName, user.AvatarColor, false))
             .ToListAsync(cancellationToken);
 
         return Ok(users);
