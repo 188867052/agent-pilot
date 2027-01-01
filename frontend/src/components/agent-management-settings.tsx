@@ -110,7 +110,9 @@ export default function AgentManagementSettings() {
   const [roleDraft, setRoleDraft] = useState<string[]>([]);
   // AP-384：Agent 配置与角色默认提示词。
   const [configs, setConfigs] = useState<AgentConfigItem[]>([]);
-  const [, setRolePrompts] = useState<RolePromptItem[]>([]);
+  const [rolePrompts, setRolePrompts] = useState<RolePromptItem[]>([]);
+  const [rolePromptEditing, setRolePromptEditing] = useState<string | null>(null);
+  const [rolePromptDraft, setRolePromptDraft] = useState("");
   const [configNotice, setConfigNotice] = useState("");
   const [configError, setConfigError] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -123,7 +125,6 @@ export default function AgentManagementSettings() {
   const [draftUseDefault, setDraftUseDefault] = useState(false);
   const [draftCopyFrom, setDraftCopyFrom] = useState("");
   const [savingConfig, setSavingConfig] = useState(false);
-  const [rolePromptDrafts, setRolePromptDrafts] = useState<Record<string, string>>({});
   const [savingRolePrompt, setSavingRolePrompt] = useState("");
 
   useEffect(() => {
@@ -258,11 +259,6 @@ export default function AgentManagementSettings() {
       ]);
       setConfigs(configList ?? []);
       setRolePrompts(promptList ?? []);
-      const drafts: Record<string, string> = {};
-      for (const role of ALL_AGENT_PROJECT_ROLES) {
-        drafts[role] = promptList?.find((item) => item.role === role)?.prompt ?? "";
-      }
-      setRolePromptDrafts(drafts);
       setConfigError("");
     } catch (configFailure) {
       setConfigError((configFailure as Error).message || "加载 Agent 配置失败");
@@ -326,16 +322,28 @@ export default function AgentManagementSettings() {
     }
   };
 
-  const saveRolePrompt = async (role: string) => {
+  const rolePromptOf = (role: string) => rolePrompts.find((item) => item.role === role)?.prompt ?? "";
+
+  const openRolePromptEditor = (role: string) => {
+    setRolePromptEditing(role);
+    setRolePromptDraft(rolePromptOf(role));
+    setConfigError("");
+    setConfigNotice("");
+  };
+
+  const saveRolePrompt = async () => {
+    const role = rolePromptEditing;
+    if (!role) return;
     setSavingRolePrompt(role);
     setConfigError("");
     setConfigNotice("");
     try {
       await apiRequest("/agents/role-prompts", {
         method: "PUT",
-        body: JSON.stringify({ role, prompt: rolePromptDrafts[role] ?? "" }),
+        body: JSON.stringify({ role, prompt: rolePromptDraft }),
       });
       setConfigNotice(`已保存「${role}」默认提示词，未配置专属提示词的 Agent 将自动继承`);
+      setRolePromptEditing(null);
       await loadConfigs();
     } catch (configFailure) {
       setConfigError((configFailure as Error).message || "保存角色默认提示词失败");
@@ -635,31 +643,67 @@ export default function AgentManagementSettings() {
       <div className="api-performance-table-section" role="group" aria-label="角色默认提示词">
         <div className="api-performance-table-heading">
           <h3>默认角色提示词</h3>
-          <span className="muted tiny">默认项目角色全部列出；未配置专属提示词的 Agent 自动继承对应角色提示词</span>
+          <span className="muted tiny">
+            默认项目角色全部列出；默认提示词由初始化 SQL 脚本预置，点击「编辑」在弹出框中修改
+          </span>
         </div>
         {ALL_AGENT_PROJECT_ROLES.map((role) => (
-          <div className="agent-mgmt-toolbar" key={role}>
+          <div className="agent-mgmt-toolbar agent-mgmt-role-prompt-row" key={role}>
             <strong className="agent-role-tag">{role}</strong>
-            <label className="agent-mgmt-field agent-mgmt-message-field">
-              默认提示词
-              <textarea
-                rows={2}
-                aria-label={`默认提示词（${role}）`}
-                value={rolePromptDrafts[role] ?? ""}
-                onChange={(event) => setRolePromptDrafts((drafts) => ({ ...drafts, [role]: event.target.value }))}
-              />
-            </label>
+            <p className="agent-mgmt-role-prompt-preview muted tiny" title={rolePromptOf(role)}>
+              {rolePromptOf(role) || "（未配置默认提示词）"}
+            </p>
             <button
               type="button"
               className="button small"
-              disabled={savingRolePrompt === role}
-              onClick={() => void saveRolePrompt(role)}
+              aria-label={`编辑默认提示词（${role}）`}
+              onClick={() => openRolePromptEditor(role)}
             >
-              保存角色提示词
+              编辑
             </button>
           </div>
         ))}
       </div>
+
+      {rolePromptEditing ? (
+        <div className="modal-overlay" role="presentation" onClick={() => setRolePromptEditing(null)}>
+          <div
+            className="modal-card agent-mgmt-role-prompt-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`编辑默认提示词（${rolePromptEditing}）`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3>编辑默认提示词</h3>
+            <label className="agent-mgmt-field">
+              项目角色
+              <input value={rolePromptEditing} readOnly />
+            </label>
+            <label className="agent-mgmt-field agent-mgmt-message-field">
+              默认提示词
+              <textarea
+                rows={6}
+                aria-label={`默认提示词（${rolePromptEditing}）`}
+                value={rolePromptDraft}
+                onChange={(event) => setRolePromptDraft(event.target.value)}
+              />
+            </label>
+            <div className="agent-mgmt-actions">
+              <button
+                type="button"
+                className="button small"
+                disabled={savingRolePrompt === rolePromptEditing}
+                onClick={() => void saveRolePrompt()}
+              >
+                保存角色提示词
+              </button>
+              <button type="button" className="button ghost small" onClick={() => setRolePromptEditing(null)}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {editorOpen ? (
         <div className="modal-overlay" role="presentation" onClick={() => setEditorOpen(false)}>

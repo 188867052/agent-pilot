@@ -1,4 +1,5 @@
 using AgentPilot.Api.Contracts;
+using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +64,16 @@ public sealed class AgentManagementServiceTests
         await using var context = database.CreateContext();
         var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
         var service = new AgentManagementService(context);
+
+        // AP-384（管理员评论 #3399）：每个项目角色默认预置一条提示词，由初始化 SQL 脚本（Seeds/AgentRolePrompts_seed.sql）写入数据库。
+        var seededRolePrompts = await context.AgentRolePrompts.AsNoTracking().ToListAsync();
+        Assert.Equal(4, seededRolePrompts.Count);
+        foreach (var role in AgentProjectRoles.All)
+        {
+            var row = Assert.Single(seededRolePrompts, item => item.Role == role);
+            Assert.False(string.IsNullOrWhiteSpace(row.Prompt));
+            Assert.NotEqual(DateTime.MinValue, row.UpdatedAtUtc);
+        }
 
         // 未设置专属提示词时自动继承角色默认提示词，且 register/heartbeat 返回生效提示词。
         var registered = await service.RegisterAsync(new RegisterAgentRequest("Dev-1", "开发 Agent"), adminId, CancellationToken.None);
