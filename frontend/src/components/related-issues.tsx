@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { memo, useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { memo, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, toQuery } from "../api";
 import type { PagedResult, RelatedIssue } from "../lib/types";
@@ -19,7 +19,6 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [search, setSearch] = useState("");
   // AP-366：候选列表只在按 Enter 或点击「搜索」时刷新，避免逐字输入触发请求。
   const [submittedSearch, setSubmittedSearch] = useState("");
   const [linkType, setLinkType] = useState<"Related" | "Dependency">("Related");
@@ -58,8 +57,13 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
         })}`,
       ),
     enabled: dialogOpen,
+    // AP-386：换页期间保留上一页数据，避免列表闪成「正在搜索…」导致弹窗高度抖动。
+    placeholderData: keepPreviousData,
+    // AP-386：同一搜索结果在翻页 / 重开弹窗时复用缓存，减少请求。
+    staleTime: 30_000,
   });
   const candidates = candidatesQuery.data;
+  const candidatesBusy = candidatesQuery.isFetching;
 
   const refreshRelated = () => {
     queryClient.invalidateQueries({ queryKey: relatedKey });
@@ -90,6 +94,16 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
     onError: (mutationError: Error) => setError(mutationError.message),
   });
 
+  // AP-386：回调稳定引用，确保候选列表 memo 在逐字输入时不被重新渲染。
+  const handleAddCandidate = useCallback(
+    (relatedIssueId: number) => addRelated.mutate(relatedIssueId),
+    [addRelated.mutate],
+  );
+  const handleSearchSubmit = useCallback((value: string) => {
+    setSubmittedSearch(value.trim());
+    setCandidatePage(1);
+  }, []);
+
   const total = result?.total ?? 0;
   const totalPages = result?.totalPages ?? 1;
   const currentPage = result?.page ?? 1;
@@ -106,7 +120,6 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
             title="添加相关工单"
             onClick={() => {
               setError("");
-              setSearch("");
               setSubmittedSearch("");
               setCandidatePage(1);
               setDialogOpen(true);
@@ -227,34 +240,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                   <option value="Dependency">依赖</option>
                 </select>
               </label>
-              <div className="related-search-row">
-                <input
-                  type="search"
-                  className="related-search"
-                  aria-label="搜索工单"
-                  placeholder="搜索工单 key 或标题，如 AP-227 或 附件"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      setSubmittedSearch(search.trim());
-                      setCandidatePage(1);
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="button primary small"
-                  aria-label="搜索相关工单"
-                  onClick={() => {
-                    setSubmittedSearch(search.trim());
-                    setCandidatePage(1);
-                  }}
-                >
-                  搜索
-                </button>
-              </div>
+              <RelatedSearchBox onSearch={handleSearchSubmit} />
             </div>
             {linkType === "Dependency" ? (
               <p className="related-link-type-hint muted">
@@ -262,19 +248,21 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
               </p>
             ) : null}
             {error ? <p className="form-error">{error}</p> : null}
-            {candidatesQuery.isLoading ? (
-              <p className="muted">正在搜索…</p>
-            ) : candidatesQuery.isError ? (
-              <p className="form-error">{(candidatesQuery.error as Error).message}</p>
-            ) : !candidates || candidates.items.length === 0 ? (
-              <p className="muted related-empty">没有可添加的工单</p>
-            ) : (
-              <RelatedCandidateList
-                items={candidates.items}
-                addingId={addRelated.isPending ? addRelated.variables : undefined}
-                onAdd={(id) => addRelated.mutate(id)}
-              />
-            )}
+            <div className="related-candidates-panel" aria-busy={candidatesBusy ? "true" : undefined}>
+              {candidatesQuery.isLoading ? (
+                <p className="muted related-status">正在搜索…</p>
+              ) : candidatesQuery.isError ? (
+                <p className="form-error">{(candidatesQuery.error as Error).message}</p>
+              ) : !candidates || candidates.items.length === 0 ? (
+                <p className="muted related-empty">没有可添加的工单</p>
+              ) : (
+                <RelatedCandidateList
+                  items={candidates.items}
+                  addingId={addRelated.isPending ? addRelated.variables : undefined}
+                  onAdd={handleAddCandidate}
+                />
+              )}
+            </div>
             {candidates && candidates.totalPages > 1 ? (
               <div className="related-pagination">
                 <span className="muted">
@@ -284,7 +272,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                   <button
                     type="button"
                     className="button ghost small"
-                    disabled={candidates.page <= 1}
+                    disabled={candidates.page <= 1 || candidatesBusy}
                     onClick={() => setCandidatePage((value) => Math.max(1, value - 1))}
                   >
                     上一页
@@ -292,7 +280,7 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
                   <button
                     type="button"
                     className="button ghost small"
-                    disabled={candidates.page >= candidates.totalPages}
+                    disabled={candidates.page >= candidates.totalPages || candidatesBusy}
                     onClick={() => setCandidatePage((value) => value + 1)}
                   >
                     下一页
@@ -306,6 +294,33 @@ export function RelatedIssues({ issueId, canWrite }: RelatedIssuesProps) {
     </section>
   );
 }
+
+/** AP-386：搜索框独立成 memo 组件且维护草稿态，逐字输入只重渲染本组件，候选列表不随之重渲染。 */
+const RelatedSearchBox = memo(function RelatedSearchBox({ onSearch }: { onSearch: (value: string) => void }) {
+  const [draft, setDraft] = useState("");
+  const submit = useCallback(() => onSearch(draft), [draft, onSearch]);
+  return (
+    <div className="related-search-row">
+      <input
+        type="search"
+        className="related-search"
+        aria-label="搜索工单"
+        placeholder="搜索工单 key 或标题，如 AP-227 或 附件"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            submit();
+          }
+        }}
+      />
+      <button type="button" className="button primary small" aria-label="搜索相关工单" onClick={submit}>
+        搜索
+      </button>
+    </div>
+  );
+});
 
 /** AP-366：候选列表独立 memo，搜索框逐字输入时不重渲染列表项，消除输入卡顿。 */
 const RelatedCandidateList = memo(function RelatedCandidateList({
@@ -328,7 +343,7 @@ const RelatedCandidateList = memo(function RelatedCandidateList({
           </span>
           <button
             type="button"
-            className="button primary small"
+            className="button primary small related-add-button"
             aria-label={`添加 ${item.key}`}
             disabled={addingId === item.id}
             onClick={() => onAdd(item.id)}
