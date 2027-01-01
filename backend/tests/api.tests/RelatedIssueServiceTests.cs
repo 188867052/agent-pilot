@@ -1,4 +1,5 @@
 using AgentPilot.Api.Data;
+using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -151,10 +152,41 @@ public sealed class RelatedIssueServiceTests
         Assert.Equal(StatusCodes.Status400BadRequest, conflict.StatusCode);
         Assert.Equal(1, await context.IssueLinks.CountAsync());
 
-        // 从被依赖方删除，同样移除依赖行。
+        // AP-381：项目 Admin 仍可从被依赖方撤掉依赖；普通成员只能由依赖发起方删除。
         await service.RemoveAsync(ops1, demo1, userId, CancellationToken.None);
         Assert.Equal(0, await context.IssueLinks.CountAsync());
         Assert.Equal(0, (await service.ListAsync(demo1, userId, 1, 5, CancellationToken.None)).Total);
+    }
+
+    /// <summary>AP-381：Dependency 删除侧权限与写入侧对称；非 Admin 被依赖方不能删除他人依赖。</summary>
+    [Fact]
+    public async Task Remove_Dependency_OnlyInitiatorOrProjectAdmin_CanDelete()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var (service, _) = Create(context);
+        var adminId = await TestSeed.UserIdAsync(context, TestSeed.AdminEmail);
+        var kaiId = await TestSeed.UserIdAsync(context, TestSeed.KaiEmail); // DEMO / OPS 均为 Member
+        var demo1 = await TestSeed.IssueIdAsync(context, "DEMO", 1);
+        var ops1 = await TestSeed.IssueIdAsync(context, "OPS", 1);
+
+        await service.AddAsync(demo1, kaiId, ops1, CancellationToken.None, "Dependency");
+        Assert.Equal(1, await context.IssueLinks.CountAsync());
+
+        // 被依赖方 OPS-1 的普通成员不能删除 DEMO-1 → OPS-1 的依赖。
+        var forbidden = await Assert.ThrowsAsync<DomainException>(() =>
+            service.RemoveAsync(ops1, demo1, kaiId, CancellationToken.None));
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.Equal(1, await context.IssueLinks.CountAsync());
+
+        // 依赖发起方 DEMO-1 的普通成员可以删除自己的依赖。
+        await service.RemoveAsync(demo1, ops1, kaiId, CancellationToken.None);
+        Assert.Equal(0, await context.IssueLinks.CountAsync());
+
+        // 项目 Admin 可从被依赖方删除（跨项目成员在发起方项目为 Admin 时）。
+        await service.AddAsync(demo1, kaiId, ops1, CancellationToken.None, "Dependency");
+        await service.RemoveAsync(ops1, demo1, adminId, CancellationToken.None);
+        Assert.Equal(0, await context.IssueLinks.CountAsync());
     }
 
     /// <summary>AP-360：Dependency 与 Related 互斥；同方向 Related 双写升级为 Dependency 单行。</summary>

@@ -61,6 +61,6 @@ python3 scripts/tests/test_check_migrations_once.py                             
 
 ## 4. 验证结果
 
-- `python3 scripts/check_migrations_once.py`：`[once-guard] OK: 37 个 once 脚本无新增字段/索引 SQL`（8 个历史脚本命中豁免，其余 29 个无 DDL 违规）。
+- `python3 scripts/check_migrations_once.py`：`[once-guard] OK: <当前目录全部 once 脚本数> 个 once 脚本无新增字段/索引 SQL`（命中第 3 节豁免清单的历史脚本按 SHA-256 精确放行，其余脚本无 DDL 违规；脚本数随目录动态输出，不写死数字）。
 - `python3 scripts/tests/test_check_migrations_once.py`：`Ran 12 tests ... OK`。
 - 钩子行为验证：用临时仓库执行 `git config core.hooksPath .githooks` 后提交一个含 `CREATE INDEX` 的 `once/*.sql` 被拦截（退出码 1），提交仅含 `UPDATE` 的合法 once 脚本通过；`SKIP_ONCE_GUARD=1` 可跳过。
