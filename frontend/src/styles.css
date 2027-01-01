@@ -3988,7 +3988,7 @@ a.trend-column:hover .trend-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .sprint-chip {
@@ -7142,9 +7142,24 @@ a.related-link:hover .related-title {
 }
 
 /* ===== AP-385: Jira 风格详情页工具条 / 右栏分组 / 弹窗行式表单 ===== */
+/* AP-385 返工：工具条按钮与状态控件同排展示 */
+.issue-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin-top: 10px;
+}
+
+.issue-title-type-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
 .issue-jira-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
 }

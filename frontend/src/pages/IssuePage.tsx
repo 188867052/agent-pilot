@@ -565,6 +565,10 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
 
                 <div className="issue-title-row">
                   {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
+                  {/* AP-385 返工：标题前只显示类型 icon（带 tooltip），类型编辑统一在「编辑」弹窗内。 */}
+                  <span className="issue-title-type-icon">
+                    <TypeBadge type={form.type} compact />
+                  </span>
                   <span className="issue-title-prefix">{issue.key}</span>
                   <input
                     className="issue-title"
@@ -600,117 +604,118 @@ function IssueDetailPage({ issueKey }: { issueKey: string }) {
                   </button>
                 </div>
 
-                {/* AP-385: Jira 风格工具条——标题下方一行描边按钮：编辑 / 添加评论 / 复制问题。 */}
-                {canWrite ? (
-                  <div className="issue-jira-toolbar">
-                    <button
-                      type="button"
-                      className="button ghost small"
-                      aria-label="编辑工单"
-                      onClick={() => setEditDialogOpen(true)}
-                      title="编辑该问题的全部字段，并可迁移到其他项目"
-                    >
-                      编辑
-                    </button>
-                    <button
-                      type="button"
-                      className="button ghost small"
-                      onClick={focusCommentBox}
-                      title="定位到评论输入框"
-                    >
-                      添加评论
-                    </button>
-                    <button
-                      type="button"
-                      className="button ghost small"
-                      onClick={() => setCopyDialogOpen(true)}
-                      title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
-                    >
-                      ＋ 复制问题
-                    </button>
-                  </div>
-                ) : null}
-
-                <div className="issue-badges">
-                  <TypeBadge type={form.type} />
-                  {/* AP-325: 标题行优先级徽章改为可直接下拉修改（同状态框），右侧属性区不再重复展示优先级 */}
-                  <select
-                    className={`priority-select priority-${form.priority.toLowerCase()}`}
-                    aria-label="优先级"
-                    title={`优先级：${PRIORITY_LABEL[form.priority]}`}
-                    value={form.priority}
-                    disabled={!canWrite || saveIssue.isPending}
-                    onChange={(event) => autoSave({ priority: event.target.value as IssuePriority })}
-                  >
-                    {PRIORITIES.map((priority) => (
-                      <option key={priority} value={priority}>
-                        {PRIORITY_GLYPH[priority]} {PRIORITY_LABEL[priority]}
-                      </option>
-                    ))}
-                  </select>
-                  {/* AP-166: 标题下方状态徽章中文展示并可直接下拉修改（保存即生效） */}
-                  <select
-                    className={`status-chip status-select status-${issue.column.category.toLowerCase()}`}
-                    aria-label="状态"
-                    value={form.columnId}
-                    disabled={!canWrite || saveIssue.isPending}
-                    onChange={(event) => {
-                      const nextColumnId = Number(event.target.value);
-                      // AP-174: 状态切换后立即自动保存。
-                      autoSave({ columnId: nextColumnId });
-                    }}
-                  >
-                    {/* AP-294：详情页状态下拉始终列出项目全部状态，不受看板「状态卡片显示设置」的隐藏开关影响，
-                    避免在隐藏过某些看板列后这里缺少「待发布」「已关闭」等选项。 */}
-                    {project?.columns.map((column) => (
-                      <option key={column.id} value={column.id}>
-                        {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
-                      </option>
-                    ))}
-                  </select>
-                  {/* AP-326: hotfix 标记——管理员可在详情页直接切换，hotfix 工单合并后单发部署不等批次 */}
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      className={`hotfix-toggle${issue.isHotfix ? " active" : ""}`}
-                      aria-pressed={Boolean(issue.isHotfix)}
-                      aria-label={issue.isHotfix ? "取消 hotfix 标记" : "设为 hotfix"}
-                      title={
-                        issue.isHotfix
-                          ? "当前为 hotfix：合并后立即单发部署；点击取消"
-                          : "设为 hotfix：合并后立即单发部署，不等批次发布"
-                      }
-                      disabled={toggleHotfix.isPending}
-                      onClick={() => toggleHotfix.mutate(!issue.isHotfix)}
-                    >
-                      <span aria-hidden="true">🔥</span>
-                    </button>
-                  ) : issue.isHotfix ? (
-                    <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">
-                      🔥
-                    </span>
+                {/* AP-385 返工：操作按钮与优先级/状态控件统一放在同一排。 */}
+                <div className="issue-action-row">
+                  {canWrite ? (
+                    <div className="issue-jira-toolbar">
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        aria-label="编辑工单"
+                        onClick={() => setEditDialogOpen(true)}
+                        title="编辑该问题的全部字段，并可迁移到其他项目"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={focusCommentBox}
+                        title="定位到评论输入框"
+                      >
+                        添加评论
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={() => setCopyDialogOpen(true)}
+                        title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
+                      >
+                        ＋ 复制问题
+                      </button>
+                    </div>
                   ) : null}
-                  {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
-                  {showQuickClose && closedColumn ? (
-                    <button
-                      type="button"
-                      className="button small ghost status-close-quick"
+
+                  <div className="issue-badges">
+                    {/* AP-325: 标题行优先级徽章改为可直接下拉修改（同状态框），右侧属性区不再重复展示优先级 */}
+                    <select
+                      className={`priority-select priority-${form.priority.toLowerCase()}`}
+                      aria-label="优先级"
+                      title={`优先级：${PRIORITY_LABEL[form.priority]}`}
+                      value={form.priority}
                       disabled={!canWrite || saveIssue.isPending}
-                      title="把状态直接改为已关闭"
-                      onClick={() => {
-                        autoSave({ columnId: closedColumn.id });
+                      onChange={(event) => autoSave({ priority: event.target.value as IssuePriority })}
+                    >
+                      {PRIORITIES.map((priority) => (
+                        <option key={priority} value={priority}>
+                          {PRIORITY_GLYPH[priority]} {PRIORITY_LABEL[priority]}
+                        </option>
+                      ))}
+                    </select>
+                    {/* AP-166: 标题下方状态徽章中文展示并可直接下拉修改（保存即生效） */}
+                    <select
+                      className={`status-chip status-select status-${issue.column.category.toLowerCase()}`}
+                      aria-label="状态"
+                      value={form.columnId}
+                      disabled={!canWrite || saveIssue.isPending}
+                      onChange={(event) => {
+                        const nextColumnId = Number(event.target.value);
+                        // AP-174: 状态切换后立即自动保存。
+                        autoSave({ columnId: nextColumnId });
                       }}
                     >
-                      关闭
-                    </button>
-                  ) : null}
-                  {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
-                  {deadlineDays != null ? (
-                    <span className={`due-chip ${overdue ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
-                      截止 {formatMonthDay(issue.dueDate)}
-                      {overdue ? "（已逾期）" : ""}
-                    </span>
-                  ) : null}
+                      {/* AP-294：详情页状态下拉始终列出项目全部状态，不受看板「状态卡片显示设置」的隐藏开关影响，
+                    避免在隐藏过某些看板列后这里缺少「待发布」「已关闭」等选项。 */}
+                      {project?.columns.map((column) => (
+                        <option key={column.id} value={column.id}>
+                          {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
+                        </option>
+                      ))}
+                    </select>
+                    {/* AP-326: hotfix 标记——管理员可在详情页直接切换，hotfix 工单合并后单发部署不等批次 */}
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        className={`hotfix-toggle${issue.isHotfix ? " active" : ""}`}
+                        aria-pressed={Boolean(issue.isHotfix)}
+                        aria-label={issue.isHotfix ? "取消 hotfix 标记" : "设为 hotfix"}
+                        title={
+                          issue.isHotfix
+                            ? "当前为 hotfix：合并后立即单发部署；点击取消"
+                            : "设为 hotfix：合并后立即单发部署，不等批次发布"
+                        }
+                        disabled={toggleHotfix.isPending}
+                        onClick={() => toggleHotfix.mutate(!issue.isHotfix)}
+                      >
+                        <span aria-hidden="true">🔥</span>
+                      </button>
+                    ) : issue.isHotfix ? (
+                      <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">
+                        🔥
+                      </span>
+                    ) : null}
+                    {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
+                    {showQuickClose && closedColumn ? (
+                      <button
+                        type="button"
+                        className="button small ghost status-close-quick"
+                        disabled={!canWrite || saveIssue.isPending}
+                        title="把状态直接改为已关闭"
+                        onClick={() => {
+                          autoSave({ columnId: closedColumn.id });
+                        }}
+                      >
+                        关闭
+                      </button>
+                    ) : null}
+                    {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
+                    {deadlineDays != null ? (
+                      <span className={`due-chip ${overdue ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
+                        截止 {formatMonthDay(issue.dueDate)}
+                        {overdue ? "（已逾期）" : ""}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </header>
 

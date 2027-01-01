@@ -143,4 +143,26 @@ describe("AP-385 详情页与创建/编辑页面 Jira 风格布局", () => {
     expect(createDialog).toContain("<RichTextEditor");
     expect(createDialog).not.toContain("<textarea");
   });
+
+  it("AP-385 返工：按钮同排，类型仅显示带 tooltip 的 icon 且置于工单编号前，类型编辑在编辑弹窗内", async () => {
+    const { container } = renderIssue();
+    await screen.findByDisplayValue("详情页和创建/编辑页面UI调整");
+
+    // 工具条与状态控件在同一排容器内
+    expect(container.querySelector(".issue-action-row .issue-jira-toolbar")).not.toBeNull();
+    expect(container.querySelector(".issue-action-row .issue-badges")).not.toBeNull();
+    expect(container.querySelector(".issue-action-row .issue-badges .type-badge")).toBeNull();
+
+    // 标题行：类型 icon 在 AP-385 编号之前，仅显示图标且带 tooltip
+    const titleRow = container.querySelector(".issue-title-row");
+    const icon = titleRow?.querySelector(".issue-title-type-icon .type-badge");
+    expect(icon).not.toBeNull();
+    expect(icon?.getAttribute("title")).toBe("任务");
+    expect(icon?.textContent).toBe("◆");
+    const prefix = titleRow?.querySelector(".issue-title-prefix");
+    expect(prefix?.textContent).toBe("AP-385");
+    expect(icon && prefix ? icon.compareDocumentPosition(prefix) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
 });
