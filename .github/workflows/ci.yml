@@ -22,9 +22,8 @@ jobs:
       - name: Format check (dotnet format)
         run: dotnet format backend/api/api.csproj --verify-no-changes --no-restore
       # AP-357：干净构建 + 警告视为错误（-warnaserror），可空引用等警告直接拦住 CI。
-      # NuGetAudit 的依赖漏洞通告（NU1902/NU1903）与编译质量无关，本步骤关闭（由依赖治理单独跟进）。
       - name: Build (with Roslyn analyzers, warnings as errors)
-        run: dotnet build backend/api/api.csproj -c Release -p:AnalysisLevel=latest -warnaserror -p:NuGetAudit=false -t:Rebuild
+        run: dotnet build backend/api/api.csproj -c Release -p:AnalysisLevel=latest -warnaserror -t:Rebuild
       - name: Unit tests
         run: dotnet test backend/tests/api.tests/api.tests.csproj -c Release
 
