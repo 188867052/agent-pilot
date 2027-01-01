@@ -24,6 +24,22 @@
 - `true`：走完整流程至 squash merge → 删分支 → 置 `待发布`（**不部署**）。
 - `false`：**只建分支 + PR，不 merge、不部署、不入队 `待发布`**；把工单由 `进行中` 移到 `待回复`，评论首行写 `[需要回复]` 并注明「代码在分支 `<branch>`，等待人工决定是否合并/部署」；人工答复后按决定继续。`待回复` 不算完成，也不参与超期自动回退。
 
+**状态流转速览（按角色，AP-368）**：下图仅作速览，执行以下方「8 状态 × 角色唯一矩阵」与硬约束文字条款为准。
+
+```mermaid
+flowchart LR
+    D["草稿"] -->|"Admin 排期"| T["待办"]
+    T -->|"开发 Agent：CAS 原子领单"| P["进行中"]
+    P -->|"开发 Agent：PR squash merge + 删分支"| R["待发布"]
+    P -->|"开发 Agent：autoExecute=false 或需人工决策，评论首行写 [需要回复]"| W["待回复"]
+    W -->|"Admin 答复后开发 Agent 接手"| P
+    R -->|"Release Agent：部署 + /api/health ok，不做功能测试 / 线上校验"| G["待测试"]
+    G -->|"测试 Agent：正式环境验证通过，补 Test Evidence"| V["待验收"]
+    G -->|"测试 Agent：验证不通过，写 [需要回复] + 失败证据并 @修复 Agent"| W
+    V -->|"Admin 人工验收"| C["已关闭"]
+    A["架构评审 Agent（旁路）"] -.->|"每日评审近 24h commit / PR + 静态门禁，出 P0–P3 报告；不改工单状态"| P
+```
+
 **8 状态 × 角色唯一矩阵**（本节为状态与职责的唯一事实源；中文状态名为评论唯一写法）：
 
 | # | 中文名 | 英文列 / Category | 进入条件 | 谁推进 | 谁禁止动 | 完成口径 |
@@ -39,7 +55,7 @@
 
 > 旧列名 `To Do` / `Done` / `Pending Review` 在 MCP 与前端按对应新列兼容解析；`PendingReview` 是待验收的历史 Category 值。**列前置**：每个项目必须配置 `Testing` 列并排在 `Pending Release` 与 `Pending Verification` 之间（见 `docs/rules/test-agent.md`）。
 >
-> 状态流转速览图与执行细则见 `docs/rules/`，**执行以本矩阵与下列硬约束为准**。
+> 执行细则见 `docs/rules/`，**执行以本矩阵与下列硬约束为准**；上方速览图仅作导读，与矩阵或文字条款冲突时一律以矩阵与文字条款为准。
 
 **状态更新硬约束**：
 - 状态变更一律用 MCP `move_issue`（禁止 `PUT /api/issues/<id>` 直改列），且**每次变更必须同时追加一条 comment 说明理由与当前策略**；评论作者必须为 Agent（`agent@sso.com`）。
