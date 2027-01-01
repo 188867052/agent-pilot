@@ -5581,6 +5581,8 @@ a.related-link:hover .related-title {
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+  /* AP-386：label 自身不设定位/宽度，仅作为 flex 行内容器，使用 inline-flex 语义保持随内容收缩 */
+  width: auto;
   white-space: nowrap;
   font-size: 13px;
   color: var(--text-soft);
@@ -5588,6 +5590,9 @@ a.related-link:hover .related-title {
 
 .related-link-type select {
   flex: 0 0 auto;
+  /* AP-386：不再继承全局 select 的 width:100%，否则在 flex 行内溢出并与搜索框重叠 */
+  width: auto;
+  min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
