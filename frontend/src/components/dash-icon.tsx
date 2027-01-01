@@ -35,7 +35,7 @@ const STROKE = {
   stroke: "currentColor",
   strokeWidth: 1.9,
   strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const
+  strokeLinejoin: "round" as const,
 };
 
 function withAlpha(hex: string, alpha: number): string {
@@ -52,11 +52,14 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
     bg: withAlpha("#2563eb", 0.12),
     paths: (
       <>
-        <path {...STROKE} d="M8.5 7.5h9a1.6 1.6 0 0 1 1.6 1.6v7.3a1.6 1.6 0 0 1-1.6 1.6h-9A1.6 1.6 0 0 1 6.9 16.4V9.1A1.6 1.6 0 0 1 8.5 7.5Z" />
+        <path
+          {...STROKE}
+          d="M8.5 7.5h9a1.6 1.6 0 0 1 1.6 1.6v7.3a1.6 1.6 0 0 1-1.6 1.6h-9A1.6 1.6 0 0 1 6.9 16.4V9.1A1.6 1.6 0 0 1 8.5 7.5Z"
+        />
         <path {...STROKE} d="M5.2 14.2V5.9A1.6 1.6 0 0 1 6.8 4.3h8" opacity=".55" />
         <path {...STROKE} d="M9.6 11.3h6.2M9.6 14.1h4" opacity=".7" />
       </>
-    )
+    ),
   },
   // 未完成：时钟（等待处理）
   open: {
@@ -67,7 +70,7 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <circle {...STROKE} cx="12" cy="12.4" r="6.4" />
         <path {...STROKE} d="M12 9.2v3.4l2.4 1.6" />
       </>
-    )
+    ),
   },
   // 已完成：勾选圆环
   done: {
@@ -78,7 +81,7 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <circle {...STROKE} cx="12" cy="12" r="6.9" />
         <path {...STROKE} d="m8.9 12.2 2.2 2.2 4-4.4" />
       </>
-    )
+    ),
   },
   // 未分配：人像 + 问号
   unassigned: {
@@ -88,10 +91,13 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
       <>
         <circle {...STROKE} cx="10.2" cy="9" r="3" />
         <path {...STROKE} d="M4.9 18.4c.5-2.9 2.7-4.6 5.3-4.6 1 0 1.9.2 2.7.6" />
-        <path {...STROKE} d="M16.4 14.2c.3-1.2 1.3-1.9 2.4-1.7 1.1.2 1.8 1.1 1.6 2.2-.2 1-1.1 1.4-1.8 1.9-.4.3-.6.7-.6 1.2" />
+        <path
+          {...STROKE}
+          d="M16.4 14.2c.3-1.2 1.3-1.9 2.4-1.7 1.1.2 1.8 1.1 1.6 2.2-.2 1-1.1 1.4-1.8 1.9-.4.3-.6.7-.6 1.2"
+        />
         <circle cx="18" cy="20.4" r="1" fill="currentColor" />
       </>
-    )
+    ),
   },
   // 状态分布：看板分栏
   status: {
@@ -103,7 +109,7 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <rect {...STROKE} x="12" y="4.6" width="4.4" height="9.4" rx="1.4" />
         <path {...STROKE} d="M19.6 4.6v11" opacity=".6" />
       </>
-    )
+    ),
   },
   // 优先级分布：旗帜
   priority: {
@@ -114,7 +120,7 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <path {...STROKE} d="M6.4 19.6V4.4" />
         <path {...STROKE} d="M6.4 5.4h9.4l-1.9 3.5 1.9 3.5H6.4" />
       </>
-    )
+    ),
   },
   // 类型分布：标签
   type: {
@@ -122,10 +128,13 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
     bg: withAlpha("#0f766e", 0.12),
     paths: (
       <>
-        <path {...STROKE} d="M11.4 4.6H18a1.6 1.6 0 0 1 1.6 1.6v6.6a1.6 1.6 0 0 1-.47 1.13l-5.2 5.2a1.6 1.6 0 0 1-2.26 0l-6.6-6.6a1.6 1.6 0 0 1 0-2.26l5.2-5.2A1.6 1.6 0 0 1 11.4 4.6Z" />
+        <path
+          {...STROKE}
+          d="M11.4 4.6H18a1.6 1.6 0 0 1 1.6 1.6v6.6a1.6 1.6 0 0 1-.47 1.13l-5.2 5.2a1.6 1.6 0 0 1-2.26 0l-6.6-6.6a1.6 1.6 0 0 1 0-2.26l5.2-5.2A1.6 1.6 0 0 1 11.4 4.6Z"
+        />
         <circle cx="15.4" cy="8.6" r="1.35" fill="currentColor" />
       </>
-    )
+    ),
   },
   // 负责人负载：人群
   assignee: {
@@ -138,7 +147,7 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <path {...STROKE} d="M15.8 6.2a2.8 2.8 0 0 1 .3 5.4" opacity=".65" />
         <path {...STROKE} d="M17.2 14.4c1.5.6 2.5 2 2.8 4" opacity=".65" />
       </>
-    )
+    ),
   },
   // 趋势：上升折线
   trend: {
@@ -150,7 +159,7 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <path {...STROKE} d="M5.4 15.2 9.6 10l3.1 2.9 5-5.6" />
         <path {...STROKE} d="M14.9 7.1h3.2v3.1" />
       </>
-    )
+    ),
   },
   // 迭代：火箭
   sprint: {
@@ -160,9 +169,13 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
       <>
         <path {...STROKE} d="M12.6 4.4c2.9 1.6 4.6 4.4 4.8 8.1l-2.6 3.4H9.8l-2.6-3.4c.2-3.7 1.9-6.5 4.8-8.1Z" />
         <circle {...STROKE} cx="12" cy="10.2" r="1.7" />
-        <path {...STROKE} d="M9.8 16.9c-.4 1.4-.2 2.5.5 3.3 1.1-.6 1.7-1.5 1.7-2.7M14.2 16.9c.4 1.4.2 2.5-.5 3.3-1.1-.6-1.7-1.5-1.7-2.7" opacity=".7" />
+        <path
+          {...STROKE}
+          d="M9.8 16.9c-.4 1.4-.2 2.5.5 3.3 1.1-.6 1.7-1.5 1.7-2.7M14.2 16.9c.4 1.4.2 2.5-.5 3.3-1.1-.6-1.7-1.5-1.7-2.7"
+          opacity=".7"
+        />
       </>
-    )
+    ),
   },
   // 完成率：百分号
   completion: {
@@ -174,8 +187,8 @@ const ICONS: Record<DashIconName, DashIconConfig> = {
         <circle {...STROKE} cx="16.4" cy="15.8" r="2.6" />
         <path {...STROKE} d="M17.8 6.6 6.6 18.2" />
       </>
-    )
-  }
+    ),
+  },
 };
 
 export interface DashIconProps {
@@ -198,7 +211,7 @@ export function DashIcon({ name, size = 18, boxSize, className }: DashIconProps)
       aria-hidden="true"
       data-dash-icon={name}
     >
-      <svg width={size} height={size} viewBox="0 0 24 24" focusable="false">
+      <svg width={size} height={size} viewBox="0 0 24 24" focusable="false" aria-hidden="true">
         {cfg.paths}
       </svg>
     </span>

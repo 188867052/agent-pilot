@@ -1,6 +1,6 @@
-import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { DashIcon } from "./dash-icon";
@@ -28,7 +28,18 @@ describe("AP-194 仪表盘图标", () => {
   });
 
   it("项目仪表盘与全局仪表盘共用同一套图标，保持视觉一致", () => {
-    for (const name of ["total", "open", "done", "unassigned", "status", "priority", "type", "assignee", "trend", "sprint"]) {
+    for (const name of [
+      "total",
+      "open",
+      "done",
+      "unassigned",
+      "status",
+      "priority",
+      "type",
+      "assignee",
+      "trend",
+      "sprint",
+    ]) {
       expect(projectSource).toContain(`<DashIcon name="${name}" />`);
     }
     expect(projectSource).toContain('<DashIcon name="completion"');

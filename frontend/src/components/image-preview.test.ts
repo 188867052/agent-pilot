@@ -9,7 +9,7 @@ const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf-8");
 describe("JIRA-39 附件图片预览（完整显示/下载）", () => {
   it("缩略图点击打开预览，不再直接 window.open 下载", () => {
     expect(issuePage).toContain("setPreviewAttachment(attachment)");
-    expect(issuePage).not.toContain('window.open(withAttachmentTokens(`/api/attachments/${attachment.id}/download`)');
+    expect(issuePage).not.toContain("window.open(withAttachmentTokens(`/api/attachments/${attachment.id}/download`)");
   });
 
   it("预览组件只保留下载按钮，去掉放大/缩小/重置", () => {

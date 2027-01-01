@@ -1,14 +1,23 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import BacklogPage from "./BacklogPage";
 import { AuthContext } from "../app-context";
 import { ConfirmProvider } from "../components/confirm-provider";
+import BacklogPage from "./BacklogPage";
 
 const sprint = {
-  id: 7, key: "JIRA", name: "Sprint 1", goal: null, state: "Future",
-  startDate: null, endDate: null, issueCount: 12, doneCount: 0, totalPoints: 0, donePoints: 0
+  id: 7,
+  key: "JIRA",
+  name: "Sprint 1",
+  goal: null,
+  state: "Future",
+  startDate: null,
+  endDate: null,
+  issueCount: 12,
+  doneCount: 0,
+  totalPoints: 0,
+  donePoints: 0,
 };
 
 const issues = Array.from({ length: 12 }, (_, index) => ({
@@ -28,13 +37,18 @@ const issues = Array.from({ length: 12 }, (_, index) => ({
   updatedAtUtc: "2026-12-22T00:00:00Z",
   dueDate: null,
   rank: index,
-  autoExecute: true
+  autoExecute: true,
 }));
 
 const backlog = {
   sprints: [{ sprint, issues }],
-  backlogIssues: issues.map((item) => ({ ...item, id: item.id + 100, key: `JIRA-${item.id + 100}`, title: `未规划 ${item.id}` })),
-  completedSprints: []
+  backlogIssues: issues.map((item) => ({
+    ...item,
+    id: item.id + 100,
+    key: `JIRA-${item.id + 100}`,
+    title: `未规划 ${item.id}`,
+  })),
+  completedSprints: [],
 };
 
 function renderBacklog() {
@@ -52,17 +66,25 @@ function renderBacklog() {
           </MemoryRouter>
         </ConfirmProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 describe("BacklogPage 分页", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/backlog")) return { ok: true, status: 200, json: async () => backlog };
-      if (url.endsWith("/projects/JIRA")) return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Admin", columns: [], members: [] }) };
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/backlog")) return { ok: true, status: 200, json: async () => backlog };
+        if (url.endsWith("/projects/JIRA"))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "JIRA", name: "Jira", myRole: "Admin", columns: [], members: [] }),
+          };
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("每个冲刺区与 Backlog 区独立分页，首屏各显示 10 条", async () => {
@@ -95,8 +117,12 @@ describe("BacklogPage 分页", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存迭代" }));
 
     await waitFor(() => {
-      const put = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls
-        .find((call: unknown[]) => typeof call[0] === "string" && String(call[0]).endsWith("/api/sprints/7") && (call[1] as RequestInit | undefined)?.method === "PUT");
+      const put = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call: unknown[]) =>
+          typeof call[0] === "string" &&
+          String(call[0]).endsWith("/api/sprints/7") &&
+          (call[1] as RequestInit | undefined)?.method === "PUT",
+      );
       expect(put).toBeTruthy();
       expect(JSON.parse(String((put![1] as RequestInit).body)).name).toBe("Sprint 1 · 调整");
     });

@@ -27,7 +27,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -177,24 +177,40 @@ function check(pageName, snap) {
   const panelTitles = snap.panels.map((p) => p.title);
   const need = ["状态分布", "优先级分布", "类型分布", "负责人负载", "最近 14 天新建问题", "进行中的迭代"];
   const missing = need.filter((name) => !panelTitles.some((t) => t.includes(name)));
-  assert(missing.length === 0, `${pageName} 面板标题缺少图标对应面板：${JSON.stringify(missing)}，实际 ${JSON.stringify(panelTitles)}`);
+  assert(
+    missing.length === 0,
+    `${pageName} 面板标题缺少图标对应面板：${JSON.stringify(missing)}，实际 ${JSON.stringify(panelTitles)}`,
+  );
   const badPanels = snap.panels.filter((p) => !p.hasIcon || !p.hasSvg);
   assert(badPanels.length === 0, `${pageName} 面板标题缺少图标：${JSON.stringify(badPanels)}`);
   assert(snap.completion, `${pageName} 完成率徽标缺少图标`);
   const distinct = new Set(snap.kpis.map((k) => k.bg));
   assert(distinct.size >= 3, `${pageName} KPI 图标底色未按语义区分：${JSON.stringify(snap.kpis.map((k) => k.bg))}`);
-  return { kpi: snap.kpis.map((k) => `${k.text}(${k.box})`).join(" / "), panel: panelTitles.join(" / "), colors: distinct.size };
+  return {
+    kpi: snap.kpis.map((k) => `${k.text}(${k.box})`).join(" / "),
+    panel: panelTitles.join(" / "),
+    colors: distinct.size,
+  };
 }
 
 async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap194-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,900", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,900",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   try {
@@ -206,9 +222,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-194", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-194",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -219,16 +239,25 @@ async function main() {
     // 2) 全局仪表盘
     await cdp.navigate(`${BASE}/dashboard`);
     await cdp.waitFor("document.querySelectorAll('.dashboard-page .kpi-card').length === 4", "全局仪表盘 KPI 卡片");
-    await cdp.waitFor("document.querySelectorAll('.dashboard-page .panel-title .dash-icon').length >= 6", "全局仪表盘面板图标");
+    await cdp.waitFor(
+      "document.querySelectorAll('.dashboard-page .panel-title .dash-icon').length >= 6",
+      "全局仪表盘面板图标",
+    );
     const globalSnap = await cdp.eval(SNAPSHOT_JS);
     const globalInfo = check("全局仪表盘", globalSnap);
     const globalShot = await cdp.screenshot("global-dashboard-icons.png");
-    record("AP-194 全局仪表盘图标", `${globalInfo.kpi}；面板 ${globalInfo.panel}；${globalInfo.colors} 种语义底色，截图 ${globalShot}`);
+    record(
+      "AP-194 全局仪表盘图标",
+      `${globalInfo.kpi}；面板 ${globalInfo.panel}；${globalInfo.colors} 种语义底色，截图 ${globalShot}`,
+    );
 
     // 3) 项目仪表盘（同一套图标）
     await cdp.navigate(`${BASE}/p/AP/dashboard`);
     await cdp.waitFor("document.querySelectorAll('.dashboard-page .kpi-card').length === 4", "项目仪表盘 KPI 卡片");
-    await cdp.waitFor("document.querySelectorAll('.dashboard-page .panel-title .dash-icon').length >= 6", "项目仪表盘面板图标");
+    await cdp.waitFor(
+      "document.querySelectorAll('.dashboard-page .panel-title .dash-icon').length >= 6",
+      "项目仪表盘面板图标",
+    );
     const projectSnap = await cdp.eval(SNAPSHOT_JS);
     const projectInfo = check("项目仪表盘", projectSnap);
     const projectShot = await cdp.screenshot("project-dashboard-icons.png");
@@ -243,10 +272,15 @@ async function main() {
         iconSize: Math.round(c.querySelector('.dash-icon')?.getBoundingClientRect().width ?? 0)
       }));
     })()`);
-    assert(linkState.every((c) => c.href && c.number && c.iconSize >= 24),
-      `KPI 卡片链接/数字/图标尺寸异常：${JSON.stringify(linkState)}`);
+    assert(
+      linkState.every((c) => c.href && c.number && c.iconSize >= 24),
+      `KPI 卡片链接/数字/图标尺寸异常：${JSON.stringify(linkState)}`,
+    );
     const linkShot = await cdp.screenshot("kpi-links-regression.png");
-    record("AP-194 KPI 链接回归", `${linkState.map((c) => `${c.number}→${c.href.split("?")[0]}`).join(" / ")}，图标尺寸 ${linkState[0].iconSize}px，截图 ${linkShot}`);
+    record(
+      "AP-194 KPI 链接回归",
+      `${linkState.map((c) => `${c.number}→${c.href.split("?")[0]}`).join(" / ")}，图标尺寸 ${linkState[0].iconSize}px，截图 ${linkShot}`,
+    );
 
     console.log(`\nAP-194 自动 UI 测试通过（${results.length} 项）`);
   } finally {

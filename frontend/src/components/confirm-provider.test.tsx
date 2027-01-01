@@ -27,7 +27,7 @@ function renderHarness(danger = false) {
   return render(
     <ConfirmProvider>
       <Harness danger={danger} />
-    </ConfirmProvider>
+    </ConfirmProvider>,
   );
 }
 

@@ -13,7 +13,7 @@ describe("rich-text", () => {
     const html = '<img src="/api/attachments/12/download" data-attachment-id="12">';
     expect(withAttachmentTokens(html)).toContain("/api/attachments/12/download?token=test-token");
     expect(stripAttachmentTokens(withAttachmentTokens(html))).toBe(
-      '<img src="/api/attachments/12/download" data-attachment-id="12">'
+      '<img src="/api/attachments/12/download" data-attachment-id="12">',
     );
   });
 
@@ -21,7 +21,7 @@ describe("rich-text", () => {
     const html = renderRichText("见 https://example.com 与 WORKSPACE-5。");
     expect(html).toContain('href="https://example.com"');
     expect(html).toContain('href="/issues/WORKSPACE-5"');
-    expect(html).toContain("target=\"_blank\"");
+    expect(html).toContain('target="_blank"');
   });
 
   it("富文本 HTML 文本节点里的 issue key 可点击", () => {
@@ -32,7 +32,7 @@ describe("rich-text", () => {
 
   it("富文本 URL 后紧跟中文或全角标点时不把后文吞进链接", () => {
     const html = renderRichText(
-      "<p>看板分页实测截图（http://agentpilot.ink/p/JIRA/board）：分页信息已移到列头状态名后。</p>"
+      "<p>看板分页实测截图（http://agentpilot.ink/p/JIRA/board）：分页信息已移到列头状态名后。</p>",
     );
     expect(html).toContain('href="http://agentpilot.ink/p/JIRA/board"');
     expect(html).not.toContain("board）：分页信息已移到列头状态名后。</a>");
@@ -41,7 +41,7 @@ describe("rich-text", () => {
 
   it("富文本图片自动注入 token 并清理危险属性", () => {
     const html = renderRichText(
-      '<p onclick="alert(1)"><img src="/api/attachments/9/download" data-attachment-id="9" onerror="bad()"></p><script>evil()</script>'
+      '<p onclick="alert(1)"><img src="/api/attachments/9/download" data-attachment-id="9" onerror="bad()"></p><script>evil()</script>',
     );
     expect(html).toContain("/api/attachments/9/download?token=test-token");
     expect(html).not.toContain("onclick");
@@ -72,7 +72,7 @@ describe("rich-text", () => {
     const html = renderRichText(
       "- PR：https://github.com/188867052/agent-pilot/pull/299 （状态 Merged）\n" +
         "- 部署：2026-12-24 23:40 发布至 http://agentpilot.ink\n" +
-        "- 线上校验：三行已分行展示"
+        "- 线上校验：三行已分行展示",
     );
     expect(html).toContain("<ul>");
     expect(html.match(/<li>/g)).toHaveLength(3);
@@ -81,7 +81,7 @@ describe("rich-text", () => {
 
   it("AP-188: 纯文本夹带证据图时三行仍然分行", () => {
     const html = renderRichText(
-      '- PR：见 https://github.com/188867052/agent-pilot/pull/299\n- 部署：已完成\n- 线上校验：见下图\n<img src="/api/attachments/744/download">'
+      '- PR：见 https://github.com/188867052/agent-pilot/pull/299\n- 部署：已完成\n- 线上校验：见下图\n<img src="/api/attachments/744/download">',
     );
     expect(html).toContain("<ul>");
     expect(html.match(/<li>/g)).toHaveLength(3);
@@ -115,13 +115,15 @@ describe("rich-text", () => {
     expect(plain).toContain("2871");
 
     // 代码块 / 已有链接里的数字不会被重复链接化。
-    const guarded = renderRichText('<p><code>#2871</code> <a href="?comment=2871">#2871</a></p>', undefined, { commentRefs: true });
+    const guarded = renderRichText('<p><code>#2871</code> <a href="?comment=2871">#2871</a></p>', undefined, {
+      commentRefs: true,
+    });
     expect(guarded).not.toContain('<a href="?comment=2871" class="comment-ref"');
   });
 
   it("AP-321: 服务端生成的 HTML 表格在前端渲染白名单中保留", () => {
     const html = renderRichText(
-      '<p>报告：</p><table><thead><tr><th>项目</th><th>优化前</th></tr></thead><tbody><tr><td>SP 耗时</td><td>660 ms</td></tr></tbody></table>'
+      "<p>报告：</p><table><thead><tr><th>项目</th><th>优化前</th></tr></thead><tbody><tr><td>SP 耗时</td><td>660 ms</td></tr></tbody></table>",
     );
     expect(html).toContain("<table>");
     expect(html).toContain("<th>项目</th>");

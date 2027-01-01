@@ -8,7 +8,7 @@ describe("useDebouncedValue", () => {
   it("AP-99: 快速连续输入只在停顿后输出最后一个值", () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 200), {
-      initialProps: { value: "a" }
+      initialProps: { value: "a" },
     });
     expect(result.current).toBe("a");
 

@@ -7,7 +7,7 @@ describe("Modal 宽度 (AP-232)", () => {
     render(
       <Modal title="复制问题" onClose={vi.fn()} wide extraWide>
         <p>内容</p>
-      </Modal>
+      </Modal>,
     );
     const dialog = screen.getByRole("dialog", { name: "复制问题" });
     expect(dialog.className).toContain("modal-wide");
@@ -18,7 +18,7 @@ describe("Modal 宽度 (AP-232)", () => {
     render(
       <Modal title="其他弹窗" onClose={vi.fn()} wide>
         <p>内容</p>
-      </Modal>
+      </Modal>,
     );
     expect(screen.getByRole("dialog", { name: "其他弹窗" }).className).not.toContain("modal-xwide");
   });

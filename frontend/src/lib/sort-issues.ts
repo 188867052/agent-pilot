@@ -2,7 +2,8 @@ import { PRIORITIES } from "./enums";
 import type { IssuePriority, IssueSummary } from "./types";
 
 /** 列表页可按列排序的字段。 */
-export type SortField = "project" | "key" | "title" | "type" | "column" | "priority" | "assignee" | "points" | "created" | "updated";
+export type SortField =
+  "project" | "key" | "title" | "type" | "column" | "priority" | "assignee" | "points" | "created" | "updated";
 
 /** 各列首次点击时的默认方向：文本列升序，数值/时间列降序。 */
 export const DEFAULT_SORT_DIRECTION: Record<SortField, "asc" | "desc"> = {
@@ -15,12 +16,12 @@ export const DEFAULT_SORT_DIRECTION: Record<SortField, "asc" | "desc"> = {
   assignee: "asc",
   points: "desc",
   created: "desc",
-  updated: "desc"
+  updated: "desc",
 };
 
 const PRIORITY_RANK: Record<IssuePriority, number> = PRIORITIES.reduce(
   (acc, priority, index) => ({ ...acc, [priority]: index }),
-  {} as Record<IssuePriority, number>
+  {} as Record<IssuePriority, number>,
 );
 
 function compareText(a: string, b: string): number {
@@ -47,7 +48,7 @@ function compareNullableNumber(a: number | null | undefined, b: number | null | 
 export function compareIssues(
   a: IssueSummary & { projectKey?: string },
   b: IssueSummary & { projectKey?: string },
-  field: SortField
+  field: SortField,
 ): number {
   let result = 0;
   switch (field) {
@@ -89,7 +90,7 @@ export function compareIssues(
 export function sortIssues<T extends IssueSummary & { projectKey?: string }>(
   issues: T[],
   field: SortField | null,
-  direction: "asc" | "desc"
+  direction: "asc" | "desc",
 ): T[] {
   if (!field || issues.length === 0) return issues;
   const factor = direction === "desc" ? -1 : 1;

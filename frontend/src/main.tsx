@@ -1,6 +1,6 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { ConfirmProvider } from "./components/confirm-provider";
@@ -25,5 +25,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

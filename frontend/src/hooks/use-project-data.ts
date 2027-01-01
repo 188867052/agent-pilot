@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, toQuery } from "../api";
-import { useDebouncedValue } from "./use-debounced-value";
-import { useStatsRefreshMs } from "../lib/stats-refresh";
 import { useActiveTab } from "../lib/active-tab";
+import { useStatsRefreshMs } from "../lib/stats-refresh";
 import type {
   Backlog,
   Board,
@@ -15,8 +14,9 @@ import type {
   PagedResult,
   ProjectDetail,
   ProjectSummary,
-  SprintDto
+  SprintDto,
 } from "../lib/types";
+import { useDebouncedValue } from "./use-debounced-value";
 
 /** 查询 key 统一挂在 ["project", key] 下，一次 invalidate 就能刷新整个项目的数据。 */
 export const projectQueryKey = (projectKey: string) => ["project", projectKey] as const;
@@ -30,7 +30,7 @@ export function useProjects() {
     queryKey: ["projects"],
     queryFn: () => apiRequest<ProjectSummary[]>("/projects"),
     refetchInterval: active ? refreshMs : false,
-    refetchIntervalInBackground: false
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -38,7 +38,7 @@ export function useProject(projectKey: string) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "detail"],
     queryFn: () => apiRequest<ProjectDetail>(`/projects/${projectKey}`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -46,7 +46,7 @@ export function useProjectMembers(projectKey: string) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "members"],
     queryFn: () => apiRequest<MemberDto[]>(`/projects/${projectKey}/members`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -54,7 +54,7 @@ export function useBoard(projectKey: string, sprintId?: number | null) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "board", sprintId ?? "all"],
     queryFn: () => apiRequest<Board>(`/projects/${projectKey}/board${toQuery({ sprintId })}`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -62,7 +62,7 @@ export function useIssues(projectKey: string, filters: IssueFilters) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "issues", filters],
     queryFn: () => apiRequest<IssueSummary[]>(`/projects/${projectKey}/issues${toQuery({ ...filters })}`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -73,7 +73,7 @@ export function useIssueSearch(projectKey: string, search: string) {
     queryKey: [...projectQueryKey(projectKey), "issue-search", term],
     queryFn: ({ signal }) =>
       apiRequest<IssueSummary[]>(`/projects/${projectKey}/issues?search=${encodeURIComponent(term)}`, { signal }),
-    enabled: Boolean(projectKey) && Boolean(term)
+    enabled: Boolean(projectKey) && Boolean(term),
   });
 }
 
@@ -81,7 +81,7 @@ export function useBacklog(projectKey: string) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "backlog"],
     queryFn: () => apiRequest<Backlog>(`/projects/${projectKey}/backlog`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -89,7 +89,7 @@ export function useSprints(projectKey: string) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "sprints"],
     queryFn: () => apiRequest<SprintDto[]>(`/projects/${projectKey}/sprints`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -97,7 +97,7 @@ export function useDashboard(projectKey: string) {
   return useQuery({
     queryKey: [...projectQueryKey(projectKey), "dashboard"],
     queryFn: () => apiRequest<Dashboard>(`/projects/${projectKey}/dashboard`),
-    enabled: Boolean(projectKey)
+    enabled: Boolean(projectKey),
   });
 }
 
@@ -106,7 +106,7 @@ export function useIssueByKey(issueKey: string | null) {
   return useQuery({
     queryKey: ["issue", "key", issueKey],
     queryFn: () => apiRequest<IssueDetail>(`/issues/key/${encodeURIComponent(issueKey!)}`),
-    enabled: Boolean(issueKey)
+    enabled: Boolean(issueKey),
   });
 }
 
@@ -115,10 +115,8 @@ export function useIssueHistory(issueId: number | null, page: number, pageSize: 
   return useQuery({
     queryKey: ["issue", issueId, "history", page, pageSize],
     queryFn: () =>
-      apiRequest<PagedResult<IssueHistoryDto>>(
-        `/issues/${issueId}/history?page=${page}&pageSize=${pageSize}`
-      ),
-    enabled: enabled && issueId != null
+      apiRequest<PagedResult<IssueHistoryDto>>(`/issues/${issueId}/history?page=${page}&pageSize=${pageSize}`),
+    enabled: enabled && issueId != null,
   });
 }
 

@@ -3,30 +3,57 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ApiPerformanceSettings from "./api-performance-settings";
 
 const payload = {
-  summary: { totalCalls: 4, failedCalls: 1, averageMs: 450, p50Ms: 200, p95Ms: 1200, p99Ms: 1200, maxMs: 1200, slowCalls: 1 },
-  endpoints: [{
-    method: "GET", path: "/api/issues/{issueId:int}", calls: 2, failedCalls: 0,
-    averageMs: 200, p50Ms: 100, p95Ms: 300, p99Ms: 300, maxMs: 300,
-    lastSeenAtUtc: "2026-12-24T05:00:00Z"
-  }],
-  slowRequests: [{
-    requestedAtUtc: "2026-12-24T05:00:00Z", method: "POST", path: "/api/issues",
-    queryString: "?page=1", durationMs: 1200, statusCode: 500
-  }],
+  summary: {
+    totalCalls: 4,
+    failedCalls: 1,
+    averageMs: 450,
+    p50Ms: 200,
+    p95Ms: 1200,
+    p99Ms: 1200,
+    maxMs: 1200,
+    slowCalls: 1,
+  },
+  endpoints: [
+    {
+      method: "GET",
+      path: "/api/issues/{issueId:int}",
+      calls: 2,
+      failedCalls: 0,
+      averageMs: 200,
+      p50Ms: 100,
+      p95Ms: 300,
+      p99Ms: 300,
+      maxMs: 300,
+      lastSeenAtUtc: "2026-12-24T05:00:00Z",
+    },
+  ],
+  slowRequests: [
+    {
+      requestedAtUtc: "2026-12-24T05:00:00Z",
+      method: "POST",
+      path: "/api/issues",
+      queryString: "?page=1",
+      durationMs: 1200,
+      statusCode: 500,
+    },
+  ],
   truncated: false,
   total: 1,
   page: 1,
   pageSize: 10,
-  totalPages: 1
+  totalPages: 1,
 };
 
 describe("ApiPerformanceSettings", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => ({
-      ok: true,
-      status: 200,
-      json: async () => init?.method === "DELETE" ? { range: "7d", deleted: 12, scope: "api" } : payload
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => ({
+        ok: true,
+        status: 200,
+        json: async () => (init?.method === "DELETE" ? { range: "7d", deleted: 12, scope: "api" } : payload),
+      })),
+    );
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -100,6 +127,8 @@ describe("ApiPerformanceSettings", () => {
 
     // 每列都提供可点击排序表头。
     const headers = ["API 接口", "方法", "调用次数", "失败", "平均", "P50", "P95", "P99", "最大", "最近调用"];
-    headers.forEach((label) => expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument());
+    headers.forEach((label) => {
+      expect(screen.getByRole("button", { name: `按${label}排序` })).toBeInTheDocument();
+    });
   });
 });

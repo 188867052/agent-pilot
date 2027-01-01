@@ -4,21 +4,40 @@ import { isProjectIssueKey } from "./project-keys";
 // 附件下载链接：图片以附件 id 存入 HTML，渲染时再拼上当前登录令牌。
 const ATTACHMENT_URL = /\/api\/attachments\/(\d+)\/download(?:\?[^"'\s<>]*)?/g;
 const ALLOWED_TAGS = new Set([
-  "P", "BR", "STRONG", "B", "EM", "I", "U", "S", "H1", "H2", "H3",
-  "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "A", "IMG", "HR",
+  "P",
+  "BR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "U",
+  "S",
+  "H1",
+  "H2",
+  "H3",
+  "UL",
+  "OL",
+  "LI",
+  "BLOCKQUOTE",
+  "PRE",
+  "CODE",
+  "A",
+  "IMG",
+  "HR",
   // AP-321 返工：与后端 RichTextSanitizer 白名单保持一致，保留服务端生成的表格结构。
-  "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TR",
+  "TH",
+  "TD",
 ]);
 // 裸链接只匹配 URL 合法字符，遇到中文/全角标点立即停止，避免把后面的说明文字吞进 href。
 const LINK_PATTERN = /(https?:\/\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%()[\]]+)|\b([A-Z][A-Z0-9_]*-\d+)\b/g;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}，。；！？、）】》]+$/;
 
 export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** 编辑态：给附件图片链接拼上 token，让 <img> 能直接加载。 */
@@ -36,15 +55,13 @@ export function stripAttachmentTokens(html: string): string {
 
 /** 轻量行内 markdown：只做加粗与行内代码，输入必须是已转义文本。 */
 function inlineMarkdown(escaped: string): string {
-  return escaped
-    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  return escaped.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/`([^`\n]+)`/g, "<code>$1</code>");
 }
 
 function linkifyText(
   text: string,
   projectKeys?: ReadonlySet<string> | readonly string[],
-  allowMarkdown = false
+  allowMarkdown = false,
 ): string {
   const plain = (chunk: string) => {
     const escaped = escapeHtml(chunk);
@@ -84,10 +101,31 @@ const NUMBERED_LINE = /^\s*\d+[.)]\s+(.+)$/;
 
 // AP-188: 只认真正成形的标签。要求属性名为 ASCII，避免把「a<b 且 c>d」这类中文正文误判为 HTML。
 const HTML_TAG_PATTERN =
-  /<\/?([a-z][a-z0-9]*)\b(?:\s+[a-z\-][a-z0-9\-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'`=<>]+))?)*\s*\/?>/gi;
+  /<\/?([a-z][a-z0-9]*)\b(?:\s+[a-z-][a-z0-9-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'`=<>]+))?)*\s*\/?>/gi;
 const STRUCTURE_TAGS = new Set([
-  "P", "BR", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "H1", "H2", "H3", "H4", "H5", "H6",
-  "IMG", "HR", "DIV", "TABLE", "THEAD", "TBODY", "TR", "TD", "TH"
+  "P",
+  "BR",
+  "UL",
+  "OL",
+  "LI",
+  "BLOCKQUOTE",
+  "PRE",
+  "CODE",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "IMG",
+  "HR",
+  "DIV",
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TR",
+  "TD",
+  "TH",
 ]);
 
 /** 判断正文是否真是富文本 HTML；纯文本里的裸尖括号（如 a<b）不应被当作标签解析。 */
@@ -114,12 +152,8 @@ function looksLikeHtmlMarkup(raw: string): boolean {
  * 既拿不到 `.comment-body p { white-space: pre-wrap }`，`- ` 也不会变成列表，
  * 最终整段塌成一行。这里按行重建 `<p>` / `<ul>` / `<ol>`，保留换行与列表语义。
  */
-function normalizeLooseText(
-  doc: Document,
-  projectKeys?: ReadonlySet<string> | readonly string[]
-): void {
-  const isBreak = (node: ChildNode) =>
-    node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName === "BR";
+function normalizeLooseText(doc: Document, projectKeys?: ReadonlySet<string> | readonly string[]): void {
+  const isBreak = (node: ChildNode) => node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName === "BR";
   const isLoose = (node: ChildNode) =>
     (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "") || isBreak(node);
 
@@ -137,7 +171,7 @@ function normalizeLooseText(
       index += 1;
     }
     const lines = group
-      .map((item) => (isBreak(item) ? "\n" : item.textContent ?? ""))
+      .map((item) => (isBreak(item) ? "\n" : (item.textContent ?? "")))
       .join("")
       .replace(/\r\n?/g, "\n")
       .split("\n");
@@ -149,9 +183,7 @@ function normalizeLooseText(
     const flushParagraph = () => {
       if (!paragraph.length) return;
       const p = doc.createElement("p");
-      p.innerHTML = paragraph
-        .map((line) => (line.trim() ? linkifyText(line, projectKeys, true) : ""))
-        .join("<br>");
+      p.innerHTML = paragraph.map((line) => (line.trim() ? linkifyText(line, projectKeys, true) : "")).join("<br>");
       blocks.push(p);
       paragraph = [];
     };
@@ -238,7 +270,7 @@ function linkifyCommentRefs(html: string): string {
 export function renderRichText(
   value: string | null | undefined,
   projectKeys?: ReadonlySet<string> | readonly string[],
-  options?: { commentRefs?: boolean }
+  options?: { commentRefs?: boolean },
 ): string {
   const raw = value ?? "";
   if (!raw.trim()) return "";

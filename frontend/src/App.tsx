@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
-import { AuthContext } from "./app-context";
 import { apiRequest, authStorage } from "./api";
-import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
+import { AuthContext } from "./app-context";
+import RequireAuth from "./components/require-auth";
 import { isProjectPagePath } from "./lib/project-routes";
+import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
 import { loadSystemVariables } from "./lib/system-variables";
 import type { UserDto } from "./lib/types";
-import RequireAuth from "./components/require-auth";
 import SsoLogoutPage from "./pages/SsoLogoutPage";
 
 // 页面按路由懒加载：登录页 / 看板等非首屏代码不进入入口包。
@@ -45,9 +45,7 @@ function LegacyProjectPathRedirect() {
   const location = useLocation();
   const projectKey = params.projectKey ?? "";
   const rest = params["*"] ?? "";
-  const target = projectKey === "issues"
-    ? `/issues/${rest}`
-    : `/${projectKey}/${rest || "board"}`;
+  const target = projectKey === "issues" ? `/issues/${rest}` : `/${projectKey}/${rest || "board"}`;
   return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
 }
 
@@ -66,7 +64,7 @@ export default function App() {
   const [auth, setAuth] = useState(() => ({
     isAuthenticated: Boolean(authStorage.token()),
     accountEmail: authStorage.email() ?? "",
-    user: null as UserDto | null
+    user: null as UserDto | null,
   }));
   const signingOutRef = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -114,7 +112,9 @@ export default function App() {
   };
 
   useEffect(() => {
-    const onUnauthorized = () => { if (!signingOutRef.current) clearLocalSession(); };
+    const onUnauthorized = () => {
+      if (!signingOutRef.current) clearLocalSession();
+    };
     window.addEventListener("jl:unauthorized", onUnauthorized);
     // SSO 退出页在 iframe 里清了本站 localStorage，其他已打开的标签页要同步退出。
     const onStorage = (event: StorageEvent) => {
@@ -148,7 +148,15 @@ export default function App() {
   }, [auth.isAuthenticated]);
 
   return (
-    <AuthContext.Provider value={{ ...auth, signingOut, signIn, signOut, updateUser: (user) => setAuth((current) => ({ ...current, user, accountEmail: user.email })) }}>
+    <AuthContext.Provider
+      value={{
+        ...auth,
+        signingOut,
+        signIn,
+        signOut,
+        updateUser: (user) => setAuth((current) => ({ ...current, user, accountEmail: user.email })),
+      }}
+    >
       <Suspense fallback={<div className="page-shell route-loading">页面加载中…</div>}>
         <Routes>
           <Route path="/login" element={<SsoLoginRedirect />} />

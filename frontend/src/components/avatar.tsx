@@ -21,12 +21,15 @@ interface AvatarProps {
 export const Avatar = memo(function Avatar({ user, size = 24, title, role, tooltip }: AvatarProps) {
   const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.42)) };
   const displayName = title ?? user?.displayName ?? "未分配";
-  const tooltipText = tooltip === null
-    ? ""
-    : tooltip ?? [displayName, user?.email, role].filter(Boolean).join(" · ");
+  const tooltipText = tooltip === null ? "" : (tooltip ?? [displayName, user?.email, role].filter(Boolean).join(" · "));
 
   return (
-    <span className="avatar-tooltip-host" aria-label={tooltipText} tabIndex={tooltip === null ? undefined : 0}>
+    <span
+      className="avatar-tooltip-host"
+      role="img"
+      aria-label={tooltipText}
+      tabIndex={tooltip === null ? undefined : 0}
+    >
       {user ? (
         <span className="avatar" style={{ ...style, background: avatarColorFor(user) }} aria-hidden="true">
           {initials(user.displayName)}

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useActiveTab } from "../lib/active-tab";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest, authStorage } from "../api";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
-import { useConfirm } from "./confirm-provider";
-import Modal from "./modal";
+import { useActiveTab } from "../lib/active-tab";
 import { formatDateTime } from "../lib/format";
 import { formatDuration } from "./api-performance-settings";
+import { useConfirm } from "./confirm-provider";
+import Modal from "./modal";
 
 /** AP-158：设置页「MCP」菜单，说明 Agent 如何通过 MCP（Model Context Protocol）与 Agent Pilot 交互。 */
 const TOOLS: { group: string; name: string; description: string }[] = [
@@ -13,7 +13,11 @@ const TOOLS: { group: string; name: string; description: string }[] = [
   { group: "查询", name: "list_projects", description: "列出可见项目及其角色、各状态数量统计。" },
   { group: "查询", name: "get_project", description: "查看项目详情：工作流列（含列 id）、成员与我的角色。" },
   { group: "查询", name: "get_board", description: "查看看板：按工作流列分组的 issue 卡片。" },
-  { group: "查询", name: "list_issues", description: "按关键词、类型、优先级、状态列、迭代、负责人筛选并分页查询 issue。" },
+  {
+    group: "查询",
+    name: "list_issues",
+    description: "按关键词、类型、优先级、状态列、迭代、负责人筛选并分页查询 issue。",
+  },
   { group: "查询", name: "get_issue", description: "按 issueKey 或 issueId 查看 issue 详情与评论、附件。" },
   { group: "查询", name: "list_comments", description: "查看 issue 的全部评论。" },
   { group: "查询", name: "list_sprints", description: "列出项目迭代及其状态与完成度统计。" },
@@ -22,7 +26,7 @@ const TOOLS: { group: string; name: string; description: string }[] = [
   { group: "写入", name: "create_issue", description: "在指定项目创建 issue。" },
   { group: "写入", name: "update_issue", description: "按需修改 issue 字段，只更新显式传入的字段。" },
   { group: "写入", name: "move_issue", description: "把 issue 移动到指定状态列，可调整列内顺序。" },
-  { group: "写入", name: "add_comment", description: "在 issue 下追加一条评论。" }
+  { group: "写入", name: "add_comment", description: "在 issue 下追加一条评论。" },
 ];
 
 const DEFAULT_ORIGIN = "https://117.62.207.234:8482";
@@ -33,7 +37,7 @@ const LOG_RANGES = [
   { value: "1h", label: "最近 1 小时" },
   { value: "24h", label: "最近 24 小时" },
   { value: "7d", label: "最近 7 天" },
-  { value: "30d", label: "最近 30 天" }
+  { value: "30d", label: "最近 30 天" },
 ];
 
 const LOG_COLUMNS: { key: string; label: string }[] = [
@@ -45,7 +49,7 @@ const LOG_COLUMNS: { key: string; label: string }[] = [
   { key: "status", label: "状态码" },
   { key: "duration", label: "耗时" },
   // AP-247：展示每次 MCP 响应的字节数换算后的 KB 大小。
-  { key: "responsebytes", label: "Response 大小（KB）" }
+  { key: "responsebytes", label: "Response 大小（KB）" },
 ];
 
 const LOG_PAGE_SIZE = 10;
@@ -55,7 +59,7 @@ const LOG_CLEANUP_RANGES = [
   { value: "all", label: "全部日志" },
   { value: "24h", label: "24 小时前" },
   { value: "7d", label: "7 天前" },
-  { value: "30d", label: "30 天前" }
+  { value: "30d", label: "30 天前" },
 ];
 
 type McpLogItem = {
@@ -96,7 +100,13 @@ function highlightJson(text: string): ReactNode {
     if (/^"/.test(part)) className = /:\s*$/.test(part) ? "json-key" : "json-string";
     else if (/^(?:true|false|null)$/.test(part)) className = "json-literal";
     else if (/^-?\d/.test(part)) className = "json-number";
-    return className ? <span key={index} className={className}>{part}</span> : part;
+    return className ? (
+      <span key={index} className={className}>
+        {part}
+      </span>
+    ) : (
+      part
+    );
   });
 }
 
@@ -125,7 +135,7 @@ const INITIAL_STEPS: TestStep[] = [
   { key: "initialize", label: "initialize 握手", status: "idle" },
   { key: "initialized", label: "notifications/initialized 通知（202）", status: "idle" },
   { key: "tools_list", label: "tools/list 工具发现", status: "idle" },
-  { key: "whoami", label: "tools/call whoami 身份验证", status: "idle" }
+  { key: "whoami", label: "tools/call whoami 身份验证", status: "idle" },
 ];
 
 interface RpcResponse {
@@ -146,7 +156,7 @@ class StepError extends Error {
 /** 直接按 MCP 协议（JSON-RPC 2.0 + Bearer token）向 /api/mcp 发送一条消息。 */
 async function rpcCall(method: string, params?: Record<string, unknown>, notify = false): Promise<RpcResponse> {
   const message: Record<string, unknown> = { jsonrpc: "2.0", method };
-  if (!notify) message.id = Math.floor(performance.now() * 1000) % 1000000 + Date.now() % 1000000;
+  if (!notify) message.id = (Math.floor(performance.now() * 1000) % 1000000) + (Date.now() % 1000000);
   if (params !== undefined) message.params = params;
   const token = authStorage.token();
   const response = await fetch(MCP_ENDPOINT, {
@@ -154,9 +164,9 @@ async function rpcCall(method: string, params?: Record<string, unknown>, notify 
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify(message)
+    body: JSON.stringify(message),
   });
   const text = await response.text();
   let body: any = null;
@@ -214,7 +224,7 @@ const AGENT_STATUS_LABEL: Record<string, string> = {
   working: "工作中",
   idle: "空闲",
   offline: "离线",
-  stopped: "已停止"
+  stopped: "已停止",
 };
 
 /** AP-282：把已处理秒数格式化为「x 小时 y 分」「y 分 z 秒」等易读文本。 */
@@ -269,7 +279,9 @@ export function ActiveAgentsPanel() {
     void load();
     // AP-330：页面不可见（隐藏/失焦）时暂停 5 秒轮询，恢复可见时重新立即加载。
     if (!active) return undefined;
-    const timer = window.setInterval(() => { void load(); }, ACTIVE_AGENT_REFRESH_MS);
+    const timer = window.setInterval(() => {
+      void load();
+    }, ACTIVE_AGENT_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [load, active]);
 
@@ -282,10 +294,10 @@ export function ActiveAgentsPanel() {
         <div>
           <h3>活跃 Agent</h3>
           <span className="muted">
-            Agent 通过 MCP <code>heartbeat</code> 每 {intervalMinutes} 分钟上报一次工作状态；
-            当前在线 <b>{data?.activeCount ?? 0}</b> / 共 <b>{data?.total ?? 0}</b>
-            （工作中 {data?.workingCount ?? 0} · 空闲 {data?.idleCount ?? 0} · 离线 {data?.offlineCount ?? 0} · 已停止 {data?.stoppedCount ?? 0}）
-            {data ? ` · 更新于 ${formatDateTime(data.checkedAtUtc)}` : ""}
+            Agent 通过 MCP <code>heartbeat</code> 每 {intervalMinutes} 分钟上报一次工作状态； 当前在线{" "}
+            <b>{data?.activeCount ?? 0}</b> / 共 <b>{data?.total ?? 0}</b>
+            （工作中 {data?.workingCount ?? 0} · 空闲 {data?.idleCount ?? 0} · 离线 {data?.offlineCount ?? 0} · 已停止{" "}
+            {data?.stoppedCount ?? 0}）{data ? ` · 更新于 ${formatDateTime(data.checkedAtUtc)}` : ""}
           </span>
         </div>
         <div className="api-log-actions">
@@ -300,7 +312,11 @@ export function ActiveAgentsPanel() {
         </div>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loading && !data ? <p className="muted api-performance-loading">正在加载活跃 Agent…</p> : null}
       {!loading && !error && agents.length === 0 ? (
         <p className="empty-state api-performance-empty">暂无 Agent 上报过心跳。</p>
@@ -325,10 +341,14 @@ export function ActiveAgentsPanel() {
               {agents.map((agent) => (
                 <tr key={agent.id} data-testid={`active-agent-row-${agent.name}`}>
                   <td>{agent.id}</td>
-                  <td><strong>{agent.name}</strong></td>
+                  <td>
+                    <strong>{agent.name}</strong>
+                  </td>
                   <td>{agent.agentType}</td>
                   <td>
-                    <span className={`agent-status agent-status-${agent.status}`}>{AGENT_STATUS_LABEL[agent.status] ?? agent.status}</span>
+                    <span className={`agent-status agent-status-${agent.status}`}>
+                      {AGENT_STATUS_LABEL[agent.status] ?? agent.status}
+                    </span>
                     {agent.heartbeatOverdue ? (
                       <span className="muted tiny"> 心跳超时 {formatElapsed(agent.overdueSeconds)}</span>
                     ) : null}
@@ -343,7 +363,9 @@ export function ActiveAgentsPanel() {
                         <a href={`/issues/${agent.currentIssueKey}`}>{agent.currentIssueKey}</a>
                         {agent.currentIssueTitle ? <div className="muted tiny">{agent.currentIssueTitle}</div> : null}
                       </>
-                    ) : "—"}
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td>{agent.currentTask || "—"}</td>
                   <td>{agent.status === "working" ? formatElapsed(agent.durationSeconds) : "—"}</td>
@@ -353,14 +375,16 @@ export function ActiveAgentsPanel() {
           </table>
         </div>
       ) : null}
-      <p className="muted tiny">最后上报时间按浏览器本地时区显示；超过 {intervalMinutes} 分钟没有心跳即判定为离线（心跳超时）。</p>
+      <p className="muted tiny">
+        最后上报时间按浏览器本地时区显示；超过 {intervalMinutes} 分钟没有心跳即判定为离线（心跳超时）。
+      </p>
     </div>
   );
 }
 
 export default function McpSettings() {
   const origin = typeof window === "undefined" ? DEFAULT_ORIGIN : window.location.origin;
-  const endpoint = origin + "/api/mcp";
+  const endpoint = `${origin}/api/mcp`;
 
   const clientConfig = useMemo(
     () =>
@@ -370,20 +394,22 @@ export default function McpSettings() {
             "agent-pilot": {
               type: "http",
               url: endpoint,
-              headers: { Authorization: "Bearer <accessToken>" }
-            }
-          }
+              headers: { Authorization: "Bearer <accessToken>" },
+            },
+          },
         },
         null,
-        2
+        2,
       ),
-    [endpoint]
+    [endpoint],
   );
 
   const verifyCommand =
-    "curl -s -X POST " + endpoint + " \\\n" +
-    "  -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n" +
-    "  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}'";
+    "curl -s -X POST " +
+    endpoint +
+    " \\\n" +
+    '  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\\n' +
+    '  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\'';
 
   // AP-185：一键测试状态
   const [steps, setSteps] = useState<TestStep[]>(INITIAL_STEPS);
@@ -403,7 +429,7 @@ export default function McpSettings() {
       const init = await rpcCall("initialize", {
         protocolVersion: "2024-11-05",
         capabilities: {},
-        clientInfo: { name: "agent-pilot-settings", version: "1.0" }
+        clientInfo: { name: "agent-pilot-settings", version: "1.0" },
       });
       if (init.status !== 200 || init.body?.error || !init.body?.result?.serverInfo) {
         throw new StepError("initialize", init.body?.error?.message || `HTTP ${init.status}`);
@@ -455,7 +481,7 @@ export default function McpSettings() {
           return step;
         });
       });
-      setSummary("测试未全部通过：" + message);
+      setSummary(`测试未全部通过：${message}`);
     } finally {
       setTesting(false);
     }
@@ -467,7 +493,8 @@ export default function McpSettings() {
         <div>
           <h2>MCP 服务（Agent 接入）</h2>
           <p className="muted">
-            Agent Pilot 内置 MCP（Model Context Protocol）服务端，Agent 可通过 MCP 工具直接读取与操作项目、看板、issue 与评论。
+            Agent Pilot 内置 MCP（Model Context Protocol）服务端，Agent 可通过 MCP 工具直接读取与操作项目、看板、issue
+            与评论。
           </p>
         </div>
       </div>
@@ -482,23 +509,36 @@ export default function McpSettings() {
           </thead>
           <tbody>
             <tr>
-              <td><strong>端点</strong></td>
-              <td><code>{endpoint}</code>（Streamable HTTP，JSON-RPC 2.0）</td>
+              <td>
+                <strong>端点</strong>
+              </td>
+              <td>
+                <code>{endpoint}</code>（Streamable HTTP，JSON-RPC 2.0）
+              </td>
             </tr>
             <tr>
-              <td><strong>认证</strong></td>
-              <td>与 REST API 相同的 <code>Authorization: Bearer &lt;accessToken&gt;</code>，工具以 token 所属用户身份执行</td>
+              <td>
+                <strong>认证</strong>
+              </td>
+              <td>
+                与 REST API 相同的 <code>Authorization: Bearer &lt;accessToken&gt;</code>，工具以 token 所属用户身份执行
+              </td>
             </tr>
             <tr>
-              <td><strong>权限</strong></td>
+              <td>
+                <strong>权限</strong>
+              </td>
               <td>遵循项目角色（Viewer &lt; Member &lt; Admin），只读工具任意角色可用，写入工具需要 Member 及以上</td>
             </tr>
             <tr>
-              <td><strong>协议方法</strong></td>
+              <td>
+                <strong>协议方法</strong>
+              </td>
               <td>
                 <code>initialize</code>、<code>ping</code>、<code>tools/list</code>、<code>tools/call</code>；
-                支持批量请求，通知类消息返回 202，<code>GET</code> / <code>DELETE</code> 返回 405。
-                服务端只实现真实的 tools 能力，<code>resources/*</code> 与 <code>prompts/*</code> 等未实现方法返回 -32601 Method not found，不提供空壳占位结果
+                支持批量请求，通知类消息返回 202，<code>GET</code> / <code>DELETE</code> 返回 405。 服务端只实现真实的
+                tools 能力，<code>resources/*</code> 与 <code>prompts/*</code> 等未实现方法返回 -32601 Method not
+                found，不提供空壳占位结果
               </td>
             </tr>
           </tbody>
@@ -523,7 +563,9 @@ export default function McpSettings() {
           <tbody>
             {TOOLS.map((tool) => (
               <tr key={tool.name}>
-                <td><code>{tool.name}</code></td>
+                <td>
+                  <code>{tool.name}</code>
+                </td>
                 <td>{tool.group}</td>
                 <td>{tool.description}</td>
               </tr>
@@ -536,7 +578,9 @@ export default function McpSettings() {
         <h3>MCP 客户端配置</h3>
         <span className="muted">支持 HTTP MCP 的客户端可直接接入</span>
       </div>
-      <pre className="mcp-settings-code" aria-label="MCP 客户端配置示例"><code>{clientConfig}</code></pre>
+      <pre className="mcp-settings-code" role="group" aria-label="MCP 客户端配置示例">
+        <code>{clientConfig}</code>
+      </pre>
 
       <div className="api-performance-table-heading mcp-settings-heading">
         <div>
@@ -551,22 +595,34 @@ export default function McpSettings() {
       </div>
       <ol className="mcp-test-steps" aria-label="MCP 测试步骤">
         {steps.map((step) => (
-          <li key={step.key} className={"mcp-test-step mcp-test-" + step.status}>
+          <li key={step.key} className={`mcp-test-step mcp-test-${step.status}`}>
             <span className="mcp-test-label">{step.label}</span>
             <span className="mcp-test-badge">
-              {step.status === "pass" ? "通过" : step.status === "fail" ? "失败" : step.status === "running" ? "进行中" : "待执行"}
+              {step.status === "pass"
+                ? "通过"
+                : step.status === "fail"
+                  ? "失败"
+                  : step.status === "running"
+                    ? "进行中"
+                    : "待执行"}
             </span>
             {step.detail ? <span className="mcp-test-detail">{step.detail}</span> : null}
           </li>
         ))}
       </ol>
-      {summary ? <p className="mcp-test-summary" role="status">{summary}</p> : null}
+      {summary ? (
+        <p className="mcp-test-summary" role="status">
+          {summary}
+        </p>
+      ) : null}
 
       <div className="api-performance-table-heading mcp-settings-heading">
         <h3>快速验证</h3>
         <span className="muted">拿到 accessToken 后可直接调用</span>
       </div>
-      <pre className="mcp-settings-code" aria-label="MCP 快速验证命令"><code>{verifyCommand}</code></pre>
+      <pre className="mcp-settings-code" role="group" aria-label="MCP 快速验证命令">
+        <code>{verifyCommand}</code>
+      </pre>
     </section>
   );
 }
@@ -588,13 +644,24 @@ export function McpCallLogs() {
   const confirm = useConfirm();
   // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery（MCP 调用日志每页固定 10 条）。
   const {
-    data, loading, error, search, setSearch, page, setPage, sortBy, sortDir,
-    toggleSort, sortIndicator, submitSearch, reload
+    data,
+    loading,
+    error,
+    search,
+    setSearch,
+    page,
+    setPage,
+    sortBy,
+    sortDir,
+    toggleSort,
+    sortIndicator,
+    submitSearch,
+    reload,
   } = usePagedLogQuery<McpLogPage>("/logs", {
     defaultSortDir: logSortDir,
     initialSortBy: "time",
     fixedPageSize: LOG_PAGE_SIZE,
-    filters: { range, mcp: "true" }
+    filters: { range, mcp: "true" },
   });
 
   const openPayload = async (item: McpLogItem) => {
@@ -603,7 +670,9 @@ export function McpCallLogs() {
     setPayloadError("");
     setPayloadLoading(true);
     try {
-      setPayload(await apiRequest<{ requestBody: string | null; responseBody: string | null }>(`/logs/${item.id}/payload`));
+      setPayload(
+        await apiRequest<{ requestBody: string | null; responseBody: string | null }>(`/logs/${item.id}/payload`),
+      );
     } catch (requestError) {
       setPayloadError((requestError as Error).message || "详情加载失败");
     } finally {
@@ -617,16 +686,15 @@ export function McpCallLogs() {
     const ok = await confirm({
       message: `确定删除「${label}」的 MCP 调用日志？删除后不可恢复，普通 API 日志不受影响。`,
       danger: true,
-      confirmLabel: "确认清理"
+      confirmLabel: "确认清理",
     });
     if (!ok) return;
     setCleaning(true);
     setCleanupMsg("");
     try {
-      const result = await apiRequest<{ deleted: number }>(
-        `/logs?range=${encodeURIComponent(cleanupRange)}&mcp=true`,
-        { method: "DELETE" }
-      );
+      const result = await apiRequest<{ deleted: number }>(`/logs?range=${encodeURIComponent(cleanupRange)}&mcp=true`, {
+        method: "DELETE",
+      });
       setCleanupMsg(`已清理 ${result.deleted} 条 MCP 调用日志`);
       setPage(1);
       reload();
@@ -651,8 +719,16 @@ export function McpCallLogs() {
         <div className="api-log-actions">
           <label>
             <span className="sr-only">MCP 日志清理范围</span>
-            <select aria-label="MCP 日志清理范围" value={cleanupRange} onChange={(event) => setCleanupRange(event.target.value)}>
-              {LOG_CLEANUP_RANGES.map((item) => <option key={item.value} value={item.value}>清理{item.label}</option>)}
+            <select
+              aria-label="MCP 日志清理范围"
+              value={cleanupRange}
+              onChange={(event) => setCleanupRange(event.target.value)}
+            >
+              {LOG_CLEANUP_RANGES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  清理{item.label}
+                </option>
+              ))}
             </select>
           </label>
           <button type="button" className="button ghost small" disabled={loading || cleaning} onClick={cleanupLogs}>
@@ -660,8 +736,19 @@ export function McpCallLogs() {
           </button>
           <label>
             <span className="sr-only">日志时间范围</span>
-            <select aria-label="MCP 日志时间范围" value={range} onChange={(event) => { setRange(event.target.value); setPage(1); }}>
-              {LOG_RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            <select
+              aria-label="MCP 日志时间范围"
+              value={range}
+              onChange={(event) => {
+                setRange(event.target.value);
+                setPage(1);
+              }}
+            >
+              {LOG_RANGES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
           <button type="button" className="button ghost small" disabled={loading} onClick={reload}>
@@ -670,7 +757,11 @@ export function McpCallLogs() {
         </div>
       </div>
 
-      {cleanupMsg ? <p className="notice api-log-cleanup-msg" role="status">{cleanupMsg}</p> : null}
+      {cleanupMsg ? (
+        <p className="notice api-log-cleanup-msg" role="status">
+          {cleanupMsg}
+        </p>
+      ) : null}
 
       <div className="api-performance-toolbar">
         <form className="api-performance-search" onSubmit={submitSearch}>
@@ -681,11 +772,17 @@ export function McpCallLogs() {
             placeholder="搜索工具名、方法或调用者，如 add_comment"
             onChange={(event) => setSearch(event.target.value)}
           />
-          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+          <button type="submit" className="button ghost small" disabled={loading}>
+            搜索
+          </button>
         </form>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loading ? <p className="muted api-performance-loading">正在加载 MCP 调用日志…</p> : null}
       {!loading && !error && items.length === 0 ? (
         <p className="empty-state api-performance-empty">当前条件下暂无 MCP 调用日志。</p>
@@ -698,7 +795,10 @@ export function McpCallLogs() {
               <thead>
                 <tr>
                   {LOG_COLUMNS.map((column) => (
-                    <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <th
+                      key={column.key}
+                      aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+                    >
                       <button
                         type="button"
                         className={`th-sort${sortBy === column.key ? " active" : ""}`}
@@ -717,20 +817,32 @@ export function McpCallLogs() {
                 {items.map((item) => (
                   <tr key={item.id}>
                     <td title={item.requestedAtUtc}>{formatDateTime(item.requestedAtUtc)}</td>
-                    <td><code>{item.mcpMethod || "—"}</code></td>
-                    <td><code>{item.mcpTool || "—"}</code></td>
+                    <td>
+                      <code>{item.mcpMethod || "—"}</code>
+                    </td>
+                    <td>
+                      <code>{item.mcpTool || "—"}</code>
+                    </td>
                     <td title={item.callerIdentity || undefined}>{item.callerIdentity || "—"}</td>
-                    <td><span className={`api-log-status ${item.succeeded ? "ok" : "failed"}`}>{item.statusCode}</span></td>
+                    <td>
+                      <span className={`api-log-status ${item.succeeded ? "ok" : "failed"}`}>{item.statusCode}</span>
+                    </td>
                     <td>{formatDuration(item.durationMs)}</td>
                     <td title={`${item.responseBytes ?? 0} 字节`}>{formatResponseKb(item.responseBytes)}</td>
-                    <td><button type="button" className="button ghost small" onClick={() => void openPayload(item)}>查看请求 / 响应</button></td>
+                    <td>
+                      <button type="button" className="button ghost small" onClick={() => void openPayload(item)}>
+                        查看请求 / 响应
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="api-performance-pagination">
-            <span>共 {data?.total ?? 0} 条 · 第 {currentPage} / {totalPages} 页</span>
+            <span>
+              共 {data?.total ?? 0} 条 · 第 {currentPage} / {totalPages} 页
+            </span>
             <button
               type="button"
               className="button ghost small"
@@ -758,16 +870,24 @@ export function McpCallLogs() {
           extraWide
         >
           {payloadLoading ? <p className="muted">正在加载请求与响应…</p> : null}
-          {payloadError ? <p className="form-error" role="alert">{payloadError}</p> : null}
+          {payloadError ? (
+            <p className="form-error" role="alert">
+              {payloadError}
+            </p>
+          ) : null}
           {payload ? (
             <div className="mcp-payload-detail">
               <section>
                 <h3>Request</h3>
-                <pre className="mcp-settings-code" aria-label="MCP 请求正文"><code>{highlightJson(formatPayload(payload.requestBody))}</code></pre>
+                <pre className="mcp-settings-code" role="group" aria-label="MCP 请求正文">
+                  <code>{highlightJson(formatPayload(payload.requestBody))}</code>
+                </pre>
               </section>
               <section>
                 <h3>Response</h3>
-                <pre className="mcp-settings-code" aria-label="MCP 响应正文"><code>{highlightJson(formatPayload(payload.responseBody))}</code></pre>
+                <pre className="mcp-settings-code" role="group" aria-label="MCP 响应正文">
+                  <code>{highlightJson(formatPayload(payload.responseBody))}</code>
+                </pre>
               </section>
             </div>
           ) : null}

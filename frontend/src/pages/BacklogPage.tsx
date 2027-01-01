@@ -1,20 +1,20 @@
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
-import { useOpenIssue } from "../hooks/use-open-issue";
-import { useBacklog, useProject, useRefreshProject } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, SPRINT_STATE_LABEL } from "../lib/enums";
-import { sortIssues, type SortField } from "../lib/sort-issues";
-import { daysUntil, formatMonthDay } from "../lib/format";
-import { pageNumbers, paginate, type PagedResult } from "../lib/pagination";
-import type { IssueSummary, SprintDto } from "../lib/types";
 import { Avatar } from "../components/avatar";
-import { useConfirm } from "../components/confirm-provider";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+import { useConfirm } from "../components/confirm-provider";
 import MultiSelect from "../components/multi-select";
 import SingleSelect from "../components/single-select";
 import { ListSkeleton } from "../components/skeleton";
+import { useOpenIssue } from "../hooks/use-open-issue";
+import { useBacklog, useProject, useRefreshProject } from "../hooks/use-project-data";
+import { ISSUE_TYPE_LABEL, ISSUE_TYPES, PRIORITIES, PRIORITY_LABEL, SPRINT_STATE_LABEL } from "../lib/enums";
+import { daysUntil, formatMonthDay } from "../lib/format";
+import { type PagedResult, pageNumbers, paginate } from "../lib/pagination";
+import { type SortField, sortIssues } from "../lib/sort-issues";
+import type { IssueSummary, SprintDto } from "../lib/types";
 
 const BACKLOG_PAGE_SIZE = 10;
 
@@ -22,14 +22,23 @@ function BacklogPagination({ result, onPage }: { result: PagedResult<IssueSummar
   if (result.total === 0) return null;
   return (
     <nav className="backlog-pagination" aria-label="问题分页">
-      <span className="muted tiny">第 {result.start}–{result.end} 条 / 共 {result.total} 条</span>
+      <span className="muted tiny">
+        第 {result.start}–{result.end} 条 / 共 {result.total} 条
+      </span>
       <div className="backlog-pagination-actions">
-        <button type="button" className="button ghost small" disabled={result.page <= 1} onClick={() => onPage(result.page - 1)}>
+        <button
+          type="button"
+          className="button ghost small"
+          disabled={result.page <= 1}
+          onClick={() => onPage(result.page - 1)}
+        >
           上一页
         </button>
         {pageNumbers(result.page, result.totalPages).map((number, index) =>
           number === null ? (
-            <span key={`gap-${index}`} className="pagination-gap">…</span>
+            <span key={`gap-${index}`} className="pagination-gap">
+              …
+            </span>
           ) : (
             <button
               key={number}
@@ -40,9 +49,14 @@ function BacklogPagination({ result, onPage }: { result: PagedResult<IssueSummar
             >
               {number}
             </button>
-          )
+          ),
         )}
-        <button type="button" className="button ghost small" disabled={result.page >= result.totalPages} onClick={() => onPage(result.page + 1)}>
+        <button
+          type="button"
+          className="button ghost small"
+          disabled={result.page >= result.totalPages}
+          onClick={() => onPage(result.page + 1)}
+        >
           下一页
         </button>
       </div>
@@ -69,8 +83,7 @@ export default function BacklogPage() {
   const [sprintEnd, setSprintEnd] = useState("");
   /** 每个迭代和 Backlog 区各自独立分页，拖拽/新建后由 paginate 自动裁剪越界页。 */
   const [listPages, setListPages] = useState<Record<string, number>>({});
-  const setListPage = (key: string, page: number) =>
-    setListPages((current) => ({ ...current, [key]: page }));
+  const setListPage = (key: string, page: number) => setListPages((current) => ({ ...current, [key]: page }));
 
   const canWrite = Boolean(project) && project!.myRole !== "Viewer";
 
@@ -99,33 +112,34 @@ export default function BacklogPage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const prepareIssues = (list: IssueSummary[]) => {
     const term = fieldSearch.trim().toLowerCase();
-    const filtered = list.filter((issue) =>
-      (!term || issue.title.toLowerCase().includes(term) || issue.key.toLowerCase().includes(term)) &&
-      (selectedTypes.length === 0 || selectedTypes.includes(issue.type)) &&
-      (selectedPriorities.length === 0 || selectedPriorities.includes(issue.priority))
+    const filtered = list.filter(
+      (issue) =>
+        (!term || issue.title.toLowerCase().includes(term) || issue.key.toLowerCase().includes(term)) &&
+        (selectedTypes.length === 0 || selectedTypes.includes(issue.type)) &&
+        (selectedPriorities.length === 0 || selectedPriorities.includes(issue.priority)),
     );
     return sortIssues(filtered, sortField || null, sortDir);
   };
   const visibleBacklog = useMemo(
     () => prepareIssues(backlog?.backlogIssues ?? []),
-    [backlog?.backlogIssues, fieldSearch, paramString, sortField, sortDir]
+    [backlog?.backlogIssues, fieldSearch, paramString, sortField, sortDir],
   );
   const backlogPaged = useMemo(
     () => paginate(visibleBacklog, listPages.backlog ?? 1, BACKLOG_PAGE_SIZE),
-    [visibleBacklog, listPages.backlog]
+    [visibleBacklog, listPages.backlog],
   );
 
   const assignSprint = useMutation({
     mutationFn: (payload: { issueId: number; sprintId: number | null }) =>
       apiRequest(`/issues/${payload.issueId}/sprint`, {
         method: "POST",
-        body: JSON.stringify({ sprintId: payload.sprintId })
+        body: JSON.stringify({ sprintId: payload.sprintId }),
       }),
     onSuccess: () => refreshProject(),
     onSettled: () => {
       setDraggingId(null);
       setDropZone(null);
-    }
+    },
   });
 
   const createSprint = useMutation({
@@ -136,8 +150,8 @@ export default function BacklogPage() {
           name: sprintName.trim(),
           goal: sprintGoal.trim() || null,
           startDate: sprintStart || null,
-          endDate: sprintEnd || null
-        })
+          endDate: sprintEnd || null,
+        }),
       }),
     onSuccess: () => {
       setSprintName("");
@@ -146,19 +160,25 @@ export default function BacklogPage() {
       setSprintEnd("");
       setCreatingSprint(false);
       refreshProject();
-    }
+    },
   });
 
   const updateSprint = useMutation({
-    mutationFn: (payload: { sprintId: number; name: string; goal: string | null; startDate: string | null; endDate: string | null }) =>
+    mutationFn: (payload: {
+      sprintId: number;
+      name: string;
+      goal: string | null;
+      startDate: string | null;
+      endDate: string | null;
+    }) =>
       apiRequest<SprintDto>(`/sprints/${payload.sprintId}`, {
         method: "PUT",
         body: JSON.stringify({
           name: payload.name.trim(),
-          goal: payload.goal.trim() || null,
+          goal: payload.goal?.trim() || null,
           startDate: payload.startDate || null,
-          endDate: payload.endDate || null
-        })
+          endDate: payload.endDate || null,
+        }),
       }),
     onSuccess: () => {
       setEditingSprintId(null);
@@ -167,7 +187,7 @@ export default function BacklogPage() {
       setSprintStart("");
       setSprintEnd("");
       refreshProject();
-    }
+    },
   });
 
   const openEditSprint = (sprint: SprintDto) => {
@@ -184,7 +204,7 @@ export default function BacklogPage() {
       payload.action === "delete"
         ? apiRequest(`/sprints/${payload.sprintId}`, { method: "DELETE" })
         : apiRequest(`/sprints/${payload.sprintId}/${payload.action}`, { method: "POST" }),
-    onSuccess: () => refreshProject()
+    onSuccess: () => refreshProject(),
   });
 
   const dropInto = (sprintId: number | null) => {
@@ -237,7 +257,12 @@ export default function BacklogPage() {
         }}
       >
         <ul className="backlog-field-labels" aria-hidden="true">
-          <li>类型</li><li>编号</li><li className="label-title">标题</li><li>优先级</li><li>点</li><li>负责人</li>
+          <li>类型</li>
+          <li>编号</li>
+          <li className="label-title">标题</li>
+          <li>优先级</li>
+          <li>点</li>
+          <li>负责人</li>
         </ul>
         {paged.total === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
         <BacklogPagination result={paged} onPage={(page) => setListPage(zoneKey, page)} />
@@ -274,7 +299,11 @@ export default function BacklogPage() {
           <div className="form-grid">
             <label className="field">
               <span>迭代名称</span>
-              <input value={sprintName} placeholder="例如 Sprint 4 · 性能优化" onChange={(event) => setSprintName(event.target.value)} />
+              <input
+                value={sprintName}
+                placeholder="例如 Sprint 4 · 性能优化"
+                onChange={(event) => setSprintName(event.target.value)}
+              />
             </label>
             <label className="field">
               <span>开始日期</span>
@@ -287,7 +316,11 @@ export default function BacklogPage() {
           </div>
           <label className="field">
             <span>迭代目标</span>
-            <input value={sprintGoal} placeholder="一句话说明这个迭代要达成什么（可选）" onChange={(event) => setSprintGoal(event.target.value)} />
+            <input
+              value={sprintGoal}
+              placeholder="一句话说明这个迭代要达成什么（可选）"
+              onChange={(event) => setSprintGoal(event.target.value)}
+            />
           </label>
           {createSprint.isError ? <p className="form-error">{(createSprint.error as Error).message}</p> : null}
           <div className="form-actions">
@@ -326,7 +359,7 @@ export default function BacklogPage() {
             { value: "priority", label: "按优先级" },
             { value: "points", label: "按点数" },
             { value: "updated", label: "按更新时间" },
-            { value: "assignee", label: "按负责人" }
+            { value: "assignee", label: "按负责人" },
           ]}
           onChange={(value) => setSortField(value as SortField | "")}
           ariaLabel="排序方式"
@@ -339,12 +372,20 @@ export default function BacklogPage() {
         >
           {sortDir === "asc" ? "升序 ↑" : "降序 ↓"}
         </button>
-        <button type="button" className="button ghost small" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+        <button
+          type="button"
+          className="button ghost small"
+          onClick={() => setParams(new URLSearchParams(), { replace: true })}
+        >
           清空筛选
         </button>
       </section>
 
-      {isLoading ? <div className="panel skeleton-panel"><ListSkeleton /></div> : null}
+      {isLoading ? (
+        <div className="panel skeleton-panel">
+          <ListSkeleton />
+        </div>
+      ) : null}
       {error ? <p className="form-error">{(error as Error).message}</p> : null}
 
       <div className="sprint-sections">
@@ -358,9 +399,12 @@ export default function BacklogPage() {
                 <div>
                   <div className="sprint-title-row">
                     <h2>{sprint.name}</h2>
-                    <span className={`state-chip state-${sprint.state.toLowerCase()}`}>{SPRINT_STATE_LABEL[sprint.state]}</span>
+                    <span className={`state-chip state-${sprint.state.toLowerCase()}`}>
+                      {SPRINT_STATE_LABEL[sprint.state]}
+                    </span>
                     <span className="muted tiny">
-                      {sprint.startDate ? formatMonthDay(sprint.startDate) : "未定"} – {sprint.endDate ? formatMonthDay(sprint.endDate) : "未定"}
+                      {sprint.startDate ? formatMonthDay(sprint.startDate) : "未定"} –{" "}
+                      {sprint.endDate ? formatMonthDay(sprint.endDate) : "未定"}
                       {remainingDays != null ? `（剩 ${remainingDays} 天）` : ""}
                     </span>
                   </div>
@@ -376,7 +420,11 @@ export default function BacklogPage() {
                     </button>
                   ) : null}
                   {canWrite && sprint.state === "Future" ? (
-                    <button type="button" className="button small" onClick={() => sprintAction.mutate({ sprintId: sprint.id, action: "start" })}>
+                    <button
+                      type="button"
+                      className="button small"
+                      onClick={() => sprintAction.mutate({ sprintId: sprint.id, action: "start" })}
+                    >
                       开始迭代
                     </button>
                   ) : null}
@@ -385,7 +433,12 @@ export default function BacklogPage() {
                       type="button"
                       className="button small"
                       onClick={async () => {
-                        if (await confirm({ message: "结束迭代后，未完成的问题会回到 Backlog，继续？", confirmLabel: "结束迭代" })) {
+                        if (
+                          await confirm({
+                            message: "结束迭代后，未完成的问题会回到 Backlog，继续？",
+                            confirmLabel: "结束迭代",
+                          })
+                        ) {
                           sprintAction.mutate({ sprintId: sprint.id, action: "complete" });
                         }
                       }}
@@ -398,7 +451,13 @@ export default function BacklogPage() {
                       type="button"
                       className="button ghost small danger"
                       onClick={async () => {
-                        if (await confirm({ message: `删除迭代「${sprint.name}」？其中的问题会回到 Backlog。`, danger: true, confirmLabel: "删除" })) {
+                        if (
+                          await confirm({
+                            message: `删除迭代「${sprint.name}」？其中的问题会回到 Backlog。`,
+                            danger: true,
+                            confirmLabel: "删除",
+                          })
+                        ) {
                           sprintAction.mutate({ sprintId: sprint.id, action: "delete" });
                         }
                       }}
@@ -420,7 +479,7 @@ export default function BacklogPage() {
                         name: sprintName,
                         goal: sprintGoal,
                         startDate: sprintStart,
-                        endDate: sprintEnd
+                        endDate: sprintEnd,
                       });
                     }
                   }}
@@ -428,24 +487,46 @@ export default function BacklogPage() {
                   <div className="form-grid">
                     <label className="field">
                       <span>迭代名称</span>
-                      <input aria-label="编辑迭代名称" value={sprintName} onChange={(event) => setSprintName(event.target.value)} />
+                      <input
+                        aria-label="编辑迭代名称"
+                        value={sprintName}
+                        onChange={(event) => setSprintName(event.target.value)}
+                      />
                     </label>
                     <label className="field">
                       <span>开始日期</span>
-                      <input type="date" aria-label="编辑开始日期" value={sprintStart} onChange={(event) => setSprintStart(event.target.value)} />
+                      <input
+                        type="date"
+                        aria-label="编辑开始日期"
+                        value={sprintStart}
+                        onChange={(event) => setSprintStart(event.target.value)}
+                      />
                     </label>
                     <label className="field">
                       <span>结束日期</span>
-                      <input type="date" aria-label="编辑结束日期" value={sprintEnd} onChange={(event) => setSprintEnd(event.target.value)} />
+                      <input
+                        type="date"
+                        aria-label="编辑结束日期"
+                        value={sprintEnd}
+                        onChange={(event) => setSprintEnd(event.target.value)}
+                      />
                     </label>
                   </div>
                   <label className="field">
                     <span>迭代目标</span>
-                    <input aria-label="编辑迭代目标" value={sprintGoal} onChange={(event) => setSprintGoal(event.target.value)} />
+                    <input
+                      aria-label="编辑迭代目标"
+                      value={sprintGoal}
+                      onChange={(event) => setSprintGoal(event.target.value)}
+                    />
                   </label>
                   {updateSprint.isError ? <p className="form-error">{(updateSprint.error as Error).message}</p> : null}
                   <div className="form-actions">
-                    <button type="submit" className="button primary small" disabled={!sprintName.trim() || updateSprint.isPending}>
+                    <button
+                      type="submit"
+                      className="button primary small"
+                      disabled={!sprintName.trim() || updateSprint.isPending}
+                    >
                       {updateSprint.isPending ? "保存中…" : "保存迭代"}
                     </button>
                     <button
@@ -497,7 +578,12 @@ export default function BacklogPage() {
             }}
           >
             <ul className="backlog-field-labels" aria-hidden="true">
-              <li>类型</li><li>编号</li><li className="label-title">标题</li><li>优先级</li><li>点</li><li>负责人</li>
+              <li>类型</li>
+              <li>编号</li>
+              <li className="label-title">标题</li>
+              <li>优先级</li>
+              <li>点</li>
+              <li>负责人</li>
             </ul>
             {backlogPaged.total === 0 ? <p className="column-empty">没有符合条件的问题</p> : null}
             <BacklogPagination result={backlogPaged} onPage={(page) => setListPage("backlog", page)} />
@@ -514,8 +600,8 @@ export default function BacklogPage() {
               <li key={sprint.id}>
                 <strong>{sprint.name}</strong>
                 <span className="muted tiny">
-                  {formatMonthDay(sprint.startDate)} – {formatMonthDay(sprint.endDate)} · {sprint.doneCount}/{sprint.issueCount} 完成 ·{" "}
-                  {sprint.donePoints}/{sprint.totalPoints} 点
+                  {formatMonthDay(sprint.startDate)} – {formatMonthDay(sprint.endDate)} · {sprint.doneCount}/
+                  {sprint.issueCount} 完成 · {sprint.donePoints}/{sprint.totalPoints} 点
                 </span>
               </li>
             ))}

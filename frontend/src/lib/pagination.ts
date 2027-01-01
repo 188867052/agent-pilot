@@ -46,7 +46,7 @@ export function paginate<T>(items: T[], page: number, pageSize: number): PagedRe
     total,
     totalPages,
     start: total === 0 ? 0 : startIndex + 1,
-    end: startIndex + pageItems.length
+    end: startIndex + pageItems.length,
   };
 }
 

@@ -14,7 +14,7 @@ export const CURRENT_SITE: SsoSite = {
   description: "问题与项目管理",
   url: "/",
   mark: "AP",
-  current: true
+  current: true,
 };
 
 /**
@@ -31,8 +31,8 @@ const LOCAL_ONLY_SITES: SsoSite[] = [
     label: "Workspace",
     description: "定时任务管理（本机服务）",
     url: "http://localhost:8000",
-    mark: "WS"
-  }
+    mark: "WS",
+  },
 ];
 
 interface SitesResponse {
@@ -68,15 +68,13 @@ function normalize(raw: NonNullable<SitesResponse["sites"]>[number]): SsoSite | 
     label: raw.label || raw.clientId,
     description: raw.description || "",
     url: raw.url,
-    mark: raw.mark ? raw.mark.toUpperCase() : raw.clientId.slice(0, 2).toUpperCase()
+    mark: raw.mark ? raw.mark.toUpperCase() : raw.clientId.slice(0, 2).toUpperCase(),
   };
 }
 
 /** SSO 清单里缺哪些本机条目，就把哪些补上；SSO 已登记的以 SSO 为准。 */
 export function mergeLocalSites(list: SsoSite[]): SsoSite[] {
-  const missing = LOCAL_ONLY_SITES.filter(
-    (local) => !list.some((site) => site.clientId === local.clientId)
-  );
+  const missing = LOCAL_ONLY_SITES.filter((local) => !list.some((site) => site.clientId === local.clientId));
   return [...list, ...missing];
 }
 
@@ -84,9 +82,7 @@ async function requestSites(): Promise<SsoSite[]> {
   const response = await fetch("/api/auth/sso/sites", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = (await response.json()) as SitesResponse;
-  const list = (data.sites ?? [])
-    .map(normalize)
-    .filter((site): site is SsoSite => site !== null);
+  const list = (data.sites ?? []).map(normalize).filter((site): site is SsoSite => site !== null);
   return mergeLocalSites(list);
 }
 

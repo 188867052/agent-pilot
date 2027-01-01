@@ -6,7 +6,7 @@ const RANGES = [
   { value: "1h", label: "最近 1 小时" },
   { value: "24h", label: "最近 24 小时" },
   { value: "7d", label: "最近 7 天" },
-  { value: "30d", label: "最近 30 天" }
+  { value: "30d", label: "最近 30 天" },
 ];
 
 const SORTS = [
@@ -19,7 +19,7 @@ const SORTS = [
   { value: "failed", label: "按失败次数" },
   { value: "path", label: "按 API 接口" },
   { value: "method", label: "按方法" },
-  { value: "lastseen", label: "按最近调用" }
+  { value: "lastseen", label: "按最近调用" },
 ];
 
 /** AP-169: 表格列均支持点击表头排序。 */
@@ -33,7 +33,7 @@ const COLUMNS: { key: string; label: string }[] = [
   { key: "p95", label: "P95" },
   { key: "p99", label: "P99" },
   { key: "max", label: "最大" },
-  { key: "lastseen", label: "最近调用" }
+  { key: "lastseen", label: "最近调用" },
 ];
 
 function defaultSortDir(key: string): "asc" | "desc" {
@@ -101,13 +101,27 @@ export default function ApiPerformanceSettings() {
   const [range, setRange] = useState("24h");
   // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery；range 作为固定筛选参数。
   const {
-    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
-    sortBy, sortDir, toggleSort, changeSortBy, sortIndicator, submitSearch, reload
+    data,
+    loading,
+    error,
+    search,
+    setSearch,
+    page,
+    setPage,
+    pageSize,
+    changePageSize,
+    sortBy,
+    sortDir,
+    toggleSort,
+    changeSortBy,
+    sortIndicator,
+    submitSearch,
+    reload,
   } = usePagedLogQuery<PerformanceResponse>("/performance", {
     defaultSortDir,
     initialSortBy: "p95",
     initialPageSize: 10,
-    filters: { range }
+    filters: { range },
   });
 
   const summary = data?.summary;
@@ -120,20 +134,26 @@ export default function ApiPerformanceSettings() {
     { label: "P99 耗时", value: formatDuration(summary?.p99Ms) },
     { label: "慢请求（≥1 秒）", value: String(summary?.slowCalls ?? 0) },
     // AP-296：日志队列满被丢弃的样本数（0 时不额外占位）。
-    ...(summary?.droppedSamples ? [{ label: "日志丢弃样本", value: String(summary.droppedSamples) }] : [])
+    ...(summary?.droppedSamples ? [{ label: "日志丢弃样本", value: String(summary.droppedSamples) }] : []),
   ];
 
   return (
-    <section className="panel nav-settings-panel api-performance" id="settings-api-performance" aria-label="API 响应速度统计">
+    <section
+      className="panel nav-settings-panel api-performance"
+      id="settings-api-performance"
+      aria-label="API 响应速度统计"
+    >
       <div className="api-performance-heading">
         <div>
           <h2>API 响应速度统计</h2>
           <p className="muted">按接口统计调用次数和耗时分布（P50 / P95 / P99 / 最大值），仅统计 API 请求。</p>
         </div>
-        <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新统计</button>
+        <button type="button" className="button ghost small" disabled={loading} onClick={reload}>
+          刷新统计
+        </button>
       </div>
 
-      <div className="api-performance-summary" aria-label="API 性能摘要">
+      <div className="api-performance-summary" role="group" aria-label="API 性能摘要">
         {metrics.map((metric) => (
           <div className="api-performance-metric" key={metric.label}>
             <span>{metric.label}</span>
@@ -151,39 +171,69 @@ export default function ApiPerformanceSettings() {
             placeholder="搜索接口路径"
             onChange={(event) => setSearch(event.target.value)}
           />
-          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+          <button type="submit" className="button ghost small" disabled={loading}>
+            搜索
+          </button>
         </form>
         <label>
           <span className="sr-only">统计时间范围</span>
-          <select aria-label="统计时间范围" value={range} onChange={(event) => { setRange(event.target.value); setPage(1); }}>
-            {RANGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          <select
+            aria-label="统计时间范围"
+            value={range}
+            onChange={(event) => {
+              setRange(event.target.value);
+              setPage(1);
+            }}
+          >
+            {RANGES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
           </select>
         </label>
         <label>
           <span className="sr-only">接口排序方式</span>
           <select aria-label="接口排序方式" value={sortBy} onChange={(event) => changeSortBy(event.target.value)}>
-            {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            {SORTS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
           </select>
         </label>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loading ? <p className="muted api-performance-loading">正在加载 API 响应速度统计…</p> : null}
-      {!loading && data?.truncated ? <p className="muted">样本已达 20 万条上限，当前结果基于最近 20 万条请求。</p> : null}
-      {!loading && !error && endpoints.length === 0 ? <p className="empty-state api-performance-empty">当前时间范围内暂无 API 请求记录。</p> : null}
+      {!loading && data?.truncated ? (
+        <p className="muted">样本已达 20 万条上限，当前结果基于最近 20 万条请求。</p>
+      ) : null}
+      {!loading && !error && endpoints.length === 0 ? (
+        <p className="empty-state api-performance-empty">当前时间范围内暂无 API 请求记录。</p>
+      ) : null}
 
       {endpoints.length > 0 ? (
         <div className="api-performance-table-section">
           <div className="api-performance-table-heading">
             <h3>按接口统计</h3>
-            <span className="muted">共 {data?.total ?? 0} 个接口 · 失败 {summary?.failedCalls ?? 0} 次</span>
+            <span className="muted">
+              共 {data?.total ?? 0} 个接口 · 失败 {summary?.failedCalls ?? 0} 次
+            </span>
           </div>
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="按接口响应速度统计">
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
-                    <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <th
+                      key={column.key}
+                      aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+                    >
                       <button
                         type="button"
                         className={`th-sort${sortBy === column.key ? " active" : ""}`}
@@ -200,15 +250,27 @@ export default function ApiPerformanceSettings() {
               <tbody>
                 {endpoints.map((item) => (
                   <tr key={`${item.method} ${item.path}`}>
-                    <td><code title={item.path}>{item.path}</code></td>
+                    <td>
+                      <code title={item.path}>{item.path}</code>
+                    </td>
                     <td>{item.method}</td>
                     <td>{item.calls}</td>
                     <td>{item.failedCalls}</td>
-                    <td><Duration value={item.averageMs} /></td>
-                    <td><Duration value={item.p50Ms} /></td>
-                    <td><Duration value={item.p95Ms} /></td>
-                    <td><Duration value={item.p99Ms} /></td>
-                    <td><Duration value={item.maxMs} /></td>
+                    <td>
+                      <Duration value={item.averageMs} />
+                    </td>
+                    <td>
+                      <Duration value={item.p50Ms} />
+                    </td>
+                    <td>
+                      <Duration value={item.p95Ms} />
+                    </td>
+                    <td>
+                      <Duration value={item.p99Ms} />
+                    </td>
+                    <td>
+                      <Duration value={item.maxMs} />
+                    </td>
                     <td title={item.lastSeenAtUtc}>{formatDateTime(item.lastSeenAtUtc)}</td>
                   </tr>
                 ))}
@@ -216,14 +278,37 @@ export default function ApiPerformanceSettings() {
             </table>
           </div>
           <div className="api-performance-pagination">
-            <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
-            <label>每页
-              <select aria-label="每页接口数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
-                <option value={10}>10</option><option value={20}>20</option><option value={50}>50</option>
+            <span>
+              第 {data?.page ?? page} / {data?.totalPages ?? 1} 页
+            </span>
+            <label>
+              每页
+              <select
+                aria-label="每页接口数"
+                value={pageSize}
+                onChange={(event) => changePageSize(Number(event.target.value))}
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
               </select>
             </label>
-            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>上一页</button>
-            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)} onClick={() => setPage((current) => current + 1)}>下一页</button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={loading || (data?.page ?? page) <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              下一页
+            </button>
           </div>
         </div>
       ) : null}
@@ -236,15 +321,32 @@ export default function ApiPerformanceSettings() {
           </div>
           <div className="table-wrap">
             <table className="all-issues-table api-performance-table" aria-label="最慢 API 请求">
-              <thead><tr><th>时间</th><th>方法</th><th>API 接口</th><th>参数</th><th>耗时</th><th>状态码</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>方法</th>
+                  <th>API 接口</th>
+                  <th>参数</th>
+                  <th>耗时</th>
+                  <th>状态码</th>
+                </tr>
+              </thead>
               <tbody>
                 {slowRequests.map((item, index) => (
                   <tr key={`${item.requestedAtUtc}-${item.method}-${item.path}-${index}`}>
                     <td>{formatDateTime(item.requestedAtUtc)}</td>
                     <td>{item.method}</td>
-                    <td><code title={item.path}>{item.path}</code></td>
-                    <td><code className="api-performance-query" title={item.queryString ?? ""}>{item.queryString || "—"}</code></td>
-                    <td><Duration value={item.durationMs} /></td>
+                    <td>
+                      <code title={item.path}>{item.path}</code>
+                    </td>
+                    <td>
+                      <code className="api-performance-query" title={item.queryString ?? ""}>
+                        {item.queryString || "—"}
+                      </code>
+                    </td>
+                    <td>
+                      <Duration value={item.durationMs} />
+                    </td>
                     <td>{item.statusCode}</td>
                   </tr>
                 ))}

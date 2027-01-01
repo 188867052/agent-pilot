@@ -1,5 +1,5 @@
-import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
+import { Component } from "react";
 import { reportClientError } from "../lib/client-errors";
 
 interface ErrorBoundaryProps {
@@ -22,7 +22,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     reportClientError({
       source: "react",
       message: error.message || String(error),
-      stack: `${error.stack ?? ""}\n${info.componentStack ?? ""}`
+      stack: `${error.stack ?? ""}\n${info.componentStack ?? ""}`,
     });
   }
 

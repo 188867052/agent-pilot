@@ -21,14 +21,38 @@ function issue(overrides: Partial<IssueSummary> & { id: number }): IssueSummary 
     dueDate: null,
     rank: overrides.id,
     autoExecute: true,
-    ...overrides
+    ...overrides,
   };
 }
 
 const sample = [
-  issue({ id: 1, title: "beta", priority: "Low", columnId: 2, columnName: "进行中", storyPoints: 3, updatedAtUtc: "2026-12-22T00:00:00Z" }),
-  issue({ id: 2, title: "alpha", priority: "Highest", columnId: 1, columnName: "待办", storyPoints: null, updatedAtUtc: "2026-12-20T00:00:00Z" }),
-  issue({ id: 3, title: "gamma", priority: "Medium", columnId: 3, columnName: "已完成", storyPoints: 8, updatedAtUtc: "2026-12-21T00:00:00Z" })
+  issue({
+    id: 1,
+    title: "beta",
+    priority: "Low",
+    columnId: 2,
+    columnName: "进行中",
+    storyPoints: 3,
+    updatedAtUtc: "2026-12-22T00:00:00Z",
+  }),
+  issue({
+    id: 2,
+    title: "alpha",
+    priority: "Highest",
+    columnId: 1,
+    columnName: "待办",
+    storyPoints: null,
+    updatedAtUtc: "2026-12-20T00:00:00Z",
+  }),
+  issue({
+    id: 3,
+    title: "gamma",
+    priority: "Medium",
+    columnId: 3,
+    columnName: "已完成",
+    storyPoints: 8,
+    updatedAtUtc: "2026-12-21T00:00:00Z",
+  }),
 ];
 
 describe("sortIssues", () => {
@@ -58,10 +82,14 @@ describe("sortIssues", () => {
   it("puts null points and unassigned last in ascending order", () => {
     const withAssignee = sample.map((item, index) => ({
       ...item,
-      assignee: index === 1 ? { id: 9, displayName: "张三", email: "a@b.c", avatarColor: "#2563eb" } : null
+      assignee: index === 1 ? { id: 9, displayName: "张三", email: "a@b.c", avatarColor: "#2563eb" } : null,
     }));
     expect(sortIssues(withAssignee, "points", "asc").map((item) => item.storyPoints)).toEqual([3, 8, null]);
-    expect(sortIssues(withAssignee, "assignee", "asc").map((item) => item.assignee?.displayName ?? null)).toEqual(["张三", null, null]);
+    expect(sortIssues(withAssignee, "assignee", "asc").map((item) => item.assignee?.displayName ?? null)).toEqual([
+      "张三",
+      null,
+      null,
+    ]);
   });
 
   it("does not mutate the input array", () => {

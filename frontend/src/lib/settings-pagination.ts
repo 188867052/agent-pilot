@@ -17,13 +17,13 @@ export interface SettingsPaginationConfig {
 export const SETTINGS_PAGE_SIZE_OPTIONS: Record<SettingsPageKey, readonly number[]> = {
   sqlPerformance: [10, 20, 50],
   agentManagement: [10, 20, 50],
-  systemAlerts: [10, 20, 50]
+  systemAlerts: [10, 20, 50],
 };
 
 export const DEFAULT_SETTINGS_PAGINATION: SettingsPaginationConfig = {
   sqlPerformance: 10,
   agentManagement: 20,
-  systemAlerts: 20
+  systemAlerts: 20,
 };
 
 export const SETTINGS_PAGINATION_STORAGE_KEY = "jl:settings-pagination";
@@ -39,7 +39,7 @@ export function normalizeSettingsPagination(config: unknown): SettingsPagination
   return {
     sqlPerformance: normalizeOne("sqlPerformance", raw.sqlPerformance),
     agentManagement: normalizeOne("agentManagement", raw.agentManagement),
-    systemAlerts: normalizeOne("systemAlerts", raw.systemAlerts)
+    systemAlerts: normalizeOne("systemAlerts", raw.systemAlerts),
   };
 }
 

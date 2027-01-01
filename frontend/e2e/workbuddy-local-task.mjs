@@ -27,7 +27,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -146,11 +146,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9900 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `agent-pilot-e2e-ap261-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,1600", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,1600",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   try {
@@ -161,9 +170,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-261", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-261",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -191,7 +204,10 @@ async function main() {
     assert(panel.hasTaskInput, "未找到「本机任务指令」输入框");
     assert(panel.sendButtonText.includes("发送到本机 WorkBuddy"), `未找到发送按钮，当前：${panel.sendButtonText}`);
     assert(panel.text.includes("WorkBuddy 本机任务"), `区块标题缺失：${panel.text.slice(0, 80)}`);
-    record("Agent 管理展示 WorkBuddy 本机任务", `输入框与「发送到本机 WorkBuddy」按钮可见，当前状态：${panel.configured ? "已配置" : "未配置"} / ${panel.authorized ? "已授权" : "未授权"}`);
+    record(
+      "Agent 管理展示 WorkBuddy 本机任务",
+      `输入框与「发送到本机 WorkBuddy」按钮可见，当前状态：${panel.configured ? "已配置" : "未配置"} / ${panel.authorized ? "已授权" : "未授权"}`,
+    );
 
     if (!panel.authorized) {
       const authorizeDisabled = await cdp.eval(`(() => {
@@ -215,10 +231,15 @@ async function main() {
       })()`);
       await cdp.waitFor(
         `!!Array.from(document.querySelectorAll('#settings-agent-management [role=alert]')).find((node) => node.innerText.includes('WorkBuddy'))`,
-        "未授权发送的错误提示"
+        "未授权发送的错误提示",
       );
-      const alertText = await cdp.eval(`(() => Array.from(document.querySelectorAll('#settings-agent-management [role=alert]')).map((node) => node.innerText).join(' | '))()`);
-      assert(alertText.includes("尚未配置") || alertText.includes("尚未完成 WorkBuddy 授权"), `错误提示不符合预期：${alertText}`);
+      const alertText = await cdp.eval(
+        `(() => Array.from(document.querySelectorAll('#settings-agent-management [role=alert]')).map((node) => node.innerText).join(' | '))()`,
+      );
+      assert(
+        alertText.includes("尚未配置") || alertText.includes("尚未完成 WorkBuddy 授权"),
+        `错误提示不符合预期：${alertText}`,
+      );
       record("未授权发送返回明确提示", alertText.slice(0, 120));
     } else {
       record("已完成授权", "跳过未授权提示断言，输入框与发送按钮可用");

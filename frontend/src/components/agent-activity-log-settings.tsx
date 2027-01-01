@@ -1,5 +1,5 @@
-import { formatDateTime } from "../lib/format";
 import { usePagedLogQuery } from "../hooks/use-paged-log-query";
+import { formatDateTime } from "../lib/format";
 
 type AgentActivityLogItem = {
   id: number;
@@ -27,7 +27,7 @@ const COLUMNS: { key: string; label: string }[] = [
   { key: "agentName", label: "Agent 名称" },
   { key: "projectName", label: "项目名称" },
   { key: "startedAt", label: "开始时间" },
-  { key: "finishedAt", label: "结束时间" }
+  { key: "finishedAt", label: "结束时间" },
 ];
 
 function defaultSortDir(key: string): "asc" | "desc" {
@@ -38,25 +38,46 @@ function defaultSortDir(key: string): "asc" | "desc" {
 export default function AgentActivityLogSettings() {
   // AP-277：搜索、排序、分页与刷新逻辑统一走 usePagedLogQuery。
   const {
-    data, loading, error, search, setSearch, page, setPage, pageSize, changePageSize,
-    sortBy, sortDir, toggleSort, sortIndicator, submitSearch, reload
+    data,
+    loading,
+    error,
+    search,
+    setSearch,
+    page,
+    setPage,
+    pageSize,
+    changePageSize,
+    sortBy,
+    sortDir,
+    toggleSort,
+    sortIndicator,
+    submitSearch,
+    reload,
   } = usePagedLogQuery<AgentActivityLogPage>("/agent-activity-logs", {
     defaultSortDir,
     initialSortBy: "processedAt",
-    initialPageSize: 20
+    initialPageSize: 20,
   });
 
   const items = data?.items ?? [];
 
   return (
-    <section className="panel nav-settings-panel api-performance agent-activity-logs" id="settings-agent-activity-logs" aria-label="Agent 处理日志列表">
+    <section
+      className="panel nav-settings-panel api-performance agent-activity-logs"
+      id="settings-agent-activity-logs"
+      aria-label="Agent 处理日志列表"
+    >
       <div className="api-performance-heading">
         <div>
           <h2>Agent 处理日志</h2>
-          <p className="muted">记录各 Agent 处理工单的处理时间、Agent 名称、项目名称与起止时间，可按关键词搜索并点击表头排序。</p>
+          <p className="muted">
+            记录各 Agent 处理工单的处理时间、Agent 名称、项目名称与起止时间，可按关键词搜索并点击表头排序。
+          </p>
         </div>
         <div className="api-log-actions">
-          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>刷新日志</button>
+          <button type="button" className="button ghost small" disabled={loading} onClick={reload}>
+            刷新日志
+          </button>
         </div>
       </div>
 
@@ -69,13 +90,21 @@ export default function AgentActivityLogSettings() {
             placeholder="搜索 Agent 名称、项目名称、工单或处理说明"
             onChange={(event) => setSearch(event.target.value)}
           />
-          <button type="submit" className="button ghost small" disabled={loading}>搜索</button>
+          <button type="submit" className="button ghost small" disabled={loading}>
+            搜索
+          </button>
         </form>
       </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {loading ? <p className="muted api-performance-loading">正在加载 Agent 处理日志…</p> : null}
-      {!loading && !error && items.length === 0 ? <p className="empty-state api-performance-empty">当前条件下暂无 Agent 处理日志。</p> : null}
+      {!loading && !error && items.length === 0 ? (
+        <p className="empty-state api-performance-empty">当前条件下暂无 Agent 处理日志。</p>
+      ) : null}
 
       {items.length > 0 ? (
         <div className="api-performance-table-section">
@@ -88,7 +117,10 @@ export default function AgentActivityLogSettings() {
               <thead>
                 <tr>
                   {COLUMNS.map((column) => (
-                    <th key={column.key} aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                    <th
+                      key={column.key}
+                      aria-sort={sortBy === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+                    >
                       <button
                         type="button"
                         className={`th-sort${sortBy === column.key ? " active" : ""}`}
@@ -110,7 +142,11 @@ export default function AgentActivityLogSettings() {
                     <td>{item.agentName}</td>
                     <td>
                       {item.projectName}
-                      {item.issueKey ? <code className="agent-activity-issue" title={item.issueKey}>{item.issueKey}</code> : null}
+                      {item.issueKey ? (
+                        <code className="agent-activity-issue" title={item.issueKey}>
+                          {item.issueKey}
+                        </code>
+                      ) : null}
                     </td>
                     <td title={item.startedAtUtc}>{formatDateTime(item.startedAtUtc)}</td>
                     <td title={item.finishedAtUtc}>{formatDateTime(item.finishedAtUtc)}</td>
@@ -121,14 +157,37 @@ export default function AgentActivityLogSettings() {
             </table>
           </div>
           <div className="api-performance-pagination">
-            <span>第 {data?.page ?? page} / {data?.totalPages ?? 1} 页</span>
-            <label>每页
-              <select aria-label="每页 Agent 处理日志数" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>
-                <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
+            <span>
+              第 {data?.page ?? page} / {data?.totalPages ?? 1} 页
+            </span>
+            <label>
+              每页
+              <select
+                aria-label="每页 Agent 处理日志数"
+                value={pageSize}
+                onChange={(event) => changePageSize(Number(event.target.value))}
+              >
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
               </select>
             </label>
-            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>上一页</button>
-            <button type="button" className="button ghost small" disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)} onClick={() => setPage((current) => current + 1)}>下一页</button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={loading || (data?.page ?? page) <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={loading || (data?.page ?? page) >= (data?.totalPages ?? 1)}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              下一页
+            </button>
           </div>
         </div>
       ) : null}

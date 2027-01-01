@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { apiRequest } from "../api";
-import type { ProjectSummary } from "../lib/types";
 import { issueDetailPath } from "../hooks/use-open-issue";
+import type { ProjectSummary } from "../lib/types";
 
 /** AP-84: 旧 JIRA-<n> 链接的目标项目 Key 从数据库项目列表动态解析，不在代码中写死。 */
 export default function LegacyIssueRedirect({ legacyNumber }: { legacyNumber: string }) {

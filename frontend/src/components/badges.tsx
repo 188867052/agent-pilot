@@ -8,7 +8,7 @@ export const PRIORITY_GLYPH: Record<IssuePriority, string> = {
   Low: "▼",
   Medium: "■",
   High: "▲",
-  Highest: "▲▲"
+  Highest: "▲▲",
 };
 
 // AP-309：看板 / 列表每张卡片都会渲染这两个徽章，用 memo 包一层，父组件因拖拽、筛选或输入重渲染时
@@ -22,7 +22,13 @@ export const TypeBadge = memo(function TypeBadge({ type, compact = false }: { ty
   );
 });
 
-export const PriorityBadge = memo(function PriorityBadge({ priority, compact = false }: { priority: IssuePriority; compact?: boolean }) {
+export const PriorityBadge = memo(function PriorityBadge({
+  priority,
+  compact = false,
+}: {
+  priority: IssuePriority;
+  compact?: boolean;
+}) {
   return (
     <span className={`priority-badge priority-${priority.toLowerCase()}`} title={`优先级：${PRIORITY_LABEL[priority]}`}>
       <span aria-hidden="true">{PRIORITY_GLYPH[priority]}</span>
@@ -34,5 +40,9 @@ export const PriorityBadge = memo(function PriorityBadge({ priority, compact = f
 export function StatusChip({ name, category }: { name: string; category: ColumnCategory }) {
   // AP-163: 列表状态徽章使用中文展示；AP-141: 设置里配置了显示文字时优先使用配置文字。
   const config = useStatusConfig();
-  return <span className={`status-chip status-${category.toLowerCase()}`}>{resolveDisplayStatusLabel(config, category, name)}</span>;
+  return (
+    <span className={`status-chip status-${category.toLowerCase()}`}>
+      {resolveDisplayStatusLabel(config, category, name)}
+    </span>
+  );
 }

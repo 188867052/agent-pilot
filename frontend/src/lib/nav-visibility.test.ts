@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_NAV_VISIBILITY, saveNavVisibility, isNavVisible } from "./nav-visibility";
+import { DEFAULT_NAV_VISIBILITY, isNavVisible, saveNavVisibility } from "./nav-visibility";
 
 describe("nav-visibility (AP-117)", () => {
   beforeEach(() => window.localStorage.clear());

@@ -1,43 +1,53 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useOpenIssue } from "../hooks/use-open-issue";
-import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { readListFilterPrefs, saveListFilterPrefs } from "../lib/ui-settings";
-import { formatMonthDay } from "../lib/format";
-import { RelativeTime } from "../components/relative-time";
-import { downloadIssuesExcel } from "../lib/export-excel";
-import {
-  DEFAULT_PAGE_SIZE,
-  PAGE_SIZE_OPTIONS,
-  normalizePage,
-  normalizePageSize,
-  pageNumbers,
-  paginate
-} from "../lib/pagination";
-import {
-  DEFAULT_SORT_DIRECTION,
-  sortIssues,
-  type SortField
-} from "../lib/sort-issues";
-import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
-import IssueCreateDialog from "../components/issue-create-dialog";
-import ExcelIcon from "../components/excel-icon";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, StatusChip, TypeBadge } from "../components/badges";
+import ExcelIcon from "../components/excel-icon";
+import IssueCreateDialog from "../components/issue-create-dialog";
 import MultiSelect from "../components/multi-select";
+import { RelativeTime } from "../components/relative-time";
+import { useOpenIssue } from "../hooks/use-open-issue";
+import { useIssues, useProject, useSprints } from "../hooks/use-project-data";
+import { ISSUE_TYPE_LABEL, ISSUE_TYPES, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { downloadIssuesExcel } from "../lib/export-excel";
+import { formatMonthDay } from "../lib/format";
+import {
+  DEFAULT_PAGE_SIZE,
+  normalizePage,
+  normalizePageSize,
+  PAGE_SIZE_OPTIONS,
+  pageNumbers,
+  paginate,
+} from "../lib/pagination";
+import { DEFAULT_SORT_DIRECTION, type SortField, sortIssues } from "../lib/sort-issues";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import type { IssueFilters, IssuePriority, IssueType } from "../lib/types";
+import { readListFilterPrefs, saveListFilterPrefs } from "../lib/ui-settings";
 
 const SORT_OPTIONS = [
   { value: "", label: "按看板顺序" },
   { value: "updated", label: "最近更新" },
   { value: "created", label: "最近创建" },
-  { value: "priority", label: "优先级从高到低" }
+  { value: "priority", label: "优先级从高到低" },
 ];
 
 const PREFERENCE_KEYS = [
-  "search", "types", "priorities", "columnIds", "sprintIds", "assigneeIds",
-  "unassigned", "backlog", "from", "to", "dateType", "createdDate", "sort", "sortBy", "sortDir", "pageSize"
+  "search",
+  "types",
+  "priorities",
+  "columnIds",
+  "sprintIds",
+  "assigneeIds",
+  "unassigned",
+  "backlog",
+  "from",
+  "to",
+  "dateType",
+  "createdDate",
+  "sort",
+  "sortBy",
+  "sortDir",
+  "pageSize",
 ] as const;
 
 /** AP-253：列表筛选偏好按登录用户落库（桶名为项目 key），localStorage 仅作首屏缓存。 */
@@ -95,7 +105,7 @@ export default function ListPage() {
     to: params.get("to") || legacyCreatedDate || undefined,
     // AP-238：From / To 作用的时间字段，仅选择「更新时间」时传 dateType=updated，默认按创建时间。
     dateType: params.get("dateType") === "updated" ? "updated" : undefined,
-    sort: params.get("sort") ?? undefined
+    sort: params.get("sort") ?? undefined,
   };
 
   const selectedTypes = parseValues(params, "types", "type");
@@ -116,7 +126,9 @@ export default function ListPage() {
         const names = Object.keys(saved);
         if (names.length > 0) {
           const next = new URLSearchParams();
-          names.forEach((name) => next.set(name, saved[name]));
+          names.forEach((name) => {
+            next.set(name, saved[name]);
+          });
           setParams(next, { replace: true });
           return;
         }
@@ -135,7 +147,9 @@ export default function ListPage() {
       const names = Object.keys(saved);
       if (names.length === 0) return;
       const next = new URLSearchParams();
-      names.forEach((name) => next.set(name, saved[name]));
+      names.forEach((name) => {
+        next.set(name, saved[name]);
+      });
       setParams(next, { replace: true });
     };
     window.addEventListener("jl:ui-settings-loaded", onLoaded);
@@ -152,9 +166,14 @@ export default function ListPage() {
   // 列排序状态写入 URL，可分享/刷新保留；与筛选和分页共存，排序后再切片分页。
   const rawSortBy = params.get("sortBy");
   const sortBy: SortField | null =
-    rawSortBy === "key" || rawSortBy === "title" || rawSortBy === "column" ||
-    rawSortBy === "priority" || rawSortBy === "assignee" || rawSortBy === "points" ||
-    rawSortBy === "created" || rawSortBy === "updated"
+    rawSortBy === "key" ||
+    rawSortBy === "title" ||
+    rawSortBy === "column" ||
+    rawSortBy === "priority" ||
+    rawSortBy === "assignee" ||
+    rawSortBy === "points" ||
+    rawSortBy === "created" ||
+    rawSortBy === "updated"
       ? rawSortBy
       : null;
   const sortDir: "asc" | "desc" = params.get("sortDir") === "asc" ? "asc" : "desc";
@@ -267,7 +286,10 @@ export default function ListPage() {
         />
         <MultiSelect
           label="状态"
-          options={(project?.columns ?? []).map((column) => ({ value: String(column.id), label: resolveDisplayStatusLabel(statusConfig, column.category, column.name) }))}
+          options={(project?.columns ?? []).map((column) => ({
+            value: String(column.id),
+            label: resolveDisplayStatusLabel(statusConfig, column.category, column.name),
+          }))}
           selected={selectedColumns}
           onChange={(values) => setMultiParam("columnIds", "columnId", values)}
         />
@@ -282,7 +304,10 @@ export default function ListPage() {
         />
         <MultiSelect
           label="负责人"
-          options={(project?.members ?? []).map((member) => ({ value: String(member.user.id), label: member.user.displayName }))}
+          options={(project?.members ?? []).map((member) => ({
+            value: String(member.user.id),
+            label: member.user.displayName,
+          }))}
           selected={selectedAssignees}
           onChange={(values) => setMultiParam("assigneeIds", "assigneeId", values)}
         />
@@ -329,7 +354,11 @@ export default function ListPage() {
           <option value="created">创建时间</option>
           <option value="updated">更新时间</option>
         </select>
-        <div className="date-range-filter" role="group" aria-label={filters.dateType === "updated" ? "更新时间范围" : "创建时间范围"}>
+        <div
+          className="date-range-filter"
+          role="group"
+          aria-label={filters.dateType === "updated" ? "更新时间范围" : "创建时间范围"}
+        >
           <label className="date-range-field">
             <span>From</span>
             <input
@@ -365,7 +394,11 @@ export default function ListPage() {
             />
           </label>
         </div>
-        <button type="button" className="button ghost small" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+        <button
+          type="button"
+          className="button ghost small"
+          onClick={() => setParams(new URLSearchParams(), { replace: true })}
+        >
           清空筛选
         </button>
       </section>
@@ -377,44 +410,76 @@ export default function ListPage() {
           <thead>
             <tr>
               <th className="col-key" aria-sort={ariaSort("key")}>
-                <button type="button" className={`th-sort ${sortBy === "key" ? "active" : ""}`} onClick={() => toggleSort("key")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "key" ? "active" : ""}`}
+                  onClick={() => toggleSort("key")}
+                >
                   编号 <span aria-hidden="true">{sortIndicator("key")}</span>
                 </button>
               </th>
               <th aria-sort={ariaSort("title")}>
-                <button type="button" className={`th-sort ${sortBy === "title" ? "active" : ""}`} onClick={() => toggleSort("title")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "title" ? "active" : ""}`}
+                  onClick={() => toggleSort("title")}
+                >
                   标题 <span aria-hidden="true">{sortIndicator("title")}</span>
                 </button>
               </th>
               <th className="col-status" aria-sort={ariaSort("column")}>
-                <button type="button" className={`th-sort ${sortBy === "column" ? "active" : ""}`} onClick={() => toggleSort("column")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "column" ? "active" : ""}`}
+                  onClick={() => toggleSort("column")}
+                >
                   状态 <span aria-hidden="true">{sortIndicator("column")}</span>
                 </button>
               </th>
               <th className="col-priority" aria-sort={ariaSort("priority")}>
-                <button type="button" className={`th-sort ${sortBy === "priority" ? "active" : ""}`} onClick={() => toggleSort("priority")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "priority" ? "active" : ""}`}
+                  onClick={() => toggleSort("priority")}
+                >
                   优先级 <span aria-hidden="true">{sortIndicator("priority")}</span>
                 </button>
               </th>
               <th className="col-boolean">自动 Merge</th>
               <th className="col-boolean">Hotfix</th>
               <th className="col-assignee" aria-sort={ariaSort("assignee")}>
-                <button type="button" className={`th-sort ${sortBy === "assignee" ? "active" : ""}`} onClick={() => toggleSort("assignee")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "assignee" ? "active" : ""}`}
+                  onClick={() => toggleSort("assignee")}
+                >
                   负责人 <span aria-hidden="true">{sortIndicator("assignee")}</span>
                 </button>
               </th>
               <th className="col-points" aria-sort={ariaSort("points")}>
-                <button type="button" className={`th-sort ${sortBy === "points" ? "active" : ""}`} onClick={() => toggleSort("points")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "points" ? "active" : ""}`}
+                  onClick={() => toggleSort("points")}
+                >
                   点 <span aria-hidden="true">{sortIndicator("points")}</span>
                 </button>
               </th>
               <th className="col-created" aria-sort={ariaSort("created")}>
-                <button type="button" className={`th-sort ${sortBy === "created" ? "active" : ""}`} onClick={() => toggleSort("created")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "created" ? "active" : ""}`}
+                  onClick={() => toggleSort("created")}
+                >
                   创建 <span aria-hidden="true">{sortIndicator("created")}</span>
                 </button>
               </th>
               <th className="col-updated" aria-sort={ariaSort("updated")}>
-                <button type="button" className={`th-sort ${sortBy === "updated" ? "active" : ""}`} onClick={() => toggleSort("updated")}>
+                <button
+                  type="button"
+                  className={`th-sort ${sortBy === "updated" ? "active" : ""}`}
+                  onClick={() => toggleSort("updated")}
+                >
                   更新 <span aria-hidden="true">{sortIndicator("updated")}</span>
                 </button>
               </th>
@@ -440,10 +505,14 @@ export default function ListPage() {
                   <PriorityBadge priority={issue.priority} />
                 </td>
                 <td className="col-boolean">
-                  <span className={`boolean-chip ${issue.autoExecute ? "yes" : "no"}`}>{issue.autoExecute ? "是" : "否"}</span>
+                  <span className={`boolean-chip ${issue.autoExecute ? "yes" : "no"}`}>
+                    {issue.autoExecute ? "是" : "否"}
+                  </span>
                 </td>
                 <td className="col-boolean">
-                  <span className={`boolean-chip ${issue.isHotfix ? "hotfix" : "no"}`}>{issue.isHotfix ? "是" : "否"}</span>
+                  <span className={`boolean-chip ${issue.isHotfix ? "hotfix" : "no"}`}>
+                    {issue.isHotfix ? "是" : "否"}
+                  </span>
                 </td>
                 <td>
                   <span className="current-user">
@@ -452,8 +521,12 @@ export default function ListPage() {
                   </span>
                 </td>
                 <td className="col-points">{issue.storyPoints ?? "—"}</td>
-                <td className="col-created muted tiny"><RelativeTime value={issue.createdAtUtc} /></td>
-                <td className="col-updated muted tiny"><RelativeTime value={issue.updatedAtUtc} /></td>
+                <td className="col-created muted tiny">
+                  <RelativeTime value={issue.createdAtUtc} />
+                </td>
+                <td className="col-updated muted tiny">
+                  <RelativeTime value={issue.updatedAtUtc} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -474,7 +547,9 @@ export default function ListPage() {
             </button>
             {pageNumbers(paged.page, paged.totalPages).map((number, index) =>
               number === null ? (
-                <span key={`gap-${index}`} className="pagination-gap">…</span>
+                <span key={`gap-${index}`} className="pagination-gap">
+                  …
+                </span>
               ) : (
                 <button
                   key={number}
@@ -485,7 +560,7 @@ export default function ListPage() {
                 >
                   {number}
                 </button>
-              )
+              ),
             )}
             <button
               type="button"
@@ -509,7 +584,9 @@ export default function ListPage() {
                 }}
               >
                 {PAGE_SIZE_OPTIONS.map((size) => (
-                  <option key={size} value={size}>{size} 条</option>
+                  <option key={size} value={size}>
+                    {size} 条
+                  </option>
                 ))}
               </select>
             </label>

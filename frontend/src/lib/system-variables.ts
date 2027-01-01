@@ -96,7 +96,7 @@ export function setSystemVariable(key: string, value: string): void {
   emit();
   apiRequest(`/system-variables/${encodeURIComponent(key)}`, {
     method: "PUT",
-    body: JSON.stringify({ value })
+    body: JSON.stringify({ value }),
   })
     .then(() => loadSystemVariables(true))
     .catch(() => {
@@ -114,4 +114,3 @@ export function subscribeSystemVariables(onChange: () => void): () => void {
     window.removeEventListener("storage", handler);
   };
 }
-

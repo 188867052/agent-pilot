@@ -1,7 +1,7 @@
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { ToastProvider, useToast } from "./toast-provider";
 import { notifyApiError } from "../lib/error-notifications";
+import { ToastProvider, useToast } from "./toast-provider";
 
 function Trigger() {
   const { pushToast } = useToast();
@@ -17,7 +17,7 @@ describe("AP-306 全局 Toast", () => {
     render(
       <ToastProvider>
         <Trigger />
-      </ToastProvider>
+      </ToastProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "触发" }));
     expect(screen.getByRole("status").textContent).toContain("保存成功");
@@ -29,7 +29,7 @@ describe("AP-306 全局 Toast", () => {
     render(
       <ToastProvider>
         <Trigger />
-      </ToastProvider>
+      </ToastProvider>,
     );
     notifyApiError({ message: "请求失败 (500)", status: 500, correlationId: "corr-abc-123", path: "/issues" });
     const alert = await screen.findByRole("alert");

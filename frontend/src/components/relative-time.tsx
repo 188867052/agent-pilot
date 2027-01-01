@@ -34,6 +34,7 @@ export const RelativeTime = memo(function RelativeTime({ value, className }: Rel
       <span
         ref={anchorRef}
         className={`relative-time${className ? ` ${className}` : ""}`}
+        role="img"
         aria-label={`${text}（${exact}）`}
         onMouseEnter={show}
         onMouseLeave={hide}
@@ -47,7 +48,7 @@ export const RelativeTime = memo(function RelativeTime({ value, className }: Rel
             <span className="time-tooltip" role="tooltip" style={{ left: anchor.x, top: anchor.y }}>
               {exact}
             </span>,
-            document.body
+            document.body,
           )
         : null}
     </>

@@ -13,7 +13,7 @@ export interface AuthState {
   updateUser?: (user: UserDto) => void;
 }
 
-export const AuthContext = createContext<AuthState>(null);
+export const AuthContext = createContext<AuthState | null>(null);
 
 export function useAuth(): AuthState {
   const context = useContext(AuthContext);

@@ -1,23 +1,23 @@
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "../api";
-import { useOpenIssue } from "../hooks/use-open-issue";
-import { useBoard, useIssueSearch, useProject, useProjects, useRefreshProject } from "../hooks/use-project-data";
-import { useBoardPageSize } from "../hooks/use-board-page-size";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
-import { formatMonthDay, formatRelative } from "../lib/format";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { isBoardColumnVisible, useBoardColumnsConfig } from "../lib/board-columns";
-import { useBoardColumnPageSize } from "../lib/board-column-pagination";
-import { paginate } from "../lib/pagination";
-import type { IssueSummary } from "../lib/types";
-import IssueCreateDialog from "../components/issue-create-dialog";
 import { Avatar } from "../components/avatar";
 import { PriorityBadge, TypeBadge } from "../components/badges";
-import MultiSelect from "../components/multi-select";
 import BoardColumnSettings from "../components/board-column-settings";
+import IssueCreateDialog from "../components/issue-create-dialog";
+import MultiSelect from "../components/multi-select";
 import { BoardSkeleton } from "../components/skeleton";
+import { useBoardPageSize } from "../hooks/use-board-page-size";
+import { useOpenIssue } from "../hooks/use-open-issue";
+import { useBoard, useIssueSearch, useProject, useProjects, useRefreshProject } from "../hooks/use-project-data";
+import { useBoardColumnPageSize } from "../lib/board-column-pagination";
+import { isBoardColumnVisible, useBoardColumnsConfig } from "../lib/board-columns";
+import { ISSUE_TYPE_LABEL, ISSUE_TYPES, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import { formatMonthDay, formatRelative } from "../lib/format";
+import { paginate } from "../lib/pagination";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import type { IssueSummary } from "../lib/types";
 
 export default function BoardPage() {
   const { projectKey = "" } = useParams();
@@ -31,10 +31,7 @@ export default function BoardPage() {
   const sprintParam = params.get("sprintId");
   const sprintId: number | "" = sprintParam ? Number(sprintParam) : "";
   // AP-80: 看板始终按最近更新倒序，最近更新的卡片排在最前（JIRA-45）。
-  const { data: board, isLoading, error } = useBoard(
-    projectKey,
-    sprintId === "" ? null : Number(sprintId)
-  );
+  const { data: board, isLoading, error } = useBoard(projectKey, sprintId === "" ? null : Number(sprintId));
 
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -52,7 +49,7 @@ export default function BoardPage() {
 
   const visibleColumns = useMemo(
     () => (board?.columns ?? []).filter(({ column }) => isBoardColumnVisible(boardColumns, column.category)),
-    [board, boardColumns]
+    [board, boardColumns],
   );
   const statusTotalPages = Math.max(1, Math.ceil(visibleColumns.length / columnPageSize));
   const currentStatusPage = Math.min(statusPage, statusTotalPages);
@@ -61,7 +58,7 @@ export default function BoardPage() {
   }, [statusPage, statusTotalPages]);
   const pagedColumns = visibleColumns.slice(
     (currentStatusPage - 1) * columnPageSize,
-    currentStatusPage * columnPageSize
+    currentStatusPage * columnPageSize,
   );
 
   /** JIRA-52: 看板快捷搜索栏（参考列表页筛选栏），在前端按列实时过滤卡片。 */
@@ -69,7 +66,9 @@ export default function BoardPage() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
-  const hasFilters = Boolean(searchText.trim() || selectedTypes.length || selectedPriorities.length || selectedAssignees.length);
+  const hasFilters = Boolean(
+    searchText.trim() || selectedTypes.length || selectedPriorities.length || selectedAssignees.length,
+  );
   const resetColumnPages = () => setColumnPages({});
   // AP-97: 结合后端搜索（标题/描述/评论）与前端编号匹配，实时过滤看板卡片。
   const { data: searchMatches } = useIssueSearch(projectKey, searchText);
@@ -84,7 +83,8 @@ export default function BoardPage() {
       }
       if (selectedTypes.length && !selectedTypes.includes(issue.type)) return false;
       if (selectedPriorities.length && !selectedPriorities.includes(issue.priority)) return false;
-      if (selectedAssignees.length && !selectedAssignees.includes(String(issue.assignee?.id ?? "unassigned"))) return false;
+      if (selectedAssignees.length && !selectedAssignees.includes(String(issue.assignee?.id ?? "unassigned")))
+        return false;
       return true;
     });
   };
@@ -97,13 +97,13 @@ export default function BoardPage() {
     mutationFn: (payload: { issueId: number; columnId: number; beforeIssueId: number | null }) =>
       apiRequest(`/issues/${payload.issueId}/move`, {
         method: "POST",
-        body: JSON.stringify({ columnId: payload.columnId, beforeIssueId: payload.beforeIssueId })
+        body: JSON.stringify({ columnId: payload.columnId, beforeIssueId: payload.beforeIssueId }),
       }),
     onSuccess: () => refreshProject(),
     onSettled: () => {
       setDraggingId(null);
       setDropTarget(null);
-    }
+    },
   });
 
   const dropOnColumn = (columnId: number) => {
@@ -130,7 +130,9 @@ export default function BoardPage() {
           <p className="eyebrow">看板</p>
           <h1>{project?.name ?? projectKey}</h1>
           <p className="muted">
-            {projectSummary ? `${projectSummary.issueCount} 个问题 · ${projectSummary.openIssueCount} 个未完成` : "拖拽卡片即可修改状态"}
+            {projectSummary
+              ? `${projectSummary.issueCount} 个问题 · ${projectSummary.openIssueCount} 个未完成`
+              : "拖拽卡片即可修改状态"}
           </p>
         </div>
         <div className="heading-actions">
@@ -184,22 +186,31 @@ export default function BoardPage() {
           label="类型"
           options={ISSUE_TYPES.map((type) => ({ value: type, label: ISSUE_TYPE_LABEL[type] }))}
           selected={selectedTypes}
-          onChange={(values) => { setSelectedTypes(values); resetColumnPages(); }}
+          onChange={(values) => {
+            setSelectedTypes(values);
+            resetColumnPages();
+          }}
         />
         <MultiSelect
           label="优先级"
           options={PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABEL[priority] }))}
           selected={selectedPriorities}
-          onChange={(values) => { setSelectedPriorities(values); resetColumnPages(); }}
+          onChange={(values) => {
+            setSelectedPriorities(values);
+            resetColumnPages();
+          }}
         />
         <MultiSelect
           label="负责人"
           options={[
             ...members.map((member) => ({ value: String(member.user.id), label: member.user.displayName })),
-            { value: "unassigned", label: "未分配" }
+            { value: "unassigned", label: "未分配" },
           ]}
           selected={selectedAssignees}
-          onChange={(values) => { setSelectedAssignees(values); resetColumnPages(); }}
+          onChange={(values) => {
+            setSelectedAssignees(values);
+            resetColumnPages();
+          }}
         />
         {hasFilters ? (
           <button
@@ -246,14 +257,12 @@ export default function BoardPage() {
       ) : null}
 
       <div className="board">
-        {pagedColumns
-          .map(({ column, issues }) => {
+        {pagedColumns.map(({ column, issues }) => {
           const visibleIssues = filterIssues(issues);
           const overLimit = column.wipLimit != null && issues.length > column.wipLimit;
           const isDropTarget = dropTarget === `col-${column.id}`;
           const paged = paginate(visibleIssues, columnPages[column.id] ?? 1, boardPageSize);
-          const setColumnPage = (page: number) =>
-            setColumnPages((current) => ({ ...current, [column.id]: page }));
+          const setColumnPage = (page: number) => setColumnPages((current) => ({ ...current, [column.id]: page }));
 
           return (
             <section
@@ -287,7 +296,12 @@ export default function BoardPage() {
                   ) : null}
                 </div>
                 {canWrite ? (
-                  <button type="button" className="icon-button" title="在本列新建问题" onClick={() => openCreate(column.id)}>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title="在本列新建问题"
+                    onClick={() => openCreate(column.id)}
+                  >
                     ＋
                   </button>
                 ) : null}
@@ -359,8 +373,23 @@ export default function BoardPage() {
                         <span className="issue-key">{issue.key}</span>
                         {issue.storyPoints != null ? <span className="points-chip">{issue.storyPoints}</span> : null}
                         {issue.autoExecute ? (
-                          <span className="auto-execute-badge" title="自动提交代码并部署" aria-label="自动部署机器人">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <span
+                            className="auto-execute-badge"
+                            title="自动提交代码并部署"
+                            role="img"
+                            aria-label="自动部署机器人"
+                          >
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
                               <rect x="4" y="8" width="16" height="12" rx="3" />
                               <path d="M12 8V4M9 4h6M2 13h2M20 13h2" />
                               <circle cx="9" cy="14" r="1" fill="currentColor" stroke="none" />
@@ -373,10 +402,14 @@ export default function BoardPage() {
                       <h3>{issue.title}</h3>
                       <div className="issue-card-foot">
                         <PriorityBadge priority={issue.priority} compact />
-                        {issue.dueDate ? <span className="muted tiny">截止 {formatMonthDay(issue.dueDate)}</span> : null}
+                        {issue.dueDate ? (
+                          <span className="muted tiny">截止 {formatMonthDay(issue.dueDate)}</span>
+                        ) : null}
                         <span className="spacer" />
                         {issue.commentCount > 0 ? <span className="tiny muted">💬 {issue.commentCount}</span> : null}
-                        {issue.attachmentCount > 0 ? <span className="tiny muted">📎 {issue.attachmentCount}</span> : null}
+                        {issue.attachmentCount > 0 ? (
+                          <span className="tiny muted">📎 {issue.attachmentCount}</span>
+                        ) : null}
                         <Avatar user={issue.assignee} size={22} title={issue.assignee?.displayName ?? "未分配"} />
                       </div>
                       <div className="issue-card-meta muted tiny">更新于 {formatRelative(issue.updatedAtUtc)}</div>

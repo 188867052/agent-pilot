@@ -4,7 +4,7 @@ import BusinessMetricsPanel, { formatHours, formatMinutes, formatRate } from "./
 
 const projects = [
   { key: "AP", name: "Agent Pilot" },
-  { key: "WS", name: "我的工作台" }
+  { key: "WS", name: "我的工作台" },
 ];
 
 const metrics = {
@@ -13,22 +13,22 @@ const metrics = {
   generatedAtUtc: "2026-12-29T09:00:00Z",
   statusDwell: [
     { status: "In Progress", sampleCount: 12, averageHours: 5.5, p50Hours: 4.2, p90Hours: 12.8 },
-    { status: "Pending Verification", sampleCount: 8, averageHours: 0.75, p50Hours: 0.5, p90Hours: 1.4 }
+    { status: "Pending Verification", sampleCount: 8, averageHours: 0.75, p50Hours: 0.5, p90Hours: 1.4 },
   ],
   backlog: [
     { status: "Todo", category: "Todo", count: 3, sortOrder: 2 },
     { status: "In Progress", category: "InProgress", count: 1, sortOrder: 3 },
-    { status: "Closed", category: "Closed", count: 20, sortOrder: 7 }
+    { status: "Closed", category: "Closed", count: 20, sortOrder: 7 },
   ],
   totalBacklog: 4,
   agentTrend: [
     { date: "2026-12-28", totalRuns: 4, successRuns: 3, successRate: 0.75, averageMinutes: 25 },
-    { date: "2026-12-29", totalRuns: 2, successRuns: 2, successRate: 1, averageMinutes: 95 }
+    { date: "2026-12-29", totalRuns: 2, successRuns: 2, successRate: 1, averageMinutes: 95 },
   ],
   agentTotalRuns: 6,
   agentSuccessRuns: 5,
   agentSuccessRate: 0.8333,
-  agentAverageMinutes: 60
+  agentAverageMinutes: 60,
 };
 
 function mockFetch(metricsPayload: unknown = metrics, fail = false) {
@@ -85,10 +85,14 @@ describe("BusinessMetricsPanel", () => {
     await screen.findByText("状态停留时长");
 
     fireEvent.change(screen.getByRole("combobox", { name: "按项目筛选业务指标" }), { target: { value: "AP" } });
-    await waitFor(() => expect(calls.some((url) => url.includes("projectKey=AP") && url.includes("days=14"))).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((url) => url.includes("projectKey=AP") && url.includes("days=14"))).toBe(true),
+    );
 
     fireEvent.change(screen.getByRole("combobox", { name: "按时间范围筛选业务指标" }), { target: { value: "30" } });
-    await waitFor(() => expect(calls.some((url) => url.includes("projectKey=AP") && url.includes("days=30"))).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((url) => url.includes("projectKey=AP") && url.includes("days=30"))).toBe(true),
+    );
   });
 
   it("AP-308: 接口失败时展示错误提示", async () => {

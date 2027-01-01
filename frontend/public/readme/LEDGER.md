@@ -11,12 +11,12 @@
 
 ## 项目结构
 
-| 目录 | 说明 |
-|---|---|
-| `backend/` | ASP.NET Core Web API、EF Core 数据访问及幂等 Migrations |
-| `frontend/` | React / Vite 前端 |
-| `deploy/` | Linux 部署脚本与服务配置 |
-| `tools/` | 辅助脚本 |
+| 目录        | 说明                                                    |
+| ----------- | ------------------------------------------------------- |
+| `backend/`  | ASP.NET Core Web API、EF Core 数据访问及幂等 Migrations |
+| `frontend/` | React / Vite 前端                                       |
+| `deploy/`   | Linux 部署脚本与服务配置                                |
+| `tools/`    | 辅助脚本                                                |
 
 ## 本地运行
 

@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import IssueEditDialog from "./issue-edit-dialog";
 
 vi.mock("./rich-text-editor-loader", () => ({
   RichTextEditor: ({ value, onChange, ariaLabel }: any) => (
     <textarea aria-label={ariaLabel} value={value} onChange={(event) => onChange(event.target.value)} />
-  )
+  ),
 }));
 
 const issue = {
@@ -32,7 +32,7 @@ const issue = {
   rank: 0,
   autoExecute: true,
   comments: [],
-  attachments: []
+  attachments: [],
 };
 
 const baseProject = {
@@ -44,36 +44,39 @@ const baseProject = {
   myRole: "Admin",
   columns: [
     { id: 6, name: "In Progress", category: "InProgress", sortOrder: 1, wipLimit: null },
-    { id: 7, name: "Pending Verification", category: "PendingReview", sortOrder: 2, wipLimit: null }
+    { id: 7, name: "Pending Verification", category: "PendingReview", sortOrder: 2, wipLimit: null },
   ],
   members: [
     {
       user: { id: 2, email: "m@b.c", displayName: "成员乙", avatarColor: "#123" },
       role: "Member",
-      joinedAtUtc: "2026-01-01T00:00:00Z"
-    }
+      joinedAtUtc: "2026-01-01T00:00:00Z",
+    },
   ],
-  autoMergeAndDeploy: true
+  autoMergeAndDeploy: true,
 };
 
 const calls: string[] = [];
 
 function renderDialog(onSaved = vi.fn()) {
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-    const url = String(input);
-    calls.push(`${init?.method ?? "GET"} ${url}` + (init?.body ? " " + String(init.body) : ""));
-    // apiRequest 会加 /api 前缀，并可能携带 signal 等额外属性，按 URL 精确匹配项目详情。
-    const detail = /^(?:.*\/)?api\/projects\/([^/?]+)$/.exec(url.split("?")[0]);
-    if (detail && detail[1] !== "WORKSPACE" && !url.includes("sprints")) {
-      return { ok: true, status: 200, json: async () => ({ ...baseProject, key: detail[1] }) } as any;
-    }
-    if (url.includes("/sprints")) return { ok: true, status: 200, json: async () => [] } as any;
-    if (init?.method === "PUT") {
-      const body = JSON.parse(String(init.body));
-      return { ok: true, status: 200, json: async () => ({ ...issue, ...body }) } as any;
-    }
-    return { ok: true, status: 200, json: async () => ({}) } as any;
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url}${init?.body ? ` ${String(init.body)}` : ""}`);
+      // apiRequest 会加 /api 前缀，并可能携带 signal 等额外属性，按 URL 精确匹配项目详情。
+      const detail = /^(?:.*\/)?api\/projects\/([^/?]+)$/.exec(url.split("?")[0]);
+      if (detail && detail[1] !== "WORKSPACE" && !url.includes("sprints")) {
+        return { ok: true, status: 200, json: async () => ({ ...baseProject, key: detail[1] }) } as any;
+      }
+      if (url.includes("/sprints")) return { ok: true, status: 200, json: async () => [] } as any;
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body));
+        return { ok: true, status: 200, json: async () => ({ ...issue, ...body }) } as any;
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as any;
+    }),
+  );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -81,12 +84,12 @@ function renderDialog(onSaved = vi.fn()) {
         issue={issue as any}
         selectableProjects={[
           { key: "AP", name: "Agent Pilot" },
-          { key: "WS", name: "Workspace" }
+          { key: "WS", name: "Workspace" },
         ]}
         onClose={vi.fn()}
         onSaved={onSaved}
       />
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -117,9 +120,7 @@ describe("IssueEditDialog 整单编辑 (AP-212)", () => {
     fireEvent.change(screen.getByLabelText("状态"), { target: { value: "7" } });
     fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
-    await waitFor(() =>
-      expect(calls.some((call) => call.startsWith("PUT /api/issues/25"))).toBe(true)
-    );
+    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT /api/issues/25"))).toBe(true));
     const put = calls.find((call) => call.startsWith("PUT /api/issues/25"))!;
     const body = JSON.parse(put.slice(put.indexOf("{")));
     expect(body.columnId).toBe(7);

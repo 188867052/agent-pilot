@@ -8,7 +8,7 @@ function renderBadge(user: Parameters<typeof UserBadge>[0]["user"] = null) {
   render(
     <MemoryRouter>
       <UserBadge user={user} accountEmail="agent@sso.com" onSignOut={onSignOut} />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
   return onSignOut;
 }

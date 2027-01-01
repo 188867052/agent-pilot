@@ -28,7 +28,7 @@ const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
+  "/usr/bin/chromium",
 ].filter(Boolean);
 const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
@@ -211,11 +211,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap198-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,1600", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,1600",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
 
   let cdp;
   try {
@@ -226,9 +235,13 @@ async function main() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: EMAIL, password: PASSWORD, clientId: "jira",
-        redirectUri: `${BASE}/api/auth/sso/callback`, state: "e2e-ap-198", next: "/"
-      })
+        email: EMAIL,
+        password: PASSWORD,
+        clientId: "jira",
+        redirectUri: `${BASE}/api/auth/sso/callback`,
+        state: "e2e-ap-198",
+        next: "/",
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
@@ -254,7 +267,10 @@ async function main() {
     const plainBefore = allBefore - mcpBefore;
     const mode = olderMcp > 0 ? "24h" : "all";
     const expectDeleted = mode === "24h" ? olderMcp : mcpBefore;
-    record("清理前基线", `30 天内 MCP 日志 ${mcpBefore} 条（其中 24 小时前 ${olderMcp} 条），全部日志 ${allBefore} 条，普通 API 日志 ${plainBefore} 条`);
+    record(
+      "清理前基线",
+      `30 天内 MCP 日志 ${mcpBefore} 条（其中 24 小时前 ${olderMcp} 条），全部日志 ${allBefore} 条，普通 API 日志 ${plainBefore} 条`,
+    );
 
     await cdp.navigate(`${BASE}/settings?tab=mcp`);
     await cdp.waitFor("!!document.querySelector('#settings-mcp-logs')", "MCP 调用日志面板");
@@ -273,9 +289,15 @@ async function main() {
       };
     })()`);
     assert(controls.hasCleanupSelect, "面板缺少「MCP 日志清理范围」下拉");
-    assert(controls.cleanupOptions.includes("all") && controls.cleanupOptions.includes("24h"), `清理范围选项异常：${controls.cleanupOptions.join(",")}`);
+    assert(
+      controls.cleanupOptions.includes("all") && controls.cleanupOptions.includes("24h"),
+      `清理范围选项异常：${controls.cleanupOptions.join(",")}`,
+    );
     assert(controls.hasRangeSelect && controls.hasButton, `清理按钮或时间范围下拉缺失：${JSON.stringify(controls)}`);
-    record("清理入口就位", `清理范围选项 ${controls.cleanupOptions.join("/")} + 按钮「${controls.buttonLabel}」与原时间范围下拉并存`);
+    record(
+      "清理入口就位",
+      `清理范围选项 ${controls.cleanupOptions.join("/")} + 按钮「${controls.buttonLabel}」与原时间范围下拉并存`,
+    );
 
     await scrollPanelIntoView(cdp);
     const beforeShot = await cdp.screenshot("mcp-log-cleanup-before.png");
@@ -284,7 +306,10 @@ async function main() {
     // 取消二次确认时不允许删除任何记录。
     await selectOption(cdp, "MCP 日志清理范围", mode);
     await clickButton(cdp, "清理日志");
-    await cdp.waitFor("Array.from(document.querySelectorAll('button')).some((item) => item.innerText.trim() === '确认清理')", "二次确认弹窗");
+    await cdp.waitFor(
+      "Array.from(document.querySelectorAll('button')).some((item) => item.innerText.trim() === '确认清理')",
+      "二次确认弹窗",
+    );
     const dialogText = await cdp.eval("(() => document.querySelector('.confirm-message')?.innerText ?? '')()");
     assert(/不可恢复/.test(dialogText) && /MCP/.test(dialogText), `二次确认文案异常：${dialogText}`);
     record("危险操作二次确认", dialogText);
@@ -296,10 +321,18 @@ async function main() {
 
     // 正式清理。
     await clickButton(cdp, "清理日志");
-    await cdp.waitFor("Array.from(document.querySelectorAll('button')).some((item) => item.innerText.trim() === '确认清理')", "二次确认弹窗");
+    await cdp.waitFor(
+      "Array.from(document.querySelectorAll('button')).some((item) => item.innerText.trim() === '确认清理')",
+      "二次确认弹窗",
+    );
     await clickButton(cdp, "确认清理");
-    await cdp.waitFor("(document.querySelector('#settings-mcp-logs .api-log-cleanup-msg')?.innerText ?? '').includes('已清理')", "清理结果提示");
-    const msg = await cdp.eval("(() => document.querySelector('#settings-mcp-logs .api-log-cleanup-msg').innerText.trim())()");
+    await cdp.waitFor(
+      "(document.querySelector('#settings-mcp-logs .api-log-cleanup-msg')?.innerText ?? '').includes('已清理')",
+      "清理结果提示",
+    );
+    const msg = await cdp.eval(
+      "(() => document.querySelector('#settings-mcp-logs .api-log-cleanup-msg').innerText.trim())()",
+    );
     assert(msg.includes(`已清理 ${expectDeleted} 条`), `提示删除条数与预期 ${expectDeleted} 不符：${msg}`);
     record("清理结果提示", msg);
 
@@ -309,10 +342,16 @@ async function main() {
     if (mode === "all") {
       assert(mcpAfter <= 3, `清理全部 MCP 日志后仍剩 ${mcpAfter} 条`);
     } else {
-      assert(mcpAfter >= recentMcp - 1 && mcpAfter <= recentMcp + 5, `按「24 小时前」清理后 MCP 日志应为 ${recentMcp} 条左右，实际 ${mcpAfter} 条`);
+      assert(
+        mcpAfter >= recentMcp - 1 && mcpAfter <= recentMcp + 5,
+        `按「24 小时前」清理后 MCP 日志应为 ${recentMcp} 条左右，实际 ${mcpAfter} 条`,
+      );
     }
     assert(plainAfter >= plainBefore, `普通 API 日志被误删：${plainBefore} -> ${plainAfter}`);
-    record("只删 MCP 不误删", `MCP 日志 ${mcpBefore} -> ${mcpAfter}（清理模式 ${mode}），普通 API 日志 ${plainBefore} -> ${plainAfter} 未被误删`);
+    record(
+      "只删 MCP 不误删",
+      `MCP 日志 ${mcpBefore} -> ${mcpAfter}（清理模式 ${mode}），普通 API 日志 ${plainBefore} -> ${plainAfter} 未被误删`,
+    );
 
     await scrollPanelIntoView(cdp);
     const afterShot = await cdp.screenshot("mcp-log-cleanup-after.png");

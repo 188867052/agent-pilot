@@ -7,7 +7,7 @@ import {
   formatMonthDayTime,
   formatRelative,
   initials,
-  parseServerDate
+  parseServerDate,
 } from "./format";
 
 describe("parseServerDate", () => {

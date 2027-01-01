@@ -5,7 +5,16 @@ import type { ColumnCategory } from "./types";
 import { persistUiSetting } from "./ui-settings";
 
 /** AP-138: Ticket 状态全局可配置（显示名称与启用开关），默认与后端列定义一致。 */
-export const STATUS_CATEGORIES: ColumnCategory[] = ["Draft", "Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview", "Closed"];
+export const STATUS_CATEGORIES: ColumnCategory[] = [
+  "Draft",
+  "Todo",
+  "InProgress",
+  "WaitingReply",
+  "PendingRelease",
+  "Testing",
+  "PendingReview",
+  "Closed",
+];
 
 /** 后端列名（英文），用于兼容反查变更历史等旧数据中的状态文字。 */
 export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
@@ -16,7 +25,7 @@ export const STATUS_COLUMN_NAMES: Record<ColumnCategory, string> = {
   PendingRelease: "Pending Release",
   Testing: "Testing",
   PendingReview: "Pending Verification",
-  Closed: "Closed"
+  Closed: "Closed",
 };
 
 /** AP-222: 显示名称默认就是中文，与设置页「状态」列的中文名一致，不再出现中英颠倒。 */
@@ -28,12 +37,19 @@ export const DEFAULT_STATUS_LABELS: Record<ColumnCategory, string> = {
   PendingRelease: "待发布",
   Testing: "待测试",
   PendingReview: "待验收",
-  Closed: "已关闭"
+  Closed: "已关闭",
 };
 
 /** AP-289：顶部状态统计栏可单独配置显示哪几种状态（不含草稿与已关闭）。 */
 export type StatCategory = "Todo" | "InProgress" | "WaitingReply" | "PendingRelease" | "Testing" | "PendingReview";
-export const STAT_CATEGORIES: StatCategory[] = ["Todo", "InProgress", "WaitingReply", "PendingRelease", "Testing", "PendingReview"];
+export const STAT_CATEGORIES: StatCategory[] = [
+  "Todo",
+  "InProgress",
+  "WaitingReply",
+  "PendingRelease",
+  "Testing",
+  "PendingReview",
+];
 
 export interface StatusConfig {
   labels: Record<ColumnCategory, string>;
@@ -45,9 +61,25 @@ export interface StatusConfig {
 
 export const DEFAULT_STATUS_CONFIG: StatusConfig = {
   labels: { ...DEFAULT_STATUS_LABELS },
-  enabled: { Draft: true, Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, Testing: true, PendingReview: true, Closed: true },
-  statsEnabled: { Todo: true, InProgress: true, WaitingReply: true, PendingRelease: true, Testing: true, PendingReview: true },
-  statsHideZero: false
+  enabled: {
+    Draft: true,
+    Todo: true,
+    InProgress: true,
+    WaitingReply: true,
+    PendingRelease: true,
+    Testing: true,
+    PendingReview: true,
+    Closed: true,
+  },
+  statsEnabled: {
+    Todo: true,
+    InProgress: true,
+    WaitingReply: true,
+    PendingRelease: true,
+    Testing: true,
+    PendingReview: true,
+  },
+  statsHideZero: false,
 };
 
 /** AP-303：后端统一状态字典条目（GET /api/status-dictionary），默认中文名与列名以它为准，本地常量仅作离线兜底。 */
@@ -105,17 +137,18 @@ const CHANGE_EVENT = "jl:status-config";
 /** AP-222/AP-268: 兼容旧版状态名（To Do / Done / Pending Review 及旧中文默认名），反查类别时一并识别。 */
 const LEGACY_STATUS_COLUMN_NAMES: Partial<Record<ColumnCategory, string[]>> = {
   Todo: ["To Do"],
-  PendingReview: ["Done", "Pending Review", "已完成"]
+  PendingReview: ["Done", "Pending Review", "已完成"],
 };
 
 /** AP-222: 兼容历史配置中保存的英文列名，自动迁移为中文默认名；用户自定义中文保持原样。 */
 function normalizeLabel(category: ColumnCategory, raw?: string | null): string {
   const value = raw?.trim();
   const defaultLabel = defaultStatusDisplayName(category);
-  const isDefaultName = value === STATUS_COLUMN_NAMES[category]
-    || value === defaultLabel
-    || value === remoteDictionary[category]?.columnName
-    || (LEGACY_STATUS_COLUMN_NAMES[category]?.includes(value ?? "") ?? false);
+  const isDefaultName =
+    value === STATUS_COLUMN_NAMES[category] ||
+    value === defaultLabel ||
+    value === remoteDictionary[category]?.columnName ||
+    (LEGACY_STATUS_COLUMN_NAMES[category]?.includes(value ?? "") ?? false);
   if (!value || isDefaultName) return defaultLabel;
   return value;
 }
@@ -127,23 +160,28 @@ export function getStatusConfig(): StatusConfig {
       return {
         labels: defaultStatusLabels(),
         enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
-        statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled },
-        statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero
+        statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled } as Record<StatCategory, boolean>,
+        statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero,
       };
     }
     const parsed = JSON.parse(raw);
     const labels = defaultStatusLabels();
     const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
-    const statsEnabled = { ...DEFAULT_STATUS_CONFIG.statsEnabled };
+    const statsEnabled: Record<StatCategory, boolean> = { ...DEFAULT_STATUS_CONFIG.statsEnabled } as Record<
+      StatCategory,
+      boolean
+    >;
     for (const category of STATUS_CATEGORIES) {
       // AP-222: 历史配置里 Done 类别改名为 PendingReview，读取时兼容旧键。
       const rawLabel = parsed?.labels?.[category] ?? (category === "PendingReview" ? parsed?.labels?.Done : undefined);
-      const rawEnabled = parsed?.enabled?.[category] ?? (category === "PendingReview" ? parsed?.enabled?.Done : undefined);
+      const rawEnabled =
+        parsed?.enabled?.[category] ?? (category === "PendingReview" ? parsed?.enabled?.Done : undefined);
       labels[category] = normalizeLabel(category, rawLabel);
       if (typeof rawEnabled === "boolean") enabled[category] = rawEnabled;
     }
     for (const category of STAT_CATEGORIES) {
-      const raw = parsed?.statsEnabled?.[category] ?? (category === "PendingReview" ? parsed?.statsEnabled?.Done : undefined);
+      const raw =
+        parsed?.statsEnabled?.[category] ?? (category === "PendingReview" ? parsed?.statsEnabled?.Done : undefined);
       if (typeof raw === "boolean") statsEnabled[category] = raw;
     }
     return { labels, enabled, statsEnabled, statsHideZero: parsed?.statsHideZero === true };
@@ -151,8 +189,8 @@ export function getStatusConfig(): StatusConfig {
     return {
       labels: defaultStatusLabels(),
       enabled: { ...DEFAULT_STATUS_CONFIG.enabled },
-      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled },
-      statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero
+      statsEnabled: { ...DEFAULT_STATUS_CONFIG.statsEnabled } as Record<StatCategory, boolean>,
+      statsHideZero: DEFAULT_STATUS_CONFIG.statsHideZero,
     };
   }
 }
@@ -160,7 +198,10 @@ export function getStatusConfig(): StatusConfig {
 export function saveStatusConfig(config: StatusConfig): void {
   const labels = defaultStatusLabels();
   const enabled = { ...DEFAULT_STATUS_CONFIG.enabled };
-  const statsEnabled = { ...DEFAULT_STATUS_CONFIG.statsEnabled };
+  const statsEnabled: Record<StatCategory, boolean> = { ...DEFAULT_STATUS_CONFIG.statsEnabled } as Record<
+    StatCategory,
+    boolean
+  >;
   for (const category of STATUS_CATEGORIES) {
     labels[category] = normalizeLabel(category, config.labels[category]);
     enabled[category] = config.enabled[category] !== false;
@@ -184,19 +225,19 @@ export function saveStatusConfig(config: StatusConfig): void {
 export function customStatusLabel(config: StatusConfig, category: ColumnCategory): string | undefined {
   const label = config.labels[category]?.trim();
   // AP-303：与后端字典默认名或本地默认名相同都视为“未自定义”，避免后端字典更新默认名后被旧默认值当成自定义。
-  return label && label !== defaultStatusDisplayName(category) && label !== DEFAULT_STATUS_LABELS[category] ? label : undefined;
+  return label && label !== defaultStatusDisplayName(category) && label !== DEFAULT_STATUS_LABELS[category]
+    ? label
+    : undefined;
 }
 
 /** AP-141: 状态显示文字统一解析——设置里的自定义文字 > 默认中文映射 > 列原名。 */
-export function resolveDisplayStatusLabel(
-  config: StatusConfig,
-  category: ColumnCategory,
-  fallback?: string
-): string {
+export function resolveDisplayStatusLabel(config: StatusConfig, category: ColumnCategory, fallback?: string): string {
   const remote = remoteDictionary[category];
-  return customStatusLabel(config, category)
-    ?? remote?.label?.trim()
-    ?? statusNameLabel(fallback ?? STATUS_COLUMN_NAMES[category], category);
+  return (
+    customStatusLabel(config, category) ??
+    remote?.label?.trim() ??
+    statusNameLabel(fallback ?? STATUS_COLUMN_NAMES[category], category)
+  );
 }
 
 /** AP-204: 状态的默认中文名（不受设置自定义影响），供设置面板标识列展示。 */
@@ -205,15 +246,20 @@ export function defaultStatusDisplayName(category: ColumnCategory): string {
 }
 
 /** AP-204/AP-222: 把后端返回的英文列名或中文默认名反查类别，再走统一入口解析显示文字。 */
-export function statusDisplayNameByLabel(config: StatusConfig, name: string | null | undefined): string | null | undefined {
+export function statusDisplayNameByLabel(
+  config: StatusConfig,
+  name: string | null | undefined,
+): string | null | undefined {
   if (name == null) return name;
   const trimmed = name.trim();
-  const category = STATUS_CATEGORIES.find((item) =>
-    STATUS_COLUMN_NAMES[item] === trimmed
-    || defaultStatusDisplayName(item) === trimmed
-    || (remoteDictionary[item]?.columnName === trimmed)
-    || (remoteDictionary[item]?.aliases?.includes(trimmed) ?? false)
-    || (LEGACY_STATUS_COLUMN_NAMES[item]?.includes(trimmed) ?? false));
+  const category = STATUS_CATEGORIES.find(
+    (item) =>
+      STATUS_COLUMN_NAMES[item] === trimmed ||
+      defaultStatusDisplayName(item) === trimmed ||
+      remoteDictionary[item]?.columnName === trimmed ||
+      (remoteDictionary[item]?.aliases?.includes(trimmed) ?? false) ||
+      (LEGACY_STATUS_COLUMN_NAMES[item]?.includes(trimmed) ?? false),
+  );
   return category ? resolveDisplayStatusLabel(config, category, name) : name;
 }
 

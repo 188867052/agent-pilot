@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_AVATAR_COLOR, avatarColorFor } from "./avatar-color";
+import { avatarColorFor, DEFAULT_AVATAR_COLOR } from "./avatar-color";
 
 describe("avatarColorFor（AP-123 头像按邮箱取色）", () => {
   it("同一邮箱始终得到同一种颜色", () => {
@@ -20,10 +20,12 @@ describe("avatarColorFor（AP-123 头像按邮箱取色）", () => {
       "sofia@jira.local",
       "kai@jira.local",
       "542153354@qq.com",
-      "demo@sso.com"
+      "demo@sso.com",
     ];
     const colors = emails.map((email) => avatarColorFor({ email }));
-    colors.forEach((color) => expect(color).toMatch(/^hsl\(\d+ \d+% \d+%\)$/));
+    colors.forEach((color) => {
+      expect(color).toMatch(/^hsl\(\d+ \d+% \d+%\)$/);
+    });
     expect(new Set(colors).size).toBe(emails.length);
   });
 
@@ -34,6 +36,8 @@ describe("avatarColorFor（AP-123 头像按邮箱取色）", () => {
   });
 
   it("接口 avatarColor 与邮箱同时存在时以邮箱计算结果为准", () => {
-    expect(avatarColorFor({ email: "agent@sso.com", avatarColor: "#2563eb" })).toBe(avatarColorFor({ email: "agent@sso.com" }));
+    expect(avatarColorFor({ email: "agent@sso.com", avatarColor: "#2563eb" })).toBe(
+      avatarColorFor({ email: "agent@sso.com" }),
+    );
   });
 });

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CURRENT_SITE, cachedSsoSites, loadSsoSites, type SsoSite } from "../lib/sites";
-import { projectAccentColor } from "../lib/project-color";
 import { isNavVisible, useNavVisibility } from "../lib/nav-visibility";
+import { projectAccentColor } from "../lib/project-color";
+import { CURRENT_SITE, cachedSsoSites, loadSsoSites, type SsoSite } from "../lib/sites";
 import { ApProjectIcon } from "./robot-icon";
 
 /** AP-295：站点下拉只保留「文档」（Folio），其它站点（含当前站点自己）不再显示。 */
@@ -13,9 +13,11 @@ function SiteIcon({ mark, current = false }: { mark: string; current?: boolean }
   return (
     <span
       className={`site-switcher-icon${robot ? " ap-robot-badge" : ""}`}
-      style={robot
-        ? { background: "transparent", borderColor: "transparent" }
-        : { background: projectAccentColor(mark), color: "#fff", borderColor: "transparent" }}
+      style={
+        robot
+          ? { background: "transparent", borderColor: "transparent" }
+          : { background: projectAccentColor(mark), color: "#fff", borderColor: "transparent" }
+      }
     >
       {robot ? <ApProjectIcon size={30} /> : mark}
     </span>
@@ -82,7 +84,9 @@ export function SiteSwitcher() {
       onMouseLeave={showSiteLinks ? cancelAndClose : undefined}
     >
       <Link to="/" className="brand" title="返回 Agent Pilot 项目列表" onClick={cancelAndClose}>
-        <span className="brand-mark ap-robot-badge"><ApProjectIcon size={30} /></span>
+        <span className="brand-mark ap-robot-badge">
+          <ApProjectIcon size={30} />
+        </span>
         <span className="brand-text">{CURRENT_SITE.label}</span>
       </Link>
       {showSiteLinks ? (
@@ -98,7 +102,14 @@ export function SiteSwitcher() {
           }}
         >
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M2.5 4.5 6 8l3.5-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
       ) : null}

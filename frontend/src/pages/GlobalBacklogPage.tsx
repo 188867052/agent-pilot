@@ -1,22 +1,22 @@
+import { useQueries } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../api";
 import { useAuth } from "../app-context";
-import { projectQueryKey, useProjects } from "../hooks/use-project-data";
-import { useActiveTab } from "../lib/active-tab";
-import { useStatsRefreshMs } from "../lib/stats-refresh";
-import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
-import { issueDetailPath } from "../hooks/use-open-issue";
-import { projectAccentStyle } from "../lib/project-color";
-import { SiteSwitcher } from "../components/site-switcher";
-import GlobalHeaderCenter from "../components/global-header-center";
 import { PriorityBadge, TypeBadge } from "../components/badges";
+import GlobalHeaderCenter from "../components/global-header-center";
 import { RelativeTime } from "../components/relative-time";
 import ScrollControls from "../components/scroll-controls";
-import UserBadge from "../components/user-badge";
-import type { IssueSummary } from "../lib/types";
+import { SiteSwitcher } from "../components/site-switcher";
 import { ListSkeleton } from "../components/skeleton";
+import UserBadge from "../components/user-badge";
+import { issueDetailPath } from "../hooks/use-open-issue";
+import { projectQueryKey, useProjects } from "../hooks/use-project-data";
+import { useActiveTab } from "../lib/active-tab";
+import { projectAccentStyle } from "../lib/project-color";
+import { useStatsRefreshMs } from "../lib/stats-refresh";
+import { resolveDisplayStatusLabel, useStatusConfig } from "../lib/status-config";
+import type { IssueSummary } from "../lib/types";
 
 const PAGE_SIZE = 20;
 
@@ -41,8 +41,8 @@ export default function GlobalBacklogPage() {
       enabled: Boolean(key),
       staleTime: 0,
       refetchInterval: active ? refreshMs : false,
-      refetchIntervalInBackground: false
-    }))
+      refetchIntervalInBackground: false,
+    })),
   });
   const loading = results.some((item) => item.isLoading);
   const failed = results.find((item) => item.isError);
@@ -81,12 +81,12 @@ export default function GlobalBacklogPage() {
           <div>
             <p className="eyebrow">全局视图</p>
             <h1>Backlog</h1>
-            <p className="muted">
-              {loading ? "查询中…" : `${filtered.length} 条未排期问题`}
-            </p>
+            <p className="muted">{loading ? "查询中…" : `${filtered.length} 条未排期问题`}</p>
           </div>
           <div className="heading-actions">
-            <Link className="button ghost small" to="/issues">查看所有 issue</Link>
+            <Link className="button ghost small" to="/issues">
+              查看所有 issue
+            </Link>
           </div>
         </section>
 
@@ -101,12 +101,23 @@ export default function GlobalBacklogPage() {
               setPage(1);
             }}
           />
-          <button type="button" className="button ghost small" onClick={() => { setSearchText(""); setPage(1); }}>
+          <button
+            type="button"
+            className="button ghost small"
+            onClick={() => {
+              setSearchText("");
+              setPage(1);
+            }}
+          >
             清空筛选
           </button>
         </section>
 
-        {loading ? <div className="panel skeleton-panel"><ListSkeleton /></div> : null}
+        {loading ? (
+          <div className="panel skeleton-panel">
+            <ListSkeleton />
+          </div>
+        ) : null}
         {failed ? <p className="form-error">{(failed.error as Error).message}</p> : null}
 
         <section className="panel all-issues-panel">
@@ -134,13 +145,21 @@ export default function GlobalBacklogPage() {
                     <Link to={issueDetailPath(issue.key)}>{issue.title}</Link>
                   </td>
                   <td>
-                    <span className="project-key accent" style={projectAccentStyle(issue.projectKey)}>{issue.projectKey}</span>
+                    <span className="project-key accent" style={projectAccentStyle(issue.projectKey)}>
+                      {issue.projectKey}
+                    </span>
                   </td>
-                  <td><TypeBadge type={issue.type} /></td>
-                  <td><PriorityBadge priority={issue.priority} /></td>
+                  <td>
+                    <TypeBadge type={issue.type} />
+                  </td>
+                  <td>
+                    <PriorityBadge priority={issue.priority} />
+                  </td>
                   <td>{resolveDisplayStatusLabel(statusConfig, issue.columnCategory, issue.columnName)}</td>
                   <td>{issue.assignee?.displayName ?? "—"}</td>
-                  <td><RelativeTime value={issue.updatedAtUtc} /></td>
+                  <td>
+                    <RelativeTime value={issue.updatedAtUtc} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -148,11 +167,29 @@ export default function GlobalBacklogPage() {
           {filtered.length === 0 && !loading ? <p className="column-empty">没有符合条件的 Backlog 问题</p> : null}
           {filtered.length > 0 ? (
             <nav className="pagination" aria-label="全局 Backlog 分页">
-              <span className="pagination-info muted tiny">第 {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} 条 / 共 {filtered.length} 条</span>
+              <span className="pagination-info muted tiny">
+                第 {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} 条 / 共 {filtered.length} 条
+              </span>
               <div className="pagination-actions">
-                <button type="button" className="button ghost small" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>上一页</button>
-                <span className="muted tiny">{currentPage} / {totalPages}</span>
-                <button type="button" className="button ghost small" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>下一页</button>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  上一页
+                </button>
+                <span className="muted tiny">
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  下一页
+                </button>
               </div>
             </nav>
           ) : null}

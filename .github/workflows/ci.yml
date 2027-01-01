@@ -29,7 +29,7 @@ jobs:
         run: dotnet test backend/tests/api.tests/api.tests.csproj -c Release
 
   frontend:
-    name: Frontend typecheck, tests, build & audit
+    name: Frontend lint, typecheck, tests, build & audit
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -43,6 +43,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install pinned dependencies
         run: npm ci
+      # AP-371：Biome lint / format / import 排序门禁，任何 error 或 warning 都会让 CI 失败。
+      - name: Lint & format check (Biome)
+        run: npm run lint
       - name: Typecheck
         run: npm run typecheck
       - name: Unit tests

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushClientErrors, reportClientError, resetClientErrorReporter } from "./client-errors";
-import { subscribeApiErrors, notifyApiError } from "./error-notifications";
+import { notifyApiError, subscribeApiErrors } from "./error-notifications";
 
 describe("AP-306 前端错误上报", () => {
   afterEach(() => {

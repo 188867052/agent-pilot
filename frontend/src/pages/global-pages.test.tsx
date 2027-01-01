@@ -1,16 +1,46 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthContext } from "../app-context";
+import { ConfirmProvider } from "../components/confirm-provider";
 import GlobalBoardPage from "./GlobalBoardPage";
 import GlobalDashboardPage from "./GlobalDashboardPage";
 import GlobalSettingsPage from "./GlobalSettingsPage";
-import { AuthContext } from "../app-context";
-import { ConfirmProvider } from "../components/confirm-provider";
 
 const projects = [
-  { id: 1, key: "AP", name: "Agent Pilot", description: null, lead: null, issueCount: 10, openIssueCount: 4, todoCount: 1, inProgressCount: 3, doneCount: 1, closeCount: 5, memberCount: 2, myRole: "Admin", autoMergeAndDeploy: true },
-  { id: 2, key: "QUANT", name: "Quant Hub", description: null, lead: null, issueCount: 3, openIssueCount: 1, todoCount: 1, inProgressCount: 0, doneCount: 0, closeCount: 2, memberCount: 1, myRole: "Viewer", autoMergeAndDeploy: false }
+  {
+    id: 1,
+    key: "AP",
+    name: "Agent Pilot",
+    description: null,
+    lead: null,
+    issueCount: 10,
+    openIssueCount: 4,
+    todoCount: 1,
+    inProgressCount: 3,
+    doneCount: 1,
+    closeCount: 5,
+    memberCount: 2,
+    myRole: "Admin",
+    autoMergeAndDeploy: true,
+  },
+  {
+    id: 2,
+    key: "QUANT",
+    name: "Quant Hub",
+    description: null,
+    lead: null,
+    issueCount: 3,
+    openIssueCount: 1,
+    todoCount: 1,
+    inProgressCount: 0,
+    doneCount: 0,
+    closeCount: 2,
+    memberCount: 1,
+    myRole: "Viewer",
+    autoMergeAndDeploy: false,
+  },
 ];
 
 const dashboard = (total: number, done: number) => ({
@@ -19,12 +49,15 @@ const dashboard = (total: number, done: number) => ({
   doneIssues: done,
   unassignedIssues: 1,
   completionRate: total === 0 ? 0 : done / total,
-  byStatus: [{ columnId: 1, name: "To Do", category: "Todo", count: total - done }, { columnId: 2, name: "Pending Verification", category: "PendingReview", count: done }],
+  byStatus: [
+    { columnId: 1, name: "To Do", category: "Todo", count: total - done },
+    { columnId: 2, name: "Pending Verification", category: "PendingReview", count: done },
+  ],
   byType: [{ type: "Task", count: total }],
   byPriority: [{ priority: "Medium", count: total }],
   byAssignee: [{ userId: 1, name: "Agent", email: "agent@sso.com", avatarColor: "#2563eb", count: total }],
   activeSprint: null,
-  createdLast14Days: [{ date: "2026-12-23", count: total }]
+  createdLast14Days: [{ date: "2026-12-23", count: total }],
 });
 
 const calls: string[] = [];
@@ -37,8 +70,14 @@ let staleTaskState = {
   lastRunAtUtc: "2026-12-24T08:00:00Z",
   lastAffectedCount: 1,
   logs: [
-    { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」" }
-  ]
+    {
+      id: 1,
+      trigger: "auto",
+      ranAtUtc: "2026-12-24T08:00:00Z",
+      affectedCount: 1,
+      message: "已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」",
+    },
+  ],
 };
 
 function isStaleTaskUrl(url: string) {
@@ -50,7 +89,15 @@ function renderAt(path: string, element: React.ReactNode) {
   return render(
     <ConfirmProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
+        <AuthContext.Provider
+          value={{
+            isAuthenticated: true,
+            accountEmail: "agent@sso.com",
+            user: null,
+            signIn: vi.fn(),
+            signOut: vi.fn(),
+          }}
+        >
           <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path={path} element={element} />
@@ -58,7 +105,7 @@ function renderAt(path: string, element: React.ReactNode) {
           </MemoryRouter>
         </AuthContext.Provider>
       </QueryClientProvider>
-    </ConfirmProvider>
+    </ConfirmProvider>,
   );
 }
 
@@ -72,109 +119,163 @@ describe("AP-89 全局仪表盘与设置", () => {
       lastRunAtUtc: "2026-12-24T08:00:00Z",
       lastAffectedCount: 1,
       logs: [
-        { id: 1, trigger: "auto", ranAtUtc: "2026-12-24T08:00:00Z", affectedCount: 1, message: "已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」" }
-      ]
+        {
+          id: 1,
+          trigger: "auto",
+          ranAtUtc: "2026-12-24T08:00:00Z",
+          affectedCount: 1,
+          message: "已将 1 个超过 3 小时未更新的「进行中」工单刷回「待办」",
+        },
+      ],
     };
-    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-      const url = String(input);
-      calls.push(`${init?.method ?? "GET"} ${url}` + (init?.body ? " " + String(init.body) : ""));
-      if (url.endsWith("/api/projects")) {
-        return { ok: true, status: 200, json: async () => projects };
-      }
-      if (url.includes("/projects/AP/dashboard")) {
-        return { ok: true, status: 200, json: async () => dashboard(10, 3) };
-      }
-      if (url.includes("/projects/QUANT/dashboard")) {
-        return { ok: true, status: 200, json: async () => dashboard(5, 1) };
-      }
-      if (url.endsWith("/api/automation/stale-issue-task/run") && init?.method === "POST") {
-        const message = `已将 ${staleTaskState.staleCount} 个超过 ${staleTaskState.thresholdHours} 小时未更新的「进行中」工单刷回「待办」`;
-        const affectedCount = staleTaskState.staleCount;
-        staleTaskState = {
-          ...staleTaskState,
-          staleCount: 0,
-          lastRunAtUtc: "2026-12-24T09:30:00Z",
-          lastAffectedCount: affectedCount,
-          logs: [
-            { id: 2, trigger: "manual", ranAtUtc: "2026-12-24T09:30:00Z", affectedCount, message },
-            ...staleTaskState.logs
-          ]
-        };
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ executed: true, affectedCount, message, affectedIssues: ["AP-2", "AP-3"], state: staleTaskState })
-        };
-      }
-      if (url.includes("/api/automation/stale-issue-task/logs")) {
-        if (init?.method === "DELETE") {
-          const deletedCount = staleTaskState.logs.length;
-          staleTaskState = { ...staleTaskState, logs: [] };
-          return { ok: true, status: 200, json: async () => ({ deletedCount, message: `已清理 ${deletedCount} 条运行日志` }) };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const url = String(input);
+        calls.push(`${init?.method ?? "GET"} ${url}${init?.body ? ` ${String(init.body)}` : ""}`);
+        if (url.endsWith("/api/projects")) {
+          return { ok: true, status: 200, json: async () => projects };
         }
-        const parsed = new URL(url, "http://localhost");
-        const page = Number(parsed.searchParams.get("page") ?? "1");
-        const pageSize = Number(parsed.searchParams.get("pageSize") ?? "10");
-        const start = (page - 1) * pageSize;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ items: staleTaskState.logs.slice(start, start + pageSize), total: staleTaskState.logs.length, page, pageSize })
-        };
-      }
-      if (isStaleTaskUrl(url)) {
-        if (init?.method === "PUT" && init.body) {
-          const payload = JSON.parse(String(init.body));
+        if (url.includes("/projects/AP/dashboard")) {
+          return { ok: true, status: 200, json: async () => dashboard(10, 3) };
+        }
+        if (url.includes("/projects/QUANT/dashboard")) {
+          return { ok: true, status: 200, json: async () => dashboard(5, 1) };
+        }
+        if (url.endsWith("/api/automation/stale-issue-task/run") && init?.method === "POST") {
+          const message = `已将 ${staleTaskState.staleCount} 个超过 ${staleTaskState.thresholdHours} 小时未更新的「进行中」工单刷回「待办」`;
+          const affectedCount = staleTaskState.staleCount;
           staleTaskState = {
             ...staleTaskState,
-            enabled: Boolean(payload.enabled),
-            thresholdHours: Number(payload.thresholdHours)
+            staleCount: 0,
+            lastRunAtUtc: "2026-12-24T09:30:00Z",
+            lastAffectedCount: affectedCount,
+            logs: [
+              { id: 2, trigger: "manual", ranAtUtc: "2026-12-24T09:30:00Z", affectedCount, message },
+              ...staleTaskState.logs,
+            ],
+          };
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              executed: true,
+              affectedCount,
+              message,
+              affectedIssues: ["AP-2", "AP-3"],
+              state: staleTaskState,
+            }),
           };
         }
-        return { ok: true, status: 200, json: async () => staleTaskState };
-      }
-      if (url.includes("/projects/AP") && init?.method === "PUT") {
-        return { ok: true, status: 200, json: async () => ({ ...projects[0], autoMergeAndDeploy: false }) };
-      }
-      // AP-176：系统变量表接口（单表 key/value）。
-      if (url.includes("/api/system-variables")) {
-        if (init?.method === "PUT") {
-          const value = JSON.parse(String(init.body)).value;
-          return { ok: true, status: 200, json: async () => ({ key: url.split("/").pop(), value, updatedAtUtc: "2026-12-24T09:00:00Z" }) };
+        if (url.includes("/api/automation/stale-issue-task/logs")) {
+          if (init?.method === "DELETE") {
+            const deletedCount = staleTaskState.logs.length;
+            staleTaskState = { ...staleTaskState, logs: [] };
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ deletedCount, message: `已清理 ${deletedCount} 条运行日志` }),
+            };
+          }
+          const parsed = new URL(url, "http://localhost");
+          const page = Number(parsed.searchParams.get("page") ?? "1");
+          const pageSize = Number(parsed.searchParams.get("pageSize") ?? "10");
+          const start = (page - 1) * pageSize;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: staleTaskState.logs.slice(start, start + pageSize),
+              total: staleTaskState.logs.length,
+              page,
+              pageSize,
+            }),
+          };
         }
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (url.includes("/api/performance")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            summary: { totalCalls: 12, failedCalls: 1, averageMs: 120, p50Ms: 90, p95Ms: 640, p99Ms: 980, maxMs: 1200, slowCalls: 1 },
-            endpoints: [{
-              method: "GET", path: "/api/issues", calls: 8, failedCalls: 0,
-              averageMs: 120, p50Ms: 90, p95Ms: 640, p99Ms: 980, maxMs: 1200,
-              lastSeenAtUtc: "2026-12-24T09:00:00Z"
-            }],
-            slowRequests: [],
-            truncated: false,
-            total: 1,
-            page: 1,
-            pageSize: 10,
-            totalPages: 1
-          })
-        };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+        if (isStaleTaskUrl(url)) {
+          if (init?.method === "PUT" && init.body) {
+            const payload = JSON.parse(String(init.body));
+            staleTaskState = {
+              ...staleTaskState,
+              enabled: Boolean(payload.enabled),
+              thresholdHours: Number(payload.thresholdHours),
+            };
+          }
+          return { ok: true, status: 200, json: async () => staleTaskState };
+        }
+        if (url.includes("/projects/AP") && init?.method === "PUT") {
+          return { ok: true, status: 200, json: async () => ({ ...projects[0], autoMergeAndDeploy: false }) };
+        }
+        // AP-176：系统变量表接口（单表 key/value）。
+        if (url.includes("/api/system-variables")) {
+          if (init?.method === "PUT") {
+            const value = JSON.parse(String(init.body)).value;
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ key: url.split("/").pop(), value, updatedAtUtc: "2026-12-24T09:00:00Z" }),
+            };
+          }
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (url.includes("/api/performance")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              summary: {
+                totalCalls: 12,
+                failedCalls: 1,
+                averageMs: 120,
+                p50Ms: 90,
+                p95Ms: 640,
+                p99Ms: 980,
+                maxMs: 1200,
+                slowCalls: 1,
+              },
+              endpoints: [
+                {
+                  method: "GET",
+                  path: "/api/issues",
+                  calls: 8,
+                  failedCalls: 0,
+                  averageMs: 120,
+                  p50Ms: 90,
+                  p95Ms: 640,
+                  p99Ms: 980,
+                  maxMs: 1200,
+                  lastSeenAtUtc: "2026-12-24T09:00:00Z",
+                },
+              ],
+              slowRequests: [],
+              truncated: false,
+              total: 1,
+              page: 1,
+              pageSize: 10,
+              totalPages: 1,
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("仪表盘汇总所有项目的统计并显示 4 个全局 Tab", async () => {
     const { container } = renderAt("/dashboard", <GlobalDashboardPage />);
     expect(await screen.findByText("所有项目概览")).toBeInTheDocument();
-    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
+    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual([
+      "看板",
+      "列表",
+      "Backlog",
+      "仪表盘",
+      "设置",
+    ]);
     expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("仪表盘");
     await waitFor(() => expect(container.querySelector(".kpi-card")?.textContent).toContain("15"));
-    const labels = [...container.querySelectorAll(".kpi-card")].map((el) => el.textContent?.replace(/\s+/g, " ").trim());
+    const labels = [...container.querySelectorAll(".kpi-card")].map((el) =>
+      el.textContent?.replace(/\s+/g, " ").trim(),
+    );
     expect(labels.some((text) => /总问题\s*15/.test(text ?? ""))).toBe(true);
     expect(labels.some((text) => /已完成\s*4/.test(text ?? ""))).toBe(true);
     expect(container.querySelectorAll(".dashboard-page .panel").length).toBeGreaterThanOrEqual(5);
@@ -190,15 +291,39 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(container.querySelector(".nav-settings-sidebar")?.textContent).toContain("MCP");
     // AP-276：左侧目录保留，「状态设置 / MCP 调用日志 / Agent 处理日志」合并进对应目录项的内容区顶部 Tab。
     // AP-295：项目设置并入「显示设置」页签，目录项「Agent 管理」更名为「Agent 状态」。
-    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual(["显示设置", "API 日志", "API 响应统计", "SQL 性能统计", "业务指标", "服务管理", "MCP", "Release 日志", "Agent 状态", "系统监控", "系统告警"]);
-    expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["显示设置", "状态设置", "项目设置"]);
+    expect([...container.querySelectorAll(".nav-settings-side-item")].map((el) => el.textContent)).toEqual([
+      "显示设置",
+      "API 日志",
+      "API 响应统计",
+      "SQL 性能统计",
+      "业务指标",
+      "服务管理",
+      "MCP",
+      "Release 日志",
+      "Agent 状态",
+      "系统监控",
+      "系统告警",
+    ]);
+    expect([...container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual([
+      "显示设置",
+      "状态设置",
+      "项目设置",
+    ]);
     expect(container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("显示设置");
     // AP-291：未选择项目时不显示「项目」按钮；AP-293：顶栏中部视图导航为 看板 / 列表 / Backlog / 仪表盘 / 设置。
-    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual(["看板", "列表", "Backlog", "仪表盘", "设置"]);
+    expect([...container.querySelectorAll(".global-view-tabs a.tab")].map((el) => el.textContent)).toEqual([
+      "看板",
+      "列表",
+      "Backlog",
+      "仪表盘",
+      "设置",
+    ]);
     // AP-293：设置页对应顶栏「设置」入口高亮。
     expect(container.querySelector(".global-view-tabs .tab.active")?.textContent).toBe("设置");
     fireEvent.click(screen.getByRole("tab", { name: "项目设置" }));
-    await waitFor(() => expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2));
+    await waitFor(() =>
+      expect(container.querySelectorAll('table[aria-label="全局项目设置"] tbody tr')).toHaveLength(2),
+    );
 
     const apToggle = screen.getByRole("checkbox", { name: "AP 自动执行" });
     expect((apToggle as HTMLInputElement).checked).toBe(true);
@@ -206,7 +331,14 @@ describe("AP-89 全局仪表盘与设置", () => {
 
     fireEvent.click(apToggle);
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/projects/AP") && call.includes('"autoMergeAndDeploy":false'))).toBe(true));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.startsWith("PUT") && call.includes("/projects/AP") && call.includes('"autoMergeAndDeploy":false'),
+        ),
+      ).toBe(true),
+    );
   });
 
   it("AP-144: 设置页移除保存设置按钮，搜索框固定常显，修改立即生效", async () => {
@@ -264,10 +396,15 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect((refreshInput as HTMLInputElement).value).toBe("3");
     // AP-314：页面挂载/首次渲染不得把本地默认值 PUT 回系统变量表（否则会用 3 覆盖数据库里已保存的值）。
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds"))).toBe(false);
+    expect(
+      calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds")),
+    ).toBe(false);
     fireEvent.change(refreshInput, { target: { value: "1" } });
     await waitFor(() =>
-      expect(calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds"))).toBe(true));
+      expect(
+        calls.some((entry) => entry.startsWith("PUT ") && entry.includes("/api/system-variables/stats.refreshSeconds")),
+      ).toBe(true),
+    );
 
     // 旧的「一个变量一个表单块」布局已移除。
     expect(document.querySelectorAll("#settings-system .nav-settings-interval-field")).toHaveLength(0);
@@ -280,7 +417,15 @@ describe("AP-89 全局仪表盘与设置", () => {
       return render(
         <ConfirmProvider>
           <QueryClientProvider client={queryClient}>
-            <AuthContext.Provider value={{ isAuthenticated: true, accountEmail: "agent@sso.com", user: null, signIn: vi.fn(), signOut: vi.fn() }}>
+            <AuthContext.Provider
+              value={{
+                isAuthenticated: true,
+                accountEmail: "agent@sso.com",
+                user: null,
+                signIn: vi.fn(),
+                signOut: vi.fn(),
+              }}
+            >
               <MemoryRouter initialEntries={[path]}>
                 <Routes>
                   <Route path="/settings" element={<GlobalSettingsPage />} />
@@ -288,7 +433,7 @@ describe("AP-89 全局仪表盘与设置", () => {
               </MemoryRouter>
             </AuthContext.Provider>
           </QueryClientProvider>
-        </ConfirmProvider>
+        </ConfirmProvider>,
       );
     };
 
@@ -308,7 +453,10 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(within(mcpRegion).getAllByText(/\/api\/mcp/).length).toBeGreaterThan(0);
     expect(mcp.container.querySelector(".nav-settings-side-item.active")?.textContent).toBe("MCP");
     // AP-276：MCP 调用日志合并为「MCP」目录项内容区顶部的 Tab。
-    expect([...mcp.container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual(["MCP 服务", "MCP 调用日志"]);
+    expect([...mcp.container.querySelectorAll(".nav-settings-subtab")].map((el) => el.textContent)).toEqual([
+      "MCP 服务",
+      "MCP 调用日志",
+    ]);
     expect(mcp.container.querySelector(".nav-settings-subtab.active")?.textContent).toBe("MCP 服务");
     expect(within(mcpRegion).getByRole("table", { name: "MCP 工具" })).toBeInTheDocument();
     expect(within(mcpRegion).getByText(/未实现方法返回 -32601 Method not found/)).toBeInTheDocument();
@@ -333,7 +481,9 @@ describe("AP-89 全局仪表盘与设置", () => {
     expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
 
     // 切回「显示设置」目录项后统计区域不再出现在该 tab。
-    fireEvent.click([...container.querySelectorAll(".nav-settings-side-item")].find((el) => el.textContent?.includes("显示设置"))!);
+    fireEvent.click(
+      [...container.querySelectorAll(".nav-settings-side-item")].find((el) => el.textContent?.includes("显示设置"))!,
+    );
     expect(await screen.findByRole("table", { name: "系统变量表" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "项目设置总览" })).toBeNull();
     expect(screen.queryByRole("region", { name: "API 响应速度统计" })).toBeNull();
@@ -365,14 +515,32 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.change(hoursInput, { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "保存定时任务设置" }));
     expect(await screen.findByText("已保存：超过 5 小时未更新自动刷回「待办」")).toBeInTheDocument();
-    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/api/automation/stale-issue-task") && call.includes('"thresholdHours":5'))).toBe(true));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.startsWith("PUT") &&
+            call.includes("/api/automation/stale-issue-task") &&
+            call.includes('"thresholdHours":5'),
+        ),
+      ).toBe(true),
+    );
 
     // 开关：关闭后立即落库并刷新状态文本。
     const toggle = screen.getByRole("checkbox", { name: "定时任务开关" });
     expect((toggle as HTMLInputElement).checked).toBe(true);
     fireEvent.click(toggle);
     expect(await screen.findByText("定时任务已停用")).toBeInTheDocument();
-    await waitFor(() => expect(calls.some((call) => call.startsWith("PUT") && call.includes("/api/automation/stale-issue-task") && call.includes('"enabled":false'))).toBe(true));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.startsWith("PUT") &&
+            call.includes("/api/automation/stale-issue-task") &&
+            call.includes('"enabled":false'),
+        ),
+      ).toBe(true),
+    );
     expect((screen.getByRole("checkbox", { name: "定时任务开关" }) as HTMLInputElement).checked).toBe(false);
     expect(within(region).getByText("已停用")).toBeInTheDocument();
 
@@ -386,8 +554,12 @@ describe("AP-89 全局仪表盘与设置", () => {
     // 手动触发：POST /run，刷新上次运行、计数与日志。
     fireEvent.click(screen.getByRole("button", { name: "手动触发定时任务" }));
     expect(await screen.findByText(/已手动触发/)).toBeInTheDocument();
-    expect(calls.some((call) => call.startsWith("POST") && call.includes("/api/automation/stale-issue-task/run"))).toBe(true);
-    await waitFor(() => expect(within(logRegion).getByText(/已将 2 个超过 5 小时未更新的「进行中」工单刷回「待办」/)).toBeInTheDocument());
+    expect(calls.some((call) => call.startsWith("POST") && call.includes("/api/automation/stale-issue-task/run"))).toBe(
+      true,
+    );
+    await waitFor(() =>
+      expect(within(logRegion).getByText(/已将 2 个超过 5 小时未更新的「进行中」工单刷回「待办」/)).toBeInTheDocument(),
+    );
     expect(within(region).getByText(/当前符合条件/)).toHaveTextContent("当前符合条件：0 个工单");
     expect(within(logRegion).getByText("手动")).toBeInTheDocument();
     expect(within(logRegion).getByText("自动")).toBeInTheDocument();
@@ -401,8 +573,8 @@ describe("AP-89 全局仪表盘与设置", () => {
         trigger: index % 2 === 0 ? "manual" : "auto",
         ranAtUtc: "2026-12-24T08:00:00Z",
         affectedCount: 0,
-        message: `第 ${index + 1} 条运行日志`
-      }))
+        message: `第 ${index + 1} 条运行日志`,
+      })),
     };
     renderAt("/settings", <GlobalSettingsPage />);
     fireEvent.click(await screen.findByRole("button", { name: /服务管理/ }));
@@ -421,7 +593,9 @@ describe("AP-89 全局仪表盘与设置", () => {
     fireEvent.click(await screen.findByRole("button", { name: "确认清理" }));
     expect(await screen.findByText("已清理 12 条运行日志")).toBeInTheDocument();
     await waitFor(() => expect(within(logRegion).getByText("暂无运行记录")).toBeInTheDocument());
-    expect(calls.some((call) => call.startsWith("DELETE") && call.includes("/api/automation/stale-issue-task/logs"))).toBe(true);
+    expect(
+      calls.some((call) => call.startsWith("DELETE") && call.includes("/api/automation/stale-issue-task/logs")),
+    ).toBe(true);
   });
 });
 
@@ -430,35 +604,68 @@ describe("AP-152 全部项目看板排序", () => {
     localStorage.removeItem("jl:status-config");
     const issues = [
       {
-        id: 1, key: "AP-1", title: "较早更新", type: "Task", priority: "Medium", columnId: 5,
-        columnName: "Closed", columnCategory: "Closed", sprintId: null, assignee: null, storyPoints: null,
-        commentCount: 0, attachmentCount: 0, updatedAtUtc: "2026-12-24T08:00:00Z", dueDate: null,
-        rank: 999, autoExecute: true
+        id: 1,
+        key: "AP-1",
+        title: "较早更新",
+        type: "Task",
+        priority: "Medium",
+        columnId: 5,
+        columnName: "Closed",
+        columnCategory: "Closed",
+        sprintId: null,
+        assignee: null,
+        storyPoints: null,
+        commentCount: 0,
+        attachmentCount: 0,
+        updatedAtUtc: "2026-12-24T08:00:00Z",
+        dueDate: null,
+        rank: 999,
+        autoExecute: true,
       },
       {
-        id: 2, key: "AP-2", title: "最新更新", type: "Task", priority: "Medium", columnId: 5,
-        columnName: "Closed", columnCategory: "Closed", sprintId: null, assignee: null, storyPoints: null,
-        commentCount: 0, attachmentCount: 0, updatedAtUtc: "2026-12-24T09:00:00Z", dueDate: null,
-        rank: 1, autoExecute: true
-      }
+        id: 2,
+        key: "AP-2",
+        title: "最新更新",
+        type: "Task",
+        priority: "Medium",
+        columnId: 5,
+        columnName: "Closed",
+        columnCategory: "Closed",
+        sprintId: null,
+        assignee: null,
+        storyPoints: null,
+        commentCount: 0,
+        attachmentCount: 0,
+        updatedAtUtc: "2026-12-24T09:00:00Z",
+        dueDate: null,
+        rank: 1,
+        autoExecute: true,
+      },
     ];
-    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
-      const url = String(input);
-      if (url.endsWith("/api/projects")) {
-        return { ok: true, status: 200, json: async () => [projects[0]] };
-      }
-      if (url.includes("/projects/AP/issues?sort=updated")) {
-        return { ok: true, status: 200, json: async () => issues };
-      }
-      if (url.endsWith("/projects/AP")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ ...projects[0], columns: [{ id: 5, name: "Closed", category: "Closed", sortOrder: 5, wipLimit: null }], members: [] })
-        };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = String(input);
+        if (url.endsWith("/api/projects")) {
+          return { ok: true, status: 200, json: async () => [projects[0]] };
+        }
+        if (url.includes("/projects/AP/issues?sort=updated")) {
+          return { ok: true, status: 200, json: async () => issues };
+        }
+        if (url.endsWith("/projects/AP")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...projects[0],
+              columns: [{ id: 5, name: "Closed", category: "Closed", sortOrder: 5, wipLimit: null }],
+              members: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("最近更新的卡片排在最上面，不被更高的 rank 覆盖", async () => {

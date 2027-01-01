@@ -1,48 +1,55 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import LegacyIssueRedirect from "../components/legacy-issue-redirect";
-import { RelatedIssues } from "../components/related-issues";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiDownload, apiRequest, apiUpload, saveBlob } from "../api";
 import { useAuth } from "../app-context";
+import AppHeaderCenter from "../components/app-header-center";
+import { Avatar } from "../components/avatar";
+import { PRIORITY_GLYPH, TypeBadge } from "../components/badges";
+import ImagePreview from "../components/image-preview";
+import IssueCreateDialog from "../components/issue-create-dialog";
+import IssueEditDialog from "../components/issue-edit-dialog";
+import LegacyIssueRedirect from "../components/legacy-issue-redirect";
+import NavTabIcon from "../components/nav-tab-icon";
+import { PinIcon } from "../components/pin-icon";
+import { RelatedIssues } from "../components/related-issues";
+import { RichText } from "../components/rich-text";
+import { RichTextEditor } from "../components/rich-text-editor-loader";
+import ScrollControls from "../components/scroll-controls";
+import { SiteSwitcher } from "../components/site-switcher";
+import UserBadge from "../components/user-badge";
+import { issueDetailPath } from "../hooks/use-open-issue";
 import {
   useIssueByKey,
   useIssueHistory,
   useProject,
   useProjects,
   useRefreshProject,
-  useSprints
+  useSprints,
 } from "../hooks/use-project-data";
-import { ISSUE_TYPES, ISSUE_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
-import { projectAccentStyle } from "../lib/project-color";
+import { copyText } from "../lib/clipboard";
+import { ISSUE_TYPE_LABEL, ISSUE_TYPES, PRIORITIES, PRIORITY_LABEL } from "../lib/enums";
+import {
+  daysUntil,
+  formatDateInput,
+  formatDateTime,
+  formatFileSize,
+  formatMonthDay,
+  formatRelative,
+} from "../lib/format";
 import { parseIssueKey } from "../lib/issue-key";
 import { fullTitle, stripTitlePrefix } from "../lib/issue-title";
-import { copyText } from "../lib/clipboard";
-import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate, pageNumbers } from "../lib/pagination";
-import { daysUntil, formatDateInput, formatDateTime, formatFileSize, formatMonthDay, formatRelative } from "../lib/format";
+import { isNavVisible, PROJECT_NAV_ITEMS, SETTINGS_NAV_ITEM, useNavVisibility } from "../lib/nav-visibility";
+import { DEFAULT_ACTIVITY_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate } from "../lib/pagination";
+import { projectAccentStyle } from "../lib/project-color";
 import { withAttachmentTokens } from "../lib/rich-text";
 import { resolveDisplayStatusLabel, statusDisplayNameByLabel, useStatusConfig } from "../lib/status-config";
-import { isNavVisible, PROJECT_NAV_ITEMS, SETTINGS_NAV_ITEM, useNavVisibility } from "../lib/nav-visibility";
 import type { AttachmentDto, IssueDetail, IssuePriority, IssueType } from "../lib/types";
-import { Avatar } from "../components/avatar";
-import { PRIORITY_GLYPH, TypeBadge } from "../components/badges";
-import IssueCreateDialog from "../components/issue-create-dialog";
-import IssueEditDialog from "../components/issue-edit-dialog";
-import ImagePreview from "../components/image-preview";
-import { RichText } from "../components/rich-text";
-import { RichTextEditor } from "../components/rich-text-editor-loader";
-import { SiteSwitcher } from "../components/site-switcher";
-import UserBadge from "../components/user-badge";
-import ScrollControls from "../components/scroll-controls";
-import AppHeaderCenter from "../components/app-header-center";
-import NavTabIcon from "../components/nav-tab-icon";
-import { issueDetailPath } from "../hooks/use-open-issue";
-import Modal from "../components/modal";
-import { PinIcon } from "../components/pin-icon";
-import { CommentComposer } from "./issue/comment-composer";
 import { AgentReadReceipt } from "./issue/agent-read-receipt";
-import type { FormState } from "./issue/issue-form";
 import { CollapsibleDescription } from "./issue/collapsible-description";
+import { CommentComposer } from "./issue/comment-composer";
+import type { FormState } from "./issue/issue-form";
+
 export { DESCRIPTION_COLLAPSE_HEIGHT } from "./issue/collapsible-description";
 
 function toFormState(issue: IssueDetail): FormState {
@@ -57,7 +64,7 @@ function toFormState(issue: IssueDetail): FormState {
     assigneeId: issue.assignee?.id ?? "",
     storyPoints: issue.storyPoints == null ? "" : String(issue.storyPoints),
     dueDate: formatDateInput(issue.dueDate),
-    autoExecute: issue.autoExecute
+    autoExecute: issue.autoExecute,
   };
 }
 
@@ -75,6 +82,11 @@ export default function IssuePage() {
   const { issueKey = "" } = useParams();
   const legacyMatch = /^JIRA-(\d+)$/.exec(issueKey);
   if (legacyMatch) return <LegacyIssueRedirect legacyNumber={legacyMatch[1]} />;
+  return <IssueDetailPage issueKey={issueKey} />;
+}
+
+// React Rules of Hooks：先分流旧链接，再在独立组件里无条件调用所有 hooks。
+function IssueDetailPage({ issueKey }: { issueKey: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -103,7 +115,9 @@ export default function IssuePage() {
       : project
         ? `${project.name} · 项目管理`
         : "Agent Pilot · 项目管理";
-    return () => { document.title = "Agent Pilot · 项目管理"; };
+    return () => {
+      document.title = "Agent Pilot · 项目管理";
+    };
   }, [issue, project, projectKey]);
 
   // 表单值从服务端数据派生：用户没改过时直接跟随最新详情，
@@ -222,8 +236,8 @@ export default function IssuePage() {
           assigneeId: values.assigneeId === "" ? null : Number(values.assigneeId),
           storyPoints: values.storyPoints === "" ? null : Number(values.storyPoints),
           dueDate: values.dueDate || null,
-          autoExecute: values.autoExecute
-        })
+          autoExecute: values.autoExecute,
+        }),
       });
     },
     onSuccess: () => {
@@ -231,7 +245,7 @@ export default function IssuePage() {
       setNotice("已保存");
       refreshIssue();
     },
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   // AP-345：只提交工单文档链接，避免整单快照覆盖描述或其他字段。
@@ -239,7 +253,7 @@ export default function IssuePage() {
     mutationFn: (url: string | null) =>
       apiRequest(`/issues/${issueId}`, {
         method: "PUT",
-        body: JSON.stringify({ documentationUrl: url })
+        body: JSON.stringify({ documentationUrl: url }),
       }),
     onSuccess: () => {
       setEditingDocumentation(false);
@@ -247,7 +261,7 @@ export default function IssuePage() {
       setFormError("");
       refreshIssue();
     },
-    onError: (mutationError: Error) => setDocumentationError(mutationError.message)
+    onError: (mutationError: Error) => setDocumentationError(mutationError.message),
   });
 
   // AP-174: 字段保存串行化。上一次保存还没结束时，新的快照排队等待，避免并发 PUT 相互覆盖。
@@ -264,7 +278,7 @@ export default function IssuePage() {
         const queued = pendingSaveRef.current;
         pendingSaveRef.current = null;
         if (queued) runSave(queued.snapshot, queued.onSaved);
-      }
+      },
     });
   };
 
@@ -289,7 +303,7 @@ export default function IssuePage() {
       setFormError("");
       refreshIssue();
     },
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   const updateComment = useMutation({
@@ -301,13 +315,13 @@ export default function IssuePage() {
       setFormError("");
       refreshIssue();
     },
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   const deleteComment = useMutation({
     mutationFn: (commentId: number) => apiRequest(`/comments/${commentId}`, { method: "DELETE" }),
     onSuccess: refreshIssue,
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   // AP-326：详情页 hotfix 开关（仅项目管理员可切换）。
@@ -315,14 +329,14 @@ export default function IssuePage() {
     mutationFn: (isHotfix: boolean) =>
       apiRequest(`/issues/${issueId}/hotfix`, { method: "PUT", body: JSON.stringify({ isHotfix }) }),
     onSuccess: refreshIssue,
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   const pinComment = useMutation({
     mutationFn: ({ id, isPinned }: { id: number; isPinned: boolean }) =>
       apiRequest(`/comments/${id}/pin`, { method: "PUT", body: JSON.stringify({ isPinned }) }),
     onSuccess: refreshIssue,
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   const uploadAttachment = useMutation({
@@ -332,13 +346,13 @@ export default function IssuePage() {
       return apiUpload(`/issues/${issueId}/attachments`, data);
     },
     onSuccess: refreshIssue,
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   const deleteAttachment = useMutation({
     mutationFn: (attachmentId: number) => apiRequest(`/attachments/${attachmentId}`, { method: "DELETE" }),
     onSuccess: refreshIssue,
-    onError: (mutationError: Error) => setFormError(mutationError.message)
+    onError: (mutationError: Error) => setFormError(mutationError.message),
   });
 
   const downloadAttachment = async (attachmentId: number, fileName: string) => {
@@ -358,7 +372,11 @@ export default function IssuePage() {
 
   const deadlineDays = daysUntil(issue?.dueDate);
   // AP-165/AP-268/AP-363: 已关闭（Closed）/ 待验收（PendingReview）/ 待发布（PendingRelease）/ 待测试（Testing）的 issue 不再提示逾期。
-  const issueFinished = issue?.column.category === "Closed" || issue?.column.category === "PendingReview" || issue?.column.category === "PendingRelease" || issue?.column.category === "Testing";
+  const issueFinished =
+    issue?.column.category === "Closed" ||
+    issue?.column.category === "PendingReview" ||
+    issue?.column.category === "PendingRelease" ||
+    issue?.column.category === "Testing";
   const overdue = deadlineDays != null && deadlineDays < 0 && !issueFinished;
   // AP-172/AP-268: 「待验收」状态（PendingReview 类别，或显示文字为旧配置的「待验证」）提供一键关闭的目标列（已关闭）。
   const closedColumn = project?.columns.find((column) => column.category === "Closed");
@@ -371,8 +389,11 @@ export default function IssuePage() {
       ? resolveDisplayStatusLabel(statusConfig, issue.column.category, issue.column.name)
       : "";
   const currentStatusCategory = selectedColumn?.category ?? issue?.column.category;
-  const showQuickClose = (currentStatusCategory === "PendingReview" || currentStatusLabel === "待验证") && Boolean(closedColumn);
-  const sprintOptions = (sprints ?? []).filter((sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId);
+  const showQuickClose =
+    (currentStatusCategory === "PendingReview" || currentStatusLabel === "待验证") && Boolean(closedColumn);
+  const sprintOptions = (sprints ?? []).filter(
+    (sprint) => sprint.state !== "Completed" || sprint.id === issue?.sprintId,
+  );
   const sortedComments = useMemo(() => {
     const list = [...(issue?.comments ?? [])];
     list.sort((a, b) => {
@@ -388,14 +409,12 @@ export default function IssuePage() {
   const filteredComments = useMemo(() => {
     const query = commentSearch.trim().toLowerCase();
     if (!query) return sortedComments;
-    return sortedComments.filter(
-      (item) => String(item.id).includes(query) || item.body.toLowerCase().includes(query)
-    );
+    return sortedComments.filter((item) => String(item.id).includes(query) || item.body.toLowerCase().includes(query));
   }, [sortedComments, commentSearch]);
 
   const pagedComments = useMemo(
     () => paginate(filteredComments, commentPage, commentPageSize),
-    [filteredComments, commentPage, commentPageSize]
+    [filteredComments, commentPage, commentPageSize],
   );
 
   /** AP-322：定位某条数据库评论 ID（自动切到评论页签、清空搜索、翻到所在页并滚动高亮）。 */
@@ -440,7 +459,7 @@ export default function IssuePage() {
   // AP-204: 变更历史里状态字段的旧值/新值也统一走状态显示解析入口，避免残留英文列名。
   const renderHistoryValue = (field: string, value: string | null) => {
     if (value == null) return "（空）";
-    return field === "columnId" ? statusDisplayNameByLabel(statusConfig, value) ?? value : value;
+    return field === "columnId" ? (statusDisplayNameByLabel(statusConfig, value) ?? value) : value;
   };
 
   return (
@@ -453,7 +472,9 @@ export default function IssuePage() {
               <span className="crumb-divider">/</span>
               <Link className="project-crumb" to={`/${projectKey}/board`}>
                 {/* AP-210: 导航栏不再显示项目名称文字，仅保留项目 Key 徽章 icon */}
-                <span className="project-key accent" style={projectAccentStyle(projectKey)}>{projectKey}</span>
+                <span className="project-key accent" style={projectAccentStyle(projectKey)}>
+                  {projectKey}
+                </span>
               </Link>
               {/* AP-184: 顶部面包屑旁不再显示角色徽标（管理员/成员/只读） */}
             </>
@@ -482,878 +503,920 @@ export default function IssuePage() {
         <UserBadge user={user} accountEmail={accountEmail} onSignOut={signOut} projectKey={projectKey || undefined} />
       </header>
       <main className="page-shell">
-      <div className="issue-page">
-      {/* AP-278: 去掉卡片上方的「返回 + key · 项目名」顶栏，返回按钮移入卡片左上角（标题上方）。 */}
-      {/* AP-111: 加载中先显示 loading，避免首帧误闪「问题不存在」；仅加载完成且确无数据时才提示不存在。 */}
-      {isLoading ? (
-        <div className="issue-loading">正在加载问题…</div>
-      ) : error ? (
-        <div className="panel empty-state">
-          <h2>无法打开问题</h2>
-          <p className="muted">{(error as Error).message}</p>
-        </div>
-      ) : !issue || issueId == null ? (
-        <div className="panel empty-state">
-          <h2>问题不存在</h2>
-          <p className="muted">链接里的问题编号无效。</p>
-        </div>
-      ) : !form ? (
-        <div className="issue-loading">正在加载问题…</div>
-      ) : (
-        <div className="issue-shell">
-          <header className="issue-head">
-            {/* AP-278: 去掉卡片内的项目徽标（keyline），返回按钮放在卡片左上角、标题上方。 */}
-            <div className="issue-head-top">
-              <button type="button" className="button ghost small issue-back-button" onClick={goBack}>
-                ← 返回
-              </button>
-            {canWrite ? (
-              <div className="issue-action-toolbar">
-                {/* AP-212：编辑按钮放在复制问题旁边，点击弹出整单编辑框（含迁移项目）。 */}
-                <button
-                  type="button"
-                  className="button ghost small"
-                  aria-label="编辑工单"
-                  onClick={() => setEditDialogOpen(true)}
-                  title="编辑该问题的全部字段，并可迁移到其他项目"
-                >
-                  编辑
-                </button>
-                <button
-                  type="button"
-                  className="button ghost small"
-                  onClick={() => setCopyDialogOpen(true)}
-                  title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
-                >
-                  ＋ 复制问题
-                </button>
-              </div>
-            ) : null}
+        <div className="issue-page">
+          {/* AP-278: 去掉卡片上方的「返回 + key · 项目名」顶栏，返回按钮移入卡片左上角（标题上方）。 */}
+          {/* AP-111: 加载中先显示 loading，避免首帧误闪「问题不存在」；仅加载完成且确无数据时才提示不存在。 */}
+          {isLoading ? (
+            <div className="issue-loading">正在加载问题…</div>
+          ) : error ? (
+            <div className="panel empty-state">
+              <h2>无法打开问题</h2>
+              <p className="muted">{(error as Error).message}</p>
             </div>
-
-            <div className="issue-title-row">
-              {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
-              <span className="issue-title-prefix">{issue.key}</span>
-              <input
-                className="issue-title"
-                aria-label="问题标题"
-                value={form.title}
-                readOnly={!canWrite}
-                onChange={(event) => update("title", event.target.value)}
-                onBlur={handleTitleBlur}
-              />
-              {copiedTitle ? <span className="title-feedback">已复制</span> : null}
-              {!copiedTitle && titleSaved ? <span className="title-feedback">已自动保存</span> : null}
-              <button
-                type="button"
-                className="copy-title-button"
-                title="复制完整标题"
-                aria-label="复制标题"
-                onClick={handleCopyTitle}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="9" y="9" width="12" height="12" rx="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-              </button>
+          ) : !issue || issueId == null ? (
+            <div className="panel empty-state">
+              <h2>问题不存在</h2>
+              <p className="muted">链接里的问题编号无效。</p>
             </div>
-
-            <div className="issue-badges">
-              <TypeBadge type={form.type} />
-              {/* AP-325: 标题行优先级徽章改为可直接下拉修改（同状态框），右侧属性区不再重复展示优先级 */}
-              <select
-                className={`priority-select priority-${form.priority.toLowerCase()}`}
-                aria-label="优先级"
-                title={`优先级：${PRIORITY_LABEL[form.priority]}`}
-                value={form.priority}
-                disabled={!canWrite || saveIssue.isPending}
-                onChange={(event) => autoSave({ priority: event.target.value as IssuePriority })}
-              >
-                {PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {PRIORITY_GLYPH[priority]} {PRIORITY_LABEL[priority]}
-                  </option>
-                ))}
-              </select>
-              {/* AP-166: 标题下方状态徽章中文展示并可直接下拉修改（保存即生效） */}
-              <select
-                className={`status-chip status-select status-${issue.column.category.toLowerCase()}`}
-                aria-label="状态"
-                value={form.columnId}
-                disabled={!canWrite || saveIssue.isPending}
-                onChange={(event) => {
-                  const nextColumnId = Number(event.target.value);
-                  // AP-174: 状态切换后立即自动保存。
-                  autoSave({ columnId: nextColumnId });
-                }}
-              >
-                {/* AP-294：详情页状态下拉始终列出项目全部状态，不受看板「状态卡片显示设置」的隐藏开关影响，
-                    避免在隐藏过某些看板列后这里缺少「待发布」「已关闭」等选项。 */}
-                {project?.columns.map((column) => (
-                  <option key={column.id} value={column.id}>
-                    {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
-                  </option>
-                ))}
-              </select>
-              {/* AP-326: hotfix 标记——管理员可在详情页直接切换，hotfix 工单合并后单发部署不等批次 */}
-              {isAdmin ? (
-                <button
-                  type="button"
-                  className={`hotfix-toggle${issue.isHotfix ? " active" : ""}`}
-                  aria-pressed={Boolean(issue.isHotfix)}
-                  aria-label={issue.isHotfix ? "取消 hotfix 标记" : "设为 hotfix"}
-                  title={issue.isHotfix ? "当前为 hotfix：合并后立即单发部署；点击取消" : "设为 hotfix：合并后立即单发部署，不等批次发布"}
-                  disabled={toggleHotfix.isPending}
-                  onClick={() => toggleHotfix.mutate(!issue.isHotfix)}
-                >
-                  <span aria-hidden="true">🔥</span>
-                </button>
-              ) : issue.isHotfix ? (
-                <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">🔥</span>
-              ) : null}
-              {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
-              {showQuickClose && closedColumn ? (
-                <button
-                  type="button"
-                  className="button small ghost status-close-quick"
-                  disabled={!canWrite || saveIssue.isPending}
-                  title="把状态直接改为已关闭"
-                  onClick={() => {
-                    autoSave({ columnId: closedColumn.id });
-                  }}
-                >
-                  关闭
-                </button>
-              ) : null}
-              {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
-              {deadlineDays != null ? (
-                <span className={`due-chip ${overdue ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
-                  截止 {formatMonthDay(issue.dueDate)}
-                  {overdue ? "（已逾期）" : ""}
-                </span>
-              ) : null}
-            </div>
-          </header>
-
-          <div className="issue-layout">
-            <div className="issue-main">
-              <section className="issue-doc-section">
-                <div className="section-heading">
-                  <h3>需求/总结文档</h3>
-                  {canWrite && !editingDocumentation ? (
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => {
-                        setDocumentationDraft(issue.documentationUrl ?? "");
-                        setDocumentationError("");
-                        setEditingDocumentation(true);
-                      }}
-                    >
-                      {issue.documentationUrl ? "编辑链接" : "添加链接"}
-                    </button>
+          ) : !form ? (
+            <div className="issue-loading">正在加载问题…</div>
+          ) : (
+            <div className="issue-shell">
+              <header className="issue-head">
+                {/* AP-278: 去掉卡片内的项目徽标（keyline），返回按钮放在卡片左上角、标题上方。 */}
+                <div className="issue-head-top">
+                  <button type="button" className="button ghost small issue-back-button" onClick={goBack}>
+                    ← 返回
+                  </button>
+                  {canWrite ? (
+                    <div className="issue-action-toolbar">
+                      {/* AP-212：编辑按钮放在复制问题旁边，点击弹出整单编辑框（含迁移项目）。 */}
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        aria-label="编辑工单"
+                        onClick={() => setEditDialogOpen(true)}
+                        title="编辑该问题的全部字段，并可迁移到其他项目"
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={() => setCopyDialogOpen(true)}
+                        title="复制标题与描述到新问题，可选择项目，状态默认 Draft"
+                      >
+                        ＋ 复制问题
+                      </button>
+                    </div>
                   ) : null}
                 </div>
-                {canWrite && editingDocumentation ? (
-                  <div className="issue-doc-editor">
-                    <input
-                      type="url"
-                      aria-label="需求/总结文档链接"
-                      placeholder="https://...（本工单的需求/总结文档链接）"
-                      value={documentationDraft}
-                      onChange={(event) => setDocumentationDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          setEditingDocumentation(false);
-                          setDocumentationError("");
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="button primary small"
-                      disabled={saveDocumentation.isPending}
-                      onClick={() => {
-                        const url = documentationDraft.trim();
-                        if (url && !/^https?:\/\//i.test(url)) {
-                          setDocumentationError("请输入有效的 HTTP/HTTPS 链接");
-                          return;
-                        }
-                        saveDocumentation.mutate(url || null);
-                      }}
+
+                <div className="issue-title-row">
+                  {/* KEY-NUMBER 前缀默认展示在标题前，只读不可编辑；复制时由 fullTitle 拼回完整标题。 */}
+                  <span className="issue-title-prefix">{issue.key}</span>
+                  <input
+                    className="issue-title"
+                    aria-label="问题标题"
+                    value={form.title}
+                    readOnly={!canWrite}
+                    onChange={(event) => update("title", event.target.value)}
+                    onBlur={handleTitleBlur}
+                  />
+                  {copiedTitle ? <span className="title-feedback">已复制</span> : null}
+                  {!copiedTitle && titleSaved ? <span className="title-feedback">已自动保存</span> : null}
+                  <button
+                    type="button"
+                    className="copy-title-button"
+                    title="复制完整标题"
+                    aria-label="复制标题"
+                    onClick={handleCopyTitle}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      保存
-                    </button>
-                    <button
-                      type="button"
-                      className="button small"
-                      onClick={() => {
-                        setEditingDocumentation(false);
-                        setDocumentationError("");
-                      }}
-                    >
-                      取消
-                    </button>
-                    {documentationError ? <span className="form-error inline">{documentationError}</span> : null}
-                  </div>
-                ) : issue.documentationUrl ? (
-                  <div className="issue-documentation-link">
-                    <a href={issue.documentationUrl} target="_blank" rel="noreferrer">{issue.documentationUrl}</a>
-                  </div>
-                ) : (
-                  <p className="muted">暂未设置本工单的需求/总结文档链接</p>
-                )}
-                {project?.documentationUrl ? (
-                  <div className="issue-documentation-link">
-                    <span>项目文档</span>
-                    <a href={project.documentationUrl} target="_blank" rel="noreferrer">{project.documentationUrl}</a>
-                  </div>
-                ) : null}
-              </section>
-              <section>
-                <div className="section-heading">
-                  <h3>描述</h3>
-                  {canWrite && !editingDescription ? (
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => setEditingDescription(true)}
-                    >
-                      编辑
-                    </button>
-                  ) : null}
+                      <rect x="9" y="9" width="12" height="12" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  </button>
                 </div>
-                {canWrite && editingDescription ? (
-                  <div
-                    className="description-editor-wrap"
-                    // AP-174: 描述编辑完离开编辑器（焦点移到编辑器之外）即自动保存，无需点保存按钮。
-                    onBlur={(event) => {
-                      const nextFocus = event.relatedTarget as Node | null;
-                      if (nextFocus && event.currentTarget.contains(nextFocus)) return;
-                      autoSave();
+
+                <div className="issue-badges">
+                  <TypeBadge type={form.type} />
+                  {/* AP-325: 标题行优先级徽章改为可直接下拉修改（同状态框），右侧属性区不再重复展示优先级 */}
+                  <select
+                    className={`priority-select priority-${form.priority.toLowerCase()}`}
+                    aria-label="优先级"
+                    title={`优先级：${PRIORITY_LABEL[form.priority]}`}
+                    value={form.priority}
+                    disabled={!canWrite || saveIssue.isPending}
+                    onChange={(event) => autoSave({ priority: event.target.value as IssuePriority })}
+                  >
+                    {PRIORITIES.map((priority) => (
+                      <option key={priority} value={priority}>
+                        {PRIORITY_GLYPH[priority]} {PRIORITY_LABEL[priority]}
+                      </option>
+                    ))}
+                  </select>
+                  {/* AP-166: 标题下方状态徽章中文展示并可直接下拉修改（保存即生效） */}
+                  <select
+                    className={`status-chip status-select status-${issue.column.category.toLowerCase()}`}
+                    aria-label="状态"
+                    value={form.columnId}
+                    disabled={!canWrite || saveIssue.isPending}
+                    onChange={(event) => {
+                      const nextColumnId = Number(event.target.value);
+                      // AP-174: 状态切换后立即自动保存。
+                      autoSave({ columnId: nextColumnId });
                     }}
                   >
-                    <RichTextEditor
-                      value={form.description}
-                      issueId={issueId}
-                      onChange={(html) => update("description", html)}
-                      onAttachmentUploaded={refreshIssue}
-                      actions={
-                        <button
-                          type="button"
-                          className="button primary small finish-description-button"
-                          onClick={() => {
-                            autoSave();
-                            setEditingDescription(false);
-                          }}
-                        >
-                          完成
-                        </button>
-                      }
-                    />
-                  </div>
-                ) : (
-                  <CollapsibleDescription html={form.description} />
-                )}
-              </section>
-
-              <section className="issue-attachments-section">
-                <div className="section-heading">
-                  <h3>附件 · {issue.attachments.length}</h3>
-                </div>
-                <ul className="attachment-list">
-                  {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
-                  {issue.attachments.map((attachment) => {
-                    const isImage = attachment.contentType.startsWith("image/");
-                    return (
-                      <li key={attachment.id} className="attachment-item">
-                        {isImage ? (
-                          <button
-                            type="button"
-                            className="attachment-thumb"
-                            title="预览图片"
-                            onClick={() => setPreviewAttachment(attachment)}
-                          >
-                            <img src={withAttachmentTokens(`/api/attachments/${attachment.id}/download`)} alt={attachment.fileName} />
-                          </button>
-                        ) : null}
-                        <div className="attachment-meta">
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
-                          >
-                            {attachment.fileName}
-                          </button>
-                          <span className="muted">
-                            {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
-                            {formatRelative(attachment.createdAtUtc)}
-                          </span>
-                          {attachment.uploader.id === user?.id || isAdmin ? (
-                            <button
-                              type="button"
-                              className="link-button danger"
-                              onClick={() => deleteAttachment.mutate(attachment.id)}
-                            >
-                              删除
-                            </button>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {canWrite ? (
-                  <label className="upload-button">
-                    <input
-                      type="file"
-                      hidden
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) uploadAttachment.mutate(file);
-                        event.target.value = "";
-                      }}
-                    />
-                    {uploadAttachment.isPending ? "上传中…" : "+ 上传附件（≤ 10 MB）"}
-                  </label>
-                ) : null}
-              </section>
-
-              {/* AP-227：相关工单显示在附件下方、评论上方。 */}
-              <RelatedIssues issueId={issueId} canWrite={canWrite} />
-
-              <section className="activity-section">
-                <div className="activity-tabs" role="tablist" aria-label="活动页签">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === "comments"}
-                    className={`activity-tab ${activeTab === "comments" ? "active" : ""}`}
-                    onClick={() => setActiveTab("comments")}
-                  >
-                    评论 · {issue.comments.length}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === "history"}
-                    className={`activity-tab ${activeTab === "history" ? "active" : ""}`}
-                    onClick={() => setActiveTab("history")}
-                  >
-                    变更历史
-                  </button>
-                </div>
-
-                {activeTab === "comments" ? (
-                <div
-                  className="activity-panel"
-                  role="tabpanel"
-                  onClick={(event) => {
-                    // AP-322：点击正文里的评论 ID 引用或卡片上的 #ID 链接就跳转定位。
-                    const target = event.target as HTMLElement | null;
-                    const ref = target?.closest<HTMLAnchorElement>("a[data-comment-id]");
-                    if (!ref) return;
-                    const commentId = Number(ref.dataset.commentId);
-                    if (Number.isInteger(commentId) && commentId > 0) {
-                      event.preventDefault();
-                      jumpToComment(commentId);
-                    }
-                  }}
-                >
-                <div className="section-heading">
-                  <span className="muted">
-                    共 {issue.comments.length} 条
-                    {commentSearch.trim() ? ` · 匹配 ${filteredComments.length} 条` : ""}
-                  </span>
-                  <div className="comment-tools">
-                    <input
-                      type="search"
-                      className="comment-search"
-                      aria-label="搜索评论 ID 或内容"
-                      placeholder="搜索评论 ID 或内容，如 2871"
-                      value={commentSearch}
-                      onChange={(event) => {
-                        setCommentSearch(event.target.value);
-                        setCommentPage(1);
-                      }}
-                    />
+                    {/* AP-294：详情页状态下拉始终列出项目全部状态，不受看板「状态卡片显示设置」的隐藏开关影响，
+                    避免在隐藏过某些看板列后这里缺少「待发布」「已关闭」等选项。 */}
+                    {project?.columns.map((column) => (
+                      <option key={column.id} value={column.id}>
+                        {resolveDisplayStatusLabel(statusConfig, column.category, column.name)}
+                      </option>
+                    ))}
+                  </select>
+                  {/* AP-326: hotfix 标记——管理员可在详情页直接切换，hotfix 工单合并后单发部署不等批次 */}
+                  {isAdmin ? (
                     <button
                       type="button"
-                      className="link-button"
-                      title="切换评论排序"
-                      onClick={() => setCommentOrder((current) => (current === "desc" ? "asc" : "desc"))}
+                      className={`hotfix-toggle${issue.isHotfix ? " active" : ""}`}
+                      aria-pressed={Boolean(issue.isHotfix)}
+                      aria-label={issue.isHotfix ? "取消 hotfix 标记" : "设为 hotfix"}
+                      title={
+                        issue.isHotfix
+                          ? "当前为 hotfix：合并后立即单发部署；点击取消"
+                          : "设为 hotfix：合并后立即单发部署，不等批次发布"
+                      }
+                      disabled={toggleHotfix.isPending}
+                      onClick={() => toggleHotfix.mutate(!issue.isHotfix)}
                     >
-                      {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
+                      <span aria-hidden="true">🔥</span>
                     </button>
-                  </div>
-                </div>
-                <div className="comment-list">
-                  {pagedComments.total === 0 ? <p className="muted">{commentSearch.trim() ? "没有匹配的评论。" : "还没有评论，来补充一下上下文吧。"}</p> : null}
-                  {pagedComments.items.map((comment) => (
-                    <article
-                      key={comment.id}
-                      data-comment-anchor={comment.id}
-                      className={`comment${comment.isPinned ? " pinned" : ""}${highlightedCommentId === comment.id ? " highlighted" : ""}`}
+                  ) : issue.isHotfix ? (
+                    <span className="hotfix-toggle active" title="hotfix：合并后立即单发部署">
+                      🔥
+                    </span>
+                  ) : null}
+                  {/* AP-172: 处于「待验证」状态时提供一键【关闭】快捷按钮。 */}
+                  {showQuickClose && closedColumn ? (
+                    <button
+                      type="button"
+                      className="button small ghost status-close-quick"
+                      disabled={!canWrite || saveIssue.isPending}
+                      title="把状态直接改为已关闭"
+                      onClick={() => {
+                        autoSave({ columnId: closedColumn.id });
+                      }}
                     >
-                      <Avatar user={comment.author} size={26} />
-                      <div className="comment-body">
-                        <header>
-                          <strong>{comment.author.displayName}</strong>
-                          <span className="muted">{formatRelative(comment.createdAtUtc)}</span>
-                          <a
-                            href={`?comment=${comment.id}`}
-                            data-comment-id={comment.id}
-                            className="comment-id-link"
-                            title="定位到此评论并复制可分享链接"
-                          >
-                            #{comment.id}
-                          </a>
-                          <button
-                            type="button"
-                            className="comment-icon-button"
-                            title="复制此评论链接"
-                            aria-label={`复制评论 ${comment.id} 链接`}
-                            onClick={async () => {
-                              const url = new URL(window.location.href);
-                              url.searchParams.set("comment", String(comment.id));
-                              await copyText(url.toString());
-                            }}
-                          >
-                            ⧉
-                          </button>
-                          {comment.isPinned ? (
-                            <span className="pinned-badge" title="已置顶">
-                              <PinIcon size={12} filled />
-                              置顶
-                            </span>
-                          ) : null}
-                          {isAdmin ? (
+                      关闭
+                    </button>
+                  ) : null}
+                  {issue.sprintName ? <span className="sprint-chip">{issue.sprintName}</span> : null}
+                  {deadlineDays != null ? (
+                    <span className={`due-chip ${overdue ? "overdue" : deadlineDays <= 2 ? "soon" : ""}`}>
+                      截止 {formatMonthDay(issue.dueDate)}
+                      {overdue ? "（已逾期）" : ""}
+                    </span>
+                  ) : null}
+                </div>
+              </header>
+
+              <div className="issue-layout">
+                <div className="issue-main">
+                  <section className="issue-doc-section">
+                    <div className="section-heading">
+                      <h3>需求/总结文档</h3>
+                      {canWrite && !editingDocumentation ? (
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => {
+                            setDocumentationDraft(issue.documentationUrl ?? "");
+                            setDocumentationError("");
+                            setEditingDocumentation(true);
+                          }}
+                        >
+                          {issue.documentationUrl ? "编辑链接" : "添加链接"}
+                        </button>
+                      ) : null}
+                    </div>
+                    {canWrite && editingDocumentation ? (
+                      <div className="issue-doc-editor">
+                        <input
+                          type="url"
+                          aria-label="需求/总结文档链接"
+                          placeholder="https://...（本工单的需求/总结文档链接）"
+                          value={documentationDraft}
+                          onChange={(event) => setDocumentationDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Escape") {
+                              setEditingDocumentation(false);
+                              setDocumentationError("");
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="button primary small"
+                          disabled={saveDocumentation.isPending}
+                          onClick={() => {
+                            const url = documentationDraft.trim();
+                            if (url && !/^https?:\/\//i.test(url)) {
+                              setDocumentationError("请输入有效的 HTTP/HTTPS 链接");
+                              return;
+                            }
+                            saveDocumentation.mutate(url || null);
+                          }}
+                        >
+                          保存
+                        </button>
+                        <button
+                          type="button"
+                          className="button small"
+                          onClick={() => {
+                            setEditingDocumentation(false);
+                            setDocumentationError("");
+                          }}
+                        >
+                          取消
+                        </button>
+                        {documentationError ? <span className="form-error inline">{documentationError}</span> : null}
+                      </div>
+                    ) : issue.documentationUrl ? (
+                      <div className="issue-documentation-link">
+                        <a href={issue.documentationUrl} target="_blank" rel="noreferrer">
+                          {issue.documentationUrl}
+                        </a>
+                      </div>
+                    ) : (
+                      <p className="muted">暂未设置本工单的需求/总结文档链接</p>
+                    )}
+                    {project?.documentationUrl ? (
+                      <div className="issue-documentation-link">
+                        <span>项目文档</span>
+                        <a href={project.documentationUrl} target="_blank" rel="noreferrer">
+                          {project.documentationUrl}
+                        </a>
+                      </div>
+                    ) : null}
+                  </section>
+                  <section>
+                    <div className="section-heading">
+                      <h3>描述</h3>
+                      {canWrite && !editingDescription ? (
+                        <button type="button" className="link-button" onClick={() => setEditingDescription(true)}>
+                          编辑
+                        </button>
+                      ) : null}
+                    </div>
+                    {canWrite && editingDescription ? (
+                      <div
+                        className="description-editor-wrap"
+                        // AP-174: 描述编辑完离开编辑器（焦点移到编辑器之外）即自动保存，无需点保存按钮。
+                        onBlur={(event) => {
+                          const nextFocus = event.relatedTarget as Node | null;
+                          if (nextFocus && event.currentTarget.contains(nextFocus)) return;
+                          autoSave();
+                        }}
+                      >
+                        <RichTextEditor
+                          value={form.description}
+                          issueId={issueId}
+                          onChange={(html) => update("description", html)}
+                          onAttachmentUploaded={refreshIssue}
+                          actions={
                             <button
                               type="button"
-                              className={`comment-icon-button${comment.isPinned ? " active" : ""}`}
-                              title={comment.isPinned ? "取消置顶" : "置顶评论"}
-                              aria-label={comment.isPinned ? `取消置顶评论 ${comment.id}` : `置顶评论 ${comment.id}`}
-                              disabled={pinComment.isPending}
-                              onClick={() => pinComment.mutate({ id: comment.id, isPinned: !comment.isPinned })}
+                              className="button primary small finish-description-button"
+                              onClick={() => {
+                                autoSave();
+                                setEditingDescription(false);
+                              }}
                             >
-                              <PinIcon size={13} filled={Boolean(comment.isPinned)} />
+                              完成
                             </button>
-                          ) : null}
-                          {comment.author.id !== user?.id ? <AgentReadReceipt reads={comment.agentReads} /> : null}
-                          {comment.author.id === user?.id && editingCommentId !== comment.id ? (
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <CollapsibleDescription html={form.description} />
+                    )}
+                  </section>
+
+                  <section className="issue-attachments-section">
+                    <div className="section-heading">
+                      <h3>附件 · {issue.attachments.length}</h3>
+                    </div>
+                    <ul className="attachment-list">
+                      {issue.attachments.length === 0 ? <li className="muted">暂无附件</li> : null}
+                      {issue.attachments.map((attachment) => {
+                        const isImage = attachment.contentType.startsWith("image/");
+                        return (
+                          <li key={attachment.id} className="attachment-item">
+                            {isImage ? (
+                              <button
+                                type="button"
+                                className="attachment-thumb"
+                                title="预览图片"
+                                onClick={() => setPreviewAttachment(attachment)}
+                              >
+                                <img
+                                  src={withAttachmentTokens(`/api/attachments/${attachment.id}/download`)}
+                                  alt={attachment.fileName}
+                                />
+                              </button>
+                            ) : null}
+                            <div className="attachment-meta">
+                              <button
+                                type="button"
+                                className="link-button"
+                                onClick={() => downloadAttachment(attachment.id, attachment.fileName)}
+                              >
+                                {attachment.fileName}
+                              </button>
+                              <span className="muted">
+                                {formatFileSize(attachment.sizeBytes)} · {attachment.uploader.displayName} ·{" "}
+                                {formatRelative(attachment.createdAtUtc)}
+                              </span>
+                              {attachment.uploader.id === user?.id || isAdmin ? (
+                                <button
+                                  type="button"
+                                  className="link-button danger"
+                                  onClick={() => deleteAttachment.mutate(attachment.id)}
+                                >
+                                  删除
+                                </button>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {canWrite ? (
+                      <label className="upload-button">
+                        <input
+                          type="file"
+                          hidden
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) uploadAttachment.mutate(file);
+                            event.target.value = "";
+                          }}
+                        />
+                        {uploadAttachment.isPending ? "上传中…" : "+ 上传附件（≤ 10 MB）"}
+                      </label>
+                    ) : null}
+                  </section>
+
+                  {/* AP-227：相关工单显示在附件下方、评论上方。 */}
+                  <RelatedIssues issueId={issueId} canWrite={canWrite} />
+
+                  <section className="activity-section">
+                    <div className="activity-tabs" role="tablist" aria-label="活动页签">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "comments"}
+                        className={`activity-tab ${activeTab === "comments" ? "active" : ""}`}
+                        onClick={() => setActiveTab("comments")}
+                      >
+                        评论 · {issue.comments.length}
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "history"}
+                        className={`activity-tab ${activeTab === "history" ? "active" : ""}`}
+                        onClick={() => setActiveTab("history")}
+                      >
+                        变更历史
+                      </button>
+                    </div>
+
+                    {activeTab === "comments" ? (
+                      <div
+                        className="activity-panel"
+                        role="tabpanel"
+                        onClick={(event) => {
+                          // AP-322：点击正文里的评论 ID 引用或卡片上的 #ID 链接就跳转定位。
+                          const target = event.target as HTMLElement | null;
+                          const ref = target?.closest<HTMLAnchorElement>("a[data-comment-id]");
+                          if (!ref) return;
+                          const commentId = Number(ref.dataset.commentId);
+                          if (Number.isInteger(commentId) && commentId > 0) {
+                            event.preventDefault();
+                            jumpToComment(commentId);
+                          }
+                        }}
+                      >
+                        <div className="section-heading">
+                          <span className="muted">
+                            共 {issue.comments.length} 条
+                            {commentSearch.trim() ? ` · 匹配 ${filteredComments.length} 条` : ""}
+                          </span>
+                          <div className="comment-tools">
+                            <input
+                              type="search"
+                              className="comment-search"
+                              aria-label="搜索评论 ID 或内容"
+                              placeholder="搜索评论 ID 或内容，如 2871"
+                              value={commentSearch}
+                              onChange={(event) => {
+                                setCommentSearch(event.target.value);
+                                setCommentPage(1);
+                              }}
+                            />
                             <button
                               type="button"
                               className="link-button"
-                              onClick={() => {
-                                setEditingCommentId(comment.id);
-                                setEditingBody(comment.body);
-                              }}
+                              title="切换评论排序"
+                              onClick={() => setCommentOrder((current) => (current === "desc" ? "asc" : "desc"))}
                             >
-                              编辑
+                              {commentOrder === "desc" ? "最新在前 ↓" : "最早在前 ↑"}
                             </button>
+                          </div>
+                        </div>
+                        <div className="comment-list">
+                          {pagedComments.total === 0 ? (
+                            <p className="muted">
+                              {commentSearch.trim() ? "没有匹配的评论。" : "还没有评论，来补充一下上下文吧。"}
+                            </p>
                           ) : null}
-                          {comment.author.id === user?.id ? (
-                            <button
-                              type="button"
-                              className="link-button danger"
-                              onClick={() => deleteComment.mutate(comment.id)}
+                          {pagedComments.items.map((comment) => (
+                            <article
+                              key={comment.id}
+                              data-comment-anchor={comment.id}
+                              className={`comment${comment.isPinned ? " pinned" : ""}${highlightedCommentId === comment.id ? " highlighted" : ""}`}
                             >
-                              删除
-                            </button>
-                          ) : null}
-                        </header>
-                        {editingCommentId === comment.id ? (
-                          <div className="comment-edit">
-                            <div
-                              onKeyDown={(event) => {
-                                if (event.key === "Escape") {
-                                  setEditingCommentId(null);
-                                  setEditingBody("");
-                                }
-                                if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && editingBody.trim()) {
-                                  updateComment.mutate({ id: comment.id, body: editingBody });
-                                }
-                              }}
-                            >
-                              <RichTextEditor
-                                value={editingBody}
-                                issueId={issueId}
-                                onChange={setEditingBody}
-                                placeholder="编辑评论，支持粘贴图片、代码块与链接"
-                                ariaLabel="评论编辑编辑器"
-                              />
-                            </div>
-                            <div className="comment-edit-actions">
-                              <button
-                                type="button"
-                                className="button primary small"
-                                disabled={!editingBody.trim() || updateComment.isPending}
-                                onClick={() => updateComment.mutate({ id: comment.id, body: editingBody })}
-                              >
-                                {updateComment.isPending ? "保存中…" : "保存"}
-                              </button>
+                              <Avatar user={comment.author} size={26} />
+                              <div className="comment-body">
+                                <header>
+                                  <strong>{comment.author.displayName}</strong>
+                                  <span className="muted">{formatRelative(comment.createdAtUtc)}</span>
+                                  <a
+                                    href={`?comment=${comment.id}`}
+                                    data-comment-id={comment.id}
+                                    className="comment-id-link"
+                                    title="定位到此评论并复制可分享链接"
+                                  >
+                                    #{comment.id}
+                                  </a>
+                                  <button
+                                    type="button"
+                                    className="comment-icon-button"
+                                    title="复制此评论链接"
+                                    aria-label={`复制评论 ${comment.id} 链接`}
+                                    onClick={async () => {
+                                      const url = new URL(window.location.href);
+                                      url.searchParams.set("comment", String(comment.id));
+                                      await copyText(url.toString());
+                                    }}
+                                  >
+                                    ⧉
+                                  </button>
+                                  {comment.isPinned ? (
+                                    <span className="pinned-badge" title="已置顶">
+                                      <PinIcon size={12} filled />
+                                      置顶
+                                    </span>
+                                  ) : null}
+                                  {isAdmin ? (
+                                    <button
+                                      type="button"
+                                      className={`comment-icon-button${comment.isPinned ? " active" : ""}`}
+                                      title={comment.isPinned ? "取消置顶" : "置顶评论"}
+                                      aria-label={
+                                        comment.isPinned ? `取消置顶评论 ${comment.id}` : `置顶评论 ${comment.id}`
+                                      }
+                                      disabled={pinComment.isPending}
+                                      onClick={() => pinComment.mutate({ id: comment.id, isPinned: !comment.isPinned })}
+                                    >
+                                      <PinIcon size={13} filled={Boolean(comment.isPinned)} />
+                                    </button>
+                                  ) : null}
+                                  {comment.author.id !== user?.id ? (
+                                    <AgentReadReceipt reads={comment.agentReads} />
+                                  ) : null}
+                                  {comment.author.id === user?.id && editingCommentId !== comment.id ? (
+                                    <button
+                                      type="button"
+                                      className="link-button"
+                                      onClick={() => {
+                                        setEditingCommentId(comment.id);
+                                        setEditingBody(comment.body);
+                                      }}
+                                    >
+                                      编辑
+                                    </button>
+                                  ) : null}
+                                  {comment.author.id === user?.id ? (
+                                    <button
+                                      type="button"
+                                      className="link-button danger"
+                                      onClick={() => deleteComment.mutate(comment.id)}
+                                    >
+                                      删除
+                                    </button>
+                                  ) : null}
+                                </header>
+                                {editingCommentId === comment.id ? (
+                                  <div className="comment-edit">
+                                    <div
+                                      onKeyDown={(event) => {
+                                        if (event.key === "Escape") {
+                                          setEditingCommentId(null);
+                                          setEditingBody("");
+                                        }
+                                        if (
+                                          event.key === "Enter" &&
+                                          (event.ctrlKey || event.metaKey) &&
+                                          editingBody.trim()
+                                        ) {
+                                          updateComment.mutate({ id: comment.id, body: editingBody });
+                                        }
+                                      }}
+                                    >
+                                      <RichTextEditor
+                                        value={editingBody}
+                                        issueId={issueId}
+                                        onChange={setEditingBody}
+                                        placeholder="编辑评论，支持粘贴图片、代码块与链接"
+                                        ariaLabel="评论编辑编辑器"
+                                      />
+                                    </div>
+                                    <div className="comment-edit-actions">
+                                      <button
+                                        type="button"
+                                        className="button primary small"
+                                        disabled={!editingBody.trim() || updateComment.isPending}
+                                        onClick={() => updateComment.mutate({ id: comment.id, body: editingBody })}
+                                      >
+                                        {updateComment.isPending ? "保存中…" : "保存"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="button ghost small"
+                                        onClick={() => {
+                                          setEditingCommentId(null);
+                                          setEditingBody("");
+                                        }}
+                                      >
+                                        取消
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <RichText value={comment.body} commentRefs />
+                                    {comment.updatedAtUtc ? <span className="muted comment-edited">已编辑</span> : null}
+                                  </>
+                                )}
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+
+                        {canWrite ? (
+                          <CommentComposer
+                            value={commentBody}
+                            issueId={issueId}
+                            pending={addComment.isPending}
+                            onChange={setCommentBody}
+                            onSubmit={() => addComment.mutate()}
+                            formRef={commentFormRef}
+                          />
+                        ) : null}
+
+                        {pagedComments.total > 0 ? (
+                          <div className="activity-pagination">
+                            <span className="muted">
+                              第 {pagedComments.start}–{pagedComments.end} 条 / 共 {pagedComments.total} 条
+                            </span>
+                            <div className="pagination-actions">
                               <button
                                 type="button"
                                 className="button ghost small"
-                                onClick={() => {
-                                  setEditingCommentId(null);
-                                  setEditingBody("");
-                                }}
+                                disabled={pagedComments.page <= 1}
+                                onClick={() => setCommentPage((p) => p - 1)}
                               >
-                                取消
+                                上一页
                               </button>
+                              <span className="muted">
+                                第 {pagedComments.page} / {pagedComments.totalPages} 页
+                              </span>
+                              <button
+                                type="button"
+                                className="button ghost small"
+                                disabled={pagedComments.page >= pagedComments.totalPages}
+                                onClick={() => setCommentPage((p) => p + 1)}
+                              >
+                                下一页
+                              </button>
+                              <label className="pagination-size">
+                                每页
+                                <select
+                                  value={commentPageSize}
+                                  onChange={(event) => {
+                                    setCommentPageSize(Number(event.target.value));
+                                    setCommentPage(1);
+                                  }}
+                                >
+                                  {PAGE_SIZE_OPTIONS.map((size) => (
+                                    <option key={size} value={size}>
+                                      {size} 条
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
                             </div>
                           </div>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="activity-panel" role="tabpanel">
+                        {historyQuery.isLoading ? (
+                          <p className="muted">正在加载变更历史…</p>
+                        ) : historyQuery.isError ? (
+                          <p className="form-error">{(historyQuery.error as Error).message}</p>
+                        ) : !historyResult || historyResult.total === 0 ? (
+                          <p className="muted">暂无字段变更记录。编辑问题字段后会自动记录在这里。</p>
                         ) : (
                           <>
-                            <RichText value={comment.body} commentRefs />
-                            {comment.updatedAtUtc ? <span className="muted comment-edited">已编辑</span> : null}
+                            <ul className="history-list">
+                              {historyResult.items.map((item) => (
+                                <li key={item.id} className="history-item">
+                                  <Avatar user={item.actor} size={26} />
+                                  <div className="history-body">
+                                    <header>
+                                      <strong>{item.actor.displayName}</strong>
+                                      <span className="muted">修改了 {item.fieldLabel}</span>
+                                      <span className="muted">{formatDateTime(item.createdAtUtc)}</span>
+                                    </header>
+                                    <div className="history-change">
+                                      <span className="history-old">
+                                        {renderHistoryValue(item.field, item.oldValue)}
+                                      </span>
+                                      <span className="history-arrow">→</span>
+                                      <span className="history-new">
+                                        {renderHistoryValue(item.field, item.newValue)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                            {historyResult.total > 0 ? (
+                              <div className="activity-pagination">
+                                <span className="muted">
+                                  第 {historyResult.page} / {historyResult.totalPages} 页 · 共 {historyResult.total} 条
+                                </span>
+                                <div className="pagination-actions">
+                                  <button
+                                    type="button"
+                                    className="button ghost small"
+                                    disabled={historyPage <= 1}
+                                    onClick={() => setHistoryPage((p) => p - 1)}
+                                  >
+                                    上一页
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="button ghost small"
+                                    disabled={historyPage >= historyResult.totalPages}
+                                    onClick={() => setHistoryPage((p) => p + 1)}
+                                  >
+                                    下一页
+                                  </button>
+                                  <label className="pagination-size">
+                                    每页
+                                    <select
+                                      value={historyPageSize}
+                                      onChange={(event) => {
+                                        setHistoryPageSize(Number(event.target.value));
+                                        setHistoryPage(1);
+                                      }}
+                                    >
+                                      {PAGE_SIZE_OPTIONS.map((size) => (
+                                        <option key={size} value={size}>
+                                          {size} 条
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                </div>
+                              </div>
+                            ) : null}
                           </>
                         )}
                       </div>
-                    </article>
-                  ))}
+                    )}
+                  </section>
                 </div>
 
-                {canWrite ? (
-                  <CommentComposer
-                    value={commentBody}
-                    issueId={issueId}
-                    pending={addComment.isPending}
-                    onChange={setCommentBody}
-                    onSubmit={() => addComment.mutate()}
-                    formRef={commentFormRef}
-                  />
-                ) : null}
-
-                {pagedComments.total > 0 ? (
-                  <div className="activity-pagination">
-                    <span className="muted">第 {pagedComments.start}–{pagedComments.end} 条 / 共 {pagedComments.total} 条</span>
-                    <div className="pagination-actions">
-                      <button
-                        type="button"
-                        className="button ghost small"
-                        disabled={pagedComments.page <= 1}
-                        onClick={() => setCommentPage((p) => p - 1)}
-                      >
-                        上一页
-                      </button>
-                      <span className="muted">第 {pagedComments.page} / {pagedComments.totalPages} 页</span>
-                      <button
-                        type="button"
-                        className="button ghost small"
-                        disabled={pagedComments.page >= pagedComments.totalPages}
-                        onClick={() => setCommentPage((p) => p + 1)}
-                      >
-                        下一页
-                      </button>
-                      <label className="pagination-size">
-                        每页
-                        <select
-                          value={commentPageSize}
-                          onChange={(event) => {
-                            setCommentPageSize(Number(event.target.value));
-                            setCommentPage(1);
+                <aside className="issue-side">
+                  {/* AP-166: 右侧栏「状态」下拉已移除，状态改为在标题下方直接修改 */}
+                  <div className="field">
+                    <div className="field-label-row">
+                      <span>负责人</span>
+                      {canWrite && user && project?.members.some((member) => member.user.id === user.id) ? (
+                        <button
+                          type="button"
+                          className="link-button tiny"
+                          disabled={!form || form.assigneeId === user.id || saveIssue.isPending}
+                          onClick={() => {
+                            // AP-96 打回：分配给我后立即保存完整表单快照；AP-174 起走统一自动保存队列。
+                            autoSave({ assigneeId: user.id });
                           }}
                         >
-                          {PAGE_SIZE_OPTIONS.map((size) => (
-                            <option key={size} value={size}>{size} 条</option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                ) : null}
-                </div>
-                ) : (
-                <div className="activity-panel" role="tabpanel">
-                  {historyQuery.isLoading ? (
-                    <p className="muted">正在加载变更历史…</p>
-                  ) : historyQuery.isError ? (
-                    <p className="form-error">{(historyQuery.error as Error).message}</p>
-                  ) : !historyResult || historyResult.total === 0 ? (
-                    <p className="muted">暂无字段变更记录。编辑问题字段后会自动记录在这里。</p>
-                  ) : (
-                    <>
-                      <ul className="history-list">
-                        {historyResult.items.map((item) => (
-                          <li key={item.id} className="history-item">
-                            <Avatar user={item.actor} size={26} />
-                            <div className="history-body">
-                              <header>
-                                <strong>{item.actor.displayName}</strong>
-                                <span className="muted">修改了 {item.fieldLabel}</span>
-                                <span className="muted">{formatDateTime(item.createdAtUtc)}</span>
-                              </header>
-                              <div className="history-change">
-                                <span className="history-old">{renderHistoryValue(item.field, item.oldValue)}</span>
-                                <span className="history-arrow">→</span>
-                                <span className="history-new">{renderHistoryValue(item.field, item.newValue)}</span>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                      {historyResult.total > 0 ? (
-                        <div className="activity-pagination">
-                          <span className="muted">第 {historyResult.page} / {historyResult.totalPages} 页 · 共 {historyResult.total} 条</span>
-                          <div className="pagination-actions">
-                            <button
-                              type="button"
-                              className="button ghost small"
-                              disabled={historyPage <= 1}
-                              onClick={() => setHistoryPage((p) => p - 1)}
-                            >
-                              上一页
-                            </button>
-                            <button
-                              type="button"
-                              className="button ghost small"
-                              disabled={historyPage >= historyResult.totalPages}
-                              onClick={() => setHistoryPage((p) => p + 1)}
-                            >
-                              下一页
-                            </button>
-                            <label className="pagination-size">
-                              每页
-                              <select
-                                value={historyPageSize}
-                                onChange={(event) => {
-                                  setHistoryPageSize(Number(event.target.value));
-                                  setHistoryPage(1);
-                                }}
-                              >
-                                {PAGE_SIZE_OPTIONS.map((size) => (
-                                  <option key={size} value={size}>{size} 条</option>
-                                ))}
-                              </select>
-                            </label>
-                          </div>
-                        </div>
+                          分配给我
+                        </button>
                       ) : null}
-                    </>
-                  )}
-                </div>
-                )}
-              </section>
-
-            </div>
-
-            <aside className="issue-side">
-              {/* AP-166: 右侧栏「状态」下拉已移除，状态改为在标题下方直接修改 */}
-              <div className="field">
-                <div className="field-label-row">
-                  <span>负责人</span>
-                  {canWrite && user && project?.members.some((member) => member.user.id === user.id) ? (
-                    <button
-                      type="button"
-                      className="link-button tiny"
-                      disabled={!form || form.assigneeId === user.id || saveIssue.isPending}
-                      onClick={() => {
-                        // AP-96 打回：分配给我后立即保存完整表单快照；AP-174 起走统一自动保存队列。
-                        autoSave({ assigneeId: user.id });
-                      }}
+                    </div>
+                    <select
+                      aria-label="负责人"
+                      value={form.assigneeId}
+                      disabled={!canWrite}
+                      // AP-174: 选择负责人后立即自动保存。
+                      onChange={(event) =>
+                        autoSave({ assigneeId: event.target.value === "" ? "" : Number(event.target.value) })
+                      }
                     >
-                      分配给我
-                    </button>
-                  ) : null}
-                </div>
-                <select
-                  aria-label="负责人"
-                  value={form.assigneeId}
-                  disabled={!canWrite}
-                  // AP-174: 选择负责人后立即自动保存。
-                  onChange={(event) => autoSave({ assigneeId: event.target.value === "" ? "" : Number(event.target.value) })}
-                >
-                  <option value="">未分配</option>
-                  {project?.members.map((member) => (
-                    <option key={member.user.id} value={member.user.id}>
-                      {member.user.displayName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <label className="field">
-                <span>迭代</span>
-                <select
-                  value={form.sprintId}
-                  disabled={!canWrite}
-                  onChange={(event) => autoSave({ sprintId: event.target.value === "" ? "" : Number(event.target.value) })}
-                >
-                  <option value="">Backlog</option>
-                  {sprintOptions.map((sprint) => (
-                    <option key={sprint.id} value={sprint.id}>
-                      {sprint.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="field">
-                <span>类型</span>
-                <select value={form.type} disabled={!canWrite} onChange={(event) => autoSave({ type: event.target.value as IssueType })}>
-                  {ISSUE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {ISSUE_TYPE_LABEL[type]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="field">
-                <span>故事点</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={form.storyPoints}
-                  readOnly={!canWrite}
-                  onChange={(event) => update("storyPoints", event.target.value)}
-                  // AP-174: 故事点编辑完离开输入框即自动保存；非法值（非 0~100）回退到服务端值。
-                  onBlur={() => {
-                    const raw = form.storyPoints.trim();
-                    if (raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100)) {
-                      setDraft(null);
-                      return;
-                    }
-                    autoSave();
-                  }}
-                />
-              </label>
-
-              <label className="field">
-                <span>截止日期</span>
-                <input
-                  type="date"
-                  value={form.dueDate}
-                  readOnly={!canWrite}
-                  // AP-174: 截止日期选定后立即自动保存。
-                  onChange={(event) => autoSave({ dueDate: event.target.value })}
-                />
-              </label>
-
-              <label className="field field-checkbox">
-                <span>自动执行</span>
-                <span className="checkbox-line">
-                  <input
-                    type="checkbox"
-                    checked={form.autoExecute}
-                    disabled={!canWrite}
-                    // AP-174: 勾选/取消后立即自动保存。
-                    onChange={(event) => autoSave({ autoExecute: event.target.checked })}
-                  />
-                  <span>自动 merge 代码并部署</span>
-                </span>
-                <small className="muted">关闭时，agent 只把代码留在分支上，不自动合并与部署。</small>
-              </label>
-
-              <div className="issue-facts">
-                <div>
-                  <span className="muted">问题编号</span>
-                  <span>{issue.key}</span>
-                </div>
-                <div>
-                  <span className="muted">所属项目</span>
-                  <span>{issue.projectName}</span>
-                </div>
-                <div>
-                  <span className="muted">报告人</span>
-                  <span className="fact-value">
-                    <Avatar user={issue.reporter} size={18} /> {issue.reporter.displayName}
-                  </span>
-                </div>
-                <div>
-                  <span className="muted">创建于</span>
-                  <span>{formatDateTime(issue.createdAtUtc)}</span>
-                </div>
-                <div>
-                  <span className="muted">更新于</span>
-                  <span>{formatRelative(issue.updatedAtUtc)}</span>
-                </div>
-                {issue.completedAtUtc ? (
-                  <div>
-                    <span className="muted">完成于</span>
-                    <span>{formatDateTime(issue.completedAtUtc)}</span>
+                      <option value="">未分配</option>
+                      {project?.members.map((member) => (
+                        <option key={member.user.id} value={member.user.id}>
+                          {member.user.displayName}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                ) : null}
+
+                  <label className="field">
+                    <span>迭代</span>
+                    <select
+                      value={form.sprintId}
+                      disabled={!canWrite}
+                      onChange={(event) =>
+                        autoSave({ sprintId: event.target.value === "" ? "" : Number(event.target.value) })
+                      }
+                    >
+                      <option value="">Backlog</option>
+                      {sprintOptions.map((sprint) => (
+                        <option key={sprint.id} value={sprint.id}>
+                          {sprint.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="field">
+                    <span>类型</span>
+                    <select
+                      value={form.type}
+                      disabled={!canWrite}
+                      onChange={(event) => autoSave({ type: event.target.value as IssueType })}
+                    >
+                      {ISSUE_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {ISSUE_TYPE_LABEL[type]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="field">
+                    <span>故事点</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={form.storyPoints}
+                      readOnly={!canWrite}
+                      onChange={(event) => update("storyPoints", event.target.value)}
+                      // AP-174: 故事点编辑完离开输入框即自动保存；非法值（非 0~100）回退到服务端值。
+                      onBlur={() => {
+                        const raw = form.storyPoints.trim();
+                        if (raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100)) {
+                          setDraft(null);
+                          return;
+                        }
+                        autoSave();
+                      }}
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>截止日期</span>
+                    <input
+                      type="date"
+                      value={form.dueDate}
+                      readOnly={!canWrite}
+                      // AP-174: 截止日期选定后立即自动保存。
+                      onChange={(event) => autoSave({ dueDate: event.target.value })}
+                    />
+                  </label>
+
+                  <label className="field field-checkbox">
+                    <span>自动执行</span>
+                    <span className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={form.autoExecute}
+                        disabled={!canWrite}
+                        // AP-174: 勾选/取消后立即自动保存。
+                        onChange={(event) => autoSave({ autoExecute: event.target.checked })}
+                      />
+                      <span>自动 merge 代码并部署</span>
+                    </span>
+                    <small className="muted">关闭时，agent 只把代码留在分支上，不自动合并与部署。</small>
+                  </label>
+
+                  <div className="issue-facts">
+                    <div>
+                      <span className="muted">问题编号</span>
+                      <span>{issue.key}</span>
+                    </div>
+                    <div>
+                      <span className="muted">所属项目</span>
+                      <span>{issue.projectName}</span>
+                    </div>
+                    <div>
+                      <span className="muted">报告人</span>
+                      <span className="fact-value">
+                        <Avatar user={issue.reporter} size={18} /> {issue.reporter.displayName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="muted">创建于</span>
+                      <span>{formatDateTime(issue.createdAtUtc)}</span>
+                    </div>
+                    <div>
+                      <span className="muted">更新于</span>
+                      <span>{formatRelative(issue.updatedAtUtc)}</span>
+                    </div>
+                    {issue.completedAtUtc ? (
+                      <div>
+                        <span className="muted">完成于</span>
+                        <span>{formatDateTime(issue.completedAtUtc)}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                </aside>
               </div>
-            </aside>
-          </div>
 
-          {formError ? <p className="form-error">{formError}</p> : null}
-          {notice ? <p className="form-success">{notice}</p> : null}
-          {!canWrite ? <p className="muted">只读成员</p> : null}
+              {formError ? <p className="form-error">{formError}</p> : null}
+              {notice ? <p className="form-success">{notice}</p> : null}
+              {!canWrite ? <p className="muted">只读成员</p> : null}
 
-          {/* AP-174: 详情页不再有底部「返回 / 保存修改」操作栏，字段编辑完离开焦点即自动保存。 */}
+              {/* AP-174: 详情页不再有底部「返回 / 保存修改」操作栏，字段编辑完离开焦点即自动保存。 */}
+            </div>
+          )}
+
+          {creatingIssue ? (
+            <IssueCreateDialog
+              projectKey={projectKey}
+              columns={project?.columns ?? []}
+              sprints={sprints ?? []}
+              members={project?.members ?? []}
+              onClose={() => setCreatingIssue(false)}
+              onCreated={(created) => navigate(issueDetailPath(created.key))}
+            />
+          ) : null}
+
+          {copyDialogOpen && form ? (
+            <IssueCreateDialog
+              projectKey={projectKey}
+              columns={project?.columns ?? []}
+              sprints={sprints ?? []}
+              members={project?.members ?? []}
+              initialTitle={form.title}
+              initialDescription={form.description}
+              selectableProjects={(projects ?? []).map((item) => ({ key: item.key, name: item.name }))}
+              onClose={() => setCopyDialogOpen(false)}
+              onCreated={(created) => {
+                refreshProject();
+                navigate(issueDetailPath(created.key));
+              }}
+            />
+          ) : null}
+
+          {/* AP-212：编辑弹窗——全部字段可改，迁移项目只在本弹窗提供。 */}
+          {editDialogOpen && issue ? (
+            <IssueEditDialog
+              issue={issue}
+              selectableProjects={(projects ?? [])
+                .filter((item) => item.myRole !== "Viewer")
+                .map((item) => ({ key: item.key, name: item.name }))}
+              onClose={() => setEditDialogOpen(false)}
+              onSaved={(saved) => {
+                setEditDialogOpen(false);
+                setDraft(null);
+                setNotice("已保存");
+                refreshIssue();
+                // 迁移项目后 issue key 变化：刷新两个项目的列表并跳到新链接，避免停留在旧地址。
+                if (saved.projectKey !== projectKey) {
+                  queryClient.invalidateQueries({ queryKey: ["project", saved.projectKey] });
+                  queryClient.invalidateQueries({ queryKey: ["projects"] });
+                  navigate(issueDetailPath(saved.key), { replace: true });
+                }
+              }}
+            />
+          ) : null}
+
+          {previewAttachment ? (
+            <ImagePreview attachment={previewAttachment} onClose={() => setPreviewAttachment(null)} />
+          ) : null}
         </div>
-      )}
-
-      {creatingIssue ? (
-        <IssueCreateDialog
-          projectKey={projectKey}
-          columns={project?.columns ?? []}
-          sprints={sprints ?? []}
-          members={project?.members ?? []}
-          onClose={() => setCreatingIssue(false)}
-          onCreated={(created) => navigate(issueDetailPath(created.key))}
-        />
-      ) : null}
-
-      {copyDialogOpen && form ? (
-        <IssueCreateDialog
-          projectKey={projectKey}
-          columns={project?.columns ?? []}
-          sprints={sprints ?? []}
-          members={project?.members ?? []}
-          initialTitle={form.title}
-          initialDescription={form.description}
-          selectableProjects={(projects ?? []).map((item) => ({ key: item.key, name: item.name }))}
-          onClose={() => setCopyDialogOpen(false)}
-          onCreated={(created) => {
-            refreshProject();
-            navigate(issueDetailPath(created.key));
-          }}
-        />
-      ) : null}
-
-      {/* AP-212：编辑弹窗——全部字段可改，迁移项目只在本弹窗提供。 */}
-      {editDialogOpen && issue ? (
-        <IssueEditDialog
-          issue={issue}
-          selectableProjects={(projects ?? [])
-            .filter((item) => item.myRole !== "Viewer")
-            .map((item) => ({ key: item.key, name: item.name }))}
-          onClose={() => setEditDialogOpen(false)}
-          onSaved={(saved) => {
-            setEditDialogOpen(false);
-            setDraft(null);
-            setNotice("已保存");
-            refreshIssue();
-            // 迁移项目后 issue key 变化：刷新两个项目的列表并跳到新链接，避免停留在旧地址。
-            if (saved.projectKey !== projectKey) {
-              queryClient.invalidateQueries({ queryKey: ["project", saved.projectKey] });
-              queryClient.invalidateQueries({ queryKey: ["projects"] });
-              navigate(issueDetailPath(saved.key), { replace: true });
-            }
-          }}
-        />
-      ) : null}
-
-      {previewAttachment ? (
-        <ImagePreview attachment={previewAttachment} onClose={() => setPreviewAttachment(null)} />
-      ) : null}
-      </div>
       </main>
       <ScrollControls />
     </div>

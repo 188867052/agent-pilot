@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ListPage from "./ListPage";
 import type { IssueSummary } from "../lib/types";
+import ListPage from "./ListPage";
 
 function issue(id: number, overrides: Partial<IssueSummary> = {}): IssueSummary {
   return {
@@ -25,14 +25,11 @@ function issue(id: number, overrides: Partial<IssueSummary> = {}): IssueSummary 
     dueDate: null,
     rank: id,
     autoExecute: true,
-    ...overrides
+    ...overrides,
   };
 }
 
-const issues = [
-  issue(1, { title: "beta" }),
-  issue(2, { title: "alpha" })
-];
+const issues = [issue(1, { title: "beta" }), issue(2, { title: "alpha" })];
 
 function renderList(path = "/JIRA/list") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -43,29 +40,39 @@ function renderList(path = "/JIRA/list") {
           <Route path="/:projectKey/list" element={<ListPage />} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
 function rowTitles() {
-  return screen.getAllByRole("row").slice(1).map((row) => (row as HTMLTableRowElement).cells[1].textContent ?? "");
+  return screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => (row as HTMLTableRowElement).cells[1].textContent ?? "");
 }
 
 describe("ListPage 列排序", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (String(url).includes("/projects/JIRA")) {
-        if (String(url).includes("/issues")) {
-          return { ok: true, status: 200, json: async () => issues };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
+          return { ok: true, status: 200, json: async () => [] };
         }
-        return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+        if (String(url).includes("/projects/JIRA")) {
+          if (String(url).includes("/issues")) {
+            return { ok: true, status: 200, json: async () => issues };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("AP-329: 项目列表展示自动 Merge 与 Hotfix 列", async () => {
@@ -96,22 +103,28 @@ describe("ListPage 列排序", () => {
 describe("ListPage 多选筛选与偏好", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (String(url).includes("/projects/JIRA")) {
-        if (String(url).includes("/issues")) {
-          return { ok: true, status: 200, json: async () => issues };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
+          return { ok: true, status: 200, json: async () => [] };
         }
-        return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+        if (String(url).includes("/projects/JIRA")) {
+          if (String(url).includes("/issues")) {
+            return { ok: true, status: 200, json: async () => issues };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
-  const requestedUrls = () =>
-    vi.mocked(globalThis.fetch).mock.calls.map((call) => String(call[0]));
+  const requestedUrls = () => vi.mocked(globalThis.fetch).mock.calls.map((call) => String(call[0]));
 
   it("类型下拉可以多选并写入 URL 查询", async () => {
     renderList();
@@ -127,7 +140,9 @@ describe("ListPage 多选筛选与偏好", () => {
   it("下次进入时恢复保存的筛选条件", async () => {
     window.localStorage.setItem("jl:list-filters:JIRA", JSON.stringify({ types: "Bug", search: "alpha" }));
     renderList();
-    await waitFor(() => expect(requestedUrls().some((url) => url.includes("types=Bug") && url.includes("search=alpha"))).toBe(true));
+    await waitFor(() =>
+      expect(requestedUrls().some((url) => url.includes("types=Bug") && url.includes("search=alpha"))).toBe(true),
+    );
     expect(screen.getByLabelText("缺陷")).toBeChecked();
   });
 
@@ -153,7 +168,11 @@ describe("ListPage 多选筛选与偏好", () => {
   it("AP-238: dateType=updated 时按更新时间透传 From / To，时间列悬停显示具体时间 tooltip", async () => {
     renderList("/JIRA/list?from=2026-12-20&to=2026-12-21&dateType=updated");
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
-    expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-21") && url.includes("dateType=updated"))).toBe(true);
+    expect(
+      requestedUrls().some(
+        (url) => url.includes("from=2026-12-20") && url.includes("to=2026-12-21") && url.includes("dateType=updated"),
+      ),
+    ).toBe(true);
     expect(screen.getByLabelText("时间类型")).toHaveValue("updated");
     expect(screen.getByRole("group", { name: "更新时间范围" })).toBeInTheDocument();
 
@@ -167,23 +186,32 @@ describe("ListPage 多选筛选与偏好", () => {
 
     // 切回创建时间后不再传 dateType，范围筛选仍保留。
     fireEvent.change(screen.getByLabelText("时间类型"), { target: { value: "created" } });
-    await waitFor(() => expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && !url.includes("dateType="))).toBe(true));
+    await waitFor(() =>
+      expect(requestedUrls().some((url) => url.includes("from=2026-12-20") && !url.includes("dateType="))).toBe(true),
+    );
     expect(screen.getByRole("group", { name: "创建时间范围" })).toBeInTheDocument();
   });
 });
 
 describe("ListPage 分页信息位置", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
-        return { ok: true, status: 200, json: async () => [] };
-      }
-      if (String(url).includes("/projects/JIRA")) {
-        if (String(url).includes("/issues")) return { ok: true, status: 200, json: async () => issues };
-        return { ok: true, status: 200, json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }) };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/projects/JIRA/sprints") || String(url).includes("/projects/JIRA/backlog")) {
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        if (String(url).includes("/projects/JIRA")) {
+          if (String(url).includes("/issues")) return { ok: true, status: 200, json: async () => issues };
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ key: "JIRA", name: "Jira", myRole: "Viewer", members: [], columns: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("分页条数显示在状态筛选之后且不再占据底部分页栏", async () => {

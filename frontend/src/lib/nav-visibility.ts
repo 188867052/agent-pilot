@@ -5,7 +5,7 @@ export const PROJECT_NAV_ITEMS = [
   { to: "board", label: "看板", key: "project:board", icon: "board" },
   { to: "list", label: "列表", key: "project:list", icon: "list" },
   { to: "backlog", label: "Backlog", key: "project:backlog", icon: "backlog" },
-  { to: "dashboard", label: "仪表盘", key: "project:dashboard", icon: "dashboard" }
+  { to: "dashboard", label: "仪表盘", key: "project:dashboard", icon: "dashboard" },
 ] as const;
 
 /** AP-293：顶栏「设置」入口（齿轮图标），位于仪表盘右侧，由全局导航链接里的「设置」开关控制显隐。 */
@@ -23,8 +23,8 @@ export const NAV_LINK_GROUPS = [
       { key: "global:settings", label: "设置" },
       { key: "global:stats", label: "顶部状态统计" },
       // AP-237: 控制顶部左上角「其他站点快捷链接」下拉是否展示。
-      { key: "global:sites", label: "其他站点快捷链接" }
-    ]
+      { key: "global:sites", label: "其他站点快捷链接" },
+    ],
   },
   {
     title: "项目导航链接",
@@ -32,9 +32,9 @@ export const NAV_LINK_GROUPS = [
       { key: "project:board", label: "看板" },
       { key: "project:list", label: "列表" },
       { key: "project:backlog", label: "Backlog" },
-      { key: "project:dashboard", label: "仪表盘" }
-    ]
-  }
+      { key: "project:dashboard", label: "仪表盘" },
+    ],
+  },
 ] as const;
 
 export type NavVisibility = Record<string, boolean>;
@@ -43,7 +43,7 @@ const STORAGE_KEY = "jl:nav-visibility";
 const CHANGE_EVENT = "jl:nav-visibility-change";
 
 export const DEFAULT_NAV_VISIBILITY: NavVisibility = Object.fromEntries(
-  NAV_LINK_GROUPS.flatMap((group) => group.items.map((item) => [item.key, true]))
+  NAV_LINK_GROUPS.flatMap((group) => group.items.map((item) => [item.key, true])),
 );
 
 let snapshot: NavVisibility = { ...DEFAULT_NAV_VISIBILITY };
@@ -73,7 +73,11 @@ export function saveNavVisibility(next: NavVisibility): NavVisibility {
   }
   snapshot = cleaned;
   if (typeof window !== "undefined") {
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned)); } catch { /* 忽略存储不可用 */ }
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+    } catch {
+      /* 忽略存储不可用 */
+    }
     // AP-253：导航显示/隐藏是站点级配置，同步落库（localStorage 仅作首屏缓存）。
     persistUiSetting("nav-visibility", cleaned);
     window.dispatchEvent(new Event(CHANGE_EVENT));
@@ -96,7 +100,11 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function useNavVisibility(): NavVisibility {
-  return useSyncExternalStore(subscribe, () => snapshot, () => DEFAULT_NAV_VISIBILITY);
+  return useSyncExternalStore(
+    subscribe,
+    () => snapshot,
+    () => DEFAULT_NAV_VISIBILITY,
+  );
 }
 
 export function isNavVisible(visibility: NavVisibility, key: string): boolean {

@@ -21,8 +21,10 @@ const chromePath = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome",
-  "/usr/bin/chromium"
-].filter(Boolean).find((candidate) => existsSync(candidate));
+  "/usr/bin/chromium",
+]
+  .filter(Boolean)
+  .find((candidate) => existsSync(candidate));
 if (!chromePath) throw new Error("未找到 Chrome，请设置 E2E_CHROME");
 
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
@@ -97,7 +99,7 @@ class Cdp {
     const response = await this.send("Runtime.evaluate", {
       expression,
       awaitPromise: true,
-      returnByValue: true
+      returnByValue: true,
     });
     if (response.result?.exceptionDetails) {
       throw new Error(`页面脚本异常：${JSON.stringify(response.result.exceptionDetails)}`);
@@ -136,11 +138,20 @@ async function main() {
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   const port = 9800 + Math.floor(Math.random() * 150);
   const profileDir = join(tmpdir(), `jira-e2e-ap157-${Date.now()}-${port}`);
-  const chrome = spawn(chromePath, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-    "--window-size=1440,900", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profileDir}`, "about:blank"
-  ], { stdio: "ignore" });
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--window-size=1440,900",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
   let cdp;
 
   try {
@@ -155,13 +166,15 @@ async function main() {
         clientId: "jira",
         redirectUri: `${BASE}/api/auth/sso/callback`,
         state: "e2e-ap-157",
-        next: `/p/issues/${ISSUE_KEY}`
-      })
+        next: `/p/issues/${ISSUE_KEY}`,
+      }),
     }).then((response) => response.json());
     assert(login.redirectUrl, "SSO 登录未返回 redirectUrl");
     const ticket = new URL(login.redirectUrl).searchParams.get("ticket");
     assert(ticket, "SSO 登录未返回 ticket");
-    await cdp.navigate(`${BASE}/api/auth/sso/callback?ticket=${encodeURIComponent(ticket)}&state=e2e-ap-157&next=${encodeURIComponent(`/p/issues/${ISSUE_KEY}`)}`);
+    await cdp.navigate(
+      `${BASE}/api/auth/sso/callback?ticket=${encodeURIComponent(ticket)}&state=e2e-ap-157&next=${encodeURIComponent(`/p/issues/${ISSUE_KEY}`)}`,
+    );
     await cdp.waitFor("!!localStorage.getItem('jl_token')", "SSO 回调建立登录态");
     record("SSO 登录", `账号 ${EMAIL} 通过 ticket 回调建立登录态`);
 
@@ -169,21 +182,42 @@ async function main() {
     await cdp.eval("localStorage.setItem('jl:nav-visibility', JSON.stringify({'global:stats': false}))");
 
     await cdp.navigate(`${BASE}/p/issues/${ISSUE_KEY}`);
-    await cdp.waitFor(`location.pathname === '/p/issues/${ISSUE_KEY}'
-      && JSON.parse(localStorage.getItem('jl:recent-issues') ?? '[]').some((item) => item.key === '${ISSUE_KEY}')`, "详情访问记录");
+    await cdp.waitFor(
+      `location.pathname === '/p/issues/${ISSUE_KEY}'
+      && JSON.parse(localStorage.getItem('jl:recent-issues') ?? '[]').some((item) => item.key === '${ISSUE_KEY}')`,
+      "详情访问记录",
+    );
     record("访问记录", `${ISSUE_KEY} 已写入最近访问`);
 
     await cdp.navigate(`${BASE}/p/AP/board`);
-    await cdp.waitFor(`document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')
-      && document.querySelectorAll('.board-page, .board, [class*="board"]').length > 0`, "看板顶部最近访问入口");
-    await cdp.eval("document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger').click()");
-    await cdp.waitFor("document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')?.getAttribute('aria-expanded') === 'true'", "看板最近访问下拉展开");
-    const boardLinks = await cdp.eval("[...document.querySelectorAll('.app-header .recent-issues-dropdown a')].map((link) => link.getAttribute('href'))");
-    assert(boardLinks.includes(`/p/issues/${ISSUE_KEY}`), `看板最近访问下拉缺少 ${ISSUE_KEY}：${JSON.stringify(boardLinks)}`);
-    await cdp.eval(`document.querySelector('.app-header .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]').click()`);
-    await cdp.waitFor(`location.pathname === '/p/issues/${ISSUE_KEY}'
+    await cdp.waitFor(
+      `document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')
+      && document.querySelectorAll('.board-page, .board, [class*="board"]').length > 0`,
+      "看板顶部最近访问入口",
+    );
+    await cdp.eval(
+      "document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger').click()",
+    );
+    await cdp.waitFor(
+      "document.querySelector('.app-header .project-tabs .recent-issues-menu .recent-issues-trigger')?.getAttribute('aria-expanded') === 'true'",
+      "看板最近访问下拉展开",
+    );
+    const boardLinks = await cdp.eval(
+      "[...document.querySelectorAll('.app-header .recent-issues-dropdown a')].map((link) => link.getAttribute('href'))",
+    );
+    assert(
+      boardLinks.includes(`/p/issues/${ISSUE_KEY}`),
+      `看板最近访问下拉缺少 ${ISSUE_KEY}：${JSON.stringify(boardLinks)}`,
+    );
+    await cdp.eval(
+      `document.querySelector('.app-header .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]').click()`,
+    );
+    await cdp.waitFor(
+      `location.pathname === '/p/issues/${ISSUE_KEY}'
       && !!document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger')
-      && !!document.querySelector('.issue-shell .issue-title')`, "从看板进入详情页并加载完成");
+      && !!document.querySelector('.issue-shell .issue-title')`,
+      "从看板进入详情页并加载完成",
+    );
     const layout = await cdp.eval(`(() => {
       const header = document.querySelector('.app-header');
       const nav = document.querySelector('.issue-project-tabs');
@@ -218,17 +252,38 @@ async function main() {
         noHScroll: document.documentElement.scrollWidth <= innerWidth + 1
       };
     })()`);
-    assert(layout.headerTop === 0 && layout.triggerTop >= 0 && layout.triggerBottom <= layout.headerBottom && layout.isInNavAfterSettings,
-      `最近访问不在详情页屏幕最上方「设置」右侧：${JSON.stringify(layout)}`);
-    assert(layout.navParentIsHeader && layout.navAfterCrumb && layout.readmeStillRendered && layout.beforeReadme
-      && layout.statsAfterReadme && layout.tabLabels.join(',') === '看板,列表,Backlog,仪表盘,成员,设置,关于'
-      && layout.triggerLeft >= layout.navLeft && layout.triggerRight <= layout.navRight
-      && layout.navScrollWidth <= layout.navClientWidth && layout.noHScroll,
-      `详情页顶部导航未与项目页一致（紧跟面包屑、看板→最近访问→README 完整可见、统计内联在尾部）：${JSON.stringify(layout)}`);
-    record("详情页顶部导航", `看板 → 最近访问 → README → 状态统计 紧跟面包屑完整显示在顶部栏内，最近访问位于「设置」右侧，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`);
+    assert(
+      layout.headerTop === 0 &&
+        layout.triggerTop >= 0 &&
+        layout.triggerBottom <= layout.headerBottom &&
+        layout.isInNavAfterSettings,
+      `最近访问不在详情页屏幕最上方「设置」右侧：${JSON.stringify(layout)}`,
+    );
+    assert(
+      layout.navParentIsHeader &&
+        layout.navAfterCrumb &&
+        layout.readmeStillRendered &&
+        layout.beforeReadme &&
+        layout.statsAfterReadme &&
+        layout.tabLabels.join(",") === "看板,列表,Backlog,仪表盘,成员,设置,关于" &&
+        layout.triggerLeft >= layout.navLeft &&
+        layout.triggerRight <= layout.navRight &&
+        layout.navScrollWidth <= layout.navClientWidth &&
+        layout.noHScroll,
+      `详情页顶部导航未与项目页一致（紧跟面包屑、看板→最近访问→README 完整可见、统计内联在尾部）：${JSON.stringify(layout)}`,
+    );
+    record(
+      "详情页顶部导航",
+      `看板 → 最近访问 → README → 状态统计 紧跟面包屑完整显示在顶部栏内，最近访问位于「设置」右侧，top=${layout.triggerTop}px，headerBottom=${layout.headerBottom}px`,
+    );
 
-    await cdp.eval("document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger').click()");
-    await cdp.waitFor(`!!document.querySelector('.app-header .issue-project-tabs .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`, "详情页最近访问下拉");
+    await cdp.eval(
+      "document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger').click()",
+    );
+    await cdp.waitFor(
+      `!!document.querySelector('.app-header .issue-project-tabs .recent-issues-dropdown a[href="/p/issues/${ISSUE_KEY}"]')`,
+      "详情页最近访问下拉",
+    );
     const dropdown = await cdp.eval(`(() => {
       const trigger = document.querySelector('.app-header .issue-project-tabs > .recent-issues-menu .recent-issues-trigger');
       const panel = document.querySelector('.app-header .issue-project-tabs .recent-issues-panel');
@@ -242,8 +297,10 @@ async function main() {
         panel: rect ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right } : null
       };
     })()`);
-    assert(dropdown.expanded === "true" && dropdown.links.includes(`/p/issues/${ISSUE_KEY}`) && dropdown.panelVisible,
-      `详情页下拉内容或可见性异常：${JSON.stringify(dropdown)}`);
+    assert(
+      dropdown.expanded === "true" && dropdown.links.includes(`/p/issues/${ISSUE_KEY}`) && dropdown.panelVisible,
+      `详情页下拉内容或可见性异常：${JSON.stringify(dropdown)}`,
+    );
     await sleep(300);
     const screenshot = await cdp.screenshot("issue-detail-recent-menu.png");
     record("详情页下拉", `下拉已展开并包含 ${ISSUE_KEY}，截图 ${screenshot}`);

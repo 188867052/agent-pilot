@@ -1,25 +1,28 @@
-import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProjectReadmePage from "./ProjectReadmePage";
 
 describe("ProjectReadmePage", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).includes("/api/projects/AP/readme")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            repoUrl: "https://github.com/188867052/agent-pilot",
-            readmeUrl: "/readme/AP.md",
-            markdown: "# Agent Pilot\n\n**Markdown** 格式正常显示。"
-          })
-        };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/api/projects/AP/readme")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              repoUrl: "https://github.com/188867052/agent-pilot",
+              readmeUrl: "/readme/AP.md",
+              markdown: "# Agent Pilot\n\n**Markdown** 格式正常显示。",
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("AP-95 返工: 独立页面加载 README 并以 Markdown 格式渲染（无弹出框）", async () => {
@@ -31,7 +34,7 @@ describe("ProjectReadmePage", () => {
             <Route path="/:projectKey/readme" element={<ProjectReadmePage />} />
           </Routes>
         </MemoryRouter>
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Agent Pilot" })).toBeInTheDocument();
     expect(screen.getByText("Markdown").tagName).toBe("STRONG");

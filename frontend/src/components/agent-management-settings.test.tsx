@@ -10,7 +10,7 @@ function renderSettings() {
       <ConfirmProvider>
         <AgentManagementSettings />
       </ConfirmProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
 
@@ -26,7 +26,7 @@ const agentsPayload = [
     durationSeconds: 192,
     lastHeartbeatAtUtc: new Date().toISOString(),
     updatedAtUtc: new Date().toISOString(),
-    pendingCommands: 2
+    pendingCommands: 2,
   },
   {
     id: 2,
@@ -39,7 +39,7 @@ const agentsPayload = [
     durationSeconds: 0,
     lastHeartbeatAtUtc: new Date().toISOString(),
     updatedAtUtc: new Date().toISOString(),
-    pendingCommands: 0
+    pendingCommands: 0,
   },
   {
     id: 3,
@@ -52,15 +52,15 @@ const agentsPayload = [
     durationSeconds: 0,
     lastHeartbeatAtUtc: new Date(Date.now() - 600000).toISOString(),
     updatedAtUtc: new Date().toISOString(),
-    pendingCommands: 0
-  }
+    pendingCommands: 0,
+  },
 ];
 
 function mockAgentsFetch() {
   return vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
     ok: true,
     status: 200,
-    json: async () => agentsPayload
+    json: async () => agentsPayload,
   }));
 }
 
@@ -145,11 +145,14 @@ describe("AgentManagementSettings AP-295", () => {
   });
 
   it("接口失败时展示错误提示", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: false,
-      status: 500,
-      json: async () => ({ message: "加载 Agent 状态失败" })
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ message: "加载 Agent 状态失败" }),
+      })),
+    );
     renderSettings();
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
@@ -159,9 +162,12 @@ describe("AgentManagementSettings AP-295", () => {
       ...agentsPayload[1],
       id: 100 + index,
       name: `Agent-${String(index + 1).padStart(2, "0")}`,
-      status: index === 0 ? "offline" : "idle"
+      status: index === 0 ? "offline" : "idle",
     }));
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => manyAgents })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => manyAgents })),
+    );
     renderSettings();
     await screen.findByTestId("agent-row-Agent-01");
 
@@ -185,8 +191,14 @@ describe("AgentManagementSettings AP-295", () => {
       if (url.includes("/agents/purge-offline") && init?.method === "POST") {
         return { ok: true, status: 200, json: async () => ({ removed: 1, agentNames: ["Cloud Agent"] }) };
       }
-      const purged = fetchMock.mock.calls.some(([callInput, callInit]) => String(callInput).includes("/agents/purge-offline") && callInit?.method === "POST");
-      return { ok: true, status: 200, json: async () => purged ? agentsPayload.filter((agent) => agent.name !== "Cloud Agent") : agentsPayload };
+      const purged = fetchMock.mock.calls.some(
+        ([callInput, callInit]) => String(callInput).includes("/agents/purge-offline") && callInit?.method === "POST",
+      );
+      return {
+        ok: true,
+        status: 200,
+        json: async () => (purged ? agentsPayload.filter((agent) => agent.name !== "Cloud Agent") : agentsPayload),
+      };
     });
     vi.stubGlobal("fetch", fetchMock);
     renderSettings();
@@ -198,7 +210,13 @@ describe("AgentManagementSettings AP-295", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/agents/purge-offline"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "确认清理" }));
 
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes("/agents/purge-offline") && init?.method === "POST")).toBe(true));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) => String(input).includes("/agents/purge-offline") && init?.method === "POST",
+        ),
+      ).toBe(true),
+    );
     expect(await screen.findByText("已清理 1 个离线 Agent：Cloud Agent")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("agent-row-Cloud Agent")).toBeNull());
   });
@@ -221,7 +239,11 @@ describe("AgentManagementSettings AP-295", () => {
     const editor = screen.getByRole("group", { name: "配置项目角色" });
     fireEvent.click(within(editor).getByRole("checkbox", { name: "架构评审 Agent" }));
     fireEvent.click(within(editor).getByRole("button", { name: "保存角色" }));
-    expect(JSON.parse(window.localStorage.getItem("jl:agent-roles")!)).toEqual(["Release Agent", "开发 Agent", "测试 Agent"]);
+    expect(JSON.parse(window.localStorage.getItem("jl:agent-roles")!)).toEqual([
+      "Release Agent",
+      "开发 Agent",
+      "测试 Agent",
+    ]);
     expect(screen.queryByRole("group", { name: "配置项目角色" })).toBeNull();
     expect(screen.queryByRole("button", { name: /架构评审 Agent/ })).toBeNull();
   });

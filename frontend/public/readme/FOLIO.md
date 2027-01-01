@@ -9,15 +9,15 @@ Folio 是一个基于 **FastAPI + Vue 3 + SQL Server** 的轻量文档管理平�
 
 ## 功能特性
 
-| 模块 | 说明 |
-| --- | --- |
+| 模块          | 说明                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Markdown 编辑 | 左侧编写、右侧实时预览，支持「编辑 / 分屏 / 预览」三种模式；支持标题、列表、表格、引用、代码块、链接与图片；`html: false` 渲染防注入 |
-| 自动目录 | 根据 `#` ~ `######` 标题实时生成目录大纲，按层级缩进；点击目录项平滑滚动到对应章节，并随预览滚动高亮当前章节 |
-| 版本历史 | 每次保存生成版本快照（含标题、正文、备注、时间）；可查看任意历史版本并一键恢复，恢复动作本身也会生成新版本，历史不丢失 |
-| 全文搜索 | 同时检索文档标题与正文，标题命中优先；返回命中片段并在侧栏高亮关键词，点击结果直接打开文档 |
-| 附件管理 | 支持点击/拖拽上传（单文件 ≤ 20MB），图片缩略图预览、下载、删除；可将附件以 Markdown 链接或图片语法一键插入正文 |
-| 数据持久化 | SQL Server 数据库保存文档/版本/附件元数据；附件原文件存放在 `/var/lib/folio/uploads/` |
-| 其他 | 未保存修改提示、`Ctrl/Cmd + S` 保存、切换文档自动暂存、删除文档级联清理版本与附件、响应式布局、健康检查与统计接口 |
+| 自动目录      | 根据 `#` ~ `######` 标题实时生成目录大纲，按层级缩进；点击目录项平滑滚动到对应章节，并随预览滚动高亮当前章节                         |
+| 版本历史      | 每次保存生成版本快照（含标题、正文、备注、时间）；可查看任意历史版本并一键恢复，恢复动作本身也会生成新版本，历史不丢失               |
+| 全文搜索      | 同时检索文档标题与正文，标题命中优先；返回命中片段并在侧栏高亮关键词，点击结果直接打开文档                                           |
+| 附件管理      | 支持点击/拖拽上传（单文件 ≤ 20MB），图片缩略图预览、下载、删除；可将附件以 Markdown 链接或图片语法一键插入正文                       |
+| 数据持久化    | SQL Server 数据库保存文档/版本/附件元数据；附件原文件存放在 `/var/lib/folio/uploads/`                                                |
+| 其他          | 未保存修改提示、`Ctrl/Cmd + S` 保存、切换文档自动暂存、删除文档级联清理版本与附件、响应式布局、健康检查与统计接口                    |
 
 ### 版本历史
 
@@ -136,23 +136,23 @@ E2E_BASE_URL=http://127.0.0.1:8000 E2E_EVIDENCE_DIR=./artifacts/ui-evidence npx 
 
 ## API 一览
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/api/health` | 健康检查，返回 `{"status":"ok","service":"folio",...}` |
-| GET | `/api/stats` | 统计文档数、版本数、附件数与附件占用字节数 |
-| GET | `/api/documents` | 文档列表（按最近更新倒序，含摘要、版本数、附件数） |
-| POST | `/api/documents` | 新建文档 `{title, content}`，同时创建版本 v1 |
-| GET | `/api/documents/{id}` | 文档详情（正文与附件列表） |
-| PUT | `/api/documents/{id}` | 更新文档 `{title, content, note?}`；有变化时追加新版本 |
-| DELETE | `/api/documents/{id}` | 删除文档，级联删除版本、附件记录与附件文件 |
-| GET | `/api/documents/{id}/versions` | 版本列表（版本号倒序） |
-| GET | `/api/documents/{id}/versions/{versionId}` | 指定版本内容 |
-| POST | `/api/documents/{id}/versions/{versionId}/restore` | 恢复到指定版本（生成新版本） |
-| GET | `/api/documents/{id}/attachments` | 文档附件列表 |
-| POST | `/api/documents/{id}/attachments` | 上传附件（`multipart/form-data`，字段 `file`，≤ 20MB） |
-| GET | `/api/attachments/{id}/download` | 下载附件；`?inline=1` 时内联返回（用于图片预览/正文渲染） |
-| DELETE | `/api/attachments/{id}` | 删除附件记录与文件 |
-| GET | `/api/search?q=关键词` | 全文搜索，返回 `{query, count, results:[{id,title,snippet,matchedIn,updatedAt}]}` |
+| 方法   | 路径                                               | 说明                                                                              |
+| ------ | -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/api/health`                                      | 健康检查，返回 `{"status":"ok","service":"folio",...}`                            |
+| GET    | `/api/stats`                                       | 统计文档数、版本数、附件数与附件占用字节数                                        |
+| GET    | `/api/documents`                                   | 文档列表（按最近更新倒序，含摘要、版本数、附件数）                                |
+| POST   | `/api/documents`                                   | 新建文档 `{title, content}`，同时创建版本 v1                                      |
+| GET    | `/api/documents/{id}`                              | 文档详情（正文与附件列表）                                                        |
+| PUT    | `/api/documents/{id}`                              | 更新文档 `{title, content, note?}`；有变化时追加新版本                            |
+| DELETE | `/api/documents/{id}`                              | 删除文档，级联删除版本、附件记录与附件文件                                        |
+| GET    | `/api/documents/{id}/versions`                     | 版本列表（版本号倒序）                                                            |
+| GET    | `/api/documents/{id}/versions/{versionId}`         | 指定版本内容                                                                      |
+| POST   | `/api/documents/{id}/versions/{versionId}/restore` | 恢复到指定版本（生成新版本）                                                      |
+| GET    | `/api/documents/{id}/attachments`                  | 文档附件列表                                                                      |
+| POST   | `/api/documents/{id}/attachments`                  | 上传附件（`multipart/form-data`，字段 `file`，≤ 20MB）                            |
+| GET    | `/api/attachments/{id}/download`                   | 下载附件；`?inline=1` 时内联返回（用于图片预览/正文渲染）                         |
+| DELETE | `/api/attachments/{id}`                            | 删除附件记录与文件                                                                |
+| GET    | `/api/search?q=关键词`                             | 全文搜索，返回 `{query, count, results:[{id,title,snippet,matchedIn,updatedAt}]}` |
 
 ## 部署
 
@@ -167,20 +167,20 @@ bash deploy/deploy.sh
 
 ### 远端目录与配置
 
-| 路径 | 说明 |
-| --- | --- |
-| `/opt/folio/current` | 当前生效的发布目录（指向 `/opt/folio/releases/<release_id>`） |
-| `/opt/folio/venv` | Python 虚拟环境（FastAPI / uvicorn / python-multipart） |
-| `/etc/folio/folio.env` | 环境变量：`FOLIO_DATA_DIR=/var/lib/folio`、`FOLIO_STATIC_DIR=/opt/folio/current/static` |
-| `/var/lib/folio/uploads/` | 附件原文件（随机存储名，原始文件名保存在数据库） |
-| `/etc/systemd/system/folio.service` | systemd 服务单元（默认端口 8085） |
+| 路径                                | 说明                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `/opt/folio/current`                | 当前生效的发布目录（指向 `/opt/folio/releases/<release_id>`）                           |
+| `/opt/folio/venv`                   | Python 虚拟环境（FastAPI / uvicorn / python-multipart）                                 |
+| `/etc/folio/folio.env`              | 环境变量：`FOLIO_DATA_DIR=/var/lib/folio`、`FOLIO_STATIC_DIR=/opt/folio/current/static` |
+| `/var/lib/folio/uploads/`           | 附件原文件（随机存储名，原始文件名保存在数据库）                                        |
+| `/etc/systemd/system/folio.service` | systemd 服务单元（默认端口 8085）                                                       |
 
 ### 环境变量
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `FOLIO_DATA_DIR` | `backend/data`（线上 `/var/lib/folio`） | 数据库与附件存储目录 |
-| `FOLIO_STATIC_DIR` | `backend/static`（线上 `/opt/folio/current/static`） | 前端构建产物目录 |
+| 变量               | 默认值                                               | 说明                 |
+| ------------------ | ---------------------------------------------------- | -------------------- |
+| `FOLIO_DATA_DIR`   | `backend/data`（线上 `/var/lib/folio`）              | 数据库与附件存储目录 |
+| `FOLIO_STATIC_DIR` | `backend/static`（线上 `/opt/folio/current/static`） | 前端构建产物目录     |
 
 ## 设计说明
 

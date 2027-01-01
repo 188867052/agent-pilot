@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { STATUS_CATEGORIES, getStatusConfig } from "./status-config";
+import { getStatusConfig, STATUS_CATEGORIES } from "./status-config";
 import type { ColumnCategory } from "./types";
 import { persistUiSetting } from "./ui-settings";
 
@@ -18,9 +18,7 @@ const CHANGE_EVENT = "jl:board-columns-change";
 /** 规范化隐藏列表：仅保留合法状态类别并保持固定顺序；至少保留一个可见状态列。 */
 export function normalizeBoardColumnsConfig(config: unknown): BoardColumnsConfig {
   const rawHidden = (config as { hidden?: unknown } | null)?.hidden;
-  const hidden = Array.isArray(rawHidden)
-    ? STATUS_CATEGORIES.filter((category) => rawHidden.includes(category))
-    : [];
+  const hidden = Array.isArray(rawHidden) ? STATUS_CATEGORIES.filter((category) => rawHidden.includes(category)) : [];
   if (hidden.length >= STATUS_CATEGORIES.length) {
     return { hidden: STATUS_CATEGORIES.slice(0, -1) };
   }
@@ -37,7 +35,7 @@ export function getBoardColumnsConfig(): BoardColumnsConfig {
   // AP-284：首次读取兼容旧版实现——此前看板隐藏列复用 status-config.enabled=false，迁移过来。
   const legacyEnabled = getStatusConfig().enabled;
   return normalizeBoardColumnsConfig({
-    hidden: STATUS_CATEGORIES.filter((category) => legacyEnabled?.[category] === false)
+    hidden: STATUS_CATEGORIES.filter((category) => legacyEnabled?.[category] === false),
   });
 }
 

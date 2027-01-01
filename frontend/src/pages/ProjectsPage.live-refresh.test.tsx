@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ProjectsPage from "./ProjectsPage";
 import { AuthContext } from "../app-context";
 import { DEFAULT_STATS_REFRESH_MS } from "../lib/stats-refresh";
+import ProjectsPage from "./ProjectsPage";
 
 const project = (overrides: Record<string, unknown> = {}) => ({
   id: 5,
@@ -21,7 +21,7 @@ const project = (overrides: Record<string, unknown> = {}) => ({
   memberCount: 2,
   myRole: "Admin",
   lead: null,
-  ...overrides
+  ...overrides,
 });
 
 function renderProjects() {
@@ -35,7 +35,7 @@ function renderProjects() {
           <ProjectsPage />
         </MemoryRouter>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
   return { queryClient, ...result };
 }
@@ -44,15 +44,18 @@ const cardStats = () => document.querySelector(".project-grid .project-card .pro
 
 describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
-      if (String(url).includes("/api/projects/reorder") && options?.method === "POST") {
-        return { ok: true, status: 200, json: async () => [project({ id: 6, key: "OPS" }), project()] };
-      }
-      if (String(url).includes("/api/projects")) {
-        return { ok: true, status: 200, json: async () => [project()] };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (String(url).includes("/api/projects/reorder") && options?.method === "POST") {
+          return { ok: true, status: 200, json: async () => [project({ id: 6, key: "OPS" }), project()] };
+        }
+        if (String(url).includes("/api/projects")) {
+          return { ok: true, status: 200, json: async () => [project()] };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("项目列表数据刷新后卡片统计与顶部汇总一起更新（不再冻结首屏快照）", async () => {
@@ -65,9 +68,10 @@ describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
 
     // 模拟一次轮询返回新计数：待办 1→0、进行中 1→2、待检测 3→4、已关闭 5→6
     act(() => {
-      queryClient.setQueryData(["projects"], [
-        project({ todoCount: 0, inProgressCount: 2, doneCount: 4, closeCount: 6 })
-      ]);
+      queryClient.setQueryData(
+        ["projects"],
+        [project({ todoCount: 0, inProgressCount: 2, doneCount: 4, closeCount: 6 })],
+      );
     });
 
     await waitFor(() => expect(cardStats()).toContain("0 待办"));
@@ -90,7 +94,8 @@ describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
     });
     const { queryClient } = renderProjects();
     await screen.findByText("JIRA");
-    const cards = () => [...document.querySelectorAll(".project-grid .project-card .project-key")].map((el) => el.textContent?.trim());
+    const cards = () =>
+      [...document.querySelectorAll(".project-grid .project-card .project-key")].map((el) => el.textContent?.trim());
     expect(cards()).toEqual(["JIRA", "OPS"]);
 
     // 拖拽 OPS 到 JIRA 位置
@@ -105,10 +110,10 @@ describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
 
     // 之后服务端计数变化：顺序保持手工顺序，计数用最新值
     act(() => {
-      queryClient.setQueryData(["projects"], [
-        project({ id: 5, key: "JIRA", todoCount: 9 }),
-        project({ id: 6, key: "OPS", todoCount: 8 })
-      ]);
+      queryClient.setQueryData(
+        ["projects"],
+        [project({ id: 5, key: "JIRA", todoCount: 9 }), project({ id: 6, key: "OPS", todoCount: 8 })],
+      );
     });
     await waitFor(() => expect(cardStats()).toContain("8 待办"));
     expect(cards()).toEqual(["OPS", "JIRA"]);
@@ -121,7 +126,10 @@ describe("ProjectsPage AP-256 卡片随统计胶囊一起刷新", () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const hook = fs.readFileSync(path.resolve(__dirname, "../hooks/use-project-data.ts"), "utf-8");
-    const useProjectsBlock = hook.slice(hook.indexOf("export function useProjects"), hook.indexOf("export function useProject("));
+    const useProjectsBlock = hook.slice(
+      hook.indexOf("export function useProjects"),
+      hook.indexOf("export function useProject("),
+    );
     expect(useProjectsBlock).toContain("useStatsRefreshMs()");
     expect(useProjectsBlock).toContain("refetchInterval: active ? refreshMs : false");
   });

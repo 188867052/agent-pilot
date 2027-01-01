@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import BoardPage from "./BoardPage";
 import { AuthContext } from "../app-context";
+import BoardPage from "./BoardPage";
 
 const column = { id: 1, name: "To Do", category: "Todo", sortOrder: 1, wipLimit: null };
 const issues = Array.from({ length: 45 }, (_, index) => ({
@@ -23,7 +23,7 @@ const issues = Array.from({ length: 45 }, (_, index) => ({
   updatedAtUtc: "2026-12-22T00:00:00Z",
   dueDate: null,
   rank: index,
-  autoExecute: true
+  autoExecute: true,
 }));
 
 const project = {
@@ -34,13 +34,13 @@ const project = {
   lead: null,
   myRole: "Admin",
   columns: [column],
-  members: []
+  members: [],
 };
 
 const board = {
   columns: [{ column, issues }],
   activeSprint: null,
-  sprints: []
+  sprints: [],
 };
 
 function renderBoard() {
@@ -48,7 +48,13 @@ function renderBoard() {
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider
-        value={{ isAuthenticated: true, accountEmail: "admin@jira.local", user: null, signIn: vi.fn(), signOut: vi.fn() }}
+        value={{
+          isAuthenticated: true,
+          accountEmail: "admin@jira.local",
+          user: null,
+          signIn: vi.fn(),
+          signOut: vi.fn(),
+        }}
       >
         <MemoryRouter initialEntries={["/JIRA/board"]}>
           <Routes>
@@ -56,7 +62,7 @@ function renderBoard() {
           </Routes>
         </MemoryRouter>
       </AuthContext.Provider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -64,18 +70,25 @@ describe("BoardPage 列内分页", () => {
   beforeEach(() => {
     // JIRA-41: 每列每页固定 5 条，与视口高度无关。
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 2600 });
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/board")) {
-        return { ok: true, status: 200, json: async () => board };
-      }
-      if (url.endsWith("/projects/JIRA")) {
-        return { ok: true, status: 200, json: async () => project };
-      }
-      if (url.includes("/projects")) {
-        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 45, openIssueCount: 45 }] };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/board")) {
+          return { ok: true, status: 200, json: async () => board };
+        }
+        if (url.endsWith("/projects/JIRA")) {
+          return { ok: true, status: 200, json: async () => project };
+        }
+        if (url.includes("/projects")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ key: "JIRA", name: "Jira", issueCount: 45, openIssueCount: 45 }],
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
   });
 
   it("每列只渲染第一页 5 条卡片，分页控件没有下拉框", async () => {
@@ -109,20 +122,27 @@ describe("BoardPage 列内分页", () => {
     const wipBoard = {
       columns: [{ column: { ...column, wipLimit: 5 }, issues: issues.slice(0, 3) }],
       activeSprint: null,
-      sprints: []
+      sprints: [],
     };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/board")) {
-        return { ok: true, status: 200, json: async () => wipBoard };
-      }
-      if (url.endsWith("/projects/JIRA")) {
-        return { ok: true, status: 200, json: async () => project };
-      }
-      if (url.includes("/projects")) {
-        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 3, openIssueCount: 3 }] };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/board")) {
+          return { ok: true, status: 200, json: async () => wipBoard };
+        }
+        if (url.endsWith("/projects/JIRA")) {
+          return { ok: true, status: 200, json: async () => project };
+        }
+        if (url.includes("/projects")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ key: "JIRA", name: "Jira", issueCount: 3, openIssueCount: 3 }],
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     renderBoard();
     await screen.findByText("看板问题 1");
@@ -154,20 +174,27 @@ describe("BoardPage 列内分页", () => {
     const singlePageBoard = {
       columns: [{ column, issues: issues.slice(0, 3) }],
       activeSprint: null,
-      sprints: []
+      sprints: [],
     };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/board")) {
-        return { ok: true, status: 200, json: async () => singlePageBoard };
-      }
-      if (url.endsWith("/projects/JIRA")) {
-        return { ok: true, status: 200, json: async () => project };
-      }
-      if (url.includes("/projects")) {
-        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 3, openIssueCount: 3 }] };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/board")) {
+          return { ok: true, status: 200, json: async () => singlePageBoard };
+        }
+        if (url.endsWith("/projects/JIRA")) {
+          return { ok: true, status: 200, json: async () => project };
+        }
+        if (url.includes("/projects")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ key: "JIRA", name: "Jira", issueCount: 3, openIssueCount: 3 }],
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     renderBoard();
     await screen.findByText("看板问题 1");
@@ -181,12 +208,20 @@ describe("BoardPage 列内分页", () => {
 
   it("AP-92: 空列不显示分页条", async () => {
     const emptyBoard = { columns: [{ column, issues: [] }], activeSprint: null, sprints: [] };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/board")) return { ok: true, status: 200, json: async () => emptyBoard };
-      if (url.endsWith("/projects/JIRA")) return { ok: true, status: 200, json: async () => project };
-      if (url.includes("/projects")) return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 0, openIssueCount: 0 }] };
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/board")) return { ok: true, status: 200, json: async () => emptyBoard };
+        if (url.endsWith("/projects/JIRA")) return { ok: true, status: 200, json: async () => project };
+        if (url.includes("/projects"))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ key: "JIRA", name: "Jira", issueCount: 0, openIssueCount: 0 }],
+          };
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     renderBoard();
     await screen.findByText("待办");
@@ -198,7 +233,10 @@ describe("BoardPage 列内分页", () => {
     const { container } = renderBoard();
     await screen.findByText("看板问题 1");
     expect(container.querySelectorAll(".issue-card .auto-execute-badge")).toHaveLength(5);
-    expect(container.querySelector(".issue-card-top .auto-execute-badge")).toHaveAttribute("aria-label", "自动部署机器人");
+    expect(container.querySelector(".issue-card-top .auto-execute-badge")).toHaveAttribute(
+      "aria-label",
+      "自动部署机器人",
+    );
   });
 
   it("AP-80: 看板不提供手动排序，始终请求最近更新排序", async () => {
@@ -234,24 +272,39 @@ describe("BoardPage 列内分页", () => {
       { category: "WaitingReply", name: "Waiting Reply" },
       { category: "PendingRelease", name: "Pending Release" },
       { category: "Testing", name: "Testing" },
-      { category: "Closed", name: "Closed" }
+      { category: "Closed", name: "Closed" },
     ];
     const sevenColumns = categories.map((cat, index) => ({
       column: { ...column, id: index + 1, name: cat.name, category: cat.category },
-      issues: []
+      issues: [],
     }));
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("/projects/JIRA/board")) {
-        return { ok: true, status: 200, json: async () => ({ columns: sevenColumns, activeSprint: null, sprints: [] }) };
-      }
-      if (url.endsWith("/projects/JIRA")) {
-        return { ok: true, status: 200, json: async () => ({ ...project, columns: sevenColumns.map((c) => c.column) }) };
-      }
-      if (url.includes("/projects")) {
-        return { ok: true, status: 200, json: async () => [{ key: "JIRA", name: "Jira", issueCount: 0, openIssueCount: 0 }] };
-      }
-      return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/projects/JIRA/board")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ columns: sevenColumns, activeSprint: null, sprints: [] }),
+          };
+        }
+        if (url.endsWith("/projects/JIRA")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ...project, columns: sevenColumns.map((c) => c.column) }),
+          };
+        }
+        if (url.includes("/projects")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ key: "JIRA", name: "Jira", issueCount: 0, openIssueCount: 0 }],
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ message: "not found" }) };
+      }),
+    );
 
     renderBoard();
     await screen.findByRole("navigation", { name: "状态栏翻页" });

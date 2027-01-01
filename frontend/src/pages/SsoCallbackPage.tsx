@@ -17,7 +17,7 @@ export default function SsoCallbackPage() {
       const accessToken = hash.get("accessToken");
       const email = hash.get("email");
       const next = hash.get("next");
-      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      const safeNext = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
       if (!accessToken || !email) {
         setMessage("单点登录信息不完整，请重新登录。");
         return;

@@ -32,12 +32,7 @@ export function CommentComposer({ value, issueId, pending, onChange, onSubmit, f
         />
       </div>
       <div className="comment-form-actions">
-        <button
-          type="button"
-          className="button primary"
-          disabled={pending}
-          onClick={onSubmit}
-        >
+        <button type="button" className="button primary" disabled={pending} onClick={onSubmit}>
           {pending ? "发布中…" : "发布评论"}
         </button>
       </div>
