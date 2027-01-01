@@ -101,6 +101,30 @@ public sealed class Ap347AlertLifecycleTests
     }
 
     [Fact]
+    public async Task Evaluate_EventTypeAlertsKeepEveryOccurrenceWithoutMerging()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var options = BaseOptions();
+        options.AlertCooldownMinutes = 30;
+        var service = new SystemAlertService(context, Options.Create(options));
+
+        var first = await service.EvaluateAsync(new SystemAlertEvaluationContext(3, false), CancellationToken.None);
+        var firstAlert = Assert.Single(first, alert => alert.Type == SystemAlertService.TypeLogDropped);
+        var second = await service.EvaluateAsync(new SystemAlertEvaluationContext(5, false), CancellationToken.None);
+        var secondAlert = Assert.Single(second, alert => alert.Type == SystemAlertService.TypeLogDropped);
+
+        Assert.NotEqual(firstAlert.Id, secondAlert.Id);
+        var alerts = await context.SystemAlerts.AsNoTracking()
+            .Where(alert => alert.Type == SystemAlertService.TypeLogDropped)
+            .OrderBy(alert => alert.Id).ToListAsync();
+        Assert.Equal(2, alerts.Count);
+        Assert.All(alerts, alert => Assert.Equal(1, alert.OccurrenceCount));
+        Assert.Contains("3 条", alerts[0].Message);
+        Assert.Contains("5 条", alerts[1].Message);
+    }
+
+    [Fact]
     public async Task Evaluate_RestartExplainedByRelease_DoesNotAlert_ButUnexplainedRestartDoes()
     {
         await using var database = await TestDatabase.CreateAsync();

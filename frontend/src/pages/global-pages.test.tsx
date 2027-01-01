@@ -676,4 +676,28 @@ describe("AP-152 全部项目看板排序", () => {
     const keys = [...container.querySelectorAll(".issue-card .issue-key")].map((element) => element.textContent);
     expect(keys).toEqual(["AP-2", "AP-1"]);
   });
+
+  it("AP-363: 全部项目看板状态卡片上方居中左右箭头，每次点击滑动一格", async () => {
+    localStorage.removeItem("jl:board-column-pagination");
+    const { container } = renderAt("/board", <GlobalBoardPage />);
+    const group = await screen.findByRole("group", { name: "状态栏左右滑动" });
+    await waitFor(() => expect(container.querySelectorAll(".board-column")).toHaveLength(5));
+    const columnNames = () =>
+      [...container.querySelectorAll(".board-column strong")].map((element) => element.textContent);
+    expect(columnNames()).toEqual(["草稿", "待办", "进行中", "待回复", "待发布"]);
+    // 箭头容器位于状态卡片（.board）上方。
+    const board = container.querySelector(".board")!;
+    expect(group.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const leftArrow = screen.getByRole("button", { name: "向左滑动一个状态" }) as HTMLButtonElement;
+    const rightArrow = screen.getByRole("button", { name: "向右滑动一个状态" }) as HTMLButtonElement;
+    expect(leftArrow.disabled).toBe(true);
+    expect(rightArrow.disabled).toBe(false);
+
+    fireEvent.click(rightArrow);
+    expect(columnNames()).toEqual(["待办", "进行中", "待回复", "待发布", "待测试"]);
+    expect(leftArrow.disabled).toBe(false);
+    fireEvent.click(leftArrow);
+    expect(columnNames()).toEqual(["草稿", "待办", "进行中", "待回复", "待发布"]);
+  });
 });

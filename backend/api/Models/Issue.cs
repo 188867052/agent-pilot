@@ -42,6 +42,9 @@ public sealed class Issue
     /// <summary>AP-345：工单自己的需求/总结文档链接，可在工单详情页直接编辑。</summary>
     public string? DocumentationUrl { get; set; }
 
+    /// <summary>AP-345：工单自己的需求文档正文，默认为空，可在工单详情页 inline edit。</summary>
+    public string? RequirementDocument { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 

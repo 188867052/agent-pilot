@@ -203,39 +203,41 @@ public sealed class SystemAlertService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        // AP-347：同一类型未确认期间不新建重复告警，原地更新最新详情并累计发生次数。
-        var open = await db.SystemAlerts
-            .Where(alert => alert.Type == type && alert.Status == SystemAlert.StatusOpen)
-            .OrderBy(alert => alert.Id)
-            .ToListAsync(cancellationToken);
-        if (open.Count > 0)
+        // AP-347 / AP-379：仅状态型规则合并同一类型的未确认告警（原地更新并累计发生次数）；
+        // 事件型（服务重启 / 日志丢弃）保留每次事件的独立时间线，不受 open 合并与冷却抑制。
+        if (MergesDuplicates(type))
         {
-            var keep = open[0];
-            keep.Severity = severity;
-            keep.Title = Truncate(title, 200);
-            keep.Message = Truncate(message, 1000);
-            keep.OccurrenceCount = Math.Max(1, keep.OccurrenceCount) + 1;
-            keep.LastOccurredAtUtc = now;
-            if (MergesDuplicates(type))
+            var open = await db.SystemAlerts
+                .Where(alert => alert.Type == type && alert.Status == SystemAlert.StatusOpen)
+                .OrderBy(alert => alert.Id)
+                .ToListAsync(cancellationToken);
+            if (open.Count > 0)
             {
+                var keep = open[0];
+                keep.Severity = severity;
+                keep.Title = Truncate(title, 200);
+                keep.Message = Truncate(message, 1000);
+                keep.OccurrenceCount = Math.Max(1, keep.OccurrenceCount) + 1;
+                keep.LastOccurredAtUtc = now;
                 // 历史遗留的重复未确认告警（AP-347 之前每 30 分钟新建一条）合并为一条，其余标记已恢复。
                 foreach (var duplicate in open.Skip(1))
                 {
                     duplicate.Status = SystemAlert.StatusResolved;
                     duplicate.ResolvedAtUtc = now;
                 }
+                await db.SaveChangesAsync(cancellationToken);
+                return null;
             }
-            await db.SaveChangesAsync(cancellationToken);
-            return null;
+
+            if (cooldown > TimeSpan.Zero)
+            {
+                var since = now - cooldown;
+                var exists = await db.SystemAlerts.AsNoTracking()
+                    .AnyAsync(alert => alert.Type == type && alert.CreatedAtUtc >= since, cancellationToken);
+                if (exists) return null;
+            }
         }
 
-        if (cooldown > TimeSpan.Zero)
-        {
-            var since = now - cooldown;
-            var exists = await db.SystemAlerts.AsNoTracking()
-                .AnyAsync(alert => alert.Type == type && alert.CreatedAtUtc >= since, cancellationToken);
-            if (exists) return null;
-        }
         var entity = new SystemAlert
         {
             Type = type,

@@ -21,6 +21,62 @@ public sealed class SchemaSynchronizerTests
         """;
 
     [Fact]
+    public void ParseModuleTableScripts_UsesScriptDom_HandlesMultilineColumnAndWarnings()
+    {
+        var sql = """
+            IF OBJECT_ID(N'[issues].[Issues]', N'U') IS NULL
+            CREATE TABLE [issues].[Issues] (
+                [Id] INT NOT NULL IDENTITY(1,1) CONSTRAINT [PK_Issues] PRIMARY KEY,
+                [Title] NVARCHAR(255) NOT NULL,
+                [Note] NVARCHAR(MAX) NULL
+                    CONSTRAINT [DF_Issues_Note] DEFAULT (N'')
+            );
+            """;
+        var tables = SchemaSynchronizer.ParseModuleTableScripts(sql, "Issues.sql");
+        var table = Assert.Single(tables);
+        Assert.Equal("issues", table.Schema);
+        Assert.Equal("Issues", table.Table);
+        Assert.Equal(3, table.Columns.Count);
+        Assert.Equal("Id", table.Columns[0].Name);
+        Assert.Contains("IDENTITY(1,1)", table.Columns[0].Definition);
+        Assert.Equal("Title", table.Columns[1].Name);
+        Assert.Equal("Note", table.Columns[2].Name);
+        Assert.Contains("DEFAULT (N'')", table.Columns[2].Definition);
+
+        // 语法错误不抛异常，也不静默产生半截列定义。
+        Assert.Empty(SchemaSynchronizer.ParseModuleTableScripts("CREATE TABLE [issues].[Broken] (", "Broken.sql"));
+    }
+
+    [Fact]
+    public void RealTableScripts_ParseEveryModuleColumnWithoutSilentLoss()
+    {
+        var tablesDirectory = Path.Combine(TestDatabase.ResolveMigrationsPath(), "Tables");
+        var scripts = Directory.GetFiles(tablesDirectory, "*.sql");
+        Assert.NotEmpty(scripts);
+
+        var tableCount = 0;
+        var columnCount = 0;
+        foreach (var file in scripts)
+        {
+            var name = Path.GetFileName(file);
+            if (name.StartsWith("__", StringComparison.Ordinal)) continue; // __Schemas.sql 仅建 schema
+            var sql = File.ReadAllText(file);
+            var tables = SchemaSynchronizer.ParseModuleTableScripts(sql, name);
+            Assert.NotEmpty(tables);
+            foreach (var table in tables)
+            {
+                Assert.NotEmpty(table.Columns);
+                Assert.All(table.Columns, column => Assert.False(string.IsNullOrWhiteSpace(column.Definition)));
+                tableCount++;
+                columnCount += table.Columns.Count;
+            }
+        }
+        // 基线：所有表脚本的 CREATE TABLE 与列定义数稳步增长，不允许解析退化为空。
+        Assert.Equal(29, tableCount);
+        Assert.True(columnCount >= 255, $"仅解析到 {columnCount} 列");
+    }
+
+    [Fact]
     public async Task SynchronizeAsync_AddsMissingColumnAndIndex()
     {
         await using var probe = await SchemaProbe.CreateAsync(BaseTable);

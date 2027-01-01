@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""AP-307：发布前后健康检查与性能指标对比（GitHub Actions / 本地发布流水线用）。
+"""AP-307：发布前后健康检查与性能指标对比（本地发布流水线用）。
 
 子命令：
   snapshot --base-url URL [--range 1h] --out before.json   采集 /api/health 与 /api/performance 汇总

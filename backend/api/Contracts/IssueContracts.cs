@@ -23,7 +23,8 @@ public sealed record IssueSummaryDto(
     bool AutoExecute,
     DateTime CreatedAtUtc,
     bool IsHotfix = false,
-    string? DocumentationUrl = null);
+    string? DocumentationUrl = null,
+    string? RequirementDocument = null);
 
 public sealed record IssueDetailDto(
     int Id,
@@ -50,7 +51,8 @@ public sealed record IssueDetailDto(
     IReadOnlyList<CommentDto> Comments,
     IReadOnlyList<AttachmentDto> Attachments,
     bool IsHotfix = false,
-    string? DocumentationUrl = null);
+    string? DocumentationUrl = null,
+    string? RequirementDocument = null);
 
 /// <summary>AP-326：详情页 hotfix 开关（仅项目管理员可设置）。</summary>
 public sealed record SetHotfixRequest(bool IsHotfix);
@@ -66,8 +68,9 @@ public sealed record CreateIssueRequest(
     int? StoryPoints,
     DateTime? DueDate,
     bool? AutoExecute,
-    // AP-345：每个工单可有自己的需求/总结文档链接。
-    [MaxLength(2000)] string? DocumentationUrl = null);
+    // AP-345：每个工单可有自己的需求/总结文档链接与需求文档正文。
+    [MaxLength(2000)] string? DocumentationUrl = null,
+    [MaxLength(20000)] string? RequirementDocument = null);
 
 public sealed record UpdateIssueRequest(
     [MaxLength(255)] string? Title,
@@ -83,7 +86,8 @@ public sealed record UpdateIssueRequest(
     // AP-212：编辑弹窗改项目时传目标项目 Key；为空/与当前项目一致则不迁移。
     string? TargetProjectKey = null,
     // AP-345：null = 本次请求未携带该字段（保持不变）；空字符串 = 显式清空。
-    [MaxLength(2000)] string? DocumentationUrl = null);
+    [MaxLength(2000)] string? DocumentationUrl = null,
+    [MaxLength(20000)] string? RequirementDocument = null);
 
 /// <summary>拖拽：移动到目标列，落到 BeforeIssueId 之前（为空则落在列尾）。AP-213：ExpectedFromColumnId 非空时做条件移动（CAS），仅当工单当前仍在该列才执行。</summary>
 public sealed record MoveIssueRequest(int ColumnId, int? BeforeIssueId, int? ExpectedFromColumnId = null);
