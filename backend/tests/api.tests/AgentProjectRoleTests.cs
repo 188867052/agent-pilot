@@ -1,10 +1,7 @@
 using System.Text.Json;
 using AgentPilot.Api.Contracts;
-using AgentPilot.Api.Data;
-using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Tests;
 

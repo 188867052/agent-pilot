@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using AgentPilot.Api.Data;
-using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Models;
 using Microsoft.EntityFrameworkCore;
 

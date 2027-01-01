@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentPilot.Api.Data;
-using AgentPilot.Api.Services;
 using AgentPilot.Api.Models;
+using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Tests;
@@ -689,7 +689,7 @@ public sealed class McpServiceTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var (mcp, context, _) = await CreateAsync(database);
-        await using var _db = context;
+        await using var db = context;
 
         var project = await context.Projects.SingleAsync(item => item.Key == "DEMO");
         var viewer = new User

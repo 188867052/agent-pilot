@@ -3,7 +3,6 @@ using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace AgentPilot.Api.Controllers;
 
@@ -86,7 +85,7 @@ public sealed class AgentsController(AgentManagementService agents, IServiceScop
                 {
                     logger.LogError(exception, "Dispatch WorkBuddy agent command {CommandId} failed", commandId);
                 }
-            });
+            }, CancellationToken.None);
         }
         return Ok(created);
     }

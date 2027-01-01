@@ -2,7 +2,6 @@ using System.Security.Claims;
 using System.Text;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Controllers;
-using AgentPilot.Api.Data;
 using AgentPilot.Api.Infrastructure;
 using AgentPilot.Api.Services;
 using Microsoft.AspNetCore.Http;
@@ -57,7 +56,7 @@ public sealed class Ap305SecurityTests
         Assert.Equal("<p>hi there</p>", RichTextSanitizer.Sanitize("<p onclick=\"alert(1)\">hi <span style=\"color:red\">there</span></p>"));
         Assert.Equal("<a>x</a>", RichTextSanitizer.Sanitize("<a href=\"javascript:alert(1)\" onmouseover=\"x\">x</a>"));
         Assert.Equal("<a href=\"https://example.com\">ok</a>", RichTextSanitizer.Sanitize("<a href=\"https://example.com\" target=\"_blank\">ok</a>"));
-        Assert.Equal("", RichTextSanitizer.Sanitize("<p>x</p><!-- secret -->").Replace("<p>x</p>", ""));
+        Assert.Equal("", (RichTextSanitizer.Sanitize("<p>x</p><!-- secret -->") ?? string.Empty).Replace("<p>x</p>", ""));
         Assert.Equal("<p>x</p>", RichTextSanitizer.Sanitize("<p>x</p><!-- secret -->"));
     }
 

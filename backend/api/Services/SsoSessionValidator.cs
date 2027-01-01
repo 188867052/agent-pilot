@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Net.Http.Json;
 using AgentPilot.Api.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -73,7 +72,8 @@ public sealed class SsoSessionValidator(
         {
             var sso = ssoOptions.Value;
             // 共享给同会话的其它请求，因此不绑定发起方的取消令牌；超时由 HttpClient 统一兜底。
-            using var response = await httpFactory.CreateClient().PostAsJsonAsync(
+            using var client = httpFactory.CreateClient();
+            using var response = await client.PostAsJsonAsync(
                 $"{sso.ServerUrl.TrimEnd('/')}/api/sso/sessions/check",
                 new { clientId = sso.ClientId, clientSecret = sso.ClientSecret, sessionHash },
                 CancellationToken.None);

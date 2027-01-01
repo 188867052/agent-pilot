@@ -1,5 +1,3 @@
-using AgentPilot.Api.Infrastructure;
-
 namespace AgentPilot.Api.Models;
 
 /// <summary>

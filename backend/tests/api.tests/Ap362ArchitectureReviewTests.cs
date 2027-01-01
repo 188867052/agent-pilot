@@ -190,12 +190,14 @@ public sealed class Ap362ArchitectureReviewTests
         int userId,
         ILogger<ReleaseLogsController>? logger = null)
     {
-        var controller = new ReleaseLogsController(logs, access, null!, logger);
-        controller.ControllerContext = new ControllerContext
+        var controller = new ReleaseLogsController(logs, access, null!, logger)
         {
-            HttpContext = new DefaultHttpContext
+            ControllerContext = new ControllerContext
             {
-                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "test"))
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "test"))
+                }
             }
         };
         return controller;

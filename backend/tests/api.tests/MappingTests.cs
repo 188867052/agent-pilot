@@ -1,6 +1,4 @@
-using AutoMapper;
 using AgentPilot.Api.Contracts;
-using AgentPilot.Api.Mapping;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Tests;

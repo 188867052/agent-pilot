@@ -484,9 +484,8 @@ public sealed class AgentManagementService(AppDbContext db)
         if (message.Length == 0)
             message = commandType == CommandStart ? "开始工作" : "结束工作";
 
-        var agent = await db.Agents.AsNoTracking().SingleOrDefaultAsync(item => item.Name == agentName, cancellationToken);
-        if (agent is null)
-            throw new DomainException($"Agent「{agentName}」不存在，请先登记 Agent。", StatusCodes.Status404NotFound);
+        var agent = await db.Agents.AsNoTracking().SingleOrDefaultAsync(item => item.Name == agentName, cancellationToken)
+            ?? throw new DomainException($"Agent「{agentName}」不存在，请先登记 Agent。", StatusCodes.Status404NotFound);
 
         var entity = new AgentCommand
         {

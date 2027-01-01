@@ -1,4 +1,3 @@
-using AgentPilot.Api.Data;
 using AgentPilot.Api.Models;
 using AgentPilot.Api.Services;
 using Microsoft.EntityFrameworkCore;

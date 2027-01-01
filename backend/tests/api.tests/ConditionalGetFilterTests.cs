@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using AgentPilot.Api.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

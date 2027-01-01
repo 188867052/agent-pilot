@@ -2,7 +2,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
-using AgentPilot.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;

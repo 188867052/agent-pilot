@@ -1,8 +1,8 @@
-using AutoMapper;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Data;
 using AgentPilot.Api.Mapping;
 using AgentPilot.Api.Models;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgentPilot.Api.Services;

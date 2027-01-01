@@ -12,7 +12,14 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>工具调用自身的参数 / 业务错误，转成 MCP isError 结果而不是 JSON-RPC 协议错误。</summary>
-public sealed class McpToolException(string message) : Exception(message);
+public sealed class McpToolException : Exception
+{
+    public McpToolException() { }
+
+    public McpToolException(string message) : base(message) { }
+
+    public McpToolException(string message, Exception innerException) : base(message, innerException) { }
+}
 
 /// <summary>AP-240：MCP 只读工具缓存结果使用的命名类型（匿名类型无法经 JSON 往返反序列化）。</summary>
 public sealed record McpProjectRef(string Key, string Name, ProjectRole MyRole);
@@ -798,288 +805,285 @@ public sealed class McpService(
         };
         if (required.Length > 0)
         {
-            var requiredArray = new JsonArray();
-            foreach (var item in required) requiredArray.Add(item);
-            schema["required"] = requiredArray;
+            schema["required"] = new JsonArray(required.Select(item => (JsonNode?)item).ToArray());
         }
         return new JsonObject { ["name"] = name, ["description"] = description, ["inputSchema"] = schema };
     }
 
     private static JsonArray BuildToolDefinitions()
     {
-        var tools = new JsonArray();
+        JsonArray tools = [
+            Tool(
+                "whoami",
+                "查看当前 MCP 登录身份（用户 id / 邮箱 / 显示名）以及可访问的项目列表。",
+                new JsonObject()),
 
-        tools.Add(Tool(
-            "whoami",
-            "查看当前 MCP 登录身份（用户 id / 邮箱 / 显示名）以及可访问的项目列表。",
-            new JsonObject()));
+            Tool(
+                "list_projects",
+                "列出当前用户可见的所有项目（含 key、名称、描述、我的角色与各状态数量统计）。",
+                new JsonObject()),
 
-        tools.Add(Tool(
-            "list_projects",
-            "列出当前用户可见的所有项目（含 key、名称、描述、我的角色与各状态数量统计）。",
-            new JsonObject()));
+            Tool(
+                "get_project",
+                "查看单个项目详情：工作流列（含列 id）、成员列表与我的角色。",
+                new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
+                "projectKey"),
 
-        tools.Add(Tool(
-            "get_project",
-            "查看单个项目详情：工作流列（含列 id）、成员列表与我的角色。",
-            new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
-            "projectKey"));
+            Tool(
+                "get_board",
+                "查看项目看板：按工作流列分组的 issue 卡片，可附带迭代信息与进行中的迭代。",
+                new JsonObject
+                {
+                    ["projectKey"] = Prop("string", "项目标识，如 AP。"),
+                    ["sprintId"] = Prop("integer", "可选，只看某个迭代内的 issue。")
+                },
+                "projectKey"),
 
-        tools.Add(Tool(
-            "get_board",
-            "查看项目看板：按工作流列分组的 issue 卡片，可附带迭代信息与进行中的迭代。",
-            new JsonObject
-            {
-                ["projectKey"] = Prop("string", "项目标识，如 AP。"),
-                ["sprintId"] = Prop("integer", "可选，只看某个迭代内的 issue。")
-            },
-            "projectKey"));
+            Tool(
+                "list_issues",
+                "按条件查询项目 issue 列表，支持搜索标题/描述/评论与按类型、优先级、状态列、迭代、负责人筛选及排序分页。",
+                new JsonObject
+                {
+                    ["projectKey"] = Prop("string", "项目标识，如 AP。"),
+                    ["search"] = Prop("string", "可选，关键词，匹配标题、描述与评论。"),
+                    ["type"] = Prop("string", "可选，问题类型。", "Task", "Bug", "Story", "Epic", "SubTask"),
+                    ["priority"] = Prop("string", "可选，优先级。", "Lowest", "Low", "Medium", "High", "Highest"),
+                    ["columnId"] = Prop("integer", "可选，状态列 id。"),
+                    ["sprintId"] = Prop("integer", "可选，迭代 id。"),
+                    ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
+                    ["unassigned"] = Prop("boolean", "可选，true 时只看未分配的问题。"),
+                    ["backlog"] = Prop("boolean", "可选，true 时只看未进入迭代的 Backlog 问题。"),
+                    ["sort"] = Prop("string", "可选，排序方式：rank（默认）/ updated / created / priority。"),
+                    ["page"] = Prop("integer", "可选，页码，从 1 开始，默认 1。"),
+                    ["pageSize"] = Prop("integer", "可选，每页条数，默认 50，最大 200。")
+                },
+                "projectKey"),
 
-        tools.Add(Tool(
-            "list_issues",
-            "按条件查询项目 issue 列表，支持搜索标题/描述/评论与按类型、优先级、状态列、迭代、负责人筛选及排序分页。",
-            new JsonObject
-            {
-                ["projectKey"] = Prop("string", "项目标识，如 AP。"),
-                ["search"] = Prop("string", "可选，关键词，匹配标题、描述与评论。"),
-                ["type"] = Prop("string", "可选，问题类型。", "Task", "Bug", "Story", "Epic", "SubTask"),
-                ["priority"] = Prop("string", "可选，优先级。", "Lowest", "Low", "Medium", "High", "Highest"),
-                ["columnId"] = Prop("integer", "可选，状态列 id。"),
-                ["sprintId"] = Prop("integer", "可选，迭代 id。"),
-                ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
-                ["unassigned"] = Prop("boolean", "可选，true 时只看未分配的问题。"),
-                ["backlog"] = Prop("boolean", "可选，true 时只看未进入迭代的 Backlog 问题。"),
-                ["sort"] = Prop("string", "可选，排序方式：rank（默认）/ updated / created / priority。"),
-                ["page"] = Prop("integer", "可选，页码，从 1 开始，默认 1。"),
-                ["pageSize"] = Prop("integer", "可选，每页条数，默认 50，最大 200。")
-            },
-            "projectKey"));
+            Tool(
+                "get_issue",
+                "按 issueKey 或 issueId 查看问题详情（含描述、状态列、负责人、评论与附件）。Agent 调用时建议传 agentName，服务端会登记评论已读。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["agentName"] = Prop("string", "可选，当前 Agent 唯一名称；传入后登记评论已读，缺省使用账号显示名。")
+                })),
 
-        tools.Add(Tool(
-            "get_issue",
-            "按 issueKey 或 issueId 查看问题详情（含描述、状态列、负责人、评论与附件）。Agent 调用时建议传 agentName，服务端会登记评论已读。",
-            IssueRefProperties(new JsonObject
-            {
-                ["agentName"] = Prop("string", "可选，当前 Agent 唯一名称；传入后登记评论已读，缺省使用账号显示名。")
-            })));
+            Tool(
+                "create_issue",
+                "在指定项目创建 issue。标题必填，其余字段可选；默认进入项目默认列（通常是 To Do/Draft）。",
+                new JsonObject
+                {
+                    ["projectKey"] = Prop("string", "项目标识，如 AP。"),
+                    ["title"] = Prop("string", "问题标题（必填，最多 255 字符）。"),
+                    ["description"] = Prop("string", "可选，问题描述（支持 HTML 富文本）。"),
+                    ["type"] = Prop("string", "可选，问题类型，默认 Task。", "Task", "Bug", "Story", "Epic", "SubTask"),
+                    ["priority"] = Prop("string", "可选，优先级，默认 Medium。", "Lowest", "Low", "Medium", "High", "Highest"),
+                    ["columnId"] = Prop("integer", "可选，初始状态列 id（见 get_project）。"),
+                    ["sprintId"] = Prop("integer", "可选，所属迭代 id（见 list_sprints）。"),
+                    ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
+                    ["storyPoints"] = Prop("integer", "可选，故事点。"),
+                    ["dueDate"] = Prop("string", "可选，截止日期（YYYY-MM-DD）。"),
+                    ["autoExecute"] = Prop("boolean", "可选，是否允许 Agent 自动执行（autoExecute），默认 true。"),
+                    ["documentationUrl"] = Prop("string", "可选，工单自己的需求/总结文档链接（HTTP/HTTPS，最多 2000 字符）。")
+                },
+                "projectKey", "title"),
 
-        tools.Add(Tool(
-            "create_issue",
-            "在指定项目创建 issue。标题必填，其余字段可选；默认进入项目默认列（通常是 To Do/Draft）。",
-            new JsonObject
-            {
-                ["projectKey"] = Prop("string", "项目标识，如 AP。"),
-                ["title"] = Prop("string", "问题标题（必填，最多 255 字符）。"),
-                ["description"] = Prop("string", "可选，问题描述（支持 HTML 富文本）。"),
-                ["type"] = Prop("string", "可选，问题类型，默认 Task。", "Task", "Bug", "Story", "Epic", "SubTask"),
-                ["priority"] = Prop("string", "可选，优先级，默认 Medium。", "Lowest", "Low", "Medium", "High", "Highest"),
-                ["columnId"] = Prop("integer", "可选，初始状态列 id（见 get_project）。"),
-                ["sprintId"] = Prop("integer", "可选，所属迭代 id（见 list_sprints）。"),
-                ["assigneeId"] = Prop("integer", "可选，负责人用户 id。"),
-                ["storyPoints"] = Prop("integer", "可选，故事点。"),
-                ["dueDate"] = Prop("string", "可选，截止日期（YYYY-MM-DD）。"),
-                ["autoExecute"] = Prop("boolean", "可选，是否允许 Agent 自动执行（autoExecute），默认 true。"),
-                ["documentationUrl"] = Prop("string", "可选，工单自己的需求/总结文档链接（HTTP/HTTPS，最多 2000 字符）。")
-            },
-            "projectKey", "title"));
+            Tool(
+                "update_issue",
+                "按需修改 issue 字段（标题、描述、类型、优先级、状态列、迭代、负责人、故事点、截止日期、autoExecute、需求/总结文档链接）。只更新显式传入的字段。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["title"] = Prop("string", "新标题。"),
+                    ["description"] = Prop("string", "新描述（HTML）。"),
+                    ["type"] = Prop("string", "问题类型。", "Task", "Bug", "Story", "Epic", "SubTask"),
+                    ["priority"] = Prop("string", "优先级。", "Lowest", "Low", "Medium", "High", "Highest"),
+                    ["columnId"] = Prop("integer", "目标状态列 id（见 get_project）。"),
+                    ["sprintId"] = Prop("integer", "迭代 id；显式传 null 表示移出迭代。"),
+                    ["assigneeId"] = Prop("integer", "负责人用户 id；显式传 null 表示取消分配。"),
+                    ["storyPoints"] = Prop("integer", "故事点；显式传 null 表示清空。"),
+                    ["dueDate"] = Prop("string", "截止日期（YYYY-MM-DD）；显式传 null 表示清空。"),
+                    ["autoExecute"] = Prop("boolean", "是否允许 Agent 自动执行。"),
+                    ["documentationUrl"] = Prop("string", "工单自己的需求/总结文档链接（HTTP/HTTPS，最多 2000 字符）；显式传空字符串表示清空。")
+                })),
 
-        tools.Add(Tool(
-            "update_issue",
-            "按需修改 issue 字段（标题、描述、类型、优先级、状态列、迭代、负责人、故事点、截止日期、autoExecute、需求/总结文档链接）。只更新显式传入的字段。",
-            IssueRefProperties(new JsonObject
-            {
-                ["title"] = Prop("string", "新标题。"),
-                ["description"] = Prop("string", "新描述（HTML）。"),
-                ["type"] = Prop("string", "问题类型。", "Task", "Bug", "Story", "Epic", "SubTask"),
-                ["priority"] = Prop("string", "优先级。", "Lowest", "Low", "Medium", "High", "Highest"),
-                ["columnId"] = Prop("integer", "目标状态列 id（见 get_project）。"),
-                ["sprintId"] = Prop("integer", "迭代 id；显式传 null 表示移出迭代。"),
-                ["assigneeId"] = Prop("integer", "负责人用户 id；显式传 null 表示取消分配。"),
-                ["storyPoints"] = Prop("integer", "故事点；显式传 null 表示清空。"),
-                ["dueDate"] = Prop("string", "截止日期（YYYY-MM-DD）；显式传 null 表示清空。"),
-                ["autoExecute"] = Prop("boolean", "是否允许 Agent 自动执行。"),
-                ["documentationUrl"] = Prop("string", "工单自己的需求/总结文档链接（HTTP/HTTPS，最多 2000 字符）；显式传空字符串表示清空。")
-            })));
+            Tool(
+                "move_issue",
+                "把 issue 移动到指定状态列（看板拖拽），可用 columnId 或 columnName 指定目标列，可选 beforeIssueId 调整列内顺序。AP-213：Agent 领取工单时建议传 expectedFromColumnId（或 expectedFrom 列名）做条件移动（CAS），仅当工单当前仍在期望列时才移动，否则返回冲突错误，防止多 Agent 抢同一工单。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
+                    ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Waiting Reply / Pending Release / Testing / Pending Verification / Closed（与 columnId 二选一；旧列名 Pending Review、Done 仍兼容，自动按待验收列解析；中文别名「待回复 / 等待回复」按 Waiting Reply 列解析，中文别名「待测试 / 测试中」按 Testing 列解析）。"),
+                    ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。"),
+                    ["expectedFromColumnId"] = Prop("integer", "可选，期望的当前状态列 id（条件移动 CAS）：仅当工单当前仍在该列时才执行移动，否则返回冲突错误。"),
+                    ["expectedFrom"] = Prop("string", "可选，期望的当前状态列名称（如 Todo）；与 expectedFromColumnId 二选一。")
+                })),
 
-        tools.Add(Tool(
-            "move_issue",
-            "把 issue 移动到指定状态列（看板拖拽），可用 columnId 或 columnName 指定目标列，可选 beforeIssueId 调整列内顺序。AP-213：Agent 领取工单时建议传 expectedFromColumnId（或 expectedFrom 列名）做条件移动（CAS），仅当工单当前仍在期望列时才移动，否则返回冲突错误，防止多 Agent 抢同一工单。",
-            IssueRefProperties(new JsonObject
-            {
-                ["columnId"] = Prop("integer", "目标状态列 id（与 columnName 二选一）。"),
-                ["columnName"] = Prop("string", "目标状态列名称，如 Todo / In Progress / Waiting Reply / Pending Release / Testing / Pending Verification / Closed（与 columnId 二选一；旧列名 Pending Review、Done 仍兼容，自动按待验收列解析；中文别名「待回复 / 等待回复」按 Waiting Reply 列解析，中文别名「待测试 / 测试中」按 Testing 列解析）。"),
-                ["beforeIssueId"] = Prop("integer", "可选，插入到该 issue 之前；不传则放到列尾。"),
-                ["expectedFromColumnId"] = Prop("integer", "可选，期望的当前状态列 id（条件移动 CAS）：仅当工单当前仍在该列时才执行移动，否则返回冲突错误。"),
-                ["expectedFrom"] = Prop("string", "可选，期望的当前状态列名称（如 Todo）；与 expectedFromColumnId 二选一。")
-            })));
+            Tool(
+                "add_comment",
+                "在 issue 下追加一条评论（支持 HTML 富文本）。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["body"] = Prop("string", "评论正文（必填，最多 4000 字符）。")
+                }),
+                "body"),
 
-        tools.Add(Tool(
-            "add_comment",
-            "在 issue 下追加一条评论（支持 HTML 富文本）。",
-            IssueRefProperties(new JsonObject
-            {
-                ["body"] = Prop("string", "评论正文（必填，最多 4000 字符）。")
-            }),
-            "body"));
+            Tool(
+                "list_comments",
+                "查看 issue 的全部评论（按时间升序）。Agent 调用时建议传 agentName，服务端会登记评论已读。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["agentName"] = Prop("string", "可选，当前 Agent 唯一名称；传入后登记评论已读，缺省使用账号显示名。")
+                })),
 
-        tools.Add(Tool(
-            "list_comments",
-            "查看 issue 的全部评论（按时间升序）。Agent 调用时建议传 agentName，服务端会登记评论已读。",
-            IssueRefProperties(new JsonObject
-            {
-                ["agentName"] = Prop("string", "可选，当前 Agent 唯一名称；传入后登记评论已读，缺省使用账号显示名。")
-            })));
+            Tool(
+                "list_sprints",
+                "列出项目的迭代（Sprint）及其状态、起止日期与完成度统计。",
+                new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
+                "projectKey"),
 
-        tools.Add(Tool(
-            "list_sprints",
-            "列出项目的迭代（Sprint）及其状态、起止日期与完成度统计。",
-            new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
-            "projectKey"));
+            Tool(
+                "get_dashboard",
+                "查看项目仪表盘统计：按状态/类型/优先级/负责人分布、迭代进度与趋势。",
+                new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
+                "projectKey"),
 
-        tools.Add(Tool(
-            "get_dashboard",
-            "查看项目仪表盘统计：按状态/类型/优先级/负责人分布、迭代进度与趋势。",
-            new JsonObject { ["projectKey"] = Prop("string", "项目标识，如 AP。") },
-            "projectKey"));
+            Tool(
+                "list_related",
+                "AP-362：查看工单的关联工单与依赖（分页）。返回每项的 linkType（Related / Dependency）与 linkDirection（Outgoing=本工单依赖对方 / Incoming=对方依赖本工单）。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["page"] = Prop("integer", "可选，页码，默认 1。"),
+                    ["pageSize"] = Prop("integer", "可选，每页条数，默认 5，最大 50。")
+                })),
 
-        tools.Add(Tool(
-            "list_related",
-            "AP-362：查看工单的关联工单与依赖（分页）。返回每项的 linkType（Related / Dependency）与 linkDirection（Outgoing=本工单依赖对方 / Incoming=对方依赖本工单）。",
-            IssueRefProperties(new JsonObject
-            {
-                ["page"] = Prop("integer", "可选，页码，默认 1。"),
-                ["pageSize"] = Prop("integer", "可选，每页条数，默认 5，最大 50。")
-            })));
+            Tool(
+                "add_related",
+                "AP-362：为工单建立关联工单或依赖关系（需要项目 Member 及以上权限）。linkType=Related（相关，双向）或 Dependency（依赖：本工单依赖对方，单向）；缺省 Related。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["relatedIssueKey"] = Prop("string", "对方工单编号（如 AP-1），与 relatedIssueId 二选一。"),
+                    ["relatedIssueId"] = Prop("integer", "对方工单数据库 id，与 relatedIssueKey 二选一。"),
+                    ["linkType"] = Prop("string", "关联类型：Related（相关，默认）/ Dependency（本工单依赖对方）。", "Related", "Dependency", "相关", "依赖")
+                })),
 
-        tools.Add(Tool(
-            "add_related",
-            "AP-362：为工单建立关联工单或依赖关系（需要项目 Member 及以上权限）。linkType=Related（相关，双向）或 Dependency（依赖：本工单依赖对方，单向）；缺省 Related。",
-            IssueRefProperties(new JsonObject
-            {
-                ["relatedIssueKey"] = Prop("string", "对方工单编号（如 AP-1），与 relatedIssueId 二选一。"),
-                ["relatedIssueId"] = Prop("integer", "对方工单数据库 id，与 relatedIssueKey 二选一。"),
-                ["linkType"] = Prop("string", "关联类型：Related（相关，默认）/ Dependency（本工单依赖对方）。", "Related", "Dependency", "相关", "依赖")
-            })));
+            Tool(
+                "remove_related",
+                "AP-362：删除工单与对方工单的关联 / 依赖关系（需要项目 Member 及以上权限）；关系不存在时幂等成功。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["relatedIssueKey"] = Prop("string", "对方工单编号（如 AP-1），与 relatedIssueId 二选一。"),
+                    ["relatedIssueId"] = Prop("integer", "对方工单数据库 id，与 relatedIssueKey 二选一。")
+                })),
 
-        tools.Add(Tool(
-            "remove_related",
-            "AP-362：删除工单与对方工单的关联 / 依赖关系（需要项目 Member 及以上权限）；关系不存在时幂等成功。",
-            IssueRefProperties(new JsonObject
-            {
-                ["relatedIssueKey"] = Prop("string", "对方工单编号（如 AP-1），与 relatedIssueId 二选一。"),
-                ["relatedIssueId"] = Prop("integer", "对方工单数据库 id，与 relatedIssueKey 二选一。")
-            })));
+            Tool(
+                "list_issue_history",
+                "查看 issue 的字段变更历史（分页，最新在前）。",
+                IssueRefProperties(new JsonObject
+                {
+                    ["page"] = Prop("integer", "可选，页码，默认 1。"),
+                    ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
+                })),
 
-        tools.Add(Tool(
-            "list_issue_history",
-            "查看 issue 的字段变更历史（分页，最新在前）。",
-            IssueRefProperties(new JsonObject
-            {
-                ["page"] = Prop("integer", "可选，页码，默认 1。"),
-                ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
-            })));
+            Tool(
+                "report_agent_activity",
+                "AP-220：登记一条 Agent 处理日志（项目名称、Agent 名称、开始/结束时间、关联工单与处理说明），供全局设置「Agent 处理日志」查看。",
+                new JsonObject
+                {
+                    ["projectName"] = Prop("string", "项目名称（必填，如 Agent Pilot）。"),
+                    ["agentName"] = Prop("string", "Agent 名称，如 Work Buddy；缺省取当前登录用户显示名。"),
+                    ["issueKey"] = Prop("string", "可选，关联工单编号（如 AP-220）。"),
+                    ["startedAt"] = Prop("string", "开始时间（必填，ISO 8601，如 2026-12-26T03:00:00Z）。"),
+                    ["finishedAt"] = Prop("string", "结束时间（必填，ISO 8601，如 2026-12-26T03:05:00Z）。"),
+                    ["summary"] = Prop("string", "可选，处理说明 / 结果摘要（最多 1000 字符）。")
+                },
+                "projectName", "startedAt", "finishedAt"),
 
-        tools.Add(Tool(
-            "report_agent_activity",
-            "AP-220：登记一条 Agent 处理日志（项目名称、Agent 名称、开始/结束时间、关联工单与处理说明），供全局设置「Agent 处理日志」查看。",
-            new JsonObject
-            {
-                ["projectName"] = Prop("string", "项目名称（必填，如 Agent Pilot）。"),
-                ["agentName"] = Prop("string", "Agent 名称，如 Work Buddy；缺省取当前登录用户显示名。"),
-                ["issueKey"] = Prop("string", "可选，关联工单编号（如 AP-220）。"),
-                ["startedAt"] = Prop("string", "开始时间（必填，ISO 8601，如 2026-12-26T03:00:00Z）。"),
-                ["finishedAt"] = Prop("string", "结束时间（必填，ISO 8601，如 2026-12-26T03:05:00Z）。"),
-                ["summary"] = Prop("string", "可选，处理说明 / 结果摘要（最多 1000 字符）。")
-            },
-            "projectName", "startedAt", "finishedAt"));
+            Tool(
+                "list_agent_activities",
+                "AP-220：查询 Agent 处理日志，支持关键词搜索（项目名称 / Agent 名称 / 关联工单 / 处理说明）、排序与分页。",
+                new JsonObject
+                {
+                    ["search"] = Prop("string", "可选，关键词。"),
+                    ["sortBy"] = Prop("string", "可选，排序字段：processedAt（默认）/ agentName / projectName / startedAt / finishedAt。"),
+                    ["sortDir"] = Prop("string", "可选，排序方向：desc（默认）/ asc。"),
+                    ["page"] = Prop("integer", "可选，页码，默认 1。"),
+                    ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
+                }),
 
-        tools.Add(Tool(
-            "list_agent_activities",
-            "AP-220：查询 Agent 处理日志，支持关键词搜索（项目名称 / Agent 名称 / 关联工单 / 处理说明）、排序与分页。",
-            new JsonObject
-            {
-                ["search"] = Prop("string", "可选，关键词。"),
-                ["sortBy"] = Prop("string", "可选，排序字段：processedAt（默认）/ agentName / projectName / startedAt / finishedAt。"),
-                ["sortDir"] = Prop("string", "可选，排序方向：desc（默认）/ asc。"),
-                ["page"] = Prop("integer", "可选，页码，默认 1。"),
-                ["pageSize"] = Prop("integer", "可选，每页条数，默认 20，最大 100。")
-            }));
+            Tool(
+                "register_agent",
+                "AP-211：登记一个 Agent（已存在则刷新心跳与项目角色），返回 Agent 状态与处理时长。AP-364：agentType 为项目角色白名单（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent）。",
+                new JsonObject
+                {
+                    ["name"] = Prop("string", "Agent 名称（必填，如 Work Buddy）。"),
+                    ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；不再使用 WorkBuddy / General / AI 等运行端类型，非法值会被拒绝。", AgentProjectRoles.All)
+                },
+                "name"),
 
-        tools.Add(Tool(
-            "register_agent",
-            "AP-211：登记一个 Agent（已存在则刷新心跳与项目角色），返回 Agent 状态与处理时长。AP-364：agentType 为项目角色白名单（架构评审 Agent / Release Agent / 开发 Agent / 测试 Agent）。",
-            new JsonObject
-            {
-                ["name"] = Prop("string", "Agent 名称（必填，如 Work Buddy）。"),
-                ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；不再使用 WorkBuddy / General / AI 等运行端类型，非法值会被拒绝。", AgentProjectRoles.All)
-            },
-            "name"));
+            Tool(
+                "heartbeat",
+                "AP-211 / AP-281：Agent 心跳上报（保持在线），要求每 5 分钟上报一次工作状态；可选同时更新当前状态、正在处理的工单与任务。",
+                new JsonObject
+                {
+                    ["name"] = Prop("string", "Agent 名称（必填）。"),
+                    ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；非法值会被拒绝。", AgentProjectRoles.All),
+                    ["status"] = Prop("string", "可选，状态：idle / working / stopped。", "idle", "working", "stopped"),
+                    ["currentIssueKey"] = Prop("string", "可选，当前处理的工单编号（如 AP-211）。"),
+                    ["currentTask"] = Prop("string", "可选，当前任务描述。"),
+                    ["startedAt"] = Prop("string", "可选，当前任务开始时间（ISO 8601）；不传时首次进入 working 以当前时间计。")
+                },
+                "name"),
 
-        tools.Add(Tool(
-            "heartbeat",
-            "AP-211 / AP-281：Agent 心跳上报（保持在线），要求每 5 分钟上报一次工作状态；可选同时更新当前状态、正在处理的工单与任务。",
-            new JsonObject
-            {
-                ["name"] = Prop("string", "Agent 名称（必填）。"),
-                ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；非法值会被拒绝。", AgentProjectRoles.All),
-                ["status"] = Prop("string", "可选，状态：idle / working / stopped。", "idle", "working", "stopped"),
-                ["currentIssueKey"] = Prop("string", "可选，当前处理的工单编号（如 AP-211）。"),
-                ["currentTask"] = Prop("string", "可选，当前任务描述。"),
-                ["startedAt"] = Prop("string", "可选，当前任务开始时间（ISO 8601）；不传时首次进入 working 以当前时间计。")
-            },
-            "name"));
+            Tool(
+                "report_agent_status",
+                "AP-211 / AP-281：上报 Agent 状态与当前处理任务（idle / working / stopped + 当前工单/任务/开始时间），页面据此展示状态与处理时长；要求每 5 分钟上报一次工作状态。",
+                new JsonObject
+                {
+                    ["name"] = Prop("string", "Agent 名称（必填）。"),
+                    ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；非法值会被拒绝。", AgentProjectRoles.All),
+                    ["status"] = Prop("string", "状态：idle / working / stopped；不传且带工单或任务时视为 working。", "idle", "working", "stopped"),
+                    ["currentIssueKey"] = Prop("string", "当前处理的工单编号（如 AP-211）。"),
+                    ["currentTask"] = Prop("string", "当前任务描述。"),
+                    ["startedAt"] = Prop("string", "当前任务开始时间（ISO 8601）。")
+                },
+                "name"),
 
-        tools.Add(Tool(
-            "report_agent_status",
-            "AP-211 / AP-281：上报 Agent 状态与当前处理任务（idle / working / stopped + 当前工单/任务/开始时间），页面据此展示状态与处理时长；要求每 5 分钟上报一次工作状态。",
-            new JsonObject
-            {
-                ["name"] = Prop("string", "Agent 名称（必填）。"),
-                ["agentType"] = Prop("string", "可选，Agent 项目角色（如 开发 Agent / 架构评审 Agent / Release Agent / 测试 Agent）；非法值会被拒绝。", AgentProjectRoles.All),
-                ["status"] = Prop("string", "状态：idle / working / stopped；不传且带工单或任务时视为 working。", "idle", "working", "stopped"),
-                ["currentIssueKey"] = Prop("string", "当前处理的工单编号（如 AP-211）。"),
-                ["currentTask"] = Prop("string", "当前任务描述。"),
-                ["startedAt"] = Prop("string", "当前任务开始时间（ISO 8601）。")
-            },
-            "name"));
+            Tool(
+                "check_agent_heartbeat",
+                "AP-281：心跳检测接口：检查 Agent 是否按每 5 分钟一次上报工作状态，返回最后心跳时间、距上次心跳秒数、下次应上报时间、是否心跳超时（>5 分钟未上报）与已超时秒数；不传 name 时检测全部 Agent。",
+                new JsonObject
+                {
+                    ["name"] = Prop("string", "可选，Agent 名称（如 Work Buddy）；不传检测全部 Agent。")
+                }),
 
-        tools.Add(Tool(
-            "check_agent_heartbeat",
-            "AP-281：心跳检测接口：检查 Agent 是否按每 5 分钟一次上报工作状态，返回最后心跳时间、距上次心跳秒数、下次应上报时间、是否心跳超时（>5 分钟未上报）与已超时秒数；不传 name 时检测全部 Agent。",
-            new JsonObject
-            {
-                ["name"] = Prop("string", "可选，Agent 名称（如 Work Buddy）；不传检测全部 Agent。")
-            }));
+            Tool(
+                "list_agents",
+                "AP-211：查看所有 Agent 的实时状态（在线/工作中/空闲/离线/已停止）、项目角色、当前工单与任务、已处理时长与待处理指令数。",
+                new JsonObject
+                {
+                    ["search"] = Prop("string", "可选，按名称 / 项目角色 / 当前工单 / 任务搜索。")
+                }),
 
-        tools.Add(Tool(
-            "list_agents",
-            "AP-211：查看所有 Agent 的实时状态（在线/工作中/空闲/离线/已停止）、项目角色、当前工单与任务、已处理时长与待处理指令数。",
-            new JsonObject
-            {
-                ["search"] = Prop("string", "可选，按名称 / 项目角色 / 当前工单 / 任务搜索。")
-            }));
+            Tool(
+                "list_agent_commands",
+                "AP-211：拉取页面下发给 Agent 的指令（开始工作 / 结束工作 / 发送指令），可按 Agent 名称与状态过滤，返回最新在前。",
+                new JsonObject
+                {
+                    ["agentName"] = Prop("string", "可选，只看某个 Agent 的指令。"),
+                    ["status"] = Prop("string", "可选，按状态过滤：pending / delivered / done / failed。", "pending", "delivered", "done", "failed"),
+                    ["limit"] = Prop("integer", "可选，最多返回条数，默认 50，最大 200。")
+                }),
 
-        tools.Add(Tool(
-            "list_agent_commands",
-            "AP-211：拉取页面下发给 Agent 的指令（开始工作 / 结束工作 / 发送指令），可按 Agent 名称与状态过滤，返回最新在前。",
-            new JsonObject
-            {
-                ["agentName"] = Prop("string", "可选，只看某个 Agent 的指令。"),
-                ["status"] = Prop("string", "可选，按状态过滤：pending / delivered / done / failed。", "pending", "delivered", "done", "failed"),
-                ["limit"] = Prop("integer", "可选，最多返回条数，默认 50，最大 200。")
-            }));
-
-        tools.Add(Tool(
-            "ack_agent_command",
-            "AP-211：确认（领取 / 完成 / 失败）一条指令并写回执行结果；done 时开始指令恢复 Agent 为空闲、结束指令置为已停止。",
-            new JsonObject
-            {
-                ["commandId"] = Prop("integer", "指令 id（必填，来自 list_agent_commands）。"),
-                ["status"] = Prop("string", "确认状态，默认 done：delivered / done / failed。", "delivered", "done", "failed"),
-                ["result"] = Prop("string", "可选，执行结果 / 失败原因（最多 1000 字符）。")
-            },
-            "commandId"));
-
+            Tool(
+                "ack_agent_command",
+                "AP-211：确认（领取 / 完成 / 失败）一条指令并写回执行结果；done 时开始指令恢复 Agent 为空闲、结束指令置为已停止。",
+                new JsonObject
+                {
+                    ["commandId"] = Prop("integer", "指令 id（必填，来自 list_agent_commands）。"),
+                    ["status"] = Prop("string", "确认状态，默认 done：delivered / done / failed。", "delivered", "done", "failed"),
+                    ["result"] = Prop("string", "可选，执行结果 / 失败原因（最多 1000 字符）。")
+                },
+                "commandId"),
+        ];
         return tools;
     }
 }

@@ -1,7 +1,6 @@
 using System.Reflection;
 using AgentPilot.Api.Contracts;
 using AgentPilot.Api.Controllers;
-using AgentPilot.Api.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
