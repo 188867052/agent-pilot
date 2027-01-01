@@ -6,6 +6,7 @@ import RequireAuth from "./components/require-auth";
 import { isProjectPagePath } from "./lib/project-routes";
 import { buildLogoutReturnUrl, redirectToSso } from "./lib/sso";
 import { loadSystemVariables } from "./lib/system-variables";
+import { useTabActivationRefresh } from "./lib/tab-activation-refresh";
 import type { UserDto } from "./lib/types";
 import SsoLogoutPage from "./pages/SsoLogoutPage";
 
@@ -60,6 +61,7 @@ function SsoLoginRedirect() {
 }
 
 export default function App() {
+  useTabActivationRefresh();
   const location = useLocation();
   const [auth, setAuth] = useState(() => ({
     isAuthenticated: Boolean(authStorage.token()),
