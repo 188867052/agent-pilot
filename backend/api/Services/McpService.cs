@@ -12,7 +12,15 @@ using Microsoft.EntityFrameworkCore;
 namespace AgentPilot.Api.Services;
 
 /// <summary>工具调用自身的参数 / 业务错误，转成 MCP isError 结果而不是 JSON-RPC 协议错误。</summary>
-public sealed class McpToolException(string message) : Exception(message);
+/// <remarks>AP-370（CA1032）：异常类型需补齐标准构造函数，便于跨层序列化与内部重抛。</remarks>
+public sealed class McpToolException : Exception
+{
+    public McpToolException() { }
+
+    public McpToolException(string message) : base(message) { }
+
+    public McpToolException(string message, Exception innerException) : base(message, innerException) { }
+}
 
 /// <summary>AP-240：MCP 只读工具缓存结果使用的命名类型（匿名类型无法经 JSON 往返反序列化）。</summary>
 public sealed record McpProjectRef(string Key, string Name, ProjectRole MyRole);
@@ -810,7 +818,8 @@ public sealed class McpService(
 
     private static JsonArray BuildToolDefinitions()
     {
-        var tools = new JsonArray();
+        // AP-370（IDE0028）：使用集合表达式初始化。
+        JsonArray tools = [];
 
         tools.Add(Tool(
             "whoami",
