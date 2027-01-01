@@ -106,20 +106,20 @@ describe("AP-383 issue 详情页 UI 调整", () => {
     );
   });
 
-  it("需求文档区块：文档图标标签 + textbox + 框内图标编辑按钮与 tooltip", async () => {
+  it("需求文档区块：仅保留需求/总结文档链接一行（图标标签 + textbox + 框内图标编辑按钮与 tooltip）", async () => {
     renderIssue();
-    expect(await screen.findByText("本工单需求文档正文")).toBeInTheDocument();
-    const issueLinkInput = screen.getByRole("textbox", { name: "需求/总结文档链接" }) as HTMLInputElement;
-    const projectLinkInput = screen.getByRole("textbox", { name: "项目文档" }) as HTMLInputElement;
+    const issueLinkInput = (await screen.findByRole("textbox", { name: "需求/总结文档链接" })) as HTMLInputElement;
+    // 管理员 2027-01-01 追加：只显示需求/总结文档链接这一行，其他（正文、项目文档行、区块标题）都去掉。
+    expect(screen.queryByText("本工单需求文档正文")).not.toBeInTheDocument();
+    expect(screen.queryByText("暂无需求文档")).not.toBeInTheDocument();
+    expect(screen.queryByText("需求文档")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "添加需求文档" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "项目文档" })).not.toBeInTheDocument();
     expect(issueLinkInput.value).toBe("http://117.62.207.234:8085/doc/301");
-    expect(projectLinkInput.value).toBe("https://117.62.207.234:8482/issues/AP-345");
     expect(issueLinkInput.readOnly).toBe(true);
     expect(
       screen.getByLabelText("需求/总结文档链接", { selector: ".issue-doc-link-label" }).getAttribute("title"),
     ).toBe("需求/总结文档链接");
-    expect(screen.getByLabelText("项目文档", { selector: ".issue-doc-link-label" }).getAttribute("title")).toBe(
-      "项目文档",
-    );
     const editButton = screen.getByRole("button", { name: "编辑需求/总结文档链接" });
     expect(editButton.textContent).toBe("×");
     expect(editButton.getAttribute("title")).toBe("编辑需求/总结文档链接");
