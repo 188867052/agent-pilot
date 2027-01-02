@@ -1,7 +1,7 @@
-# AP-355 返工：新增 git pre-commit 钩子（once 迁移脚本禁止新增字段/索引 SQL）
+# AP-355：once 迁移脚本禁止新增字段/索引 SQL（校验器 + 后端 UT）
 
-> 依据管理员评论 3033：`加pre commit：迁移 Migration/once 下面的脚本不能有新增字段/索引的sql，这些只能走MigrationRunner`。
-> 上一轮调查结论（仓库原先没有任何 git hooks）见 `docs/AP-355-git-hooks-check-audit.md`，本文记录本轮落地的 pre-commit 检查。
+> 依据管理员评论 3033：`加pre commit：迁移 Migration/once 下面的脚本不能有新增字段/索引的sql，这些只能走MigrationRunner`；管理员评论 #3459：`加到 UT 里面是不是更好，build 的时候就可以发现错误`；管理员后续明确：`不需要提交的钩子了`。
+> 上一轮调查结论（仓库原先没有任何 git hooks）见 `docs/AP-355-git-hooks-check-audit.md`。本文记录最终落地的 once 守卫：校验器 + 后端 UT（不内置 git 提交钩子）。
 
 ## 1. 规则
 
@@ -25,21 +25,18 @@
 | --- | --- |
 | `scripts/check_migrations_once.py` | 校验器（Python 3 标准库，无第三方依赖）。无参数=校验整个 `once` 目录；传文件路径=只校验指定文件（pre-commit 用暂存区文件）；支持 `--root` / `--allowlist`；退出码 0 通过 / 1 违规 / 2 用法错误 |
 | `scripts/migrations_once_allowlist.json` | 历史遗留豁免清单（见 §3） |
-| `.githooks/pre-commit` | 钩子本体：只对暂存区 `backend/api/Migrations/once/*.sql` 的新增/修改（`--diff-filter=ACMR`）运行校验器，违规返回非 0 阻止提交 |
-| `scripts/install-git-hooks.sh` / `scripts/install-git-hooks.ps1` | 启用钩子：`git config core.hooksPath .githooks`（新 clone 执行一次即可） |
+| `backend/tests/api.tests/MigrationRunnerTests.cs` | 后端 UT `OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist`（AP-372，PR #556）：扫描 once 目录全部 `*.sql`，剥离注释/字符串后匹配同一组禁止 DDL，仅对豁免清单中文件名 + sha256 完全一致的历史脚本放行；`dotnet test` / `scripts/local-check.sh` 即执行，build/test 阶段即可发现违规 |
+| `scripts/local-check.sh` | 本地一键门禁：第 1 步运行 `scripts/check_migrations_once.py`，第 3 步运行 `dotnet test`（含上述 UT） |
 | `scripts/tests/test_check_migrations_once.py` | 12 个单测（alter add / create index / alter index 拦截、注释与字符串不误报、drop column 放行、豁免 sha 命中与失效、CLI 目录/文件模式） |
-| `.github/workflows/ci.yml` | `backend` job 新增 `Migration once guard` 步骤，服务端兜底（本地 hook 可被 `SKIP_ONCE_GUARD=1` 或未安装绕过） |
 
-使用方式：
+使用方式（不需要安装任何 git 钩子；仓库不内置 `pre-commit` / `core.hooksPath`）：
 
 ```bash
-bash scripts/install-git-hooks.sh          # 或 pwsh scripts/install-git-hooks.ps1
-python3 scripts/check_migrations_once.py   # 手动 / CI 全量校验
+python3 scripts/check_migrations_once.py   # 手动全量校验
 python3 scripts/check_migrations_once.py backend/api/Migrations/once/X_once.sql   # 单文件校验
-python3 scripts/tests/test_check_migrations_once.py                               # 单测
-```
-
-应急跳过：`SKIP_ONCE_GUARD=1 git commit ...`（不推荐；CI 仍会拦截）。
+python3 scripts/tests/test_check_migrations_once.py                               # Python 单测
+dotnet test backend/tests/api.tests/api.tests.csproj -c Release --filter OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist   # 后端 UT
+bash scripts/local-check.sh                # 一键门禁（含上面两项）
 
 ## 3. 历史遗留 once 脚本（按 sha256 豁免）
 
@@ -63,4 +60,5 @@ python3 scripts/tests/test_check_migrations_once.py                             
 
 - `python3 scripts/check_migrations_once.py`：`[once-guard] OK: <当前目录全部 once 脚本数> 个 once 脚本无新增字段/索引 SQL`（命中第 3 节豁免清单的历史脚本按 SHA-256 精确放行，其余脚本无 DDL 违规；脚本数随目录动态输出，不写死数字）。
 - `python3 scripts/tests/test_check_migrations_once.py`：`Ran 12 tests ... OK`。
-- 钩子行为验证：用临时仓库执行 `git config core.hooksPath .githooks` 后提交一个含 `CREATE INDEX` 的 `once/*.sql` 被拦截（退出码 1），提交仅含 `UPDATE` 的合法 once 脚本通过；`SKIP_ONCE_GUARD=1` 可跳过。
+- 后端 UT 验证：`dotnet test ... --filter OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist` 通过；在 once 目录临时放入含 `CREATE INDEX` 的探针脚本后 UT 失败并报出违规文件名与规则，删除探针后恢复通过。
+- 已移除 git 提交钩子（`.githooks/pre-commit`、`scripts/install-git-hooks.sh` / `.ps1`），校验改由后端 UT（`dotnet test` / `scripts/local-check.sh`）兜底。

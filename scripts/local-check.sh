@@ -3,7 +3,7 @@
 # AP-370 / AP-371：代码规范门禁并入本入口（原挂在 CI 上，CI 移除后由这里兜底）。
 # 覆盖：once 迁移守卫 → 后端格式/严格构建/单元测试 → 前端 Biome 规范 / typecheck / 单元测试 / 构建。
 # 用法：bash scripts/local-check.sh
-# 应急跳过 once 守卫：SKIP_ONCE_GUARD=1 bash scripts/local-check.sh
+# 应急跳过 once 守卫：SKIP_ONCE_GUARD=1 bash scripts/local-check.sh（后端 UT OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist 仍会检查）
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

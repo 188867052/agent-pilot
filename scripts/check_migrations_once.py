@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AP-355 pre-commit 校验：once 迁移脚本不得包含新增字段 / 索引的 SQL。
+"""AP-355 once 迁移校验：once 迁移脚本不得包含新增字段 / 索引的 SQL。
 
 规则（管理员评论 3033）：
   backend/api/Migrations/once/*.sql 里不允许出现「新增字段 / 索引」的 DDL：
@@ -17,7 +17,7 @@
 
 用法：
   python scripts/check_migrations_once.py                 # 校验整个 once 目录（CI / 手动）
-  python scripts/check_migrations_once.py <file> [...]    # 只校验指定文件（pre-commit 传暂存区文件）
+  python scripts/check_migrations_once.py <file> [...]    # 只校验指定文件
   python scripts/check_migrations_once.py --root <dir>    # 指定 once 目录（默认 backend/api/Migrations/once）
 
 退出码：0 通过；1 存在违规；2 用法 / IO 错误。
@@ -161,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
             print(v.format(), file=sys.stderr)
         print(
             f"[once-guard] FAILED: {len(all_violations)} 处违规（涉及 {len({v.path for v in all_violations})} 个文件）。"
-            "可用 SKIP_ONCE_GUARD=1 临时跳过（不推荐）。",
+            "该检查同时由后端 UT OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist 执行。",
             file=sys.stderr,
         )
         return 1

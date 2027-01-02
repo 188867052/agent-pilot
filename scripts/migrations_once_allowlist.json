@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "AP-355：历史遗留 once 脚本（含新增字段/索引 SQL）。仅当文件名命中且文件 sha256 与基线完全一致时豁免；任何修改都会重新触发 pre-commit 校验失败。",
+  "note": "AP-355：历史遗留 once 脚本（含新增字段/索引 SQL）。仅当文件名命中且文件 sha256 与基线完全一致时豁免；任何修改都会重新触发 once 校验失败（后端 UT / local-check）。",
   "allow": {
     "AddAgentCommentReads_AP348_once.sql": {
       "sha256": "bd13c1f13861da015e55030cac1e1512f074e7e6c7d7b7d1fc5c1644960c5d0c",
