@@ -72,17 +72,15 @@ npm --prefix frontend run test:e2e
 
 每次代码改动都需遵循仓库根目录的 [instruction.md](https://github.com/188867052/agent-pilot/blob/main/instruction.md)：单 issue 单分支单 PR、squash merge、部署与线上校验通过后更新 issue 状态并追加评论；评论作者统一为 `agent@sso.com`。
 
-### 本地 Git hooks 与 main 分支保护（AP-355 / AP-375）
+### 迁移 once 守卫（AP-355 / AP-372 / AP-375）
 
-克隆后先启用仓库内置 pre-commit 钩子，使 `backend/api/Migrations/once/*.sql` 禁止新增字段/索引的校验在本地提交前生效：
+`backend/api/Migrations/once/*.sql` 不允许新增字段 / 索引的 SQL（`ALTER TABLE ... ADD`、`CREATE [UNIQUE] [CLUSTERED|NONCLUSTERED] INDEX`、`ALTER INDEX ... ADD/REBUILD/REORGANIZE`）；新增字段 / 索引只能改 `backend/api/Migrations/Tables/<表>.sql`，由 MigrationRunner / SchemaSynchronizer 启动时自动对齐。历史遗留脚本按 `scripts/migrations_once_allowlist.json`（文件名 + sha256）精确豁免。
 
-```bash
-bash scripts/install-git-hooks.sh        # Linux / macOS / Git Bash，等价于 git config core.hooksPath .githooks
-# Windows PowerShell：powershell -ExecutionPolicy Bypass -File scripts/install-git-hooks.ps1
-```
+校验由两处兜底（**不再使用 git 提交钩子**，仓库不内置 pre-commit / hooksPath）：
 
-校验脚本为 `scripts/check_migrations_once.py`；CI 的 `Migration once guard` 步骤会在服务端兜底。紧急跳过（不推荐）：`SKIP_ONCE_GUARD=1 git commit ...`。
+- **后端单元测试**（主门禁）：`backend/tests/api.tests/MigrationRunnerTests.cs` 的 `OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist`，`dotnet test backend/tests/api.tests/api.tests.csproj` 即执行，build / test 阶段即可发现违规。
+- **一键门禁**：`bash scripts/local-check.sh`（第 1 步 `scripts/check_migrations_once.py`，第 3 步 `dotnet test`）；也可单独执行 `python3 scripts/check_migrations_once.py` 全量校验，其 Python 单测在 `scripts/tests/test_check_migrations_once.py`。
 
-远端 `main` 已启用 GitHub Ruleset（AP-375）：要求 PR 合并、禁止强推，并要求 `Backend build & tests`（含 Migration once guard、dotnet format 门禁、`-warnaserror` Release 构建、Unit tests）与 `Frontend typecheck, tests, build & audit` 两项 CI 检查通过；仓库 Admin 保留应急绕过权限。
+远端 `main` 已启用 GitHub Ruleset（AP-375）：要求 PR 合并、禁止强推。
 
 > 线上地址：[https://117.62.207.234:8482](https://117.62.207.234:8482)
