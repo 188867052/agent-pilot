@@ -43,35 +43,50 @@ public sealed class AgentsController(AgentManagementService agents, PlatformAdmi
     public async Task<ActionResult<IReadOnlyList<AgentRolePromptDto>>> RolePrompts(CancellationToken cancellationToken)
         => Ok(await agents.ListRolePromptsAsync(cancellationToken));
 
-    /// <summary>AP-384：保存项目角色默认提示词。</summary>
+    /// <summary>AP-384：保存项目角色默认提示词。AP-388：仅平台管理员可调用。</summary>
     [HttpPut("role-prompts")]
     public async Task<ActionResult<AgentRolePromptDto>> SaveRolePrompt(
         SaveAgentRolePromptRequest request,
         CancellationToken cancellationToken)
-        => Ok(await agents.SaveRolePromptAsync(request, cancellationToken));
+    {
+        await platformAdmins.RequirePlatformAdminAsync(User.RequireUserId(), cancellationToken);
+        return Ok(await agents.SaveRolePromptAsync(request, cancellationToken));
+    }
 
-    /// <summary>AP-384：新增 Agent 配置（支持 CopyFrom 复制已有 Agent）。</summary>
+    /// <summary>AP-384：新增 Agent 配置（支持 CopyFrom 复制已有 Agent）。AP-388：仅平台管理员可调用。</summary>
     [HttpPost("configs")]
     public async Task<ActionResult<AgentConfigDto>> CreateConfig(
         CreateAgentRequest request,
         CancellationToken cancellationToken)
-        => Ok(await agents.CreateAsync(request, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        await platformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
+        return Ok(await agents.CreateAsync(request, userId, cancellationToken));
+    }
 
-    /// <summary>AP-384：修改 Agent 显示名称、项目角色与提示词。</summary>
+    /// <summary>AP-384：修改 Agent 显示名称、项目角色与提示词。AP-388：仅平台管理员可调用。</summary>
     [HttpPut("configs/{id:long}")]
     public async Task<ActionResult<AgentConfigDto>> UpdateConfig(
         long id,
         UpdateAgentRequest request,
         CancellationToken cancellationToken)
-        => Ok(await agents.UpdateAsync(id, request, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        await platformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
+        return Ok(await agents.UpdateAsync(id, request, userId, cancellationToken));
+    }
 
-    /// <summary>AP-384：复制已有 Agent 新增配置。</summary>
+    /// <summary>AP-384：复制已有 Agent 新增配置。AP-388：仅平台管理员可调用。</summary>
     [HttpPost("configs/{id:long}/duplicate")]
     public async Task<ActionResult<AgentConfigDto>> DuplicateConfig(
         long id,
         [FromQuery] string newName,
         CancellationToken cancellationToken)
-        => Ok(await agents.DuplicateAsync(id, newName, User.RequireUserId(), cancellationToken));
+    {
+        var userId = User.RequireUserId();
+        await platformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
+        return Ok(await agents.DuplicateAsync(id, newName, userId, cancellationToken));
+    }
 
     [HttpPost("heartbeat")]
     public async Task<ActionResult<AgentDto>> Heartbeat(

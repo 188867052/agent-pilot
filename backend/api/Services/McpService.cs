@@ -46,7 +46,8 @@ public sealed class McpService(
     AgentActivityLogService? activities = null,
     AgentManagementService? agents = null,
     RelatedIssueService? relatedIssues = null,
-    ILogger<McpService>? logger = null)
+    ILogger<McpService>? logger = null,
+    PlatformAdminService? platformAdmins = null)
 {
     private readonly ILogger<McpService>? _logger = logger;
     private readonly RelatedIssueService _related = relatedIssues ?? new RelatedIssueService(db, access, logger: null, cache: cache);
@@ -330,6 +331,8 @@ public sealed class McpService(
             case "list_agent_configs":
                 return await AgentService.ListConfigsAsync(GetString(args, "search"), cancellationToken);
             case "create_agent":
+                // AP-388：Agent 配置表全局共享，写工具必须收口到平台管理员（与 REST 写接口口径一致）。
+                await PlatformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
                 return await AgentService.CreateAsync(
                     new CreateAgentRequest(
                         RequireString(args, "name"),
@@ -340,6 +343,7 @@ public sealed class McpService(
                     userId, cancellationToken);
             case "update_agent":
                 {
+                    await PlatformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
                     var id = GetInt(args, "id")
                         ?? throw new McpToolException("缺少必填参数 id。");
                     return await AgentService.UpdateAsync(
@@ -353,6 +357,7 @@ public sealed class McpService(
                 }
             case "duplicate_agent":
                 {
+                    await PlatformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
                     var id = GetInt(args, "id")
                         ?? throw new McpToolException("缺少必填参数 id。");
                     return await AgentService.DuplicateAsync(id, RequireString(args, "newName"), userId, cancellationToken);
@@ -360,6 +365,7 @@ public sealed class McpService(
             case "list_agent_role_prompts":
                 return await AgentService.ListRolePromptsAsync(cancellationToken);
             case "save_agent_role_prompt":
+                await PlatformAdmins.RequirePlatformAdminAsync(userId, cancellationToken);
                 return await AgentService.SaveRolePromptAsync(
                     new SaveAgentRolePromptRequest(RequireString(args, "role"), RequireString(args, "prompt")),
                     cancellationToken);
@@ -426,6 +432,9 @@ public sealed class McpService(
     }
 
     private AgentManagementService AgentService => agents ?? new AgentManagementService(db);
+
+    /// <summary>AP-388：MCP 写工具与 REST 写接口共用同一平台管理员收口服务。</summary>
+    private PlatformAdminService PlatformAdmins => platformAdmins ?? new PlatformAdminService(db);
 
     private async Task<McpWhoAmI> WhoAmIAsync(int userId, CancellationToken cancellationToken)
     {
@@ -1099,7 +1108,7 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "create_agent",
-            "AP-384：新增 Agent 配置（显示名称、项目角色、提示词）；传 copyFrom 时复制已有 Agent 的角色与提示词。",
+            "AP-384：新增 Agent 配置（显示名称、项目角色、提示词）；传 copyFrom 时复制已有 Agent 的角色与提示词。AP-388：仅平台管理员可调用。",
             new JsonObject
             {
                 ["name"] = Prop("string", "唯一 Agent 名称（必填）。"),
@@ -1112,7 +1121,7 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "update_agent",
-            "AP-384：修改 Agent 显示名称、项目角色与提示词；useRoleDefaultPrompt=true 时清空专属提示词并继承角色默认提示词。",
+            "AP-384：修改 Agent 显示名称、项目角色与提示词；useRoleDefaultPrompt=true 时清空专属提示词并继承角色默认提示词。AP-388：仅平台管理员可调用。",
             new JsonObject
             {
                 ["id"] = Prop("integer", "Agent id（必填）。"),
@@ -1125,7 +1134,7 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "duplicate_agent",
-            "AP-384：复制已有 Agent 新增配置（复制角色、显示名称与提示词）。",
+            "AP-384：复制已有 Agent 新增配置（复制角色、显示名称与提示词）。AP-388：仅平台管理员可调用。",
             new JsonObject
             {
                 ["id"] = Prop("integer", "来源 Agent id（必填）。"),
@@ -1140,7 +1149,7 @@ public sealed class McpService(
 
         tools.Add(Tool(
             "save_agent_role_prompt",
-            "AP-384：保存项目角色的默认提示词；Agent 未配置专属提示词时自动继承。",
+            "AP-384：保存项目角色的默认提示词；Agent 未配置专属提示词时自动继承。AP-388：仅平台管理员可调用。",
             new JsonObject
             {
                 ["role"] = Prop("string", "项目角色（必填）。", AgentProjectRoles.All),
