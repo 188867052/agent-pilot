@@ -81,6 +81,6 @@ npm --prefix frontend run test:e2e
 - **后端单元测试**（主门禁）：`backend/tests/api.tests/MigrationRunnerTests.cs` 的 `OnceScripts_ContainNoAddColumnOrAddIndexOutsideAllowlist`，`dotnet test backend/tests/api.tests/api.tests.csproj` 即执行，build / test 阶段即可发现违规。
 - **一键门禁**：`bash scripts/local-check.sh`（第 1 步 `scripts/check_migrations_once.py`，第 3 步 `dotnet test`）；也可单独执行 `python3 scripts/check_migrations_once.py` 全量校验，其 Python 单测在 `scripts/tests/test_check_migrations_once.py`。
 
-远端 `main` 已启用 GitHub Ruleset（AP-375）：要求 PR 合并、禁止强推。
+远端 `main` 已启用 GitHub Ruleset（AP-375，AP-389 已清理）：只保留 `pull_request`（要求经 PR 合并）+ `non_fast_forward`（禁止强推），**不设 required status checks，也不配置 Admin bypass**——因为 GitHub Actions CI 已移除（AP-373），不再存在服务端自动校验；质量门禁由本地 `scripts/local-check.sh` 执行，合并前请先在本地运行。
 
 > 线上地址：[https://117.62.207.234:8482](https://117.62.207.234:8482)
