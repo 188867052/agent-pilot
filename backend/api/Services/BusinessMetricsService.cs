@@ -15,6 +15,9 @@ namespace AgentPilot.Api.Services;
 /// </summary>
 public sealed class BusinessMetricsService(AppDbContext db)
 {
+    // AP-393 返工：构造期解析连接串，存储过程查询使用独立连接，不依赖请求作用域 DbContext 的存活期。
+    private readonly string _connectionString = StoredProcedureQuery.ResolveConnectionString(db);
+
     public const int MinDays = 1;
     public const int MaxDays = 90;
 
@@ -79,7 +82,7 @@ public sealed class BusinessMetricsService(AppDbContext db)
 
         // 2) 状态停留时长：AP-316 迁移至存储过程 [dbo].[spBusinessMetrics_GetStatusDwell]。
         var dwellRows = await StoredProcedureQuery.QueryAsync<DwellRow>(
-            db,
+            _connectionString,
             "spBusinessMetrics_GetStatusDwell",
             new { FromUtc = fromUtc, ProjectKey = key ?? string.Empty },
             cancellationToken);
@@ -90,7 +93,7 @@ public sealed class BusinessMetricsService(AppDbContext db)
 
         // 3) Agent 处理成功率与耗时：AP-316 迁移至存储过程 [dbo].[spBusinessMetrics_GetAgentTrend]。
         var agentRows = await StoredProcedureQuery.QueryAsync<AgentTrendRow>(
-            db,
+            _connectionString,
             "spBusinessMetrics_GetAgentTrend",
             new { FromUtc = fromUtc, ProjectKey = key ?? string.Empty },
             cancellationToken);

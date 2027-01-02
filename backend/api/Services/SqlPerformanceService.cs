@@ -8,6 +8,9 @@ namespace AgentPilot.Api.Services;
 /// <summary>AP-346：全项目存储过程 / 视图执行统计，独立于 API 请求性能。</summary>
 public sealed class SqlPerformanceService(AppDbContext db)
 {
+    // AP-393 返工：构造期解析连接串，存储过程查询使用独立连接，不依赖请求作用域 DbContext 的存活期。
+    private readonly string _connectionString = StoredProcedureQuery.ResolveConnectionString(db);
+
     private const string OverviewProcedure = "spSqlPerformance_GetOverview";
     private const long SlowThresholdMs = 1000;
 
@@ -33,7 +36,7 @@ public sealed class SqlPerformanceService(AppDbContext db)
         (page, pageSize) = Paging.Normalize(page, pageSize);
 
         var rows = await StoredProcedureQuery.ExecuteAsync(
-            db,
+            _connectionString,
             OverviewProcedure,
             new
             {

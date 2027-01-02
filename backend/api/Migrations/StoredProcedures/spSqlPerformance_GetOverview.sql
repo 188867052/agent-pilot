@@ -1,17 +1,14 @@
--- AP-393：/api/sql-performance 概览查询优化。
--- 现象（2027-01-02 线上 24h 基线）：spSqlPerformance_GetOverview 8 次执行 avg 2568 ms、p50 3100 ms、p95 5190 ms，
--- 同批样本伴随 CleanupExecuteReaderAsync「The connection is closed.」失败（读取端连接生命周期问题，已在 StoredProcedureQuery 修复）。
--- 原因：1) 表 [system].[DatabaseObjectExecutionLogs] 只有 ExecutedAtUnixMs 单列索引，取其他列需逐行键查找回表（表含大字段
---          ErrorMessage / ParametersJson），24h 约 42 万行回表代价高；
---       2) #filtered 把宽行整行写入 tempdb，反复读写成本高；
---       3) 全局 P50/P95/P99 又对 #filtered 整表做一次 ROW_NUMBER 排序，TOP 50 再排序一次并回读宽列。
--- 优化：
---   1) Tables/DatabaseObjectExecutionLogs.sql 新增覆盖索引 IX_DatabaseObjectExecutionLogs_Perf_Cover
---      (ExecutedAtUnixMs) INCLUDE (Id, ObjectType, ObjectName, DurationMs, Succeeded)：时间窗口扫描全程覆盖索引不回表；
---   2) #filtered 只保留统计需要的窄列（不含 Operation / ErrorMessage），TOP 50 再按 Id 回表取宽列；
---   3) 全局 P50/P95/P99 改用 PERCENTILE_DISC WITHIN GROUP（最近秩口径：与 ROW_NUMBER 的 ceil(p*n) 位样本等价），
---      与其他汇总聚合同一次完成，省掉对 #filtered 的全局 ROW_NUMBER 排序；
---   4) 三个结果集的列名 / 列顺序 / 数值语义不变（结果集契约不变）。
+-- AP-393：/api/sql-performance 概览查询优化（第一轮 + 第二轮）。
+-- 现象（2027-01-02 线上 24h 基线）：spSqlPerformance_GetOverview 8 次执行 avg 2568 ms、p50 3100 ms、p95 5190 ms。
+-- 第一轮：覆盖索引 IX_DatabaseObjectExecutionLogs_Perf_Cover；#filtered 只留统计窄列（TOP 50 再按 Id 回表取宽列）；
+--         全局 P50/P95/P99 单次 ROW_NUMBER 排序（最近秩：第 ceil(p*n) 个样本）。
+-- 第二轮（第一轮部署后线上复核 avg 3684.7 ms 反升，分段剖析定位对象级双窗口 NVARCHAR 分区排序为主瓶颈）：
+--         对象级聚合改用 INT 代理键分区：先对 #filtered 的 DISTINCT (ObjectType, ObjectName) 生成
+--         #object_keys(ObjectKey INT IDENTITY)，再让 #filtered 按等值回连 #object_keys 后
+--         以 k.ObjectKey 作为 ROW_NUMBER / COUNT(*) OVER 的分区键（INT 比较代替 NVARCHAR(32)+NVARCHAR(256)），
+--         最后按 ObjectKey 回连 #object_keys 取回 ObjectType / ObjectName 输出。
+--         实测对象级聚合 elapsed 2819 ms → 278 ms，新旧结果 232 个对象逐行一致（分位口径不变）。
+-- 三个结果集的列名 / 列顺序 / 数值语义不变（结果集契约不变）。
 CREATE OR ALTER PROCEDURE [dbo].[spSqlPerformance_GetOverview]
     @FromMs BIGINT,
     @Term NVARCHAR(200),
@@ -32,24 +29,32 @@ BEGIN
     WHERE ExecutedAtUnixMs >= @FromMs
       AND (@Term = '' OR ObjectName LIKE @Pattern);
 
-    -- 按对象聚合 + 分位数（单次分区排序，仅对窄表排序）。
+    -- 对象代理键：DISTINCT (ObjectType, ObjectName) 生成 INT 自增键，后续窗口分区只用 INT 比较。
+    SELECT IDENTITY(INT, 1, 1) AS ObjectKey, ObjectType, ObjectName
+    INTO #object_keys
+    FROM (SELECT DISTINCT ObjectType, ObjectName FROM #filtered) k;
+
+    -- 按对象聚合 + 分位数：分区键为 INT 代理键，按 DurationMs, Id 排序取最近秩样本。
     ;WITH ranked AS
     (
-        SELECT ObjectType, ObjectName, DurationMs, Succeeded, ExecutedAtUnixMs,
-               ROW_NUMBER() OVER (PARTITION BY ObjectType, ObjectName ORDER BY DurationMs, Id) AS rn,
-               COUNT(*) OVER (PARTITION BY ObjectType, ObjectName) AS sample_count
-        FROM #filtered
+        SELECT k.ObjectKey, f.DurationMs, f.Succeeded, f.ExecutedAtUnixMs,
+               ROW_NUMBER() OVER (PARTITION BY k.ObjectKey ORDER BY f.DurationMs, f.Id) AS rn,
+               COUNT(*) OVER (PARTITION BY k.ObjectKey) AS sample_count
+        FROM #filtered f
+        INNER JOIN #object_keys k
+            ON k.ObjectType = f.ObjectType AND k.ObjectName = f.ObjectName
     )
-    SELECT ObjectType, ObjectName, COUNT(*) AS Executions,
-           SUM(CASE WHEN Succeeded = 0 THEN 1 ELSE 0 END) AS FailedExecutions,
-           AVG(CAST(DurationMs AS FLOAT)) AS AverageMs,
-           MAX(CASE WHEN rn = CAST(CEILING(sample_count * 0.50) AS BIGINT) THEN DurationMs END) AS P50Ms,
-           MAX(CASE WHEN rn = CAST(CEILING(sample_count * 0.95) AS BIGINT) THEN DurationMs END) AS P95Ms,
-           MAX(CASE WHEN rn = CAST(CEILING(sample_count * 0.99) AS BIGINT) THEN DurationMs END) AS P99Ms,
-           MAX(DurationMs) AS MaxMs, MAX(ExecutedAtUnixMs) AS LastExecutedUnixMs
+    SELECT k.ObjectType, k.ObjectName, COUNT(*) AS Executions,
+           SUM(CASE WHEN r.Succeeded = 0 THEN 1 ELSE 0 END) AS FailedExecutions,
+           AVG(CAST(r.DurationMs AS FLOAT)) AS AverageMs,
+           MAX(CASE WHEN r.rn = CAST(CEILING(r.sample_count * 0.50) AS BIGINT) THEN r.DurationMs END) AS P50Ms,
+           MAX(CASE WHEN r.rn = CAST(CEILING(r.sample_count * 0.95) AS BIGINT) THEN r.DurationMs END) AS P95Ms,
+           MAX(CASE WHEN r.rn = CAST(CEILING(r.sample_count * 0.99) AS BIGINT) THEN r.DurationMs END) AS P99Ms,
+           MAX(r.DurationMs) AS MaxMs, MAX(r.ExecutedAtUnixMs) AS LastExecutedUnixMs
     INTO #objects
-    FROM ranked
-    GROUP BY ObjectType, ObjectName;
+    FROM ranked r
+    INNER JOIN #object_keys k ON k.ObjectKey = r.ObjectKey
+    GROUP BY k.ObjectType, k.ObjectName;
 
     -- 全局汇总 + 分位数：单次 ROW_NUMBER 排序（最近秩：第 ceil(p*n) 个样本），基于窄表 #filtered。
     SELECT COUNT(*) AS TotalExecutions,
@@ -62,11 +67,11 @@ BEGIN
            ISNULL(SUM(CASE WHEN DurationMs >= @SlowThresholdMs THEN 1 ELSE 0 END), 0) AS SlowExecutions,
            (SELECT COUNT(*) FROM #objects) AS ObjectCount
     FROM (
-        SELECT f.*, ROW_NUMBER() OVER (ORDER BY DurationMs, Id) AS rn, COUNT(*) OVER () AS sample_count
+        SELECT f.DurationMs, f.Succeeded, ROW_NUMBER() OVER (ORDER BY f.DurationMs, f.Id) AS rn, COUNT(*) OVER () AS sample_count
         FROM #filtered f
     ) global_samples;
 
-    -- 对象分页（#objects 仅 232 个对象级别，排序成本可忽略）。
+    -- 对象分页（#objects 仅对象级别，排序成本可忽略）。
     SELECT ObjectType, ObjectName, Executions, FailedExecutions, AverageMs,
            P50Ms, P95Ms, P99Ms, MaxMs, LastExecutedUnixMs
     FROM (
