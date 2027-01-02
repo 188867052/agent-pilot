@@ -143,7 +143,8 @@ describe("AP-385 详情页与创建/编辑页面 Jira 风格布局", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /复制问题/ }));
     expect(container.querySelector(".issue-more-popover")).toBeNull();
     expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(container.querySelector(".modal-backdrop")).not.toBeNull();
+    // AP-393：Modal 通过 portal 挂到 document.body，遮罩层不再在容器内。
+    expect(document.querySelector(".modal-backdrop")).not.toBeNull();
   });
 
   it("右侧栏分为 人员 / 规划 / 详情 三个分组", async () => {
