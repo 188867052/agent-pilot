@@ -183,6 +183,52 @@ describe("AP-385 详情页与创建/编辑页面 Jira 风格布局", () => {
     expect(createDialog).not.toContain("<textarea");
   });
 
+  it("AP-385 返工：按管理员 #3411 / 截图 #1407 的按钮与下拉列表样式（灰底按钮 / 深蓝更多 / 191px 下拉）", async () => {
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf-8");
+    const block = (selector: string) => {
+      const i = css.indexOf(`${selector} {`);
+      expect(i).toBeGreaterThan(-1);
+      return css.slice(css.indexOf("{", i) + 1, css.indexOf("}", i));
+    };
+
+    // 工具条普通按钮：灰底 #ecedf0、8px 圆角、38px 高、透明边框（#1407 参考图 btn-gray）
+    const ghost = block(".issue-jira-toolbar .button.ghost");
+    expect(ghost).toContain("#ecedf0");
+    expect(ghost).toMatch(/height:\s*38px/);
+    expect(ghost).toMatch(/border-radius:\s*8px/);
+    expect(ghost).toMatch(/border:\s*1px solid transparent/);
+
+    // 「更多」主按钮：深蓝 #344563、白字、8px 圆角、最小宽 84px（#1407 参考图 btn-dark）
+    const trigger = block(".issue-jira-toolbar .button.ghost.issue-more-trigger");
+    expect(trigger).toContain("#344563");
+    expect(trigger).toContain("#ffffff");
+    expect(trigger).toMatch(/min-width:\s*84px/);
+    expect(trigger).toMatch(/border-radius:\s*8px/);
+
+    // 下拉面板：最小宽 191px、8px 圆角、白底带阴影；菜单项 40px 高、6px 圆角、hover 浅灰 #ecedf0
+    const popover = block(".issue-more-popover");
+    expect(popover).toMatch(/min-width:\s*191px/);
+    expect(popover).toMatch(/border-radius:\s*8px/);
+    expect(popover).toMatch(/box-shadow:/);
+    const item = block(".issue-more-popover button");
+    expect(item).toMatch(/height:\s*40px/);
+    expect(item).toMatch(/border-radius:\s*6px/);
+    const hover = css.slice(css.indexOf(".issue-more-popover button:hover"));
+    expect(hover.slice(0, hover.indexOf("}"))).toContain("#ecedf0");
+
+    // 渲染侧的按钮仍按「编辑 / 添加评论 / 更多」两平铺 + 一更多下拉的样式类输出
+    const { container } = renderIssue();
+    await screen.findByRole("button", { name: "更多" });
+    const toolbar = container.querySelector(".issue-jira-toolbar");
+    expect(toolbar?.querySelector(".issue-more-trigger")).not.toBeNull();
+    const flatButtons = Array.from(toolbar?.querySelectorAll(":scope > button") ?? []);
+    expect(flatButtons.map((b) => (b.textContent ?? "").trim())).toEqual(["编辑", "添加评论"]);
+    for (const btn of flatButtons) {
+      expect(btn.className).toContain("button");
+      expect(btn.className).toContain("ghost");
+    }
+  });
+
   it("AP-385 返工：按钮同排，类型仅显示带 tooltip 的 icon 且置于工单编号前，类型编辑在编辑弹窗内", async () => {
     const { container } = renderIssue();
     await screen.findByDisplayValue("详情页和创建/编辑页面UI调整");
