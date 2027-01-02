@@ -16,6 +16,9 @@ namespace AgentPilot.Api.Services;
 /// </summary>
 public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWriter = null)
 {
+    // AP-393 返工：构造期解析连接串，存储过程查询使用独立连接，不依赖请求作用域 DbContext 的存活期。
+    private readonly string _connectionString = StoredProcedureQuery.ResolveConnectionString(db);
+
     private const long SlowThresholdMs = 1000;
     private const string OverviewProcedure = "spApiPerformance_GetOverview";
 
@@ -48,7 +51,7 @@ public sealed class ApiPerformanceService(AppDbContext db, ApiLogWriter? logWrit
         List<PerformanceEndpointRow> endpointRows;
         List<PerformanceSlowRequestRow> slowRows;
         (summaryRow, percentileRow, endpointRows, slowRows) = await StoredProcedureQuery.ExecuteAsync(
-            db,
+            _connectionString,
             OverviewProcedure,
             new
             {
