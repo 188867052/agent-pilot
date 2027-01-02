@@ -3,6 +3,7 @@ import { usePagedLogQuery } from "../hooks/use-paged-log-query";
 import { formatDateTime } from "../lib/format";
 import { useSettingsPageSize } from "../lib/settings-pagination";
 import { formatDuration } from "./api-performance-settings";
+import Modal from "./modal";
 
 const RANGES = [
   { value: "1h", label: "最近 1 小时" },
@@ -22,6 +23,10 @@ const COLUMNS = [
   { key: "max", label: "最大" },
   { key: "lastseen", label: "最近执行" },
 ];
+/** AP-393 第三轮：最慢执行表格默认每页 10 条。 */
+const SLOW_PAGE_SIZE = 10;
+/** AP-393 第三轮：错误列单元格限制显示长度（含省略号），完整内容点击后在弹窗展示。 */
+const ERROR_CELL_MAX_CHARS = 48;
 const defaultSortDir = (key: string): "asc" | "desc" => (key === "objectName" || key === "objectType" ? "asc" : "desc");
 const TYPE_LABELS: Record<string, string> = {
   StoredProcedure: "存储过程",
@@ -74,10 +79,30 @@ type Response = {
   totalPages: number;
 };
 
+/** AP-393 第三轮：错误列限长，超长时截断并追加省略号。 */
+export function truncateError(message: string | null | undefined, maxChars = ERROR_CELL_MAX_CHARS): string {
+  if (!message) return "—";
+  // 按字符（而非 UTF-16 码元）截断，避免把中文/emoji 截成半个。
+  const chars = Array.from(message);
+  if (chars.length <= maxChars) return message;
+  return `${chars.slice(0, maxChars).join("")}…`;
+}
+
+function isErrorTruncated(message: string | null | undefined, maxChars = ERROR_CELL_MAX_CHARS): boolean {
+  return !!message && Array.from(message).length > maxChars;
+}
+
 export default function SqlPerformanceSettings() {
   const [range, setRange] = useState("24h");
   // AP-354：每页条数存入数据库界面配置 settings-pagination，切换后立即保存。
   const [savedPageSize, savePageSize] = useSettingsPageSize("sqlPerformance");
+  // AP-393：最慢执行表格的前端分页（默认每页 10 条）与错误详情弹窗。
+  const [slowPage, setSlowPage] = useState(1);
+  const [errorDetail, setErrorDetail] = useState<{
+    objectName: string;
+    executedAtUtc: string;
+    message: string;
+  } | null>(null);
   const {
     data,
     loading,
@@ -111,6 +136,10 @@ export default function SqlPerformanceSettings() {
     ["最大耗时", formatDuration(summary?.maxMs)],
     ["慢执行（≥1 秒）", String(summary?.slowExecutions ?? 0)],
   ];
+  const slowExecutions = data?.slowExecutions ?? [];
+  const slowTotalPages = Math.max(1, Math.ceil(slowExecutions.length / SLOW_PAGE_SIZE));
+  const currentSlowPage = Math.min(slowPage, slowTotalPages);
+  const slowPageItems = slowExecutions.slice((currentSlowPage - 1) * SLOW_PAGE_SIZE, currentSlowPage * SLOW_PAGE_SIZE);
   return (
     <section
       className="panel nav-settings-panel api-performance"
@@ -158,6 +187,7 @@ export default function SqlPerformanceSettings() {
             onChange={(event) => {
               setRange(event.target.value);
               setPage(1);
+              setSlowPage(1);
             }}
           >
             {RANGES.map((item) => (
@@ -260,14 +290,14 @@ export default function SqlPerformanceSettings() {
           </div>
         </div>
       ) : null}
-      {data?.slowExecutions.length ? (
+      {slowExecutions.length ? (
         <div className="api-performance-table-section">
           <div className="api-performance-table-heading">
-            <h3>最慢执行（Top {data.slowExecutions.length}）</h3>
+            <h3>最慢执行（Top {slowExecutions.length}）</h3>
             <span className="muted">当前时间范围内耗时最高的单次执行</span>
           </div>
           <div className="table-wrap">
-            <table className="all-issues-table api-performance-table" aria-label="最慢 SQL 执行">
+            <table className="all-issues-table api-performance-table slow-executions-table" aria-label="最慢 SQL 执行">
               <thead>
                 <tr>
                   <th>时间</th>
@@ -280,23 +310,79 @@ export default function SqlPerformanceSettings() {
                 </tr>
               </thead>
               <tbody>
-                {data.slowExecutions.map((item, index) => (
-                  <tr key={`${item.executedAtUtc}-${item.objectName}-${index}`}>
-                    <td>{formatDateTime(item.executedAtUtc)}</td>
-                    <td>
-                      <code>{item.objectName}</code>
-                    </td>
-                    <td>{typeLabel(item.objectType)}</td>
-                    <td>{item.operation || "—"}</td>
-                    <td>{formatDuration(item.durationMs)}</td>
-                    <td>{item.succeeded ? "成功" : "失败"}</td>
-                    <td title={item.errorMessage ?? ""}>{item.errorMessage || "—"}</td>
-                  </tr>
-                ))}
+                {slowPageItems.map((item, index) => {
+                  const truncated = isErrorTruncated(item.errorMessage);
+                  const errorText = truncateError(item.errorMessage);
+                  return (
+                    <tr key={`${item.executedAtUtc}-${item.objectName}-${index}`}>
+                      <td>{formatDateTime(item.executedAtUtc)}</td>
+                      <td>
+                        <code>{item.objectName}</code>
+                      </td>
+                      <td>{typeLabel(item.objectType)}</td>
+                      <td>{item.operation || "—"}</td>
+                      <td>{formatDuration(item.durationMs)}</td>
+                      <td>{item.succeeded ? "成功" : "失败"}</td>
+                      <td className="slow-execution-error-cell">
+                        {truncated ? (
+                          <button
+                            type="button"
+                            className="slow-execution-error-text slow-execution-error-truncated"
+                            title={item.errorMessage ?? ""}
+                            aria-label={`查看完整错误信息：${item.objectName}`}
+                            onClick={() =>
+                              setErrorDetail({
+                                objectName: item.objectName,
+                                executedAtUtc: item.executedAtUtc,
+                                message: item.errorMessage ?? "",
+                              })
+                            }
+                          >
+                            {errorText}
+                          </button>
+                        ) : (
+                          <span className="slow-execution-error-text" title={item.errorMessage ?? ""}>
+                            {errorText}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          <div className="api-performance-pagination slow-executions-pagination">
+            <span>
+              第 {currentSlowPage} / {slowTotalPages} 页（共 {slowExecutions.length} 条，每页 {SLOW_PAGE_SIZE} 条）
+            </span>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={currentSlowPage <= 1}
+              onClick={() => setSlowPage((current) => Math.max(1, current - 1))}
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              disabled={currentSlowPage >= slowTotalPages}
+              onClick={() => setSlowPage((current) => Math.min(slowTotalPages, current + 1))}
+            >
+              下一页
+            </button>
+          </div>
         </div>
+      ) : null}
+      {errorDetail ? (
+        <Modal
+          title="错误详情"
+          subtitle={`${errorDetail.objectName} · ${formatDateTime(errorDetail.executedAtUtc)}`}
+          onClose={() => setErrorDetail(null)}
+        >
+          <pre className="slow-execution-error-detail">{errorDetail.message}</pre>
+        </Modal>
       ) : null}
     </section>
   );

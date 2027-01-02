@@ -1424,6 +1424,53 @@ textarea {
   white-space: nowrap;
 }
 
+/* AP-393 第三轮：最慢执行错误列限长显示，超长部分点击后在弹窗查看全文。 */
+.slow-execution-error-cell {
+  max-width: 320px;
+}
+
+.slow-execution-error-text {
+  display: block;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slow-execution-error-truncated {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.slow-execution-error-truncated:hover,
+.slow-execution-error-truncated:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.slow-execution-error-detail {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.slow-executions-pagination {
+  align-items: center;
+}
+
 .api-performance-pagination {
   justify-content: flex-end;
   flex-wrap: wrap;
