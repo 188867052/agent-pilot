@@ -20,3 +20,10 @@ CREATE INDEX [IX_DatabaseObjectExecutionLogs_ObjectName_ExecutedAt]
 
 CREATE INDEX [IX_DatabaseObjectExecutionLogs_DurationMs]
     ON [system].[DatabaseObjectExecutionLogs] ([DurationMs]);
+
+-- AP-393：/api/sql-performance 概览（spSqlPerformance_GetOverview）按时间窗口聚合，读取 ObjectType / ObjectName /
+-- DurationMs / Succeeded 并回取 Id；原先仅能走 ExecutedAtUnixMs 单列索引后逐行键查找回表（表含 ParametersJson 大字段），
+-- 24h 约 42 万行代价高。新增覆盖索引让窗口扫描与聚合全程不回表。
+CREATE INDEX [IX_DatabaseObjectExecutionLogs_Perf_Cover]
+    ON [system].[DatabaseObjectExecutionLogs] ([ExecutedAtUnixMs])
+    INCLUDE ([Id], [ObjectType], [ObjectName], [DurationMs], [Succeeded]);
