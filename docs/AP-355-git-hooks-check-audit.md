@@ -70,3 +70,11 @@ git config --get core.hooksPath       # 空
 # 3) GitHub 侧无分支保护 / 无 ruleset / 无 webhook
 #    GET /branches/main/protection → 404；GET /rulesets → 404；GET /hooks → []
 ```
+
+## 7. 后续更新（AP-389，2027-01-02）
+
+> 本文档第 1、2 节为 2026-12-31 的调查结论，此后仓库状态已变化，以本节为准。
+
+- GitHub Actions CI 已于 AP-373 移除（`.github/workflows/ci.yml`、`deploy.yml` 已删除，`/actions/workflows total_count: 0`）；原 CI 校验收敛到本地 `scripts/local-check.sh`。
+- AP-375 建立的 Ruleset `31021306`（`AP-375 main branch protection`，只作用于 `refs/heads/main`）在 AP-389 已清理：移除指向已删除 CI 的 `required_status_checks`（`Backend build & tests`、`Frontend typecheck, tests, build & audit`）与 Admin `bypass_actors`（`RepositoryRole(5)`、`bypass_mode: always`），只保留 `pull_request` + `non_fast_forward`。
+- 现状口径：**远端没有服务端自动校验**（无 CI、无 required checks）；质量门禁由本地 `bash scripts/local-check.sh`（once 守卫 + 后端 `dotnet test` + 前端 typecheck/vitest/build）执行，合并前在本地运行。`README.md` 的「迁移 once 守卫」段落已同步为本口径。
